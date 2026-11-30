@@ -84,6 +84,18 @@ describe('I entered num WATCH', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('campo vem com as casas da tela e aceita preco colado no formato brasileiro', async () => {
+    fetchMock.mockResolvedValue(json({ id: 'an-1', watchEntry: logged }));
+    renderLog();
+    await userEvent.click(screen.getByRole('button', { name: 'I entered this plan' }));
+    const input = screen.getByLabelText('Your entry price') as HTMLInputElement;
+    await userEvent.clear(input);
+    await userEvent.type(input, '74.480,5');
+    await userEvent.click(screen.getByRole('button', { name: 'Log trade' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ plan: 'level', entry: 74480.5 });
+  });
+
   it('desfazer apaga o registro e o botao volta', async () => {
     fetchMock.mockResolvedValue(json({ id: 'an-1', watchEntry: null }));
     renderLog({ initial: logged });

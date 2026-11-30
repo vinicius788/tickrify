@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { track } from '@/lib/analytics';
 import { useAPIClient, type WatchEntry, type WatchLevels } from '@/lib/api';
+import { parsePriceInput, plainPrice } from '@/lib/trading-ui';
 import { PriceTemplate } from './CopyPrice';
 
 /**
@@ -37,7 +38,7 @@ export function WatchEntryLog({
   const { setWatchEntry, clearWatchEntry } = useAPIClient();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [value, setValue] = useState(String(levels.entry));
+  const [value, setValue] = useState(plainPrice(levels.entry, formatPrice(levels.entry)));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -89,7 +90,7 @@ export function WatchEntryLog({
         data-testid="watch-entry-button"
         onClick={() => {
           track('watch_entry_clicked', { analysisId, plan });
-          setValue(String(levels.entry));
+          setValue(plainPrice(levels.entry, formatPrice(levels.entry)));
           setError(null);
           setOpen(true);
         }}
@@ -100,7 +101,7 @@ export function WatchEntryLog({
     );
   }
 
-  const price = Number(value.replace(',', '.'));
+  const price = parsePriceInput(value);
   const long = levels.takeProfit1 > levels.stopLoss;
   const valid = Number.isFinite(price) && price > 0 && (long ? price > levels.stopLoss && price < levels.takeProfit1 : price < levels.stopLoss && price > levels.takeProfit1);
   const submit = async () => {

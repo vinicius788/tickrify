@@ -61,6 +61,9 @@ describe('entradas', () => {
     const c = chooseEntry({ ...up, rangePosPct: 95 }, 'long', true);
     expect(c.best?.kind).not.toBe('now');
     expect(isValidWatchPlan(watchPlanOf(c.best!, up.atr))).toBe(true);
+    // Gatilho em texto com as casas da tela, nunca o numero cru (30/11).
+    const plan = watchPlanOf({ ...c.best!, kind: 'pullback', direction: 'short', entry: 3642.43046, stopLoss: 3658.97, takeProfit1: 3622.97, takeProfit2: 3609.2 }, 5);
+    expect(plan.trigger).toBe('Rally to 3642.43');
   });
   it('venda espelha a compra', () => {
     const mirror = (v: number) => 220 - v;

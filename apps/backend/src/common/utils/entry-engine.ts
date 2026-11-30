@@ -92,6 +92,8 @@ export const BIAS_RULES = {
 
 const sign = (d: Direction) => (d === 'long' ? 1 : -1);
 const precise = (v: number) => Number(v.toPrecision(10));
+/** Nivel no texto do gatilho com as casas que a tela mostra (3642.43, nao 3642.43046). */
+const levelText = (v: number) => String(Number(v.toFixed(v >= 1000 ? 2 : v >= 1 ? 5 : 8)));
 
 function structureOf(swings: CandleView['swings']): CandleBias['structure'] {
   const highs = swings.filter((s) => s.kind === 'high').slice(-2).map((s) => s.price);
@@ -306,7 +308,7 @@ export function watchPlanOf(plan: EntryPlan, atr: number, validForCandles: numbe
     return {
       direction: plan.direction, triggerType: 'breakout_close', zoneLow, zoneHigh,
       invalidation: plan.stopLoss, target1: plan.takeProfit1, target2: plan.takeProfit2, validForCandles,
-      trigger: `${long ? 'Close above' : 'Close below'} ${plan.level}`,
+      trigger: `${long ? 'Close above' : 'Close below'} ${levelText(plan.level)}`,
     };
   }
   const far = precise(plan.entry - s * BIAS_RULES.pullbackZoneAtr * atr);
@@ -315,7 +317,7 @@ export function watchPlanOf(plan: EntryPlan, atr: number, validForCandles: numbe
   return {
     direction: plan.direction, triggerType: 'zone_reaction', zoneLow, zoneHigh,
     invalidation: plan.stopLoss, target1: plan.takeProfit1, target2: plan.takeProfit2, validForCandles,
-    trigger: `${long ? 'Pullback to' : 'Rally to'} ${plan.entry}`,
+    trigger: `${long ? 'Pullback to' : 'Rally to'} ${levelText(plan.entry)}`,
   };
 }
 

@@ -117,6 +117,43 @@ export function formatAssetPrice(value: number | null, symbol: unknown, locale: 
   return `$ ${format(decimals, decimals)}`;
 }
 
+/**
+ * Preco para a area de transferencia e para campo de digitar: as MESMAS casas
+ * decimais do texto da tela, ponto como decimal, sem milhar nem moeda.
+ * Antes ia o valor cru (3642.43046) e a corretora recusava ao colar.
+ */
+export function plainPrice(value: number, shown: string): string {
+  const digits = shown.replace(/\D/g, '');
+  if (digits) {
+    for (let n = 0; n <= 8; n += 1) {
+      const fixed = value.toFixed(n);
+      if (fixed.replace(/\D/g, '') === digits) return fixed;
+    }
+  }
+  return String(Number(value.toFixed(value >= 1000 ? 2 : value >= 1 ? 5 : 8)));
+}
+
+/**
+ * Le um preco digitado ou colado: aceita "3642.43", "3.642,43", "3,642.43",
+ * "$ 3.642,43". Com os dois separadores, o ultimo e o decimal; so virgula e
+ * decimal; varios pontos sao milhar. NaN quando nao e numero.
+ */
+export function parsePriceInput(raw: string): number {
+  let s = raw.replace(/[\s$\u00a0\u202f]/g, '');
+  if (!/^[\d.,]+$/.test(s)) return Number.NaN;
+  const lastDot = s.lastIndexOf('.');
+  const lastComma = s.lastIndexOf(',');
+  if (lastDot >= 0 && lastComma >= 0) {
+    const decimal = lastDot > lastComma ? '.' : ',';
+    s = s.split(decimal === '.' ? ',' : '.').join('').replace(',', '.');
+  } else if (lastComma >= 0) {
+    s = s.split(',').length > 2 ? s.split(',').join('') : s.replace(',', '.');
+  } else if (s.split('.').length > 2) {
+    s = s.split('.').join('');
+  }
+  return s ? Number(s) : Number.NaN;
+}
+
 /** Distancia entre dois precos: indice em pontos, forex em pips, o resto em preco. */
 export function formatAssetDistance(
   distance: number,

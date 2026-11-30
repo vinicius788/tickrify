@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
+import { plainPrice } from '@/lib/trading-ui';
 
 interface CopyPriceProps {
-  /** Valor cru que vai para a area de transferencia (sem separador de milhar nem moeda). */
+  /** Valor do preco; copia com as casas do texto da tela, sem milhar nem moeda. */
   value: number | null | undefined;
   /** Preco ja formatado para a tela. */
   text: string;
@@ -12,7 +13,7 @@ interface CopyPriceProps {
 const FEEDBACK_MS = 1400;
 
 /**
- * Preco de plano que copia o valor cru com um clique (ou Enter/Espaco).
+ * Preco de plano que copia o numero da tela com um clique (ou Enter/Espaco).
  * Sem valor numerico valido, vira so texto.
  */
 export function CopyPrice({ value, text, className = '' }: CopyPriceProps) {
@@ -31,7 +32,7 @@ export function CopyPrice({ value, text, className = '' }: CopyPriceProps) {
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(String(value));
+      await navigator.clipboard.writeText(plainPrice(value, text));
     } catch {
       return;
     }
