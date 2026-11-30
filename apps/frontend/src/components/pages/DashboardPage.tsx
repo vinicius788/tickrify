@@ -558,7 +558,7 @@ const DashboardPage = () => {
     if (isDemo || !alertParam || !SETUP_ID_PATTERN.test(alertParam) || openedAlertRef.current === alertParam) return;
     openedAlertRef.current = alertParam;
     const utm = new URLSearchParams(location.search).get('utm_source');
-    const source = utm === 'email' || utm === 'telegram' ? utm : 'dashboard';
+    const source = utm === 'email' || utm === 'telegram' || utm === 'push' ? utm : 'dashboard';
     track('setup_alert_opened', { source, alertId: alertParam, setupId: setupParam });
     markAlertSeen.mutate(alertParam);
   }, [alertParam, isDemo, location.search, markAlertSeen, setupParam]);

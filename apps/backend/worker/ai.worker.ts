@@ -58,6 +58,7 @@ import { startTwelveDataReport } from '../src/modules/market/twelve-data';
 import { registerCandleStore } from '../src/modules/market/candle-store';
 import { SETUP_ALERT_EMAIL_FLAG, runSetupAlertEmailSweep } from '../src/modules/mail/setup-alert-email';
 import { TELEGRAM_ALERT_FLAG, runSetupAlertTelegramSweep, telegramToken } from '../src/modules/telegram/telegram-alert';
+import { runSetupAlertPushSweep, vapidConfig } from '../src/modules/push/web-push';
 import { saveAnalysisTelemetry, telemetryFromAiSource } from '../src/modules/ai/analysis-data-coverage';
 import { CHAT_EMAIL_FLAG, CHAT_SWEEP_INTERVAL_MS, runChatReplySweep } from '../src/modules/support/chat-email';
 import { recordProviderComparison, type ProviderComparison } from '../src/modules/ai/vision-model';
@@ -1677,10 +1678,11 @@ setInterval(() => void chatReplyTick(), CHAT_SWEEP_INTERVAL_MS).unref();
 // EMAIL_SETUP_ALERTS desligada = so dry-run). Primeira volta 2 min depois do boot.
 const alertLog = (level: 'log' | 'warn', message: string) => (level === 'warn' ? console.warn(message) : console.log(message));
 const alertPauseCache = new Map<string, { paused: boolean; at: number }>();
+const workerVapid = vapidConfig();
 const alertTick = createAlertTick({
   log: alertLog,
   monitor: () => runAlertMonitor({ prisma, pauseCache: alertPauseCache, log: alertLog }),
-  // O Telegram vai primeiro: quem recebeu por la nao recebe o e-mail do mesmo alerta.
+  // O Telegram vai primeiro, depois o celular: quem recebeu por um deles nao recebe o e-mail do mesmo alerta.
   emails: async () => {
     const telegram = await runSetupAlertTelegramSweep({
       prisma,
@@ -1693,6 +1695,17 @@ const alertTick = createAlertTick({
       return null;
     });
     if (telegram && telegram.sent > 0) alertLog('log', `[telegram] Volta: ${JSON.stringify(telegram)}`);
+    // Depois o celular (Web Push): chegou por aqui, o e-mail do mesmo alerta nao sai.
+    const push = await runSetupAlertPushSweep({
+      prisma,
+      vapid: workerVapid,
+      appUrl: publicUrl(process.env.FRONTEND_URL, 'https://tickrify.com'),
+      log: alertLog,
+    }).catch((err) => {
+      alertLog('warn', `[push] Varredura falhou: ${(err as Error)?.message ?? err}`);
+      return null;
+    });
+    if (push && push.sent > 0) alertLog('log', `[push] Volta: ${JSON.stringify(push)}`);
     return runSetupAlertEmailSweep({
       prisma,
       mail: workerMail,

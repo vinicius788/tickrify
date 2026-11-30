@@ -20,6 +20,7 @@ import { ReportsModule } from './modules/reports/reports.module';
 import { FeedbackModule } from './modules/feedback/feedback.module';
 import { SupportModule } from './modules/support/support.module';
 import { TelegramModule } from './modules/telegram/telegram.module';
+import { PushModule } from './modules/push/push.module';
 import { TrialModule } from './modules/trial/trial.module';
 import { AppThrottlerGuard } from './common/guards/app-throttler.guard';
 import { GlobalAuthGuard } from './common/guards/global-auth.guard';
@@ -58,6 +59,7 @@ import { HttpLoggingInterceptor } from './common/interceptors/http-logging.inter
     FeedbackModule,
     SupportModule,
     TelegramModule,
+    PushModule,
     TrialModule,
     AdminModule,
   ],

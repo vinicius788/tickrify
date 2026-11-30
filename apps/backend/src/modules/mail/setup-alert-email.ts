@@ -108,7 +108,7 @@ export function alertPlanOf(result: unknown, recommendation: string | null): Ale
  * Link do botao: o fluxo de atualizar o setup (custo na tela antes de enviar).
  * Alerta do My assets: nova analise com o ativo ja escolhido.
  */
-export function setupAlertLink(appUrl: string, item: Pick<SetupAlertEmailItem, 'setupId' | 'alertId' | 'symbol'>, source: 'email' | 'telegram' = 'email'): string {
+export function setupAlertLink(appUrl: string, item: Pick<SetupAlertEmailItem, 'setupId' | 'alertId' | 'symbol'>, source: 'email' | 'telegram' | 'push' = 'email'): string {
   const params = new URLSearchParams({
     ...(item.setupId ? { setup: item.setupId } : { asset: item.symbol }),
     alert: item.alertId,

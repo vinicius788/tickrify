@@ -7,6 +7,7 @@ import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { getSubscription, openBillingPortal, reactivateSubscription, type SubscriptionSummary } from "@/lib/stripe";
 import { saveThemeToServer, useTheme, type Theme } from "@/lib/theme";
 import TelegramCard from "./TelegramCard";
+import PushCard from "./PushCard";
 
 const DATE_LOCALES: Record<string, string> = {
   pt: 'pt-BR', en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', ja: 'ja-JP',
@@ -277,6 +278,8 @@ const SettingsPage = ({ eyebrow }: { eyebrow: ReactNode }) => {
           </p>
         ) : null}
       </section>
+
+      <PushCard getToken={getToken} className={card} />
 
       <TelegramCard getToken={getToken} className={card} />
 

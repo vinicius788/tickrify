@@ -477,6 +477,12 @@ export type FunnelEvent =
   | 'community_clicked'
   | 'telegram_connect_clicked'
   | 'telegram_disconnect_clicked'
+  // Notificacao no celular (30/11/2026). O inscrito de verdade e `push_subscribed` (servidor).
+  | 'push_enable_clicked'
+  | 'push_disable_clicked'
+  | 'push_test_clicked'
+  | 'push_permission_denied'
+  | 'push_install_hint_viewed'
   | 'watch_assets_edit_clicked'
   | 'watch_assets_saved'
   | 'watch_asset_alert_toggled'

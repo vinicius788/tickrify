@@ -74,8 +74,11 @@
 - O dono nao roda build local: codigo certo na primeira. Typecheck do frontend
   antes de entregar, sempre.
 - **VM do Claude:** funcionam `./node_modules/.bin/tsc`, `eslint`,
-  `vitest run --environment jsdom` (nunca `vitest` cru). NAO funcionam
-  `vite build`, `prisma generate`, `npx`. A pasta montada nao deixa apagar.
+  `vitest run --environment jsdom` (nunca `vitest` cru). `vitest` e `vite build`
+  rodam com os binarios Linux fora do repo: `npm i --no-save @esbuild/linux-arm64@0.25.12
+  @rollup/rollup-linux-arm64-gnu@4.60.0` em `/tmp/rnative` e
+  `ESBUILD_BINARY_PATH=/tmp/rnative/node_modules/@esbuild/linux-arm64/bin/esbuild NODE_PATH=/tmp/rnative/node_modules`
+  (build com `--outDir /tmp/...`). NAO funcionam `prisma generate`, `npx`. A pasta montada nao deixa apagar.
 - Erro de tipo de coluna nova = Prisma Client velho; o dono roda
   `npx prisma generate` em `apps/backend`.
 - Validar `prerender.mjs`/`geo-body.mjs` sem `vite build`: copiar `scripts/`,
@@ -292,6 +295,9 @@ Detalhe completo de cada item: `_local/CLAUDE-historico-ate-2026-11-23.md`.
 - **Prints extras da nova analise** (`NewAnalysis.tsx`, 24/11, so assinante): espacos fixos por papel (direcao, setup), guia recolhivel `upload_guide_opened`, `analysis_started.extra_charts`; tempo marcado no extra (nao vai ao motor) avisa se menor que o da dica de ativo.
 - **Ask about this analysis** (`analysis-questions.service.ts`, `AnalysisQuestions.tsx`, 25/11): explica a decisao gravada, sem imagem, Haiku ou quick low, teto 15 s; 3/analise e 10/dia gratis e trial, 10 e 60 assinante; tabela `AnalysisQuestion` (SQL), falha nao conta.
 - **Estado da operacao** (`TradeState`) e modo gerenciamento (chamada separada).
+- **Notificacao no celular** (`modules/push/web-push.ts`, `PushCard.tsx`, `public/sw.js`, 30/11): PWA instalavel + Web Push sem biblioteca (VAPID e aes128gcm no `crypto`). Alerta de setup sai depois do Telegram e antes do e-mail (mesmas regras, teto 20/24h). So hosts de push conhecidos (SSRF). iPhone so recebe com o site na Tela de Inicio. `sw.js` nao faz cache de proposito.
+  - Chaves: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (opcional `VAPID_SUBJECT`) no Render. Gerar: `node -e "const e=require('crypto').createECDH('prime256v1');e.generateKeys();console.log('VAPID_PUBLIC_KEY='+e.getPublicKey('base64url'));console.log('VAPID_PRIVATE_KEY='+e.getPrivateKey('base64url'))"`. Trocar o par derruba todas as inscricoes.
+  - Tabelas por SQL no boot: `UserPushSubscription`, `PushAlertSend`. Eventos: `push_subscribed`, `push_unsubscribed`, `push_test_sent`, `setup_alert_push_sent` (servidor); `push_*_clicked`, `push_install_hint_viewed` (site).
 - **Chat com o fundador** (`modules/support`, feito em casa, polling).
 - **Trial** em `common/trial.ts`; anti-abuso (e-mail descartavel, 3 por IP/24h,
   teto US$ 10/dia); e-mail repetido (normalizado) nao ganha trial nem cota gratis
@@ -430,6 +436,7 @@ Uma linha cada. Detalhe e SQL antigos no arquivo historico (grep pela data).
 
 | Desde | Item | Quem |
 |---|---|---|
+| 30/11 | Notificacao no celular: criar `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` no Render (comando na 3.5); testar no Android e no iPhone pela Tela de Inicio; linha na /privacy sobre a inscricao do aparelho (texto a aprovar). Medir em 14 dias: `push_subscribed`, `setup_alert_push_sent`, `setup_alert_opened` com `source=push`. | dono / Claude |
 | 23/11 | Stripe: desativar cupom EARLY35 e promotion codes EARLY35 e EARLY50 (saiu do site). | dono |
 | 23/11 | **Twelve Data:** licenca gratis nao permite mostrar preco a cliente. Recomendado Venture US$ 149/mes. Antes de pagar, perguntar ao suporte (so formulario de vendas, sem e-mail publico): display externo, XAU/XAG, WebSocket, indices e petroleo, historico de 1m. Indices/petroleo/futuros dependem dessa resposta. | dono |
 | 23/11 | `ANTHROPIC_API_KEY` no Render confirmada? Sem ela, 2 leitores. Renomear "Strong read" para algo como "2 reads agreed". /admin: conferir no celular e tema claro. | dono / Claude |
