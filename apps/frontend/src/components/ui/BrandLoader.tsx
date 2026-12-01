@@ -11,7 +11,7 @@ export function BrandLoader() {
   const { t } = useLanguage();
   return (
     <div className="fixed inset-0 flex items-center justify-center bg-[var(--bg)]" role="status" aria-live="polite">
-      <img src="/tickrify-mark-loader.svg" alt="" width={64} height={77} className="h-[77px] w-16" />
+      <img src="/tickrify-mark-loader.svg" alt="" width={88} height={95} className="h-[95px] w-[88px]" />
       <span className="sr-only">{t.interfaceExtras.loading}</span>
     </div>
   );
