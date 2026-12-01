@@ -149,6 +149,23 @@ const NewAnalysis = ({ onStartAnalysis, allowHigherTimeframes = true, setupUpdat
     };
   }, [onDrop]);
 
+  // Colar print (Ctrl/Cmd+V) em qualquer lugar da tela: entra como o grafico principal.
+  // So reage a imagem; texto colado num campo segue normal.
+  useEffect(() => {
+    if (submitting) return;
+    const onPaste = (e: ClipboardEvent) => {
+      const file = Array.from(e.clipboardData?.items ?? [])
+        .find((i) => i.kind === 'file' && i.type.startsWith('image/'))
+        ?.getAsFile();
+      if (!file) return;
+      e.preventDefault();
+      track('chart_pasted', { surface: 'dashboard', fileType: file.type || null });
+      void onDrop([file]);
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [onDrop, submitting]);
+
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
     onDropRejected: (rejections) => {
