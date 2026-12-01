@@ -149,23 +149,6 @@ const NewAnalysis = ({ onStartAnalysis, allowHigherTimeframes = true, setupUpdat
     };
   }, [onDrop]);
 
-  // Colar print (Ctrl/Cmd+V) em qualquer lugar da tela: entra como o grafico principal.
-  // So reage a imagem; texto colado num campo segue normal.
-  useEffect(() => {
-    if (submitting) return;
-    const onPaste = (e: ClipboardEvent) => {
-      const file = Array.from(e.clipboardData?.items ?? [])
-        .find((i) => i.kind === 'file' && i.type.startsWith('image/'))
-        ?.getAsFile();
-      if (!file) return;
-      e.preventDefault();
-      track('chart_pasted', { surface: 'dashboard', fileType: file.type || null });
-      void onDrop([file]);
-    };
-    window.addEventListener('paste', onPaste);
-    return () => window.removeEventListener('paste', onPaste);
-  }, [onDrop, submitting]);
-
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
     onDropRejected: (rejections) => {
@@ -193,6 +176,29 @@ const NewAnalysis = ({ onStartAnalysis, allowHigherTimeframes = true, setupUpdat
   };
 
   const extraCharts = htf.filter((h): h is NonNullable<ExtraChart> => h !== null);
+
+  // Colar print (Ctrl/Cmd+V) em qualquer lugar da tela, na ordem: principal, depois os
+  // espacos extras vazios (assinante). Tudo cheio: o principal e trocado so para quem
+  // nao tem extras; com extras cheios a pessoa tira um no X antes.
+  // So reage a imagem; texto colado num campo segue normal.
+  useEffect(() => {
+    if (submitting) return;
+    const onPaste = (e: ClipboardEvent) => {
+      const file = Array.from(e.clipboardData?.items ?? [])
+        .find((i) => i.kind === 'file' && i.type.startsWith('image/'))
+        ?.getAsFile();
+      if (!file) return;
+      e.preventDefault();
+      const freeSlot = allowHigherTimeframes ? htf.findIndex((h) => h === null) : -1;
+      const target = !mainFile || !allowHigherTimeframes ? 'main' : freeSlot >= 0 ? EXTRA_SLOTS[freeSlot] : null;
+      if (!target) return;
+      track('chart_pasted', { surface: 'dashboard', slot: target, fileType: file.type || null });
+      if (target === 'main') void onDrop([file]);
+      else pushHtf(freeSlot, file);
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  });
 
   const toggleGuide = () => {
     if (!guideOpen) track('upload_guide_opened');
