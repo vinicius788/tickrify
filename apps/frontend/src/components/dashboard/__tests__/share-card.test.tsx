@@ -327,7 +327,7 @@ describe('My Trades: compartilhar resultado', () => {
       analysisId: 'closed', status: 'closed', direction: 'BUY', symbol: 'XAUUSD', timeframe: '15m',
       entryPrice: 4180.5, plannedEntry: 4181, stopLoss: 4170, target: 4200, closeReason: 'target_hit',
       timeline: [{ status: 'closed', at: '2026-11-02T18:05:00Z', closeReason: 'target_hit' }],
-      checks: [], checksLeft: 10, analysisCreatedAt: '2026-11-02T12:00:00Z',
+      checks: [], checksLeft: 10, analysisCreatedAt: '2026-11-02T12:00:00Z', alerts: [], alertsAvailable: true,
     });
     await mount();
     fireEvent.click(screen.getByRole('button', { name: /share result/i }));

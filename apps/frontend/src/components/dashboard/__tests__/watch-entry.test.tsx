@@ -21,6 +21,13 @@ vi.mock('@/lib/analytics', () => ({ track: (...a: unknown[]) => track(...a) }));
 
 const fetchMock = vi.fn();
 const json = (body: unknown, status = 200) => ({ ok: status < 400, status, headers: new Headers(), json: async () => body, text: async () => JSON.stringify(body) });
+/** O painel da operacao (abaixo do registro) le /api/trades; o resto vai para o registro do WATCH. */
+const trade = { analysisId: 'an-1', status: 'in_trade', direction: 'BUY', symbol: 'BTCUSDT', timeframe: '15m', entryPrice: 74480, plannedEntry: 74470,
+  stopLoss: 74310, target: 74710, closeReason: null, timeline: [], checks: [], checksLeft: 10, analysisCreatedAt: '2026-11-11T14:00:00.000Z',
+  alerts: [{ label: 'stop', level: 74310, status: 'active', triggeredAt: null }, { label: 'tp1', level: 74710, status: 'active', triggeredAt: null }], alertsAvailable: true };
+const respond = (watchBody: unknown, watchStatus = 200) =>
+  fetchMock.mockImplementation(async (url: unknown) => (String(url).includes('/api/trades/') ? json(trade) : json(watchBody, watchStatus)));
+const watchCalls = () => fetchMock.mock.calls.filter(([url]) => !String(url).includes('/api/trades/'));
 const levels = { entry: 74470, stopLoss: 74310, takeProfit1: 74710, takeProfit2: null, tp1R: 1.5, riskAtr: 1.3 };
 const logged: WatchEntry = { plan: 'level', direction: 'long', entry: 74480, stopLoss: 74310, takeProfit1: 74710, rr: 1.35, at: '2026-11-11T15:00:00.000Z' };
 const price = (value: number | null) => (value === null ? '' : `$${value.toLocaleString('en-US')}`);
@@ -55,7 +62,7 @@ describe('I entered num WATCH', () => {
   });
 
   it('registra o plano e o preco digitado; stop e alvo nunca saem da tela', async () => {
-    fetchMock.mockResolvedValue(json({ id: 'an-1', watchEntry: logged }));
+    respond({ id: 'an-1', watchEntry: logged });
     renderLog();
     await userEvent.click(screen.getByRole('button', { name: 'I entered this plan' }));
     expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'Stop $74,310 · Target $74,710')).toBeTruthy();
@@ -65,12 +72,16 @@ describe('I entered num WATCH', () => {
     await userEvent.type(input, '74480');
     await userEvent.click(screen.getByRole('button', { name: 'Log trade' }));
     expect(await screen.findByText((_, el) => el?.tagName === 'P' && el.textContent === 'You logged a buy at $74,480')).toBeTruthy();
-    const [url, init] = fetchMock.mock.calls[0];
+    const [url, init] = watchCalls()[0];
     expect(String(url)).toMatch(/\/api\/ai\/analysis\/an-1\/watch-entry$/);
     expect(init.method).toBe('PUT');
     expect(JSON.parse(init.body)).toEqual({ plan: 'level', entry: 74480 });
     expect(screen.getByRole('link', { name: 'Open My Trades' }).getAttribute('href')).toBe('/dashboard/trades');
     expect(track).toHaveBeenCalledWith('watch_entry_logged', { analysisId: 'an-1', plan: 'level' });
+    // A entrada vira operacao: o painel dela aparece com os alertas de stop e alvo.
+    expect(await screen.findByText('Price alerts')).toBeTruthy();
+    expect(screen.getByText('Stop 74310 · watching')).toBeTruthy();
+    expect(screen.getByText('Target 1 74710 · watching')).toBeTruthy();
   });
 
   it('preco fora do intervalo entre stop e alvo: avisa e nao envia', async () => {
@@ -85,27 +96,28 @@ describe('I entered num WATCH', () => {
   });
 
   it('campo vem com as casas da tela e aceita preco colado no formato brasileiro', async () => {
-    fetchMock.mockResolvedValue(json({ id: 'an-1', watchEntry: logged }));
+    respond({ id: 'an-1', watchEntry: logged });
     renderLog();
     await userEvent.click(screen.getByRole('button', { name: 'I entered this plan' }));
     const input = screen.getByLabelText('Your entry price') as HTMLInputElement;
     await userEvent.clear(input);
     await userEvent.type(input, '74.480,5');
     await userEvent.click(screen.getByRole('button', { name: 'Log trade' }));
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ plan: 'level', entry: 74480.5 });
+    await waitFor(() => expect(watchCalls().length).toBeGreaterThan(0));
+    expect(JSON.parse(watchCalls()[0][1].body)).toEqual({ plan: 'level', entry: 74480.5 });
   });
 
   it('desfazer apaga o registro e o botao volta', async () => {
-    fetchMock.mockResolvedValue(json({ id: 'an-1', watchEntry: null }));
+    respond({ id: 'an-1', watchEntry: null });
     renderLog({ initial: logged });
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(await screen.findByRole('button', { name: 'I entered this plan' })).toBeTruthy();
-    expect(fetchMock.mock.calls[0][1].method).toBe('DELETE');
+    expect(watchCalls()[0][1].method).toBe('DELETE');
+    expect(screen.queryByText('Price alerts')).toBeNull();
   });
 
   it('servidor recusou: avisa e continua no formulario', async () => {
-    fetchMock.mockResolvedValue(json({ code: 'entry_out_of_plan' }, 400));
+    respond({ code: 'entry_out_of_plan' }, 400);
     renderLog();
     await userEvent.click(screen.getByRole('button', { name: 'I entered this plan' }));
     await userEvent.click(screen.getByRole('button', { name: 'Log trade' }));

@@ -3,15 +3,20 @@ import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { track } from '@/lib/analytics';
-import { useAPIClient, type WatchEntry, type WatchLevels } from '@/lib/api';
+import { tradeQueryKey, useAPIClient, type WatchEntry, type WatchLevels } from '@/lib/api';
 import { parsePriceInput, plainPrice } from '@/lib/trading-ui';
 import { PriceTemplate } from './CopyPrice';
+import TradePanel from './TradePanel';
 
 /**
  * "I entered this plan" num WATCH (11/11/2026). O trader registra que entrou
  * no plano; a operacao passa a aparecer no My Trades e no Diario. Stop e
  * alvo sao os do plano (o servidor relê do resultado gravado); a tela so manda
  * o plano e o preco de entrada. A leitura continua WATCH.
+ *
+ * Desde 01/12/2026 a entrada vira operacao (TradeState): o painel da operacao
+ * aparece logo abaixo, com os alertas de stop e TP1, a conferencia com grafico
+ * novo e o encerramento.
  */
 export function WatchEntryLog({
   analysisId,
@@ -45,6 +50,8 @@ export function WatchEntryLog({
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['analyses'] });
     void queryClient.invalidateQueries({ queryKey: ['journal'] });
+    void queryClient.invalidateQueries({ queryKey: tradeQueryKey(analysisId) });
+    void queryClient.invalidateQueries({ queryKey: ['trades-open'] });
   };
   const money = (n: number) => formatPrice(n).replace(/ /g, ' ');
 
@@ -76,6 +83,9 @@ export function WatchEntryLog({
           </button>
         </div>
         {error ? <p role="status" className="mt-2 text-sm" style={{ color: 'var(--signal-sell)' }}>{error}</p> : null}
+        <div className="mt-4">
+          <TradePanel key={`trade-${analysisId}`} analysisId={analysisId} />
+        </div>
       </div>
     );
   }

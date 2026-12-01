@@ -27,8 +27,12 @@ import {
   formatLevel,
   levelDescription,
   setupAlertLink,
+  tradeAlertCopy,
+  tradeAlertInfoOf,
+  tradeAlertLink,
   ASSET_LEVEL_DESCRIPTION,
   type SetupAlertEmailItem,
+  type TradeAlertColumns,
 } from '../mail/setup-alert-email';
 import { armCheckView } from '../ai/watch-pending';
 
@@ -214,6 +218,11 @@ export async function sendPush(
 
 /** Texto curto: a tela do celular corta. O plano completo fica no link. */
 export function renderSetupAlertPush(appUrl: string, item: SetupAlertEmailItem): PushMessage {
+  if (item.trade) {
+    const trade = { ...item, trade: item.trade };
+    const copy = tradeAlertCopy(trade);
+    return { title: copy.title, body: `${copy.detail} ${copy.advice}`, url: tradeAlertLink(appUrl, trade, 'push'), tag: `alert-${item.alertId}` };
+  }
   const asset = `${item.symbol}${item.timeframe ? ` ${item.timeframe}` : ''}`;
   const label = item.setupId ? levelDescription(item.label, item.plan.direction) : ASSET_LEVEL_DESCRIPTION;
   return {
@@ -253,7 +262,7 @@ export async function sendToUser(
   return { sent, total: targets.length, statuses };
 }
 
-type PendingRow = Omit<SetupAlertEmailItem, 'plan'> & {
+type PendingRow = Omit<SetupAlertEmailItem, 'plan' | 'trade'> & TradeAlertColumns & {
   userId: string;
   clerkUserId: string | null;
   analysisResult: unknown;
@@ -286,15 +295,18 @@ export async function runSetupAlertPushSweep(deps: SetupAlertPushDeps): Promise<
   const capture = deps.capture ?? captureServer;
   const rows = await deps.prisma.$queryRaw<PendingRow[]>`
     SELECT a."id" AS "alertId", a."setupId", a."userId", a."symbol", a."priceSymbol", s."timeframe", a."level", a."label", a."triggeredAt",
-      u."clerkUserId", an."result" AS "analysisResult", an."recommendation" AS "analysisRecommendation", a."armCheck"
+      u."clerkUserId", an."result" AS "analysisResult", an."recommendation" AS "analysisRecommendation", a."armCheck",
+      a."tradeAlert", a."analysisId", tr."direction" AS "tradeDirection", tr."entryPrice" AS "tradeEntryPrice"
     FROM "tickrify"."SetupAlert" a
     LEFT JOIN "tickrify"."TrackedSetup" s ON s."id" = a."setupId" AND s."userId" = a."userId" AND s."status" = 'tracking'
     JOIN "tickrify"."User" u ON u."id" = a."userId"
     LEFT JOIN "tickrify"."Analysis" an ON an."id" = a."analysisId"
     LEFT JOIN "tickrify"."PushAlertSend" ps ON ps."alertId" = a."id"
+    LEFT JOIN "tickrify"."TradeState" tr ON tr."analysisId" = a."analysisId" AND a."tradeAlert" = true
     WHERE a."status" = 'triggered' AND ps."alertId" IS NULL AND a."emailedAt" IS NULL AND a."seenAt" IS NULL
       AND a."triggeredAt" > ${new Date(now.getTime() - PUSH_RULES.triggeredWithinMs)}
       AND (a."setupId" IS NULL OR s."id" IS NOT NULL)
+      AND (a."tradeAlert" = false OR tr."status" = 'in_trade')
       AND (a."expiresAt" IS NULL OR a."expiresAt" > ${now})
       AND COALESCE(a."armCheck"->>'status', '') <> 'pending'
       AND EXISTS (SELECT 1 FROM "tickrify"."UserPushSubscription" p WHERE p."userId" = a."userId")
@@ -316,11 +328,13 @@ export async function runSetupAlertPushSweep(deps: SetupAlertPushDeps): Promise<
         ON CONFLICT ("alertId") DO NOTHING
       `;
       if (Number(claimed) !== 1) continue;
+      const trade = tradeAlertInfoOf(row);
       const message = renderSetupAlertPush(deps.appUrl, {
         ...row,
         level: Number(row.level),
         plan: alertPlanOf(row.analysisResult, row.analysisRecommendation),
         armCheck: armCheckView(row.armCheck),
+        trade,
       });
       const res = await sendToUser(deps.prisma, row.userId, message, deps.vapid, { ttlSeconds: PUSH_RULES.alertTtlSeconds, fetchImpl: deps.fetchImpl });
       if (res.sent > 0) {
@@ -330,7 +344,7 @@ export async function runSetupAlertPushSweep(deps: SetupAlertPushDeps): Promise<
           UPDATE "tickrify"."SetupAlert" SET "emailedAt" = ${now}, "updatedAt" = NOW() WHERE "id" = ${row.alertId} AND "emailedAt" IS NULL
         `;
         if (row.clerkUserId) {
-          capture(row.clerkUserId, 'setup_alert_push_sent', { alertId: row.alertId, setupId: row.setupId, label: row.label, devices: res.sent }, {
+          capture(row.clerkUserId, 'setup_alert_push_sent', { alertId: row.alertId, setupId: row.setupId, label: row.label, ...(trade ? { trade: true } : {}), devices: res.sent }, {
             dedupeKey: `setup_alert_push_sent:${row.alertId}`,
           });
         }

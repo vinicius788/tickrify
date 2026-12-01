@@ -232,6 +232,35 @@ const TradePanel = ({ analysisId }: { analysisId: string }) => {
         )
       ) : null}
 
+      {/* Alertas da operacao aberta (01/12/2026): stop e TP1 vigiados pelo servidor ate encerrar. */}
+      {view.status === 'in_trade' ? (
+        <div className="flex flex-col gap-2 border-t border-[var(--border-subtle)] pt-4">
+          <p className="text-sm font-semibold text-[var(--text-primary)]">{tr.alertsTitle}</p>
+          {!view.alertsAvailable ? (
+            <p key="unavailable" className="text-xs text-[var(--text-secondary)]">{tr.alertsUnavailable}</p>
+          ) : view.alerts.length === 0 ? (
+            <p key="none" className="text-xs text-[var(--text-secondary)]">{tr.alertsNone}</p>
+          ) : (
+            <div key="alerts" className="flex flex-col gap-2">
+              <ul className="flex flex-col gap-1">
+                {view.alerts.map((alert) => (
+                  <li key={alert.label} className="tabular-nums text-xs text-[var(--text-secondary)]">
+                    <span key={`${alert.label}-${alert.status}`}>
+                      {`${alert.label === 'stop' ? tr.alertStop : tr.alertTarget} ${alert.level} · ${
+                        alert.status === 'triggered' && alert.triggeredAt
+                          ? tr.alertReached.replace('{time}', new Date(alert.triggeredAt).toLocaleString(LOCALES[language]))
+                          : tr.alertWatching
+                      }`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-[11px] text-[var(--text-secondary)]">{tr.alertsHint}</p>
+            </div>
+          )}
+        </div>
+      ) : null}
+
       {/* Conferencia com grafico novo (modo gerenciamento) */}
       {isOpen ? (
         <div className="flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-4">

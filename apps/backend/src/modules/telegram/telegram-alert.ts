@@ -24,7 +24,12 @@ import {
   setupAlertLink,
   ASSET_ALERT_CTA,
   ASSET_LEVEL_DESCRIPTION,
+  TRADE_ALERT_CTA,
+  tradeAlertCopy,
+  tradeAlertInfoOf,
+  tradeAlertLink,
   type SetupAlertEmailItem,
+  type TradeAlertColumns,
 } from '../mail/setup-alert-email';
 import { armCheckText, armCheckView } from '../ai/watch-pending';
 
@@ -88,6 +93,14 @@ export async function callTelegram(token: string, method: string, body: Record<s
 }
 
 export function renderSetupAlertTelegram(appUrl: string, item: SetupAlertEmailItem): { text: string; button: { text: string; url: string } } {
+  if (item.trade) {
+    const trade = { ...item, trade: item.trade };
+    const copy = tradeAlertCopy(trade);
+    return {
+      text: [copy.title, `${copy.detail} Touched at ${item.triggeredAt.toISOString().slice(11, 16)} UTC.`, copy.advice].join('\n'),
+      button: { text: TRADE_ALERT_CTA, url: tradeAlertLink(appUrl, trade, 'telegram') },
+    };
+  }
   const level = formatLevel(item.level);
   const asset = `${item.symbol}${item.timeframe ? ` ${item.timeframe}` : ''}`;
   const fromAssets = !item.setupId;
@@ -107,7 +120,7 @@ export function renderSetupAlertTelegram(appUrl: string, item: SetupAlertEmailIt
   return { text: lines.filter(Boolean).join('\n'), button: { text: fromAssets ? ASSET_ALERT_CTA : 'Update chart', url: setupAlertLink(appUrl, item, 'telegram') } };
 }
 
-type PendingRow = Omit<SetupAlertEmailItem, 'plan'> & {
+type PendingRow = Omit<SetupAlertEmailItem, 'plan' | 'trade'> & TradeAlertColumns & {
   userId: string;
   chatId: string;
   clerkUserId: string | null;
@@ -146,15 +159,18 @@ export async function runSetupAlertTelegramSweep(deps: SetupAlertTelegramDeps): 
     : Prisma.sql`a."updatedAt" > ${new Date(now.getTime() - TELEGRAM_ALERT_RULES.dryRunRecentMs)}`;
   const rows = await deps.prisma.$queryRaw<PendingRow[]>`
     SELECT a."id" AS "alertId", a."setupId", a."userId", a."symbol", a."priceSymbol", s."timeframe", a."level", a."label", a."triggeredAt",
-      t."chatId", u."clerkUserId", an."result" AS "analysisResult", an."recommendation" AS "analysisRecommendation", a."armCheck"
+      t."chatId", u."clerkUserId", an."result" AS "analysisResult", an."recommendation" AS "analysisRecommendation", a."armCheck",
+      a."tradeAlert", a."analysisId", tr."direction" AS "tradeDirection", tr."entryPrice" AS "tradeEntryPrice"
     FROM "tickrify"."SetupAlert" a
     LEFT JOIN "tickrify"."TrackedSetup" s ON s."id" = a."setupId" AND s."userId" = a."userId" AND s."status" = 'tracking'
     JOIN "tickrify"."UserTelegram" t ON t."userId" = a."userId" AND t."chatId" IS NOT NULL
     JOIN "tickrify"."User" u ON u."id" = a."userId"
     LEFT JOIN "tickrify"."Analysis" an ON an."id" = a."analysisId"
     LEFT JOIN "tickrify"."TelegramAlertSend" ts ON ts."alertId" = a."id"
+    LEFT JOIN "tickrify"."TradeState" tr ON tr."analysisId" = a."analysisId" AND a."tradeAlert" = true
     WHERE a."status" = 'triggered' AND ts."alertId" IS NULL AND a."emailedAt" IS NULL AND a."seenAt" IS NULL AND ${recent}
       AND (a."setupId" IS NULL OR s."id" IS NOT NULL)
+      AND (a."tradeAlert" = false OR tr."status" = 'in_trade')
       AND (a."expiresAt" IS NULL OR a."expiresAt" > ${now})
       AND COALESCE(a."armCheck"->>'status', '') <> 'pending'
     ORDER BY a."triggeredAt" ASC, a."id" ASC
@@ -179,7 +195,8 @@ export async function runSetupAlertTelegramSweep(deps: SetupAlertTelegramDeps): 
         ON CONFLICT ("alertId") DO NOTHING
       `;
       if (Number(claimed) !== 1) continue;
-      const message = renderSetupAlertTelegram(deps.appUrl, { ...row, level: Number(row.level), plan: alertPlanOf(row.analysisResult, row.analysisRecommendation), armCheck: armCheckView(row.armCheck) });
+      const trade = tradeAlertInfoOf(row);
+      const message = renderSetupAlertTelegram(deps.appUrl, { ...row, level: Number(row.level), plan: alertPlanOf(row.analysisResult, row.analysisRecommendation), armCheck: armCheckView(row.armCheck), trade });
       const res = await callTelegram(deps.token, 'sendMessage', {
         chat_id: row.chatId,
         text: message.text,
@@ -192,7 +209,7 @@ export async function runSetupAlertTelegramSweep(deps: SetupAlertTelegramDeps): 
           UPDATE "tickrify"."SetupAlert" SET "emailedAt" = ${now}, "updatedAt" = NOW() WHERE "id" = ${row.alertId} AND "emailedAt" IS NULL
         `;
         if (row.clerkUserId) {
-          capture(row.clerkUserId, 'setup_alert_telegram_sent', { alertId: row.alertId, setupId: row.setupId, label: row.label }, {
+          capture(row.clerkUserId, 'setup_alert_telegram_sent', { alertId: row.alertId, setupId: row.setupId, label: row.label, ...(trade ? { trade: true } : {}) }, {
             dedupeKey: `setup_alert_telegram_sent:${row.alertId}`,
           });
         }

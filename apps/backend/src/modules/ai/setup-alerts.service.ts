@@ -36,6 +36,8 @@ import { TIMEFRAME_MS, analysisInterval } from '../market/candle-store';
  *
  * Regras que nao se dobram:
  * - Alerta e de um setup (TrackedSetup): criar segue o setup se preciso.
+ *   Excecao: alerta da operacao aberta (`tradeAlert`, 01/12/2026) nasce do
+ *   TradeState, sem setup, e vive ate a operacao fechar (syncTradeAlerts).
  * - Disparo = maxima/minima de um candle que ABRIU depois da criacao (ou da
  *   volta de uma pausa) cruzou o nivel. Candle anterior nao conta.
  * - Ativo sem fonte de preco nao tem alerta. Nunca se inventa preco.
@@ -138,6 +140,8 @@ const BOOT_SQL = [
   `ALTER TABLE "tickrify"."SetupAlert" ADD COLUMN IF NOT EXISTS "expiresAt" TIMESTAMP(3)`,
   `ALTER TABLE "tickrify"."SetupAlert" ADD COLUMN IF NOT EXISTS "nearAt" TIMESTAMP(3)`,
   `ALTER TABLE "tickrify"."SetupAlert" ADD COLUMN IF NOT EXISTS "armCheck" JSONB`,
+  // Alerta da operacao aberta (01/12/2026): stop e TP1 de quem marcou que entrou.
+  `ALTER TABLE "tickrify"."SetupAlert" ADD COLUMN IF NOT EXISTS "tradeAlert" BOOLEAN NOT NULL DEFAULT false`,
   `CREATE INDEX IF NOT EXISTS "SetupAlert_status_priceSymbol_idx" ON "tickrify"."SetupAlert"("status", "priceSymbol")`,
   `CREATE INDEX IF NOT EXISTS "SetupAlert_userId_status_idx" ON "tickrify"."SetupAlert"("userId", "status")`,
   `CREATE INDEX IF NOT EXISTS "SetupAlert_setupId_idx" ON "tickrify"."SetupAlert"("setupId")`,
@@ -677,6 +681,138 @@ export async function createEntryAlerts(
   return outcome;
 }
 
+export type TradeAlertLevel = { label: 'stop' | 'tp1'; level: number; side: AlertSide };
+
+/**
+ * Stop e TP1 da operacao aberta. O lado vem da direcao, nunca do preco de
+ * agora: preco que ja passou do stop dispara na proxima vela, que e o aviso
+ * certo. Nivel do lado errado da entrada ou fora da faixa nao vira alerta.
+ */
+export function tradeAlertLevels(direction: 'BUY' | 'SELL', reference: number, stopLoss: number | null, target: number | null): TradeAlertLevel[] {
+  const long = direction === 'BUY';
+  const out: TradeAlertLevel[] = [];
+  if (stopLoss != null && levelInBand(stopLoss, reference) && (long ? stopLoss < reference : stopLoss > reference)) {
+    out.push({ label: 'stop', level: stopLoss, side: long ? 'below' : 'above' });
+  }
+  if (target != null && levelInBand(target, reference) && (long ? target > reference : target < reference)) {
+    out.push({ label: 'tp1', level: target, side: long ? 'above' : 'below' });
+  }
+  return out;
+}
+
+export type TradeAlertOutcome = 'created' | 'unchanged' | 'cancelled' | 'no_price_source' | 'no_level' | 'error';
+
+/**
+ * Alertas da operacao aberta (01/12/2026). Quem marcou que entrou (painel da
+ * operacao, "I entered" do Watch ou "open" no My Trades) passa a ser avisado
+ * quando o preco toca o stop ou o TP1 do TradeState, ate fechar a operacao.
+ *
+ * - Chamado a cada gravacao do TradeState (trades.service.ts). Idempotente:
+ *   in_trade cria o que falta; qualquer outro estado cancela os ativos.
+ * - Sem setup (`setupId` NULL, `tradeAlert` true): seguir ou largar setup nao
+ *   mexe na operacao, e os tetos de alertas por setup nao valem aqui.
+ * - Os alertas de antes da entrada da mesma analise (nivel do WATCH,
+ *   invalidacao, TP1/stop automaticos de 48h do Enter now) dao lugar a estes.
+ * - Mesmo monitor, mesmos canais, mesma pausa de conta travada. Nunca lanca.
+ */
+export async function syncTradeAlerts(
+  prisma: PrismaClient,
+  input: { userId: string; analysisId: string },
+  log: (message: string) => void = () => undefined,
+): Promise<TradeAlertOutcome> {
+  const { userId, analysisId } = input;
+  const outcome = await (async (): Promise<TradeAlertOutcome> => {
+    const [trade] = await prisma.$queryRaw<
+      Array<{ status: string; direction: string; symbol: string | null; entryPrice: number | null; plannedEntry: number | null; stopLoss: number | null; target: number | null; clerkUserId: string | null }>
+    >`
+      SELECT t."status", t."direction", t."symbol", t."entryPrice", t."plannedEntry", t."stopLoss", t."target", u."clerkUserId"
+      FROM "tickrify"."TradeState" t
+      JOIN "tickrify"."User" u ON u."id" = t."userId"
+      WHERE t."analysisId" = ${analysisId} AND t."userId" = ${userId}
+      LIMIT 1
+    `;
+    if (!trade || trade.status !== 'in_trade') {
+      const cancelled = await prisma.$executeRaw`
+        UPDATE "tickrify"."SetupAlert" SET "status" = 'cancelled', "cancelledAt" = NOW(), "updatedAt" = NOW()
+        WHERE "analysisId" = ${analysisId} AND "userId" = ${userId} AND "tradeAlert" = true AND "status" = 'active'
+      `;
+      return Number(cancelled) > 0 ? 'cancelled' : 'unchanged';
+    }
+    const price = priceSymbolOf(trade.symbol);
+    if (!price || !trade.symbol) return 'no_price_source';
+    const reference = positive(trade.entryPrice) ?? positive(trade.plannedEntry);
+    if (reference == null) return 'no_level';
+    const direction = trade.direction === 'SELL' ? 'SELL' : 'BUY';
+    const levels = tradeAlertLevels(direction, reference, positive(trade.stopLoss), positive(trade.target));
+    if (levels.length === 0) return 'no_level';
+    const symbol = trade.symbol;
+
+    const created = await prisma.$transaction(async (tx) => {
+      await lockAlerts(tx, userId);
+      const existing = await tx.$queryRaw<Array<{ label: string }>>`
+        SELECT "label" FROM "tickrify"."SetupAlert"
+        WHERE "analysisId" = ${analysisId} AND "userId" = ${userId} AND "tradeAlert" = true AND "status" IN ('active', 'triggered')
+      `;
+      await tx.$executeRaw`
+        UPDATE "tickrify"."SetupAlert" SET "status" = 'cancelled', "cancelledAt" = NOW(), "updatedAt" = NOW()
+        WHERE "analysisId" = ${analysisId} AND "userId" = ${userId} AND "tradeAlert" = false AND "status" = 'active' AND "label" <> 'custom'
+      `;
+      const have = new Set(existing.map((row) => row.label));
+      const out: Array<{ alertId: string; label: TradeAlertLevel['label'] }> = [];
+      for (const { label, level, side } of levels) {
+        if (have.has(label)) continue;
+        const id = randomUUID();
+        await tx.$executeRaw`
+          INSERT INTO "tickrify"."SetupAlert"
+            ("id", "userId", "setupId", "analysisId", "symbol", "priceSymbol", "level", "label", "side", "referencePrice",
+             "prefilled", "status", "createdAt", "updatedAt", "watchFrom", "expiresAt", "tradeAlert")
+          VALUES (${id}, ${userId}, NULL, ${analysisId}, ${symbol}, ${price.priceSymbol}, ${level}, ${label},
+            ${side}, ${reference}, true, 'active', NOW(), NOW(), NOW(), NULL, true)
+        `;
+        out.push({ alertId: id, label });
+      }
+      return out;
+    });
+    if (created.length === 0) return 'unchanged';
+    if (trade.clerkUserId) {
+      for (const { alertId, label } of created) {
+        captureServer(trade.clerkUserId, 'setup_alert_created', {
+          alertId,
+          setupId: null,
+          label,
+          prefilled: true,
+          auto: true,
+          trade: true,
+          symbol_class: price.symbolClass,
+        });
+      }
+    }
+    return 'created';
+  })().catch((error: unknown): TradeAlertOutcome => {
+    log(`[alerts] Alerta da operacao falhou analysis=${analysisId}: ${error instanceof Error ? error.message : error}`);
+    return 'error';
+  });
+  log(`[alerts] trade analysis=${analysisId} outcome=${outcome}`);
+  return outcome;
+}
+
+export type TradeAlertView = { label: TradeAlertLevel['label']; level: number; status: Exclude<AlertStatus, 'cancelled'>; triggeredAt: Date | null };
+
+/** Alertas da operacao para o painel: o mais novo de cada rotulo, ativo ou disparado. */
+export async function tradeAlertsOf(prisma: RawPrisma, userId: string, analysisId: string): Promise<TradeAlertView[]> {
+  const rows = await prisma.$queryRaw<Array<{ label: string; level: number; status: string; triggeredAt: Date | null }>>`
+    SELECT "label", "level", "status", "triggeredAt" FROM "tickrify"."SetupAlert"
+    WHERE "analysisId" = ${analysisId} AND "userId" = ${userId} AND "tradeAlert" = true AND "status" IN ('active', 'triggered')
+    ORDER BY "createdAt" DESC
+  `;
+  const out: TradeAlertView[] = [];
+  for (const row of rows) {
+    if ((row.label !== 'stop' && row.label !== 'tp1') || out.some((a) => a.label === row.label)) continue;
+    out.push({ label: row.label, level: Number(row.level), status: row.status === 'triggered' ? 'triggered' : 'active', triggeredAt: row.triggeredAt });
+  }
+  return out.sort((a, b) => (a.label === 'stop' ? 0 : 1) - (b.label === 'stop' ? 0 : 1));
+}
+
 @Injectable()
 export class SetupAlertsService implements OnModuleInit {
   private readonly logger = new Logger(SetupAlertsService.name);
@@ -1010,7 +1146,7 @@ export class SetupAlertsService implements OnModuleInit {
     if (!this.assetAlertsAvailable) return [];
     const rows = await this.prisma.$queryRaw<AssetAlertView[]>`
       SELECT "id", "symbol", "level", "side", "status", "triggeredAt" FROM "tickrify"."SetupAlert"
-      WHERE "userId" = ${userId} AND "setupId" IS NULL
+      WHERE "userId" = ${userId} AND "setupId" IS NULL AND "analysisId" IS NULL
         AND (("status" = 'active' AND ("expiresAt" IS NULL OR "expiresAt" > ${now}))
           OR ("status" = 'triggered' AND "seenAt" IS NULL AND "triggeredAt" > ${new Date(now.getTime() - ALERT_RULES.assetAlertMs)}))
       ORDER BY "level" DESC, "id" ASC
@@ -1048,7 +1184,7 @@ export class SetupAlertsService implements OnModuleInit {
       await lockAlerts(tx, user.id);
       await tx.$executeRaw`
         UPDATE "tickrify"."SetupAlert" SET "status" = 'cancelled', "cancelledAt" = NOW(), "updatedAt" = NOW()
-        WHERE "userId" = ${user.id} AND "setupId" IS NULL AND "symbol" = ${input.symbol} AND "status" = 'active'
+        WHERE "userId" = ${user.id} AND "setupId" IS NULL AND "analysisId" IS NULL AND "symbol" = ${input.symbol} AND "status" = 'active'
       `;
       for (const { level, side } of levels) {
         await tx.$executeRaw`
@@ -1076,7 +1212,7 @@ export class SetupAlertsService implements OnModuleInit {
         : target.keep.length > 0 ? Prisma.sql`AND "symbol" NOT IN (${Prisma.join(target.keep)})` : Prisma.empty;
       await this.prisma.$executeRaw`
         UPDATE "tickrify"."SetupAlert" SET "status" = 'cancelled', "cancelledAt" = NOW(), "updatedAt" = NOW()
-        WHERE "userId" = ${userId} AND "setupId" IS NULL AND "status" = 'active' ${which}
+        WHERE "userId" = ${userId} AND "setupId" IS NULL AND "analysisId" IS NULL AND "status" = 'active' ${which}
       `;
     } catch (error) {
       this.logger.warn(`[alerts] Alertas do My assets nao cancelados: ${error instanceof Error ? error.message : error}`);
@@ -1108,11 +1244,11 @@ export class SetupAlertsService implements OnModuleInit {
       }
       await tx.$executeRaw`
         UPDATE "tickrify"."SetupAlert" SET "status" = 'cancelled', "cancelledAt" = NOW(), "updatedAt" = NOW()
-        WHERE "userId" = ${user.id} AND "analysisId" IN (${Prisma.join(ownedIds)}) AND "status" = 'active'
+        WHERE "userId" = ${user.id} AND "analysisId" IN (${Prisma.join(ownedIds)}) AND "status" = 'active' AND "tradeAlert" = false
       `;
       await tx.$executeRaw`
         UPDATE "tickrify"."SetupAlert" SET "seenAt" = NOW(), "updatedAt" = NOW()
-        WHERE "userId" = ${user.id} AND "analysisId" IN (${Prisma.join(ownedIds)}) AND "status" = 'triggered' AND "seenAt" IS NULL
+        WHERE "userId" = ${user.id} AND "analysisId" IN (${Prisma.join(ownedIds)}) AND "status" = 'triggered' AND "seenAt" IS NULL AND "tradeAlert" = false
       `;
       return tx.$queryRaw<Array<{ setupId: string | null }>>`
         SELECT DISTINCT "setupId" FROM "tickrify"."SetupAlert" WHERE "userId" = ${user.id} AND "analysisId" IN (${Prisma.join(ownedIds)})
@@ -1160,6 +1296,9 @@ type MonitorRow = {
   id: string;
   userId: string;
   setupId: string | null;
+  analysisId?: string | null;
+  /** Alerta da operacao aberta (stop/TP1 do TradeState). */
+  tradeAlert?: boolean | null;
   priceSymbol: string;
   level: number;
   label: AlertLabel;
@@ -1266,7 +1405,7 @@ export async function runAlertMonitor(deps: AlertMonitorDeps): Promise<AlertMoni
 
   // Sem setup = alerta do My assets; com setup, so o que ainda e acompanhado.
   const rows = await deps.prisma.$queryRaw<MonitorRow[]>`
-    SELECT a."id", a."userId", a."setupId", a."priceSymbol", a."level", a."label", a."side", a."createdAt", a."watchFrom",
+    SELECT a."id", a."userId", a."setupId", a."analysisId", a."tradeAlert", a."priceSymbol", a."level", a."label", a."side", a."createdAt", a."watchFrom",
       u."clerkUserId", a."nearAt", NULLIF(an."groundingStats"->'numbers'->>'atr14', '')::float8 AS "atr",
       CASE WHEN a."label" = 'entry' AND an."id" IS NOT NULL THEN jsonb_build_object(
         'signalState', an."result"->'signalState', 'watchPlan', an."result"->'watchPlan', 'watchLevels', an."result"->'watchLevels',
@@ -1442,11 +1581,19 @@ export async function runAlertMonitor(deps: AlertMonitorDeps): Promise<AlertMoni
         `;
         if (Number(won) !== 1) continue;
         counts.triggered++;
+        if (alert.tradeAlert && alert.label === 'stop' && alert.analysisId) {
+          // Stop tocado: o TP1 da mesma operacao nao avisa mais (o preco voltar la nao e mais desta operacao).
+          await deps.prisma.$executeRaw`
+            UPDATE "tickrify"."SetupAlert" SET "status" = 'cancelled', "cancelledAt" = ${now}, "updatedAt" = NOW()
+            WHERE "analysisId" = ${alert.analysisId} AND "userId" = ${alert.userId} AND "tradeAlert" = true AND "status" = 'active'
+          `;
+        }
         if (alert.clerkUserId) {
           capture(alert.clerkUserId, 'setup_alert_triggered', {
             alertId: alert.id,
             setupId: alert.setupId,
             label: alert.label,
+            ...(alert.tradeAlert ? { trade: true } : {}),
             symbol_class: priceSymbolOf(priceSymbol)?.symbolClass ?? null,
             minutes_to_trigger: Math.max(0, Math.round((hit.at.getTime() - alert.createdAt.getTime()) / MINUTE)),
           }, { dedupeKey: `setup_alert_triggered:${alert.id}` });

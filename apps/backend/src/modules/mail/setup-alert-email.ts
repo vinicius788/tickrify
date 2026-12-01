@@ -15,6 +15,9 @@
  *   volta tenta de novo, dentro das 6h.
  * - Nunca para quem se descadastrou. O texto diz que nao e sinal de entrada.
  * - Alerta automatico cujo WATCH ja venceu nunca vira e-mail.
+ * - Alerta da operacao aberta (stop/TP1, 01/12/2026): texto proprio, link para
+ *   o painel da operacao, sem o intervalo de 12h por setup (o stop depois do
+ *   TP1 tem de chegar) e so enquanto a operacao segue aberta.
  * - A Resend gratis e 100/dia para TODOS os e-mails do produto.
  */
 import { Prisma, type PrismaClient } from '@prisma/client';
@@ -76,7 +79,63 @@ export type SetupAlertEmailItem = {
   plan: AlertPlan;
   /** Watch que arma sozinho: o que o codigo conferiu no disparo; null = como antes. */
   armCheck?: ArmCheckView | null;
+  /** Alerta da operacao aberta; null = alerta de setup ou do My assets. */
+  trade?: TradeAlertInfo | null;
 };
+
+export type TradeAlertInfo = { analysisId: string; direction: 'long' | 'short'; entryPrice: number | null };
+
+/** Colunas que as tres varreduras leem para montar o `trade` (LEFT JOIN no TradeState como `tr`). */
+export type TradeAlertColumns = { tradeAlert?: boolean | null; analysisId?: string | null; tradeDirection?: string | null; tradeEntryPrice?: number | null };
+
+export function tradeAlertInfoOf(row: TradeAlertColumns): TradeAlertInfo | null {
+  if (!row.tradeAlert || !row.analysisId) return null;
+  return {
+    analysisId: row.analysisId,
+    direction: row.tradeDirection === 'SELL' ? 'short' : 'long',
+    entryPrice: positive(row.tradeEntryPrice == null ? null : Number(row.tradeEntryPrice)),
+  };
+}
+
+/** Link do alerta da operacao: o painel da operacao na analise. */
+export function tradeAlertLink(appUrl: string, item: Pick<SetupAlertEmailItem, 'alertId'> & { trade: TradeAlertInfo }, source: 'email' | 'telegram' | 'push'): string {
+  const params = new URLSearchParams({ alert: item.alertId, utm_source: source, utm_campaign: 'trade_alert' });
+  return `${appUrl.replace(/\/+$/, '')}/dashboard/analysis/${encodeURIComponent(item.trade.analysisId)}?${params}`;
+}
+
+export const TRADE_ALERT_CTA = 'Open trade';
+
+/** Texto do alerta da operacao, igual nos tres canais. Nunca soa como ordem executada. */
+export function tradeAlertCopy(item: Pick<SetupAlertEmailItem, 'symbol' | 'timeframe' | 'level' | 'label'> & { trade: TradeAlertInfo }): {
+  subject: string;
+  title: string;
+  detail: string;
+  advice: string;
+} {
+  const asset = `${item.symbol}${item.timeframe ? ` ${item.timeframe}` : ''}`;
+  const side = item.trade.direction === 'long' ? 'buy' : 'sell';
+  const from = item.trade.entryPrice !== null ? ` from ${formatLevel(item.trade.entryPrice)}` : '';
+  const level = formatLevel(item.level);
+  if (item.label === 'tp1') {
+    return {
+      subject: `Your ${item.symbol} trade reached target 1`,
+      title: `${asset} reached target 1 of your trade`,
+      detail: `Your ${side}${from} reached target 1 at ${level}.`,
+      advice: 'Consider taking partial profit or moving your stop to breakeven. Your call.',
+    };
+  }
+  return {
+    subject: `Your ${item.symbol} trade reached the stop`,
+    title: `${asset} reached the stop of your trade`,
+    detail: `Your ${side}${from} reached the stop at ${level}.`,
+    advice: 'If you are out, mark the trade as closed so your journal stays right.',
+  };
+}
+
+/** Nota de rodape: de onde vem o preco (vale para setup e operacao). */
+function candleFootnote(priceSymbol: string): string {
+  return `<span style="font-size:13px;color:#5b6773;">Checked on ${candleSourceFor(priceSymbol) === 'crypto' ? 1 : 5}-minute candles from public price feeds. Your broker's price can differ by the spread.</span>`;
+}
 
 /** O plano da analise do alerta, como foi gravado. Campo ausente some do e-mail. */
 export type AlertPlan = {
@@ -126,6 +185,7 @@ export function renderSetupAlertEmail(params: {
 }): { kind: string; subject: string; html: string; unsubscribeUrl: string; from: string; replyTo: string } {
   const { item } = params;
   const level = formatLevel(item.level);
+  if (item.trade) return renderTradeAlertEmail({ ...params, item: { ...item, trade: item.trade } });
   const fromAssets = !item.setupId;
   const label = fromAssets ? ASSET_LEVEL_DESCRIPTION : levelDescription(item.label, item.plan.direction);
   const time = `${item.triggeredAt.toISOString().slice(11, 16)} UTC on ${item.triggeredAt.toLocaleDateString('en-US', {
@@ -169,16 +229,50 @@ export function renderSetupAlertEmail(params: {
           : 'Update the chart to review it. This is not a signal to enter.',
     ],
     cta: { label: fromAssets ? ASSET_ALERT_CTA : 'Update chart', url: setupAlertLink(params.appUrl, item) },
-    afterCta: [
-      `<span style="font-size:13px;color:#5b6773;">Checked on ${candleSourceFor(item.priceSymbol) === 'crypto' ? 1 : 5}-minute candles from public price feeds. Your broker's price can differ by the spread.</span>`,
-    ],
+    afterCta: [candleFootnote(item.priceSymbol)],
     unsubscribeUrl: params.unsubscribeUrl,
     signed: false,
   });
   return { kind: 'setup_alert', subject, html, unsubscribeUrl: params.unsubscribeUrl, from: SETUP_ALERT_FROM, replyTo: SETUP_ALERT_REPLY_TO };
 }
 
-type PendingRow = Omit<SetupAlertEmailItem, 'plan'> & {
+function renderTradeAlertEmail(params: {
+  appUrl: string;
+  firstName: string | null;
+  item: SetupAlertEmailItem & { trade: TradeAlertInfo };
+  unsubscribeUrl: string;
+}): { kind: string; subject: string; html: string; unsubscribeUrl: string; from: string; replyTo: string } {
+  const { item } = params;
+  const copy = tradeAlertCopy(item);
+  const asset = `${item.symbol}${item.timeframe ? ` ${item.timeframe}` : ''}`;
+  const time = `${item.triggeredAt.toISOString().slice(11, 16)} UTC on ${item.triggeredAt.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  })}`;
+  const rows = [
+    `<b>Direction:</b> ${item.trade.direction === 'long' ? 'Buy' : 'Sell'}`,
+    item.trade.entryPrice !== null ? `<b>Your entry:</b> ${escapeHtml(formatLevel(item.trade.entryPrice))}` : null,
+    `<b>${item.label === 'tp1' ? 'Target 1' : 'Stop'}:</b> ${escapeHtml(formatLevel(item.level))}`,
+    `<b>Reached:</b> ${escapeHtml(time)}`,
+  ];
+  const html = letter({
+    preview: `${copy.detail} ${time}.`,
+    firstName: params.firstName,
+    paragraphs: [
+      `Price reached a level of your open <b>${escapeHtml(asset)}</b> trade.`,
+      rows.filter(Boolean).join('<br>'),
+      escapeHtml(copy.advice),
+    ],
+    cta: { label: TRADE_ALERT_CTA, url: tradeAlertLink(params.appUrl, item, 'email') },
+    afterCta: [candleFootnote(item.priceSymbol)],
+    unsubscribeUrl: params.unsubscribeUrl,
+    signed: false,
+  });
+  return { kind: 'setup_alert', subject: copy.subject, html, unsubscribeUrl: params.unsubscribeUrl, from: SETUP_ALERT_FROM, replyTo: SETUP_ALERT_REPLY_TO };
+}
+
+type PendingRow = Omit<SetupAlertEmailItem, 'plan' | 'trade'> & TradeAlertColumns & {
   userId: string;
   email: string | null;
   name: string | null;
@@ -211,13 +305,16 @@ export async function runSetupAlertEmailSweep(deps: SetupAlertEmailDeps): Promis
     : Prisma.sql`a."updatedAt" > ${new Date(now.getTime() - SETUP_ALERT_EMAIL_RULES.dryRunRecentMs)}`;
   const rows = await deps.prisma.$queryRaw<PendingRow[]>`
     SELECT a."id" AS "alertId", a."setupId", a."userId", a."symbol", a."priceSymbol", s."timeframe", a."level", a."label", a."triggeredAt",
-      u."email", u."name", u."clerkUserId", an."result" AS "analysisResult", an."recommendation" AS "analysisRecommendation", a."armCheck"
+      u."email", u."name", u."clerkUserId", an."result" AS "analysisResult", an."recommendation" AS "analysisRecommendation", a."armCheck",
+      a."tradeAlert", a."analysisId", tr."direction" AS "tradeDirection", tr."entryPrice" AS "tradeEntryPrice"
     FROM "tickrify"."SetupAlert" a
     LEFT JOIN "tickrify"."TrackedSetup" s ON s."id" = a."setupId" AND s."userId" = a."userId" AND s."status" = 'tracking'
     JOIN "tickrify"."User" u ON u."id" = a."userId"
     LEFT JOIN "tickrify"."Analysis" an ON an."id" = a."analysisId"
+    LEFT JOIN "tickrify"."TradeState" tr ON tr."analysisId" = a."analysisId" AND a."tradeAlert" = true
     WHERE a."status" = 'triggered' AND a."emailedAt" IS NULL AND a."seenAt" IS NULL AND ${recent}
       AND (a."setupId" IS NULL OR s."id" IS NOT NULL)
+      AND (a."tradeAlert" = false OR tr."status" = 'in_trade')
       AND (a."expiresAt" IS NULL OR a."expiresAt" > ${now})
       AND COALESCE(a."armCheck"->>'status', '') <> 'pending'
       AND u."email" IS NOT NULL
@@ -243,10 +340,13 @@ export async function runSetupAlertEmailSweep(deps: SetupAlertEmailDeps): Promis
         unsubscribed.set(row.userId, Boolean(hit));
       }
       if (unsubscribed.get(row.userId)) continue;
-      // Mesmo intervalo por setup; no My assets, por ativo.
+      // Mesmo intervalo por setup; no My assets, por ativo; na operacao, sem intervalo (so o teto por pessoa).
+      const trade = tradeAlertInfoOf(row);
       const sameTarget = row.setupId
         ? Prisma.sql`"setupId" = ${row.setupId}`
-        : Prisma.sql`"setupId" IS NULL AND "priceSymbol" = ${row.priceSymbol}`;
+        : trade
+          ? Prisma.sql`FALSE`
+          : Prisma.sql`"setupId" IS NULL AND "analysisId" IS NULL AND "priceSymbol" = ${row.priceSymbol}`;
       const [limits] = await deps.prisma.$queryRaw<Array<{ setupRecent: number; personRecent: number }>>`
         SELECT
           COUNT(*) FILTER (WHERE ${sameTarget} AND "emailedAt" > ${new Date(now.getTime() - SETUP_ALERT_EMAIL_RULES.perSetupGapMs)})::int AS "setupRecent",
@@ -254,7 +354,7 @@ export async function runSetupAlertEmailSweep(deps: SetupAlertEmailDeps): Promis
         FROM "tickrify"."SetupAlert"
         WHERE "userId" = ${row.userId} AND "emailedAt" IS NOT NULL
       `;
-      if (Number(limits?.setupRecent) > 0 || Number(limits?.personRecent) >= SETUP_ALERT_EMAIL_RULES.perPersonPer24h) continue;
+      if ((!trade && Number(limits?.setupRecent) > 0) || Number(limits?.personRecent) >= SETUP_ALERT_EMAIL_RULES.perPersonPer24h) continue;
 
       const url = unsubscribeUrl(deps.apiBaseUrl, row.userId);
       if (!url) {
@@ -275,7 +375,7 @@ export async function runSetupAlertEmailSweep(deps: SetupAlertEmailDeps): Promis
       const rendered = renderSetupAlertEmail({
         appUrl: deps.appUrl,
         firstName: row.name ? row.name.trim().split(/\s+/)[0] : null,
-        item: { ...row, level: Number(row.level), plan: alertPlanOf(row.analysisResult, row.analysisRecommendation), armCheck: armCheckView(row.armCheck) },
+        item: { ...row, level: Number(row.level), plan: alertPlanOf(row.analysisResult, row.analysisRecommendation), armCheck: armCheckView(row.armCheck), trade },
         unsubscribeUrl: url,
       });
       const ok = await deps.mail.sendLifecycle(row.email, rendered);
@@ -286,7 +386,7 @@ export async function runSetupAlertEmailSweep(deps: SetupAlertEmailDeps): Promis
       } else {
         sent++;
         if (row.clerkUserId) {
-          capture(row.clerkUserId, 'setup_alert_email_sent', { alertId: row.alertId, setupId: row.setupId, label: row.label }, {
+          capture(row.clerkUserId, 'setup_alert_email_sent', { alertId: row.alertId, setupId: row.setupId, label: row.label, ...(trade ? { trade: true } : {}) }, {
             dedupeKey: `setup_alert_email_sent:${row.alertId}`,
           });
         }

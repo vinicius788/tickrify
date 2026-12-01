@@ -1034,6 +1034,7 @@ export class AiService implements OnModuleInit {
    * operacao como aberta. Stop e alvo vem do plano gravado pelo motor, nunca
    * da tela. `input` nulo desfaz (apaga a entrada, o resultado e o valor).
    * Owner-checked e atras da trava do gratis. Fora de /accuracy e do sweeper.
+   * O estado da operacao (TradeState) e os alertas de stop e TP1 acompanham.
    */
   async setWatchEntry(userId: string, id: string, input: { plan: WatchEntryPlan; entry: number } | null) {
     if (await this.isFreeLocked(userId)) throw this.freeLockedError();
@@ -1051,17 +1052,20 @@ export class AiService implements OnModuleInit {
         SET "watchEntry" = NULL, "userVerdict" = NULL, "pnlPercent" = NULL, "pnlAmount" = NULL, "closedAt" = NULL
         WHERE "id" = ${id} AND "userId" = ${userId} AND "watchEntry" IS NOT NULL
       `;
+      await this.trades.syncFromVerdict(userId, id, null);
       void trackUserActivity(this.prisma, userId, 'watch_entry_removed', { analysisId: id });
       return { id, watchEntry: null };
     }
     const built = buildWatchEntry(analysis.result, analysis.recommendation, input);
     if (typeof built === 'string') throw new BadRequestException({ code: built });
     // Resultado ja marcado (a pessoa so corrigiu o preco) fica como esta.
-    await this.prisma.$executeRaw`
+    const saved = await this.prisma.$queryRaw<Array<{ userVerdict: string | null }>>`
       UPDATE "tickrify"."Analysis"
       SET "watchEntry" = ${JSON.stringify(built)}::jsonb, "userVerdict" = COALESCE("userVerdict", 'open')
       WHERE "id" = ${id} AND "userId" = ${userId}
+      RETURNING "userVerdict"
     `;
+    await this.trades.syncFromVerdict(userId, id, saved[0]?.userVerdict ?? 'open', built.entry);
     void trackUserActivity(this.prisma, userId, 'watch_entry_logged', { analysisId: id, plan: built.plan, direction: built.direction });
     return { id, watchEntry: built };
   }

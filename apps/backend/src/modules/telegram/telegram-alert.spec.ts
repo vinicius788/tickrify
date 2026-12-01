@@ -60,6 +60,23 @@ describe('alerta de nivel pelo Telegram', () => {
     expect(m.button.url).toBe('https://tickrify.com/dashboard/new?setup=setup-1&alert=alert-1&utm_source=telegram&utm_campaign=setup_alert');
   });
 
+  it('alerta da operacao aberta: fala da operacao, sugere breakeven no TP1 e o botao abre o painel da operacao', async () => {
+    const m = renderSetupAlertTelegram('https://tickrify.com', {
+      ...pending(), setupId: null, level: 74880, label: 'tp1', plan: { direction: null, invalidation: null, target: null, conditional: null },
+      trade: { analysisId: 'analysis00009', direction: 'long', entryPrice: 74530 },
+    } as any);
+    expect(m.text).toBe([
+      'BTCUSDT 5m reached target 1 of your trade',
+      'Your buy from 74,530 reached target 1 at 74,880. Touched at 14:44 UTC.',
+      'Consider taking partial profit or moving your stop to breakeven. Your call.',
+    ].join('\n'));
+    expect(m.button).toEqual({ text: 'Open trade', url: 'https://tickrify.com/dashboard/analysis/analysis00009?alert=alert-1&utm_source=telegram&utm_campaign=trade_alert' });
+    const t = makeDeps({});
+    await runSetupAlertTelegramSweep(t.deps as any);
+    const sweep = t.calls.find((c) => c.text.includes(`a."status" = 'triggered'`))!;
+    expect(sweep.text).toContain(`a."tradeAlert" = false OR tr."status" = 'in_trade'`);
+  });
+
   it('alerta do My assets: nao fala em analise, o botao abre a nova analise com o ativo, e a varredura aceita sem setup', async () => {
     const m = renderSetupAlertTelegram('https://tickrify.com', {
       ...pending(), setupId: null, timeframe: null, label: 'custom', level: 74530, plan: { direction: null, invalidation: null, target: null, conditional: null },

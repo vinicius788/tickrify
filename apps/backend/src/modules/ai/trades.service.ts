@@ -26,6 +26,10 @@ import type { ManagementResult } from './trade-management';
 import { STALE_RESERVATION_MINUTES, releasePendingTradeCheck, releaseStaleTradeChecks } from './trade-check-reservation';
 import { admitTradeCheck, dropStaleTradeCheckTickets, finishTradeCheck } from './trade-check-control';
 import type { UploadedFile } from '../../common/interfaces/multer';
+import { sanitizeWatchEntry, type WatchEntry } from './watch-entry';
+import { storedWatchPlan } from './watch-pending';
+import { syncTradeAlerts, tradeAlertsOf, type TradeAlertView } from './setup-alerts.service';
+import { priceSymbolOf } from '../market/candles';
 
 /**
  * Estado da operacao ligado a analise (13/10/2026). Regras puras em
@@ -34,7 +38,12 @@ import type { UploadedFile } from '../../common/interfaces/multer';
  *
  * Camada de baixo: nao conhece assinatura nem trava do gratis. Quem decide
  * acesso e o TradesController (via AiService), e o AiService chama
- * `syncFromVerdict` quando o resultado e marcado pelo My Trades/diario.
+ * `syncFromVerdict` quando o resultado e marcado pelo My Trades/diario ou
+ * quando a pessoa registra que entrou num WATCH ("I entered", 01/12/2026: o
+ * WATCH com entrada vira operacao aqui, com stop e alvo da entrada gravada).
+ *
+ * Toda gravacao acerta os alertas da operacao (syncTradeAlerts): aberta =
+ * stop e TP1 vigiados; fechada, cancelada ou desfeita = alertas cancelados.
  */
 
 const BOOT_SQL = [
@@ -82,6 +91,8 @@ const BOOT_SQL = [
 ];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** No boot, so operacoes abertas ha ate isto ganham alertas (as antigas costumam estar esquecidas). */
+const ALERT_BACKFILL_MS = 3 * DAY_MS;
 
 export type TradeView = {
   analysisId: string;
@@ -98,6 +109,10 @@ export type TradeView = {
   checks: Array<{ id: string; createdAt: string; currentPrice: number | null; result: ManagementResult }>;
   checksLeft: number;
   analysisCreatedAt: string;
+  /** Stop e TP1 vigiados enquanto a operacao esta aberta. */
+  alerts: TradeAlertView[];
+  /** O ativo tem fonte de preco (sem fonte, nao ha alerta). */
+  alertsAvailable: boolean;
 };
 
 type AnalysisPlan = {
@@ -156,8 +171,50 @@ export class TradesService implements OnModuleInit, OnModuleDestroy {
       await this.releaseStale();
       this.staleSweep = setInterval(() => void this.releaseStale(), 10 * 60_000);
       this.staleSweep.unref();
+      // Depois do boot dos alertas (coluna `tradeAlert`) e da coluna `watchEntry`.
+      setTimeout(() => void this.backfill(), 60_000).unref();
     } catch (error) {
       this.logger.warn(`[trades] Tabelas indisponiveis (estado da operacao desligado): ${error instanceof Error ? error.message : error}`);
+    }
+  }
+
+  /**
+   * Uma vez por boot, idempotente (01/12/2026): "I entered" de WATCH gravado
+   * antes de virar operacao ganha o TradeState, e operacao aberta ha ate 3 dias
+   * sem alerta ganha os alertas de stop e TP1. Nunca derruba nada.
+   */
+  private async backfill(): Promise<void> {
+    try {
+      const entries = await this.prisma.$queryRawUnsafe<Array<{ id: string; userId: string; userVerdict: string | null; watchEntry: unknown }>>(
+        `SELECT a."id", a."userId", a."userVerdict", a."watchEntry" FROM "tickrify"."Analysis" a
+          WHERE a."watchEntry" IS NOT NULL AND a."userVerdict" IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM "tickrify"."TradeState" t WHERE t."analysisId" = a."id")
+          LIMIT 500`,
+      );
+      let states = 0;
+      for (const row of entries) {
+        const entry = sanitizeWatchEntry(row.watchEntry);
+        if (!entry) continue;
+        const plan = await this.plan(row.userId, row.id).catch(() => undefined);
+        if (!plan) continue;
+        const recent = Date.now() - Date.parse(entry.at) < ALERT_BACKFILL_MS;
+        await this.write(row.userId, row.id, { ...stateForVerdict(row.userVerdict), entryPrice: entry.entry }, null, new Date(entry.at), plan, {
+          syncVerdict: false,
+          alerts: recent,
+        });
+        states++;
+      }
+      const open = await this.prisma.$queryRawUnsafe<Array<{ analysisId: string; userId: string }>>(
+        `SELECT t."analysisId", t."userId" FROM "tickrify"."TradeState" t
+          WHERE t."status" = 'in_trade' AND t."openedAt" > $1
+            AND NOT EXISTS (SELECT 1 FROM "tickrify"."SetupAlert" s WHERE s."analysisId" = t."analysisId" AND s."tradeAlert" = true)
+          LIMIT 500`,
+        new Date(Date.now() - ALERT_BACKFILL_MS),
+      );
+      for (const row of open) await syncTradeAlerts(this.prisma, { userId: row.userId, analysisId: row.analysisId }, (message) => this.logger.log(message));
+      if (states > 0 || open.length > 0) this.logger.log(`[trades] Backfill: estados=${states} alertas=${open.length}`);
+    } catch (error) {
+      this.logger.warn(`[trades] Backfill falhou: ${error instanceof Error ? error.message : error}`);
     }
   }
 
@@ -181,7 +238,24 @@ export class TradesService implements OnModuleInit, OnModuleDestroy {
     if (!this.ready) throw tradeError('trades_unavailable', 'Trade tracking is temporarily unavailable.', HttpStatus.SERVICE_UNAVAILABLE);
   }
 
-  /** Plano da analise (so BUY/SELL concluida da propria pessoa). */
+  /** Entrada registrada num WATCH ("I entered"); null sem entrada ou sem a coluna. */
+  private async readWatchEntry(userId: string, analysisId: string): Promise<WatchEntry | null> {
+    try {
+      const rows = await this.prisma.$queryRawUnsafe<Array<{ watchEntry: unknown }>>(
+        'SELECT "watchEntry" FROM "tickrify"."Analysis" WHERE "id" = $1 AND "userId" = $2 LIMIT 1',
+        analysisId,
+        userId,
+      );
+      return sanitizeWatchEntry(rows[0]?.watchEntry);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Plano da analise da propria pessoa: BUY/SELL concluida, ou WATCH em que ela
+   * registrou a entrada (stop e alvo da entrada gravada, nunca da tela).
+   */
   private async plan(userId: string, analysisId: string): Promise<AnalysisPlan> {
     const row = await this.prisma.analysis.findFirst({
       where: { id: analysisId, userId },
@@ -189,7 +263,9 @@ export class TradesService implements OnModuleInit, OnModuleDestroy {
     });
     if (!row) throw tradeError('analysis_not_found', 'Analysis not found', HttpStatus.NOT_FOUND);
     const rec = String(row.recommendation || '').toUpperCase();
-    const direction: Direction | null = rec === 'BUY' || rec === 'COMPRA' ? 'BUY' : rec === 'SELL' || rec === 'VENDA' ? 'SELL' : null;
+    let direction: Direction | null = rec === 'BUY' || rec === 'COMPRA' ? 'BUY' : rec === 'SELL' || rec === 'VENDA' ? 'SELL' : null;
+    const watch = row.status === 'completed' && !direction && storedWatchPlan(row.result, row.recommendation) ? await this.readWatchEntry(userId, analysisId) : null;
+    if (watch) direction = watch.direction === 'long' ? 'BUY' : 'SELL';
     if (row.status !== 'completed' || !direction) {
       throw tradeError('not_a_trade', 'Only a completed BUY or SELL analysis can be tracked as a trade.');
     }
@@ -197,18 +273,19 @@ export class TradesService implements OnModuleInit, OnModuleDestroy {
     const a = ((result.analysis ?? result) ?? {}) as Record<string, unknown>;
     const pick = (k: string) => num(a[k]) ?? num(result[k]);
     const text = (k: string) => (typeof a[k] === 'string' ? (a[k] as string) : typeof result[k] === 'string' ? (result[k] as string) : null);
+    const levels = (result.watchLevels ?? {}) as Record<string, unknown>;
     return {
       id: row.id,
       createdAt: row.createdAt,
       direction,
       symbol: text('symbol') ? normalizeSymbol(text('symbol') as string) : null,
       timeframe: text('timeframe'),
-      entry: pick('entry'),
-      entryType: text('entryType'),
-      stopLoss: pick('stopLoss'),
-      takeProfit1: pick('takeProfit1'),
-      takeProfit2: pick('takeProfit2'),
-      invalidationLevel: pick('invalidationLevel'),
+      entry: watch ? num(levels.entry) ?? watch.entry : pick('entry'),
+      entryType: watch ? 'level' : text('entryType'),
+      stopLoss: watch ? watch.stopLoss : pick('stopLoss'),
+      takeProfit1: watch ? watch.takeProfit1 : pick('takeProfit1'),
+      takeProfit2: watch ? null : pick('takeProfit2'),
+      invalidationLevel: watch ? storedWatchPlan(result, row.recommendation)?.invalidation ?? null : pick('invalidationLevel'),
       thesis: text('executiveSummary') ?? text('reasoning'),
     };
   }
@@ -254,7 +331,7 @@ export class TradesService implements OnModuleInit, OnModuleDestroy {
     previous: StateRow | null,
     now: Date,
     plan?: AnalysisPlan,
-    options: { syncVerdict?: boolean } = {},
+    options: { syncVerdict?: boolean; alerts?: boolean } = {},
   ): Promise<TradeTimelineEntry[]> {
     const entry: TradeTimelineEntry = {
       status: next.status,
@@ -295,6 +372,9 @@ export class TradesService implements OnModuleInit, OnModuleDestroy {
       next.closeReason ?? null,
       JSON.stringify(timeline),
     );
+    if (options.alerts !== false) {
+      await syncTradeAlerts(this.prisma, { userId, analysisId }, (message) => this.logger.log(message));
+    }
     if (options.syncVerdict === false) return timeline;
     const verdict = verdictFor(next.status, next.closeReason ?? null);
     if (verdict === undefined) return timeline;
@@ -347,17 +427,35 @@ export class TradesService implements OnModuleInit, OnModuleDestroy {
     return this.view(userId, analysisId);
   }
 
-  /** Resultado marcado pelo My Trades/diario: o estado acompanha (sem gravar o resultado de volta). */
-  async syncFromVerdict(userId: string, analysisId: string, verdict: string | null): Promise<void> {
+  /**
+   * Resultado marcado pelo My Trades/diario, ou entrada registrada num WATCH
+   * (`entryPrice` = o preco que a pessoa digitou): o estado acompanha, sem
+   * gravar o resultado de volta.
+   */
+  async syncFromVerdict(userId: string, analysisId: string, verdict: string | null, entryPrice?: number): Promise<void> {
     if (!this.ready) return;
     try {
       const previous = await this.readState(analysisId);
       const next = stateForVerdict(verdict);
       if (!previous && next.status === 'suggested') return;
-      if (previous?.status === next.status && previous.closeReason === next.closeReason) return;
+      if (previous?.status === next.status && previous.closeReason === next.closeReason) {
+        // Mesmo estado, preco de entrada corrigido.
+        if (entryPrice === undefined || previous.entryPrice === entryPrice) return;
+        if (next.status === 'in_trade') {
+          await this.write(userId, analysisId, { ...next, entryPrice }, previous, new Date(), undefined, { syncVerdict: false });
+        } else {
+          await this.prisma.$executeRawUnsafe(
+            'UPDATE "tickrify"."TradeState" SET "entryPrice" = $3, "updatedAt" = NOW() WHERE "analysisId" = $1 AND "userId" = $2',
+            analysisId,
+            userId,
+            entryPrice,
+          );
+        }
+        return;
+      }
       const plan = previous ? undefined : await this.plan(userId, analysisId).catch(() => undefined);
       if (!previous && !plan) return;
-      await this.write(userId, analysisId, next, previous, new Date(), plan, { syncVerdict: false });
+      await this.write(userId, analysisId, { ...next, ...(entryPrice !== undefined ? { entryPrice } : {}) }, previous, new Date(), plan, { syncVerdict: false });
     } catch (error) {
       this.logger.warn(`[trades] Estado nao sincronizado com o resultado: ${error instanceof Error ? error.message : error}`);
     }
@@ -395,6 +493,8 @@ export class TradesService implements OnModuleInit, OnModuleDestroy {
       })),
       checksLeft: Math.max(0, TRADE_RULES.maxChecksPerTrade - checks.length),
       analysisCreatedAt: plan.createdAt.toISOString(),
+      alerts: await tradeAlertsOf(this.prisma, userId, analysisId).catch(() => []),
+      alertsAvailable: priceSymbolOf(state?.symbol ?? plan.symbol) !== null,
     };
   }
 

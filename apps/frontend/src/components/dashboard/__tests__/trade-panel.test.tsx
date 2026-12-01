@@ -33,6 +33,8 @@ const base: TradeView = {
   checks: [],
   checksLeft: 10,
   analysisCreatedAt: '2026-10-13T10:00:00.000Z',
+  alerts: [],
+  alertsAvailable: true,
 };
 
 const renderPanel = () =>
@@ -150,4 +152,54 @@ describe('B2 synthetic pending-order temporal labels', () => {
       });
     }
   }
+});
+
+describe('alertas da operacao aberta (01/12/2026)', () => {
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it('operacao aberta mostra stop e alvo vigiados e o que ja foi tocado', async () => {
+    window.localStorage.setItem('tickrify-language', 'en');
+    api.getTrade.mockResolvedValue({
+      ...base,
+      status: 'in_trade',
+      alerts: [
+        { label: 'stop', level: 4100, status: 'active', triggeredAt: null },
+        { label: 'tp1', level: 4300, status: 'triggered', triggeredAt: '2026-12-01T14:05:00Z' },
+      ],
+    });
+    renderPanel();
+    expect(await screen.findByText('Price alerts')).toBeTruthy();
+    expect(screen.getByText('Stop 4100 · watching')).toBeTruthy();
+    expect(screen.getByText(/^Target 1 4300 · reached /)).toBeTruthy();
+    expect(screen.getByText(/until you close the trade/)).toBeTruthy();
+  });
+
+  it('ativo sem fonte de preco diz que nao ha alerta; operacao sugerida nao mostra a secao', async () => {
+    window.localStorage.setItem('tickrify-language', 'en');
+    api.getTrade.mockResolvedValue({ ...base, status: 'in_trade', alertsAvailable: false });
+    renderPanel();
+    expect(await screen.findByText("Price alerts aren't available for this asset yet.")).toBeTruthy();
+    cleanup();
+    api.getTrade.mockResolvedValue(base);
+    renderPanel();
+    await screen.findByRole('button', { name: "I'm in this trade" });
+    expect(screen.queryByText('Price alerts')).toBeNull();
+  });
+});
+
+describe('textos dos alertas da operacao', () => {
+  it('existem nos 6 idiomas, sem travessao, e o horario entra no lugar marcado', () => {
+    const keys = ['alertsTitle', 'alertStop', 'alertTarget', 'alertWatching', 'alertReached', 'alertsHint', 'alertsUnavailable', 'alertsNone'] as const;
+    for (const language of ['pt', 'en', 'es', 'fr', 'de', 'ja'] as const) {
+      const tr = getTranslations(language).trade;
+      for (const key of keys) {
+        expect(tr[key]).toBeTruthy();
+        expect(tr[key]).not.toMatch(/[—–]/);
+      }
+      expect(tr.alertReached).toContain('{time}');
+    }
+  });
 });

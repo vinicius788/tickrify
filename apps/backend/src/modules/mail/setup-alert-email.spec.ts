@@ -162,7 +162,7 @@ describe('setup-alert email', () => {
     expect(sweep.text).toContain('LEFT JOIN "tickrify"."TrackedSetup"');
     expect(sweep.text).toContain('a."setupId" IS NULL OR s."id" IS NOT NULL');
     const limits = t.calls.find((c) => c.text.includes('AS "setupRecent"'))!;
-    expect(limits.text).toContain('"setupId" IS NULL AND "priceSymbol" =');
+    expect(limits.text).toContain('"setupId" IS NULL AND "analysisId" IS NULL AND "priceSymbol" =');
     expect(limits.values).toContain('XAUUSD');
     expect(t.capture).toHaveBeenCalledWith('clerk_1', 'setup_alert_email_sent', expect.objectContaining({ setupId: null }), expect.anything());
   });
@@ -267,5 +267,53 @@ describe('Watch que arma sozinho: e-mail', () => {
     const { prisma, calls } = makePrisma([['WHERE a."status" = \'triggered\'', () => []]], { adminAudit: { findFirst: jest.fn() } });
     await runSetupAlertEmailSweep({ prisma, mail: { sendLifecycle: jest.fn() }, isEnabled: () => true, appUrl: 'x', apiBaseUrl: 'y', now: () => NOW, log: jest.fn() });
     expect(calls[0].text).toContain(`COALESCE(a."armCheck"->>'status', '') <> 'pending'`);
+  });
+});
+
+describe('alerta da operacao aberta (01/12/2026)', () => {
+  const oldSecret = process.env.EMAIL_UNSUBSCRIBE_SECRET;
+  beforeAll(() => {
+    process.env.EMAIL_UNSUBSCRIBE_SECRET = 'test-secret';
+  });
+  afterAll(() => {
+    if (oldSecret === undefined) delete process.env.EMAIL_UNSUBSCRIBE_SECRET;
+    else process.env.EMAIL_UNSUBSCRIBE_SECRET = oldSecret;
+  });
+  const tradeRow = (extra: Record<string, unknown> = {}) =>
+    pending({ setupId: null, analysisId: 'analysis00009', tradeAlert: true, tradeDirection: 'BUY', tradeEntryPrice: 4150, ...extra });
+
+  it('TP1: texto da operacao, sugestao de breakeven, link para o painel da operacao', () => {
+    const trade = { analysisId: 'analysis00009', direction: 'long' as const, entryPrice: 4150 };
+    const email = renderSetupAlertEmail({ appUrl: 'https://tickrify.com/', firstName: null, item: { ...pending(), trade } as any, unsubscribeUrl: 'https://x/u' });
+    expect(email.subject).toBe('Your XAUUSD trade reached target 1');
+    expect(email.html).toContain('Your entry:</b> 4,150');
+    expect(email.html).toContain('moving your stop to breakeven. Your call.');
+    expect(email.html).toContain('https://tickrify.com/dashboard/analysis/analysis00009?alert=alert-1&amp;utm_source=email&amp;utm_campaign=trade_alert');
+    expect(email.html).not.toContain('This is not a signal to enter');
+    expect(email.html).not.toContain('—');
+  });
+
+  it('stop: pede para marcar a operacao como encerrada', () => {
+    const trade = { analysisId: 'analysis00009', direction: 'short' as const, entryPrice: null };
+    const email = renderSetupAlertEmail({ appUrl: 'https://tickrify.com', firstName: null, item: { ...pending({ label: 'stop', level: 4200 }), trade } as any, unsubscribeUrl: 'https://x/u' });
+    expect(email.subject).toBe('Your XAUUSD trade reached the stop');
+    expect(email.html).toContain('Your sell reached the stop at 4,200.');
+    expect(email.html).not.toContain('Your entry:');
+    expect(email.html).toContain('mark the trade as closed');
+  });
+
+  it('varredura: so com a operacao aberta, sem o intervalo de 12h por setup', async () => {
+    const t = makeDeps({ rows: [tradeRow()], setupRecent: 5 });
+    await expect(runSetupAlertEmailSweep(t.deps as any)).resolves.toEqual({ due: 1, sent: 1 });
+    const sweep = t.calls.find((c) => c.text.includes(`WHERE a."status" = 'triggered'`))!;
+    expect(sweep.text).toContain(`a."tradeAlert" = false OR tr."status" = 'in_trade'`);
+    expect(t.calls.find((c) => c.text.includes('AS "setupRecent"'))!.text).toContain('FILTER (WHERE FALSE');
+    expect(t.mail.sendLifecycle).toHaveBeenCalledWith('u1@x.com', expect.objectContaining({ subject: 'Your XAUUSD trade reached target 1' }));
+    expect(t.capture).toHaveBeenCalledWith('clerk_1', 'setup_alert_email_sent', expect.objectContaining({ trade: true }), expect.anything());
+  });
+
+  it('o teto de 3 por pessoa em 24h continua valendo', async () => {
+    const t = makeDeps({ rows: [tradeRow()], personRecent: 3 });
+    await expect(runSetupAlertEmailSweep(t.deps as any)).resolves.toEqual({ due: 0, sent: 0 });
   });
 });

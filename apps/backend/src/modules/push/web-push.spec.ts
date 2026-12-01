@@ -145,6 +145,17 @@ describe('alerta de nivel no celular', () => {
     expect(m.tag).toBe('alert-alert-1');
   });
 
+  it('alerta da operacao aberta: titulo e corpo da operacao, link para o painel dela', () => {
+    const m = renderSetupAlertPush('https://tickrify.com', {
+      ...pending(), setupId: null, level: 74300, label: 'stop', plan: { direction: null, invalidation: null, target: null, conditional: null },
+      trade: { analysisId: 'analysis00009', direction: 'long', entryPrice: 74530 },
+    } as any);
+    expect(m.title).toBe('BTCUSDT 5m reached the stop of your trade');
+    expect(m.body).toBe('Your buy from 74,530 reached the stop at 74,300. If you are out, mark the trade as closed so your journal stays right.');
+    expect(`${m.title}${m.body}`).not.toMatch(/[—–]/);
+    expect(m.url).toBe('https://tickrify.com/dashboard/analysis/analysis00009?alert=alert-1&utm_source=push&utm_campaign=trade_alert');
+  });
+
   it('sem chaves VAPID nao toca no banco', async () => {
     const { deps, calls, fetchImpl } = makeDeps({ vapid: false });
     await expect(runSetupAlertPushSweep(deps)).resolves.toEqual({ due: 0, sent: 0 });

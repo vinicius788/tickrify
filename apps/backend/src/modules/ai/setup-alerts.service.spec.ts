@@ -10,6 +10,9 @@ import {
   findTrigger,
   runAlertMonitor,
   sideFor,
+  syncTradeAlerts,
+  tradeAlertLevels,
+  tradeAlertsOf,
 } from './setup-alerts.service';
 import { CreateSetupAlertDto, DismissWatchingDto, ListSetupAlertsQueryDto } from './dto/setups.dto';
 import { SetupsController } from './setups.controller';
@@ -339,7 +342,8 @@ describe('alerta do My assets (sem analise)', () => {
     expect(expires).toBeGreaterThanOrEqual(before + ALERT_RULES.assetAlertMs);
     // Os anteriores do mesmo ativo saem antes; os de setup nao sao tocados.
     const cancel = calls.find((c) => c.kind === 'execute' && c.text.includes(`"status" = 'cancelled'`))!;
-    expect(cancel.text).toContain('"setupId" IS NULL AND "symbol" =');
+    // Alerta da operacao tambem nao tem setup, mas tem analise: fica de fora.
+    expect(cancel.text).toContain('"setupId" IS NULL AND "analysisId" IS NULL AND "symbol" =');
     expect(captureServer).toHaveBeenCalledWith('clerk_1', 'setup_alert_created', expect.objectContaining({ source: 'asset', levels: 2, symbol_class: 'crypto' }));
   });
 
@@ -1302,5 +1306,124 @@ describe('esquecer no Vigiando (01/12/2026)', () => {
     await service.onModuleInit();
     await service.dismissWatching({ id: 'u1', clerkUserId: 'clerk_1' }, ['analysis00001']);
     expect(setups.setStatus).not.toHaveBeenCalled();
+  });
+});
+
+describe('alertas da operacao aberta (01/12/2026)', () => {
+  it('stop e TP1 pelo lado da direcao, nunca pelo preco de agora', () => {
+    expect(tradeAlertLevels('BUY', 4150, 4120, 4180)).toEqual([
+      { label: 'stop', level: 4120, side: 'below' },
+      { label: 'tp1', level: 4180, side: 'above' },
+    ]);
+    expect(tradeAlertLevels('SELL', 4150, 4180, 4120)).toEqual([
+      { label: 'stop', level: 4180, side: 'above' },
+      { label: 'tp1', level: 4120, side: 'below' },
+    ]);
+  });
+
+  it('nivel do lado errado da entrada, ausente ou fora da faixa nao vira alerta', () => {
+    expect(tradeAlertLevels('BUY', 4150, 4160, 4140)).toEqual([]);
+    expect(tradeAlertLevels('BUY', 4150, null, null)).toEqual([]);
+    expect(tradeAlertLevels('BUY', 4150, 41.2, 41800)).toEqual([]);
+  });
+
+  const TRADE = { status: 'in_trade', direction: 'BUY', symbol: 'BTCUSDT', entryPrice: 77250, plannedEntry: 77200, stopLoss: 76800, target: 78000, clerkUserId: 'clerk_1' };
+  function fake(opts: { trade?: Record<string, unknown> | null; existing?: string[]; cancelled?: number } = {}) {
+    return makePrisma([
+      ['FROM "tickrify"."TradeState" t', () => (opts.trade === null ? [] : [{ ...TRADE, ...opts.trade }])],
+      ['SELECT "label" FROM "tickrify"."SetupAlert"', () => (opts.existing ?? []).map((label) => ({ label }))],
+      ['"tradeAlert" = true AND "status" = \'active\'', () => opts.cancelled ?? 0],
+    ]);
+  }
+  const INPUT = { userId: 'u1', analysisId: 'analysis00009' };
+
+  it('aberta: cancela os alertas de antes da entrada e grava stop e TP1 sem setup, sem validade, pela entrada real', async () => {
+    const { prisma, calls } = fake();
+    const log = jest.fn();
+    await expect(syncTradeAlerts(prisma, INPUT, log)).resolves.toBe('created');
+    const preEntry = calls.find((c) => c.kind === 'execute' && c.text.includes('"tradeAlert" = false'));
+    expect(preEntry?.text).toContain(`"label" <> 'custom'`);
+    const inserts = calls.filter((c) => c.text.includes('INSERT INTO "tickrify"."SetupAlert"'));
+    expect(inserts).toHaveLength(2);
+    expect(inserts[0].text).toContain('NULL, true)');
+    expect(inserts[0].values).toEqual(expect.arrayContaining(['u1', 'analysis00009', 'BTCUSDT', 76800, 'stop', 'below', 77250]));
+    expect(inserts[1].values).toEqual(expect.arrayContaining([78000, 'tp1', 'above']));
+    expect(calls.filter((c) => c.text.includes('pg_advisory_xact_lock')).map((c) => c.values[0])).toEqual(['alerts:u1']);
+    expect(captureServer.mock.calls.map((c) => [c[1], c[2].label, c[2].trade])).toEqual([
+      ['setup_alert_created', 'stop', true],
+      ['setup_alert_created', 'tp1', true],
+    ]);
+    expect(log).toHaveBeenCalledWith('[alerts] trade analysis=analysis00009 outcome=created');
+  });
+
+  it('idempotente: rotulo que ja existe (ativo ou disparado) nao e recriado', async () => {
+    const { prisma, calls } = fake({ existing: ['stop', 'tp1'] });
+    await expect(syncTradeAlerts(prisma, INPUT)).resolves.toBe('unchanged');
+    expect(calls.some((c) => c.text.includes('INSERT INTO "tickrify"."SetupAlert"'))).toBe(false);
+  });
+
+  it.each([
+    ['fechada', { status: 'closed' }],
+    ['cancelada', { status: 'cancelled' }],
+    ['desfeita', { status: 'suggested' }],
+  ])('%s: cancela os alertas ativos da operacao e nao cria nada', async (_name, trade) => {
+    const { prisma, calls } = fake({ trade, cancelled: 2 });
+    await expect(syncTradeAlerts(prisma, INPUT)).resolves.toBe('cancelled');
+    const cancel = calls.find((c) => c.kind === 'execute' && c.text.includes(`"status" = 'cancelled'`));
+    expect(cancel?.text).toContain('"tradeAlert" = true');
+    expect(calls.some((c) => c.text.includes('INSERT INTO'))).toBe(false);
+  });
+
+  it('ativo sem fonte de preco ou sem preco de referencia: nada e gravado', async () => {
+    const semFonte = fake({ trade: { symbol: 'PETR4' } });
+    await expect(syncTradeAlerts(semFonte.prisma, INPUT)).resolves.toBe('no_price_source');
+    const semPreco = fake({ trade: { entryPrice: null, plannedEntry: null } });
+    await expect(syncTradeAlerts(semPreco.prisma, INPUT)).resolves.toBe('no_level');
+    expect([...semFonte.calls, ...semPreco.calls].some((c) => c.text.includes('INSERT INTO'))).toBe(false);
+  });
+
+  it('sem preco digitado: o lado sai da entrada planejada', async () => {
+    const { prisma, calls } = fake({ trade: { entryPrice: null } });
+    await syncTradeAlerts(prisma, INPUT);
+    expect(calls.find((c) => c.text.includes('INSERT INTO "tickrify"."SetupAlert"'))?.values).toEqual(expect.arrayContaining([77200]));
+  });
+
+  it('banco fora do ar: nunca lanca', async () => {
+    const { prisma } = fake();
+    prisma.$queryRaw = jest.fn(async () => {
+      throw new Error('db down');
+    });
+    await expect(syncTradeAlerts(prisma, INPUT)).resolves.toBe('error');
+  });
+
+  it('painel: o mais novo de cada rotulo, stop primeiro', async () => {
+    const at = new Date('2026-12-01T12:00:00Z');
+    const { prisma } = makePrisma([
+      ['"tradeAlert" = true AND "status" IN', () => [
+        { label: 'tp1', level: 78000, status: 'triggered', triggeredAt: at },
+        { label: 'stop', level: 76800, status: 'active', triggeredAt: null },
+        { label: 'tp1', level: 77900, status: 'active', triggeredAt: null },
+      ]],
+    ]);
+    await expect(tradeAlertsOf(prisma, 'u1', 'analysis00009')).resolves.toEqual([
+      { label: 'stop', level: 76800, status: 'active', triggeredAt: null },
+      { label: 'tp1', level: 78000, status: 'triggered', triggeredAt: at },
+    ]);
+  });
+
+  it('monitor: stop da operacao tocado cancela o TP1 dela e marca o evento como trade', async () => {
+    const NOW = new Date(T + 30 * 60 * 1000);
+    const { prisma, calls } = makePrisma([
+      ['WHERE a."status" = \'active\'\n    ORDER BY', () => [{
+        id: 'alert-9', userId: 'u1', setupId: null, analysisId: 'analysis00009', tradeAlert: true, priceSymbol: 'BTCUSDT', level: 101, label: 'stop', side: 'below',
+        createdAt: new Date(T), watchFrom: new Date(T), clerkUserId: 'clerk_1',
+      }]],
+      ['INSERT INTO "tickrify"."AlertPriceCheck"', () => [{ symbol: 'BTCUSDT' }]],
+      ['SET "status" = \'triggered\'', () => 1],
+    ]);
+    await runAlertMonitor({ prisma, now: () => NOW, fetchCrypto: jest.fn(async () => [bar(0, 105, 102), bar(3, 104, 100)]), isPaused: async () => false, log: jest.fn() });
+    const sibling = calls.find((c) => c.kind === 'execute' && c.text.includes('"tradeAlert" = true AND "status" = \'active\''));
+    expect(sibling?.values).toEqual(expect.arrayContaining(['analysis00009', 'u1']));
+    expect(captureServer).toHaveBeenCalledWith('clerk_1', 'setup_alert_triggered', expect.objectContaining({ label: 'stop', trade: true }), expect.anything());
   });
 });

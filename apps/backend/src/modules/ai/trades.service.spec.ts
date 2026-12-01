@@ -79,3 +79,78 @@ describe('B2 synthetic temporal state: expiration response', () => {
     expect(f.prisma.$executeRawUnsafe).not.toHaveBeenCalled();
   });
 });
+
+describe('WATCH com entrada registrada vira operacao (01/12/2026)', () => {
+  const ENTRY = { plan: 'level', direction: 'long', entry: 74480, stopLoss: 74310, takeProfit1: 74710, rr: 1.35, at: '2026-12-01T15:00:00.000Z' };
+  function watchFixture() {
+    let stored: any = null;
+    const inserts: any[][] = [];
+    const analysis = {
+      id: 'watch-analysis', createdAt: new Date('2026-12-01T14:00:00Z'), status: 'completed', recommendation: 'WAIT',
+      result: {
+        signalState: 'WATCH',
+        analysis: { symbol: 'BTCUSDT', timeframe: '15m' },
+        watchPlan: { direction: 'long', zoneLow: 74440, zoneHigh: 74500, invalidation: 74300, target1: 74710, target2: null, validForCandles: 6, trigger: 'pullback', triggerType: 'zone_reaction' },
+        watchLevels: { entry: 74470, stopLoss: 74310, takeProfit1: 74710, takeProfit2: null, tp1R: 1.5, riskAtr: 1.3 },
+      },
+    };
+    const prisma = {
+      analysis: { findFirst: jest.fn(async () => analysis) },
+      $queryRawUnsafe: jest.fn(async (sql: string) => {
+        if (sql.includes('SELECT "watchEntry"')) return [{ watchEntry: ENTRY }];
+        if (sql.includes('FROM "tickrify"."TradeState"')) return stored ? [stored] : [];
+        return [];
+      }),
+      $executeRawUnsafe: jest.fn(async (sql: string, ...args: any[]) => {
+        if (sql.includes('INSERT INTO "tickrify"."TradeState"')) {
+          inserts.push(args);
+          stored = { analysisId: args[0], status: args[2], direction: args[3], symbol: args[4], timeframe: args[5], entryPrice: args[6] ?? stored?.entryPrice ?? null,
+            plannedEntry: args[7], stopLoss: args[8], target: args[9], pendingAt: null, closeReason: args[12], timeline: JSON.parse(args[13]) };
+        }
+        return 1;
+      }),
+      // Alertas (syncTradeAlerts / tradeAlertsOf): SQL em template.
+      $queryRaw: jest.fn(async () => []),
+      $executeRaw: jest.fn(async () => 0),
+    };
+    const service = new TradesService(prisma as any, {} as any, {} as any);
+    (service as any).ready = true;
+    return { service, prisma, inserts, stored: () => stored };
+  }
+
+  it('"I entered": estado aberto com direcao, stop e alvo da entrada gravada e o preco digitado; os alertas acompanham', async () => {
+    const f = watchFixture();
+    await f.service.syncFromVerdict('u1', 'watch-analysis', 'open', 74480);
+    expect(f.inserts).toHaveLength(1);
+    const [id, user, status, direction, symbol, , entryPrice, plannedEntry, stopLoss, target] = f.inserts[0];
+    expect([id, user, status, direction, symbol, entryPrice, plannedEntry, stopLoss, target]).toEqual(['watch-analysis', 'u1', 'in_trade', 'BUY', 'BTCUSDT', 74480, 74470, 74310, 74710]);
+    // Alertas conferidos logo depois de gravar (o TradeState e lido pelo syncTradeAlerts).
+    expect(f.prisma.$queryRaw).toHaveBeenCalled();
+    // O resultado nao e gravado de volta (quem marcou foi o setWatchEntry).
+    expect(f.prisma.$executeRawUnsafe.mock.calls.some((call: any[]) => String(call[0]).includes('"userVerdict"'))).toBe(false);
+  });
+
+  it('preco corrigido com a operacao aberta: grava o preco novo; mesmo preco nao grava nada', async () => {
+    const f = watchFixture();
+    await f.service.syncFromVerdict('u1', 'watch-analysis', 'open', 74480);
+    await f.service.syncFromVerdict('u1', 'watch-analysis', 'open', 74480);
+    expect(f.inserts).toHaveLength(1);
+    await f.service.syncFromVerdict('u1', 'watch-analysis', 'open', 74490);
+    expect(f.inserts).toHaveLength(2);
+    expect(f.inserts[1][6]).toBe(74490);
+  });
+
+  it('desfazer a entrada: o estado volta a sugerido (e os alertas sao cancelados)', async () => {
+    const f = watchFixture();
+    await f.service.syncFromVerdict('u1', 'watch-analysis', 'open', 74480);
+    await f.service.syncFromVerdict('u1', 'watch-analysis', null);
+    expect(f.stored().status).toBe('suggested');
+  });
+
+  it('o painel mostra a operacao do WATCH com o plano da entrada', async () => {
+    const f = watchFixture();
+    await f.service.syncFromVerdict('u1', 'watch-analysis', 'open', 74480);
+    const view = await f.service.view('u1', 'watch-analysis');
+    expect(view).toMatchObject({ status: 'in_trade', direction: 'BUY', entryPrice: 74480, plannedEntry: 74470, stopLoss: 74310, target: 74710, alerts: [], alertsAvailable: true });
+  });
+});

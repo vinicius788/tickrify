@@ -582,6 +582,10 @@ export interface TradeView {
   checks: Array<{ id: string; createdAt: string; currentPrice: number | null; result: TradeCheckResult }>;
   checksLeft: number;
   analysisCreatedAt: string;
+  /** Stop e TP1 vigiados enquanto a operacao esta aberta (aviso por Telegram, celular ou e-mail). */
+  alerts: Array<{ label: 'stop' | 'tp1'; level: number; status: 'active' | 'triggered'; triggeredAt: string | null }>;
+  /** O ativo tem fonte de preco; sem fonte nao ha alerta. */
+  alertsAvailable: boolean;
 }
 
 export const tradeQueryKey = (analysisId: string) => ['trade', analysisId] as const;

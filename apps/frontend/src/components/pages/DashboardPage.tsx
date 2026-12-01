@@ -553,16 +553,17 @@ const DashboardPage = () => {
   // a pessoa ainda o acompanha; o servidor confere de novo antes de cobrar.
   const setupParam = route.section === 'new' ? new URLSearchParams(location.search).get('setup') : null;
   // Link do e-mail do alerta: /dashboard/new?setup=<id>&alert=<id>&utm_source=email.
-  const alertParam = route.section === 'new' ? new URLSearchParams(location.search).get('alert') : null;
+  // Alerta da operacao aberta: /dashboard/analysis/<id>?alert=<id> (painel da operacao).
+  const alertParam = route.section === 'new' || route.section === 'analysis' ? new URLSearchParams(location.search).get('alert') : null;
   const openedAlertRef = useRef<string | null>(null);
   useEffect(() => {
     if (isDemo || !alertParam || !SETUP_ID_PATTERN.test(alertParam) || openedAlertRef.current === alertParam) return;
     openedAlertRef.current = alertParam;
     const utm = new URLSearchParams(location.search).get('utm_source');
     const source = utm === 'email' || utm === 'telegram' || utm === 'push' ? utm : 'dashboard';
-    track('setup_alert_opened', { source, alertId: alertParam, setupId: setupParam });
+    track('setup_alert_opened', { source, alertId: alertParam, setupId: setupParam, ...(route.section === 'analysis' ? { trade: true } : {}) });
     markAlertSeen.mutate(alertParam);
-  }, [alertParam, isDemo, location.search, markAlertSeen, setupParam]);
+  }, [alertParam, isDemo, location.search, markAlertSeen, route.section, setupParam]);
   const updatingSetupId = setupParam && SETUP_ID_PATTERN.test(setupParam) && !isDemo ? setupParam : null;
   const updatingSetupQuery = useSetupVersions(updatingSetupId, 1);
   const updatingSetupPage = updatingSetupQuery.data?.pages[0];
