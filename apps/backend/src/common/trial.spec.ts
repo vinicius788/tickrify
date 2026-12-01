@@ -1,4 +1,4 @@
-import { TRIAL_RULES, computeTrialState, nextTrialAvailability, isDisposableEmail, isRepeatEmailAccount, localDate, normalizeEmail, validTimezone, type TrialRow } from './trial';
+import { TRIAL_RULES, computeTrialState, nextTrialAvailability, isDisposableEmail, isRepeatEmailAccount, repeatFamilyEverPaid, localDate, normalizeEmail, validTimezone, type TrialRow } from './trial';
 import { getFreeQuota } from './free-quota';
 import { runLifecycleSweep, renderLifecycleEmail, type TrialEmailInput } from '../modules/mail/lifecycle-email';
 
@@ -159,6 +159,10 @@ describe('e-mail repetido', () => {
   it('coluna ausente ou erro no banco nunca marca repetida', async () => {
     expect(await isRepeatEmailAccount({ $queryRawUnsafe: async () => [{ column: false }] } as any, 'u1')).toBe(false);
     expect(await isRepeatEmailAccount({ $queryRawUnsafe: async () => { throw new Error('x'); } } as any, 'u1')).toBe(false);
+    // Na duvida (erro ou resposta estranha), conta como quem ja pagou: ninguem e travado no Clerk.
+    expect(await repeatFamilyEverPaid({ $queryRawUnsafe: async () => { throw new Error('x'); } } as any, 'u1')).toBe(true);
+    expect(await repeatFamilyEverPaid({ $queryRawUnsafe: async () => [] } as any, 'u1')).toBe(true);
+    expect(await repeatFamilyEverPaid({ $queryRawUnsafe: async () => [{ paid: false }] } as any, 'u1')).toBe(false);
   });
 });
 

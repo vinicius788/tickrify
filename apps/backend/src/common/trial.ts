@@ -395,6 +395,21 @@ async function repeatSources(db: TrialDb): Promise<{ column: boolean; trial: boo
   }
 }
 
+/** Radical do e-mail em SQL: parte antes do @ do normalizado, so letras. */
+const STEM = (alias: string) => `regexp_replace(split_part(${alias}."emailNormalized", '@', 1), '[^a-z]', '', 'g')`;
+
+/**
+ * Conta `o` da mesma pessoa que `me`: mesmo e-mail normalizado ou mesma familia
+ * de e-mail (mesmo dominio e mesmo radical, inclusive com as partes trocadas).
+ */
+const SAME_PERSON_SQL = `o."id" <> me."id" AND (
+                  o."emailNormalized" = me."emailNormalized"
+               OR (split_part(o."emailNormalized", '@', 2) = split_part(me."emailNormalized", '@', 2)
+                   AND length(${STEM('me')}) >= ${TRIAL_RULES.emailStemMinLetters}
+                   AND length(${STEM('o')}) = length(${STEM('me')})
+                   AND strpos(${STEM('me')} || ${STEM('me')}, ${STEM('o')}) > 0)
+                )`;
+
 /**
  * Conta repetida: existe OUTRA conta, criada antes, que ja usou o produto
  * (analise, trial ou opiniao) com:
@@ -406,9 +421,6 @@ async function repeatSources(db: TrialDb): Promise<{ column: boolean; trial: boo
  *   yahyaallaoui833 no gmail sao a mesma pessoa.
  * A conta mais antiga de cada familia nunca e repetida. Nunca lanca (erro = false).
  */
-/** Radical do e-mail em SQL: parte antes do @ do normalizado, so letras. */
-const STEM = (alias: string) => `regexp_replace(split_part(${alias}."emailNormalized", '@', 1), '[^a-z]', '', 'g')`;
-
 export async function isRepeatEmailAccount(db: TrialDb, userId: string): Promise<boolean> {
   const sources = await repeatSources(db);
   if (!sources.column) return false;
@@ -421,13 +433,7 @@ export async function isRepeatEmailAccount(db: TrialDb, userId: string): Promise
     const rows = await db.$queryRawUnsafe<Array<{ repeat: boolean }>>(
       `SELECT EXISTS (
          SELECT 1 FROM "tickrify"."User" me
-           JOIN "tickrify"."User" o ON o."id" <> me."id" AND (
-                  o."emailNormalized" = me."emailNormalized"
-               OR (split_part(o."emailNormalized", '@', 2) = split_part(me."emailNormalized", '@', 2)
-                   AND length(${STEM('me')}) >= ${TRIAL_RULES.emailStemMinLetters}
-                   AND length(${STEM('o')}) = length(${STEM('me')})
-                   AND strpos(${STEM('me')} || ${STEM('me')}, ${STEM('o')}) > 0)
-                )
+           JOIN "tickrify"."User" o ON ${SAME_PERSON_SQL}
           WHERE me."id" = $1
             AND (o."createdAt" < me."createdAt" OR (o."createdAt" = me."createdAt" AND o."id" < me."id"))
             AND (${used})
@@ -437,6 +443,29 @@ export async function isRepeatEmailAccount(db: TrialDb, userId: string): Promise
     return rows?.[0]?.repeat === true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Alguma conta da mesma pessoa (mesmo e-mail ou familia) ja teve assinatura.
+ * Quem ja pagou nunca e travado no Clerk por conta repetida (01/12/2026): pode
+ * ser cliente que apagou a conta e voltou para assinar. Erro = true (na duvida,
+ * nao trava ninguem).
+ */
+export async function repeatFamilyEverPaid(db: TrialDb, userId: string): Promise<boolean> {
+  try {
+    const rows = await db.$queryRawUnsafe<Array<{ paid: boolean }>>(
+      `SELECT EXISTS (
+         SELECT 1 FROM "tickrify"."User" me
+           JOIN "tickrify"."User" o ON ${SAME_PERSON_SQL}
+           JOIN "tickrify"."Subscription" s ON s."userId" = o."id"
+          WHERE me."id" = $1
+       ) OR EXISTS (SELECT 1 FROM "tickrify"."Subscription" s WHERE s."userId" = $1) AS "paid"`,
+      userId,
+    );
+    return rows?.[0]?.paid !== false;
+  } catch {
+    return true;
   }
 }
 

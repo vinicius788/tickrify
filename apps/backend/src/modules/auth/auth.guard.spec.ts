@@ -2,12 +2,19 @@ import { UnauthorizedException } from '@nestjs/common';
 import { verifyToken } from '@clerk/backend';
 import { AuthGuard } from './auth.guard';
 import { MailService } from '../mail/mail.service';
-import { fetchClerkProfile } from '../../common/utils/clerk-email';
+import { fetchClerkProfile, lockClerkUser } from '../../common/utils/clerk-email';
+import { isRepeatEmailAccount, repeatFamilyEverPaid } from '../../common/trial';
 import { Reflector } from '@nestjs/core';
 import { GlobalAuthGuard } from '../../common/guards/global-auth.guard';
 
 jest.mock('../../common/utils/clerk-email', () => ({
   fetchClerkProfile: jest.fn().mockResolvedValue({ email: null, firstName: 'Ana' }),
+  lockClerkUser: jest.fn().mockResolvedValue(true),
+}));
+
+jest.mock('../../common/trial', () => ({
+  isRepeatEmailAccount: jest.fn().mockResolvedValue(false),
+  repeatFamilyEverPaid: jest.fn().mockResolvedValue(false),
 }));
 
 jest.mock('@clerk/backend', () => ({
@@ -185,6 +192,44 @@ describe('AuthGuard', () => {
 
     expect(mail.sendWelcome).toHaveBeenCalledTimes(1);
     expect(mail.sendWelcome).toHaveBeenCalledWith('nova@tickrify.com', 'Ana');
+  });
+
+  describe('conta repetida no cadastro (01/12/2026)', () => {
+    const signup = async () => {
+      verifyTokenMock.mockResolvedValue({ sub: 'clerk_rep', email: 'yahyaallaoui90@gmail.com' });
+      prisma.user.findUnique.mockResolvedValue(null);
+      prisma.user.create.mockResolvedValue({ id: 'usr_rep', clerkUserId: 'clerk_rep', email: 'yahyaallaoui90@gmail.com', role: 'user' });
+      const request: any = { headers: { authorization: 'Bearer fake.jwt.token' } };
+      await guard.canActivate({ switchToHttp: () => ({ getRequest: () => request }) } as any);
+      for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setImmediate(resolve));
+    };
+
+    afterEach(() => {
+      (isRepeatEmailAccount as jest.Mock).mockResolvedValue(false);
+      (repeatFamilyEverPaid as jest.Mock).mockResolvedValue(false);
+      (lockClerkUser as jest.Mock).mockClear();
+    });
+
+    it('quem nunca pagou: trava no Clerk e nao manda boas-vindas', async () => {
+      (isRepeatEmailAccount as jest.Mock).mockResolvedValue(true);
+      await signup();
+      expect(lockClerkUser).toHaveBeenCalledWith('clerk_rep');
+      expect(mail.sendWelcome).not.toHaveBeenCalled();
+    });
+
+    it('familia que ja pagou: nao trava (pode ser cliente voltando), sem boas-vindas', async () => {
+      (isRepeatEmailAccount as jest.Mock).mockResolvedValue(true);
+      (repeatFamilyEverPaid as jest.Mock).mockResolvedValue(true);
+      await signup();
+      expect(lockClerkUser).not.toHaveBeenCalled();
+      expect(mail.sendWelcome).not.toHaveBeenCalled();
+    });
+
+    it('conta normal: nunca trava', async () => {
+      await signup();
+      expect(lockClerkUser).not.toHaveBeenCalled();
+      expect(mail.sendWelcome).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('login comum de usuario existente nao envia boas-vindas', async () => {

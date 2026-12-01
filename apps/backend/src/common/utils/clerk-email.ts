@@ -78,3 +78,27 @@ export async function fetchClerkProfile(
     return none;
   }
 }
+
+/**
+ * Trava a conta no Clerk (POST /v1/users/{id}/lock): nao entra mais ate o dono
+ * destravar no painel (o painel esta em "Until unlocked" desde 01/12/2026).
+ * Usado so para conta repetida de quem nunca pagou (AuthGuard). Best-effort:
+ * nunca lanca; devolve se o Clerk confirmou.
+ */
+export async function lockClerkUser(clerkUserId: string): Promise<boolean> {
+  const secretKey = String(process.env.CLERK_SECRET_KEY || '').trim();
+  const id = String(clerkUserId || '').trim();
+  if (!secretKey || !id) return false;
+  try {
+    const res = await fetch(`https://api.clerk.com/v1/users/${encodeURIComponent(id)}/lock`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${secretKey}` },
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!res.ok) logger.warn(`[lock] Clerk respondeu ${res.status} ao travar ${id}.`);
+    return res.ok;
+  } catch (err) {
+    logger.warn(`[lock] Falha ao travar ${id} no Clerk: ${err instanceof Error ? err.message : err}`);
+    return false;
+  }
+}

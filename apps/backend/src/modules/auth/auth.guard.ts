@@ -3,9 +3,9 @@ import { verifyToken } from '@clerk/backend';
 import { PrismaService } from '../database/prisma.service';
 import { isProductionRuntime } from '../../common/utils/runtime-env';
 import { MailService } from '../mail/mail.service';
-import { fetchClerkProfile } from '../../common/utils/clerk-email';
+import { fetchClerkProfile, lockClerkUser } from '../../common/utils/clerk-email';
 import { captureServer } from '../../common/analytics/posthog';
-import { isRepeatEmailAccount } from '../../common/trial';
+import { isRepeatEmailAccount, repeatFamilyEverPaid } from '../../common/trial';
 
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -167,9 +167,11 @@ export class AuthGuard implements CanActivate {
       }
 
       // Conta repetida (mesmo e-mail ou familia, trial.ts) nao ganha nada novo:
-      // boas-vindas so gastaria a cota diaria da Resend (01/12/2026).
+      // sem boas-vindas (cota da Resend) e, se ninguem dessa pessoa ja pagou,
+      // travada no Clerk na hora (01/12/2026: uma pessoa abriu 30+ contas).
       if (await isRepeatEmailAccount(this.prisma, userId)) {
-        this.logger.log(`[welcome] Conta repetida, sem boas-vindas (userId=${userId})`);
+        const locked = !(await repeatFamilyEverPaid(this.prisma, userId)) && (await lockClerkUser(clerkUserId));
+        this.logger.log(`[welcome] Conta repetida, sem boas-vindas${locked ? ', travada no Clerk' : ''} (userId=${userId})`);
         return;
       }
 

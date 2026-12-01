@@ -320,7 +320,9 @@ Detalhe completo de cada item: `_local/CLAUDE-historico-ate-2026-11-23.md`.
   teto US$ 10/dia); e-mail repetido (normalizado) nao ganha trial nem cota gratis
   (`isRepeatEmailAccount`, coluna gerada `User.emailNormalized`, 23/11). Desde 01/12
   tambem a "familia" do e-mail (mesmo dominio, radical so letras >= 8, partes trocadas)
-  e a rede de conta repetida em 30 dias (`repeat_network`); repetida nao recebe boas-vindas.
+  e a rede de conta repetida em 30 dias (`repeat_network`); repetida nao recebe boas-vindas
+  e, se ninguem da familia ja pagou, e travada no Clerk no cadastro (`lockClerkUser`;
+  painel do Clerk em "Until unlocked" desde 01/12).
 - **Configuracoes** com assinatura e portal; tema claro so na area logada (tokens
   em `styles/trading-tokens.css`).
 - **/admin** (PR #67): Inicio, Inspetor de analise, Usuario, Motor, Origem,
