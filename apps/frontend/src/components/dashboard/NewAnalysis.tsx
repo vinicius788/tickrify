@@ -76,6 +76,9 @@ const SetupUpdateBanner = ({ context, deep }: { context: SetupUpdateContext; dee
 /** `tf`: tempo que a pessoa marcou no print (so para o aviso; nao vai ao motor). */
 type ExtraChart = { file: File; url: string; tf: string | null } | null;
 const EXTRA_SLOTS = ['direction', 'setup'] as const;
+/** Atalho de colar do aparelho: fora do Mac/iOS o texto diz Ctrl+V (no Windows, Win+V abre o historico). */
+const PASTE_KEY =
+  typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent) ? '⌘V' : 'Ctrl+V';
 
 function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -184,9 +187,13 @@ const NewAnalysis = ({ onStartAnalysis, allowHigherTimeframes = true, setupUpdat
   useEffect(() => {
     if (submitting) return;
     const onPaste = (e: ClipboardEvent) => {
-      const file = Array.from(e.clipboardData?.items ?? [])
-        .find((i) => i.kind === 'file' && i.type.startsWith('image/'))
-        ?.getAsFile();
+      // Print (Ctrl/Cmd+V depois de capturar) vem em `items`; arquivo copiado no
+      // Explorer/Finder pode vir so em `files`.
+      const file =
+        Array.from(e.clipboardData?.items ?? [])
+          .find((i) => i.kind === 'file' && i.type.startsWith('image/'))
+          ?.getAsFile() ??
+        Array.from(e.clipboardData?.files ?? []).find((f) => f.type.startsWith('image/'));
       if (!file) return;
       e.preventDefault();
       const freeSlot = allowHigherTimeframes ? htf.findIndex((h) => h === null) : -1;
@@ -357,7 +364,7 @@ const NewAnalysis = ({ onStartAnalysis, allowHigherTimeframes = true, setupUpdat
             </div>
 
             <p className="mt-4 tabular-nums text-xs text-[var(--text-secondary)]">
-              {u.pasteHint}
+              {u.pasteHint.replace('⌘V', PASTE_KEY)}
             </p>
             <p className="mt-3 text-xs text-[var(--text-secondary)]">{u.mobileCamera}</p>
           </div>
