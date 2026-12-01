@@ -483,6 +483,11 @@ export type FunnelEvent =
   | 'push_test_clicked'
   | 'push_permission_denied'
   | 'push_install_hint_viewed'
+  | 'push_invite_viewed'
+  | 'push_invite_dismissed'
+  | 'analysis_ready_push_requested'
+  // Print compartilhado de outro app (Android, pelo app instalado).
+  | 'shared_chart_received'
   | 'watch_assets_edit_clicked'
   | 'watch_assets_saved'
   | 'watch_asset_alert_toggled'

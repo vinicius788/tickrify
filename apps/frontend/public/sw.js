@@ -1,8 +1,10 @@
 /*
- * Service worker da Tickrify (30/11/2026): SO notificacao. Nao guarda nada em
- * cache e nao intercepta requisicao, de proposito: cache aqui serviria bundle
- * velho depois de deploy. O texto da notificacao vem cifrado do servidor
- * (apps/backend/src/modules/push/web-push.ts).
+ * Service worker da Tickrify (30/11/2026): notificacao e print compartilhado.
+ * NAO faz cache de pagina nem de bundle, de proposito (serviria versao velha
+ * depois de deploy). So intercepta o POST /share-target do Android: guarda a
+ * imagem em `tk-share` (repasse para a pagina, apagado ao usar) e abre
+ * /dashboard/new?shared=1 (lib/push.ts). O texto da notificacao vem cifrado do
+ * servidor (apps/backend/src/modules/push/web-push.ts).
  */
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
@@ -45,5 +47,28 @@ self.addEventListener('notificationclick', (event) => {
       }
       return self.clients.openWindow(target);
     }),
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== 'POST' || url.origin !== self.location.origin || url.pathname !== '/share-target') return;
+  event.respondWith(
+    (async () => {
+      try {
+        const form = await event.request.formData();
+        const file = form.getAll('chart').find((f) => f && typeof f !== 'string' && /^image\/(png|jpeg|webp)$/.test(f.type));
+        if (file) {
+          const cache = await caches.open('tk-share');
+          await cache.put(
+            '/shared-chart',
+            new Response(file, { headers: { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name || 'chart.png') } }),
+          );
+        }
+      } catch (e) {
+        /* abre a tela de envio vazia */
+      }
+      return Response.redirect(new URL('/dashboard/new?shared=1', self.location.origin).href, 303);
+    })(),
   );
 });

@@ -37,3 +37,12 @@ export class PushUnsubscribeDto {
   @MaxLength(PUSH_RULES.maxEndpointLength)
   endpoint!: string;
 }
+
+/** Id de analise (cuid). Nada alem do id: dono e status sao conferidos no servico. */
+export const ANALYSIS_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
+
+export class AnalysisReadyDto {
+  @IsString()
+  @Matches(ANALYSIS_ID_PATTERN)
+  analysisId!: string;
+}

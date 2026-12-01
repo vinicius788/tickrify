@@ -9,6 +9,7 @@ import { enUS, ptBR, esES, frFR, deDE, jaJP } from '@clerk/localizations';
 import { LanguageProvider, AccountLanguageSync, useLanguage } from '@/lib/i18n/LanguageContext';
 import { initAnalytics, initAnonymousAnalytics, revokeAnalyticsConsent } from './lib/analytics';
 import { CONSENT_EVENT, getConsent } from './lib/consent';
+import { registerAppWorker } from './lib/push';
 import { AnalyticsIdentify } from './components/providers/AnalyticsIdentify';
 import { isLoggedAreaPath, isPageTranslated, isTranslatorOnlyError, setPageTranslatable } from './lib/utils';
 import './styles/trading-tokens.css';
@@ -288,6 +289,9 @@ function LocalizedClerk() {
     </ClerkProvider>
   );
 }
+
+// Service worker do app instalado: notificacao e print compartilhado (lib/push.ts).
+registerAppWorker();
 
 createRoot(rootElement).render(
   <StrictMode>

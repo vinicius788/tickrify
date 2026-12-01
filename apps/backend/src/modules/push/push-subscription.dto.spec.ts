@@ -1,5 +1,5 @@
 import { ValidationPipe } from '@nestjs/common';
-import { PushSubscribeDto, PushUnsubscribeDto } from './dto/push-subscription.dto';
+import { AnalysisReadyDto, PushSubscribeDto, PushUnsubscribeDto } from './dto/push-subscription.dto';
 
 /** Pipe DE VERDADE (igual ao main.ts). O corpo e o `PushSubscription.toJSON()` do navegador. */
 const PIPE_CONFIG = { whitelist: true, transform: true, forbidNonWhitelisted: true };
@@ -21,5 +21,15 @@ describe('PushSubscribeDto contra o ValidationPipe real', () => {
     await expect(pipe.transform({ endpoint: 'https://fcm.googleapis.com/x', keys: { ...KEYS, auth: 'a b' } }, SUB)).rejects.toBeDefined();
     await expect(pipe.transform({ endpoint: 'https://fcm.googleapis.com/x', keys: KEYS, userId: 'x' }, SUB)).rejects.toBeDefined();
     await expect(pipe.transform({ endpoint: 'https://fcm.googleapis.com/x', keys: { ...KEYS, extra: 1 } }, SUB)).rejects.toBeDefined();
+  });
+});
+
+describe('AnalysisReadyDto contra o ValidationPipe real', () => {
+  const pipe = new ValidationPipe(PIPE_CONFIG);
+  const META_READY = { type: 'body' as const, metatype: AnalysisReadyDto };
+  it('aceita id de analise e recusa o resto', async () => {
+    await expect(pipe.transform({ analysisId: 'cmh1x2y3z0000abcd' }, META_READY)).resolves.toMatchObject({ analysisId: 'cmh1x2y3z0000abcd' });
+    await expect(pipe.transform({ analysisId: '../x' }, META_READY)).rejects.toBeDefined();
+    await expect(pipe.transform({ analysisId: 'cmh1x2y3z0000abcd', userId: 'u2' }, META_READY)).rejects.toBeDefined();
   });
 });

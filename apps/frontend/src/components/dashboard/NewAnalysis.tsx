@@ -6,6 +6,7 @@ import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { track } from '@/lib/analytics';
 import { shrinkChartImage } from '@/lib/chart-image';
 import { CHART_ACCEPT, MAX_CHART_BYTES, chartFileError } from '@/lib/chart-upload';
+import { markSharedChartUsed, sharedChartFromShareSheet } from '@/lib/push';
 import { TIMEFRAMES } from './StrategyProfile';
 
 interface NewAnalysisProps {
@@ -131,6 +132,22 @@ const NewAnalysis = ({ onStartAnalysis, allowHigherTimeframes = true, setupUpdat
     setMainFile(copy);
     setMainPreview(URL.createObjectURL(copy));
   }, []);
+
+  // Print compartilhado de outro app (Android, app instalado): o sw.js guardou a
+  // imagem e abriu /dashboard/new?shared=1. Entra como se a pessoa tivesse escolhido.
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).has('shared')) return;
+    let active = true;
+    void sharedChartFromShareSheet().then((file) => {
+      if (!active || !file) return;
+      markSharedChartUsed();
+      track('shared_chart_received', { fileType: file.type || null });
+      void onDrop([file]);
+    });
+    return () => {
+      active = false;
+    };
+  }, [onDrop]);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,

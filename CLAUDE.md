@@ -26,6 +26,21 @@
 
 ## 1. Regras de trabalho do Claude (ler antes de tudo)
 
+### 1.0 Motor e IA: PROIBIDO mexer sem autorizacao do dono (permanente, 30/11/2026)
+
+O dono considera o motor pronto ("copiloto verdadeiramente bom, pegando
+operacoes"). Sem pedido explicito dele NA HORA, nao se altera nada de:
+motor e regras de decisao (`entry-engine.ts`, `signal-decision.ts`,
+`resolveVote`, `filter-*`, `plan-engine.ts`, `trade-plan-validator.ts`),
+leitores, modelos, prompts e schema (`modules/ai/**`, `modules/prompt/**`,
+`vision-model.ts`, `openai-params.ts`, `engine-contract.ts`), caminho de
+analise do worker (`worker/ai.worker.ts` fora dos alertas), velas/grounding,
+guardas (news guard, print velho), `ask_analysis`, rastreador, sweeper e
+`/accuracy`. Isso inclui "melhoria pequena", refactor, troca de modelo,
+timeout ou texto que vai ao modelo. Funcionalidade nova fica POR CIMA do
+resultado gravado, sem mudar o que o motor decide. Achou bug no motor:
+relatar e esperar.
+
 ### 1.1 Nao encher o repo de arquivo (permanente)
 
 1. Arquivo novo no repo so se for **codigo que roda** (`.ts`, `.tsx`, `.sql`,
@@ -297,7 +312,8 @@ Detalhe completo de cada item: `_local/CLAUDE-historico-ate-2026-11-23.md`.
 - **Estado da operacao** (`TradeState`) e modo gerenciamento (chamada separada).
 - **Notificacao no celular** (`modules/push/web-push.ts`, `PushCard.tsx`, `public/sw.js`, 30/11): PWA instalavel + Web Push sem biblioteca (VAPID e aes128gcm no `crypto`). Alerta de setup sai depois do Telegram e antes do e-mail (mesmas regras, teto 20/24h). So hosts de push conhecidos (SSRF). iPhone so recebe com o site na Tela de Inicio. `sw.js` nao faz cache de proposito.
   - Chaves: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (opcional `VAPID_SUBJECT`) no Render. Gerar: `node -e "const e=require('crypto').createECDH('prime256v1');e.generateKeys();console.log('VAPID_PUBLIC_KEY='+e.getPublicKey('base64url'));console.log('VAPID_PRIVATE_KEY='+e.getPrivateKey('base64url'))"`. Trocar o par derruba todas as inscricoes.
-  - Tabelas por SQL no boot: `UserPushSubscription`, `PushAlertSend`. Eventos: `push_subscribed`, `push_unsubscribed`, `push_test_sent`, `setup_alert_push_sent` (servidor); `push_*_clicked`, `push_install_hint_viewed` (site).
+  - Tabelas por SQL no boot: `UserPushSubscription`, `PushAlertSend`, `AnalysisReadyPush`. Eventos: `push_subscribed`, `push_unsubscribed`, `push_test_sent`, `setup_alert_push_sent`, `analysis_ready_push_sent` (servidor); `push_*_clicked`, `push_invite_*`, `push_install_hint_viewed`, `analysis_ready_push_requested`, `shared_chart_received` (site).
+  - Convite no resultado Watch (`PushInvite`, dispensa por aparelho em `tk.pushInviteDismissed`). Analise pronta: o site pede ao sair da aba e cancela ao voltar (`notifyWhenReady`); varredura a cada 5 s no `PushService` so LE o status da analise (reserva = o proprio UPDATE). Compartilhar print (Android): `share_target` no manifest, `sw.js` guarda em `tk-share` e abre `/dashboard/new?shared=1`.
 - **Chat com o fundador** (`modules/support`, feito em casa, polling).
 - **Trial** em `common/trial.ts`; anti-abuso (e-mail descartavel, 3 por IP/24h,
   teto US$ 10/dia); e-mail repetido (normalizado) nao ganha trial nem cota gratis
@@ -436,7 +452,7 @@ Uma linha cada. Detalhe e SQL antigos no arquivo historico (grep pela data).
 
 | Desde | Item | Quem |
 |---|---|---|
-| 30/11 | Notificacao no celular: criar `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` no Render (comando na 3.5); testar no Android e no iPhone pela Tela de Inicio; linha na /privacy sobre a inscricao do aparelho (texto a aprovar). Medir em 14 dias: `push_subscribed`, `setup_alert_push_sent`, `setup_alert_opened` com `source=push`. | dono / Claude |
+| 30/11 | Notificacao no celular: criar `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` no Render (comando na 3.5); testar no Android e no iPhone pela Tela de Inicio; linha na /privacy sobre a inscricao do aparelho (texto a aprovar). Medir em 14 dias: `push_invite_viewed` -> `push_subscribed`, `setup_alert_opened` com `source=push`, `analysis_ready_push_sent`, `shared_chart_received`. Testar o compartilhar num Android real (nao testavel na VM). | dono / Claude |
 | 23/11 | Stripe: desativar cupom EARLY35 e promotion codes EARLY35 e EARLY50 (saiu do site). | dono |
 | 23/11 | **Twelve Data:** licenca gratis nao permite mostrar preco a cliente. Recomendado Venture US$ 149/mes. Antes de pagar, perguntar ao suporte (so formulario de vendas, sem e-mail publico): display externo, XAU/XAG, WebSocket, indices e petroleo, historico de 1m. Indices/petroleo/futuros dependem dessa resposta. | dono |
 | 23/11 | `ANTHROPIC_API_KEY` no Render confirmada? Sem ela, 2 leitores. Renomear "Strong read" para algo como "2 reads agreed". /admin: conferir no celular e tema claro. | dono / Claude |

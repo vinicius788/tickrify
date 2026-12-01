@@ -4,8 +4,11 @@ import {
   encryptPushPayload,
   isAllowedPushEndpoint,
   isValidSubscriptionKeys,
+  readySymbol,
+  renderAnalysisReadyPush,
   renderSetupAlertPush,
   resetPushSchemaForTest,
+  runAnalysisReadySweep,
   runSetupAlertPushSweep,
   vapidAuthorization,
   vapidConfig,
@@ -182,5 +185,36 @@ describe('alerta de nivel no celular', () => {
     const taken = makeDeps({ claimed: 0 });
     await expect(runSetupAlertPushSweep(taken.deps)).resolves.toEqual({ due: 1, sent: 0 });
     expect(taken.fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+describe('aviso de analise pronta', () => {
+  it('titulo com o simbolo quando ele parece simbolo; link abre a analise com utm push', () => {
+    expect(readySymbol(' xauusd ')).toBe('XAUUSD');
+    expect(readySymbol('BINANCE:BTCUSDT')).toBe('BINANCE:BTCUSDT');
+    expect(readySymbol('<script>')).toBeNull();
+    expect(readySymbol('a'.repeat(40))).toBeNull();
+    const m = renderAnalysisReadyPush('https://tickrify.com/', 'an_123', 'XAUUSD');
+    expect(m.title).toBe('Your XAUUSD analysis is ready');
+    expect(m.url).toBe('https://tickrify.com/dashboard/analysis/an_123?utm_source=push&utm_campaign=analysis_ready');
+    expect(renderAnalysisReadyPush('https://tickrify.com', 'an_1', null).title).toBe('Your analysis is ready');
+  });
+
+  it('so a analise concluida ganha aviso; a que falhou fica marcada calada', async () => {
+    const device = browserKeys();
+    const { prisma } = makePrisma([
+      ['UPDATE "tickrify"."AnalysisReadyPush"', () => [
+        { analysisId: 'an_ok', userId: 'u1', status: 'completed', symbol: 'btcusdt', clerkUserId: 'clerk_1' },
+        { analysisId: 'an_fail', userId: 'u1', status: 'failed', symbol: null, clerkUserId: 'clerk_1' },
+      ]],
+      ['FROM "tickrify"."UserPushSubscription"\n    WHERE "userId"', () => [{ id: 's0', endpoint: 'https://fcm.googleapis.com/fcm/send/d0', p256dh: device.p256dh, auth: device.authB64 }]],
+    ]);
+    const fetchImpl = jest.fn(async () => ({ status: 201 }));
+    const capture = jest.fn();
+    await expect(runAnalysisReadySweep({ prisma, vapid: vapidConfig(vapidEnv())!, appUrl: 'https://tickrify.com', fetchImpl, capture, log: jest.fn() })).resolves.toEqual({ sent: 1 });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const body = ((fetchImpl.mock.calls[0] as unknown) as [string, { body: Buffer }])[1].body;
+    expect(JSON.parse(browserDecrypt(body, device.ua, device.auth).toString()).title).toBe('Your BTCUSDT analysis is ready');
+    expect(capture).toHaveBeenCalledWith('clerk_1', 'analysis_ready_push_sent', expect.objectContaining({ analysisId: 'an_ok' }), expect.anything());
   });
 });

@@ -279,7 +279,7 @@ const SettingsPage = ({ eyebrow }: { eyebrow: ReactNode }) => {
         ) : null}
       </section>
 
-      <PushCard getToken={getToken} className={card} />
+      <PushCard className={card} />
 
       <TelegramCard getToken={getToken} className={card} />
 

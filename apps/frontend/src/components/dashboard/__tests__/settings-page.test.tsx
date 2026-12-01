@@ -20,6 +20,13 @@ const getToken = vi.fn().mockResolvedValue('tok');
 vi.mock('@clerk/clerk-react', () => ({
   useAuth: () => ({ getToken }),
 }));
+// Notificacao no celular tem teste proprio (push-invite.test.tsx): aqui fica desligada.
+vi.mock('@/lib/push', () => ({
+  usePush: () => ({
+    support: 'unsupported', available: false, known: true, subscribed: false, denied: false, sync: async () => undefined,
+    enable: { mutate: () => undefined, isPending: false }, disable: { mutate: () => undefined, isPending: false }, test: { mutate: () => undefined, isPending: false },
+  }),
+}));
 vi.mock('@/lib/api', () => ({ buildApiUrl: (p: string) => `https://api.test${p}` }));
 
 const getSubscription = vi.fn();

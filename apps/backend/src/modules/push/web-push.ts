@@ -15,6 +15,9 @@
  *   vencido, 20 por pessoa em 24h, reserva por INSERT antes de enviar). Entra
  *   depois do Telegram e antes do e-mail: chegou por aqui, o e-mail nao sai.
  * - Servico responde 404/410: a inscricao morreu e e apagada.
+ * - Analise pronta: o site pede o aviso quando a pessoa sai da aba com a
+ *   analise em andamento e cancela quando ela volta. A varredura so LE o
+ *   status da analise; o caminho da analise nao muda (CLAUDE.md 1.0).
  */
 import { createECDH, createHash, createPrivateKey, createCipheriv, hkdfSync, randomBytes, sign, type KeyObject } from 'crypto';
 import type { PrismaClient } from '@prisma/client';
@@ -37,6 +40,9 @@ export const PUSH_RULES = {
   /** Alerta de preco velho nao serve: o servico descarta depois de 1h. */
   alertTtlSeconds: 3600,
   testTtlSeconds: 600,
+  /** Aviso de analise pronta: a varredura roda a cada 5 s; pedido velho some em 1 dia. */
+  readySweepMs: 5_000,
+  readyTtlSeconds: 900,
   maxEndpointLength: 1024,
 } as const;
 
@@ -60,6 +66,12 @@ export const PUSH_BOOT_SQL = [
     "sentAt" TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`,
   `CREATE INDEX IF NOT EXISTS "PushAlertSend_userId_sentAt_idx" ON "tickrify"."PushAlertSend"("userId", "sentAt")`,
+  `CREATE TABLE IF NOT EXISTS "tickrify"."AnalysisReadyPush" (
+    "analysisId" TEXT PRIMARY KEY,
+    "userId" TEXT NOT NULL,
+    "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    "sentAt" TIMESTAMPTZ
+  )`,
 ];
 
 export type VapidConfig = { publicKey: string; privateKey: KeyObject; subject: string };
@@ -332,4 +344,63 @@ export async function runSetupAlertPushSweep(deps: SetupAlertPushDeps): Promise<
     }
   }
   return { due, sent };
+}
+
+/** Simbolo vindo do resultado gravado: so entra no texto se parecer simbolo. */
+export function readySymbol(raw: unknown): string | null {
+  const symbol = typeof raw === 'string' ? raw.trim().toUpperCase() : '';
+  return /^[A-Z0-9][A-Z0-9:./_-]{0,23}$/.test(symbol) ? symbol : null;
+}
+
+export function renderAnalysisReadyPush(appUrl: string, analysisId: string, symbol: string | null): PushMessage {
+  const params = new URLSearchParams({ utm_source: 'push', utm_campaign: 'analysis_ready' });
+  return {
+    title: symbol ? `Your ${symbol} analysis is ready` : 'Your analysis is ready',
+    body: 'Tap to see the read and the plan.',
+    url: `${appUrl.replace(/\/+$/, '')}/dashboard/analysis/${encodeURIComponent(analysisId)}?${params}`,
+    tag: `analysis-${analysisId}`,
+  };
+}
+
+/**
+ * Uma volta do aviso de analise pronta. A reserva e o proprio UPDATE (duas
+ * instancias nunca enviam o mesmo): so a que marcou `sentAt` envia. Analise que
+ * falhou fica marcada sem aviso.
+ */
+export async function runAnalysisReadySweep(deps: {
+  prisma: Pick<PrismaClient, '$queryRaw' | '$executeRaw'>;
+  vapid: VapidConfig;
+  appUrl: string;
+  capture?: typeof captureServer;
+  fetchImpl?: PushFetch;
+  log(level: 'log' | 'warn', message: string): void;
+}): Promise<{ sent: number }> {
+  const capture = deps.capture ?? captureServer;
+  await deps.prisma.$executeRaw`
+    DELETE FROM "tickrify"."AnalysisReadyPush" WHERE "createdAt" < NOW() - INTERVAL '1 day'
+  `;
+  const ready = await deps.prisma.$queryRaw<Array<{ analysisId: string; userId: string; status: string; symbol: string | null; clerkUserId: string | null }>>`
+    UPDATE "tickrify"."AnalysisReadyPush" r SET "sentAt" = NOW()
+    FROM "tickrify"."Analysis" a, "tickrify"."User" u
+    WHERE r."analysisId" = a."id" AND u."id" = r."userId" AND a."userId" = r."userId"
+      AND r."sentAt" IS NULL AND a."status" IN ('completed', 'failed')
+    RETURNING r."analysisId", r."userId", a."status",
+      COALESCE(a."result"->'analysis'->>'symbol', a."result"->>'symbol') AS "symbol", u."clerkUserId"
+  `;
+  let sent = 0;
+  for (const row of ready) {
+    if (row.status !== 'completed') continue;
+    try {
+      const message = renderAnalysisReadyPush(deps.appUrl, row.analysisId, readySymbol(row.symbol));
+      const res = await sendToUser(deps.prisma, row.userId, message, deps.vapid, { ttlSeconds: PUSH_RULES.readyTtlSeconds, fetchImpl: deps.fetchImpl });
+      if (res.sent > 0) {
+        sent++;
+        if (row.clerkUserId) capture(row.clerkUserId, 'analysis_ready_push_sent', { analysisId: row.analysisId, devices: res.sent }, { dedupeKey: `analysis_ready_push_sent:${row.analysisId}` });
+      }
+      deps.log('log', `[push] pronta user=${row.userId} analysis=${row.analysisId} sent=${res.sent}/${res.total}`);
+    } catch (err) {
+      deps.log('warn', `[push] Falha best-effort pronta analysis=${row.analysisId}: ${(err as Error)?.message ?? err}`);
+    }
+  }
+  return { sent };
 }

@@ -1,10 +1,12 @@
-import { BadRequestException, Injectable, Logger, OnModuleInit, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, OnModuleDestroy, OnModuleInit, ServiceUnavailableException } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { captureServer } from '../../common/analytics/posthog';
+import { publicUrl } from '../mail/lifecycle-email';
 import {
   PUSH_BOOT_SQL,
   PUSH_RULES,
   isAllowedPushEndpoint,
+  runAnalysisReadySweep,
   isValidSubscriptionKeys,
   sendToUser,
   subscriptionId,
@@ -21,11 +23,13 @@ type User = { id: string; clerkUserId: string };
  * inscricao; o mesmo aparelho em outra conta passa para a conta nova.
  */
 @Injectable()
-export class PushService implements OnModuleInit {
+export class PushService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PushService.name);
   private ready = false;
   private readonly vapid: VapidConfig | null = vapidConfig();
   fetchImpl: PushFetch | undefined;
+  private readyTimer: NodeJS.Timeout | null = null;
+  private readyRunning = false;
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -39,6 +43,33 @@ export class PushService implements OnModuleInit {
     }
     const configured = !!(process.env.VAPID_PUBLIC_KEY || process.env.VAPID_PRIVATE_KEY);
     this.logger.log(`[push] Tabelas prontas. VAPID: ${this.vapid ? 'ok' : configured ? 'chaves invalidas (desligado)' : 'sem chaves (desligado)'}.`);
+    if (this.vapid && process.env.NODE_ENV !== 'test') {
+      this.readyTimer = setInterval(() => void this.readyTick(), PUSH_RULES.readySweepMs);
+      this.readyTimer.unref();
+    }
+  }
+
+  onModuleDestroy(): void {
+    if (this.readyTimer) clearInterval(this.readyTimer);
+  }
+
+  /** Uma volta do aviso de analise pronta; nunca duas ao mesmo tempo nesta instancia. */
+  async readyTick(): Promise<void> {
+    if (!this.vapid || this.readyRunning) return;
+    this.readyRunning = true;
+    try {
+      await runAnalysisReadySweep({
+        prisma: this.prisma,
+        vapid: this.vapid,
+        appUrl: publicUrl(process.env.FRONTEND_URL, 'https://tickrify.com'),
+        fetchImpl: this.fetchImpl,
+        log: (level, message) => (level === 'warn' ? this.logger.warn(message) : this.logger.log(message)),
+      });
+    } catch (error) {
+      this.logger.warn(`[push] Varredura de analise pronta falhou: ${error instanceof Error ? error.message : error}`);
+    } finally {
+      this.readyRunning = false;
+    }
   }
 
   private get available(): boolean {
@@ -91,6 +122,32 @@ export class PushService implements OnModuleInit {
       if (Number(removed) > 0) captureServer(user.clerkUserId, 'push_unsubscribed', {});
     }
     return this.status(user.id);
+  }
+
+  /**
+   * Pede o aviso de analise pronta: so para analise da propria pessoa, ainda
+   * em andamento, e se ela tem aparelho inscrito. Devolve se ficou pedido.
+   */
+  async requestReady(userId: string, analysisId: string): Promise<{ requested: boolean }> {
+    if (!this.available) return { requested: false };
+    const inserted = await this.prisma.$executeRaw`
+      INSERT INTO "tickrify"."AnalysisReadyPush" ("analysisId", "userId")
+      SELECT a."id", a."userId" FROM "tickrify"."Analysis" a
+      WHERE a."id" = ${analysisId} AND a."userId" = ${userId} AND a."status" IN ('pending', 'processing')
+        AND EXISTS (SELECT 1 FROM "tickrify"."UserPushSubscription" p WHERE p."userId" = ${userId})
+      ON CONFLICT ("analysisId") DO NOTHING
+    `;
+    return { requested: Number(inserted) > 0 };
+  }
+
+  /** A pessoa voltou para a aba: o aviso nao precisa mais sair. */
+  async cancelReady(userId: string, analysisId: string): Promise<{ requested: boolean }> {
+    if (this.ready) {
+      await this.prisma.$executeRaw`
+        DELETE FROM "tickrify"."AnalysisReadyPush" WHERE "analysisId" = ${analysisId} AND "userId" = ${userId} AND "sentAt" IS NULL
+      `;
+    }
+    return { requested: false };
   }
 
   /** Notificacao de teste para todos os aparelhos da pessoa. */

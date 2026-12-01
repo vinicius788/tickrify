@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { BellRing, BookmarkCheck, BookmarkPlus, X } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { LOCALES, formatNumber } from '@/lib/i18n';
+import { usePush } from '@/lib/push';
+import { PushInvite } from './PushCard';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { useToast } from '@/hooks/use-toast';
 import { track } from '@/lib/analytics';
@@ -116,6 +118,7 @@ function WatchPlanActions({
   const setupQuery = useSetupForAnalysis(analysisId);
   const { follow } = useSetupActions();
   const { cancel } = useAlertActions();
+  const push = usePush();
   const data = options.data;
   const suggested = useMemo(() => data?.suggestions.find((item) => item.label === 'entry' && item.level === level), [data, level]);
   if (options.isLoading || options.isError || !data || data.autoAlertPending) return null;
@@ -141,7 +144,7 @@ function WatchPlanActions({
       ) : alertOn ? (
         <p key="alert-on" data-testid="watch-alert-on" className="flex min-w-0 items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
           <BellRing className="h-4 w-4 shrink-0" />
-          <span>{(data.emailEnabled ? w.alertOnEmail : w.alertOnScreen).replace('{price}', price)}</span>
+          <span>{(push.subscribed ? w.alertOnPush : data.emailEnabled ? w.alertOnEmail : w.alertOnScreen).replace('{price}', price)}</span>
           <button
             type="button"
             aria-label={a.cancel}
@@ -189,6 +192,7 @@ function WatchPlanActions({
           <span>{s.follow}</span>
         </button>
       )}
+      {data.available && alertOn ? <PushInvite /> : null}
     </div>
   );
 }

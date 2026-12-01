@@ -11,6 +11,13 @@ let calEvents: Array<Record<string, unknown>> = [];
 vi.mock('@/hooks/useEconomicCalendar', () => ({ useEconomicCalendar: () => ({ events: calEvents, loading: false, unreliable: false }) }));
 // O registro de entrada do trader tem teste proprio (watch-entry.test.tsx).
 vi.mock('@/components/dashboard/WatchEntryLog', () => ({ WatchEntryLog: () => null }));
+// Notificacao no celular tem teste proprio (push-invite.test.tsx): aqui fica desligada.
+vi.mock('@/lib/push', () => ({
+  usePush: () => ({
+    support: 'unsupported', available: false, known: true, subscribed: false, denied: false, sync: async () => undefined,
+    enable: { mutate: () => undefined, isPending: false }, disable: { mutate: () => undefined, isPending: false }, test: { mutate: () => undefined, isPending: false },
+  }),
+}));
 vi.mock('@/hooks/useMarketContext', () => ({ useMarketContext: () => ({ data: undefined, isLoading: false }) }));
 
 let options: Record<string, unknown>;

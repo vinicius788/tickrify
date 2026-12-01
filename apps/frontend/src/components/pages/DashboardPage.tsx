@@ -54,6 +54,7 @@ import { entrySide, getRecommendationMeta, historicalPrintOf, resolveSignalState
 import { useAnalyses } from "@/hooks/useAnalyses";
 import { useTicks } from "@/hooks/useTicks";
 import { COMMUNITY_URL, track, trackCommunityClick } from "@/lib/analytics";
+import { notifyWhenReady } from '@/lib/push';
 import { CheckoutError, createCheckoutSession, openBillingPortal } from "@/lib/stripe";
 import { clerkLightAppearance, useTheme } from "@/lib/theme";
 import SettingsPage from "../dashboard/SettingsPage";
@@ -923,7 +924,9 @@ const DashboardPage = () => {
       incrementAnalysis();
 
       setLastAnalysisId(response.id);
-      const analysis = await apiClient.waitForAnalysisCompletion(response.id, response);
+      // Saiu da aba com a analise rodando: o celular avisa quando terminar (lib/push.ts).
+      const stopReadyNotice = notifyWhenReady(response.id, getToken);
+      const analysis = await apiClient.waitForAnalysisCompletion(response.id, response).finally(stopReadyNotice);
 
       if (analysis.status === 'failed') {
         throw new AnalysisProcessingError(
