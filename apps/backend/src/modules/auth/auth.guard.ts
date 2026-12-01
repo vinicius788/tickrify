@@ -5,6 +5,7 @@ import { isProductionRuntime } from '../../common/utils/runtime-env';
 import { MailService } from '../mail/mail.service';
 import { fetchClerkProfile } from '../../common/utils/clerk-email';
 import { captureServer } from '../../common/analytics/posthog';
+import { isRepeatEmailAccount } from '../../common/trial';
 
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -163,6 +164,13 @@ export class AuthGuard implements CanActivate {
 
       if (!knownEmail) {
         await this.prisma.user.update({ where: { id: userId }, data: { email } });
+      }
+
+      // Conta repetida (mesmo e-mail ou familia, trial.ts) nao ganha nada novo:
+      // boas-vindas so gastaria a cota diaria da Resend (01/12/2026).
+      if (await isRepeatEmailAccount(this.prisma, userId)) {
+        this.logger.log(`[welcome] Conta repetida, sem boas-vindas (userId=${userId})`);
+        return;
       }
 
       await this.mail.sendWelcome(email, profile.firstName);

@@ -17,7 +17,10 @@
  *   aberto, nada novo ate assinar).
  * - Uma conta, um trial (chave primaria em userId). Conta nova de um e-mail
  *   (normalizado) que ja usou o produto em conta mais antiga nao ganha trial
- *   nem cota gratis (`isRepeatEmailAccount`, 23/11/2026).
+ *   nem cota gratis (`isRepeatEmailAccount`, 23/11/2026). Desde 01/12/2026
+ *   vale tambem para a mesma "familia" de e-mail (mesmo nome com outro numero
+ *   ou com as partes trocadas) e para a rede (IP) de quem ja abusou nos
+ *   ultimos 30 dias (`repeat_network`, em TrialService.ensure).
  *
  * Arquivo proprio (como free-quota.ts): lido pela cota gratis (API e worker),
  * pelos e-mails e pelos eventos do PostHog, em dois processos. Tabela
@@ -44,6 +47,16 @@ export const TRIAL_RULES = {
   estimatedCostPerAnalysisUsd: 0.0195,
   /** Trials novos por rede (IP) em 24h antes de pedir para voltar amanha. */
   maxNewTrialsPerIpPerDay: 3,
+  /**
+   * Rede (IP) usada por conta repetida nesta janela nao da trial a conta nova
+   * (01/12/2026: uma pessoa abriu 29 contas trocando de e-mail e de IP).
+   */
+  abuseNetworkWindowDays: 30,
+  /**
+   * Letras minimas do "radical" do e-mail (parte antes do @, so letras) para
+   * contar como a mesma familia. Abaixo disso (john1 x john2) nunca liga.
+   */
+  emailStemMinLetters: 8,
   /** Mesmo print da mesma pessoa nesta janela devolve a leitura anterior, sem IA. */
   duplicateChartWindowHours: 24,
 } as const;
@@ -326,7 +339,8 @@ export function isDisposableEmail(email: string | null | undefined): boolean {
 /**
  * Mesmo endereco de verdade, escrito de outro jeito. Minusculo, sem espacos,
  * sem "+tag"; no Gmail (googlemail.com e o mesmo) os pontos nao contam.
- * Numeros ficam: sao caixas diferentes. Sem "@" ou com parte vazia: null.
+ * Numeros ficam: sao caixas diferentes (a familia de e-mail, com numero
+ * trocado, e tratada em `isRepeatEmailAccount`). Sem "@" ou com parte vazia: null.
  * `normalizedEmailSql` e a mesma regra em SQL; teste .pg confere as duas.
  */
 export function normalizeEmail(email: string | null | undefined): string | null {
@@ -382,11 +396,19 @@ async function repeatSources(db: TrialDb): Promise<{ column: boolean; trial: boo
 }
 
 /**
- * Conta repetida: existe OUTRA conta, criada antes, com o mesmo e-mail
- * normalizado, que ja usou o produto (analise, trial ou opiniao). Quem apaga a
- * conta no Clerk e cadastra de novo ganha outro id; esta e a trava. A conta
- * mais antiga de cada e-mail nunca e repetida. Nunca lanca (erro = false).
+ * Conta repetida: existe OUTRA conta, criada antes, que ja usou o produto
+ * (analise, trial ou opiniao) com:
+ * - o mesmo e-mail normalizado (quem apaga a conta no Clerk e cadastra de novo
+ *   ganha outro id; 23/11/2026), ou
+ * - a mesma familia de e-mail (01/12/2026): mesmo dominio e o mesmo radical
+ *   (parte antes do @ so com letras, `emailStemMinLetters` ou mais), inclusive
+ *   com as partes trocadas de lugar. Ex.: allaouiyahya190, allaouiyahya232 e
+ *   yahyaallaoui833 no gmail sao a mesma pessoa.
+ * A conta mais antiga de cada familia nunca e repetida. Nunca lanca (erro = false).
  */
+/** Radical do e-mail em SQL: parte antes do @ do normalizado, so letras. */
+const STEM = (alias: string) => `regexp_replace(split_part(${alias}."emailNormalized", '@', 1), '[^a-z]', '', 'g')`;
+
 export async function isRepeatEmailAccount(db: TrialDb, userId: string): Promise<boolean> {
   const sources = await repeatSources(db);
   if (!sources.column) return false;
@@ -399,7 +421,13 @@ export async function isRepeatEmailAccount(db: TrialDb, userId: string): Promise
     const rows = await db.$queryRawUnsafe<Array<{ repeat: boolean }>>(
       `SELECT EXISTS (
          SELECT 1 FROM "tickrify"."User" me
-           JOIN "tickrify"."User" o ON o."emailNormalized" = me."emailNormalized" AND o."id" <> me."id"
+           JOIN "tickrify"."User" o ON o."id" <> me."id" AND (
+                  o."emailNormalized" = me."emailNormalized"
+               OR (split_part(o."emailNormalized", '@', 2) = split_part(me."emailNormalized", '@', 2)
+                   AND length(${STEM('me')}) >= ${TRIAL_RULES.emailStemMinLetters}
+                   AND length(${STEM('o')}) = length(${STEM('me')})
+                   AND strpos(${STEM('me')} || ${STEM('me')}, ${STEM('o')}) > 0)
+                )
           WHERE me."id" = $1
             AND (o."createdAt" < me."createdAt" OR (o."createdAt" = me."createdAt" AND o."id" < me."id"))
             AND (${used})

@@ -67,6 +67,13 @@ integration('PostgreSQL descartavel: conta repetida pelo e-mail', () => {
     await user('u_b190', 'allaouiyahya190@gmail.com', ago(5));
     await user('u_c1', 'c@x.com', ago(20));
     await user('u_c2', 'c+1@x.com', ago(2));
+    // Familia de e-mail (01/12/2026): partes trocadas, outro numero, outro dominio, radical curto.
+    await user('u_f1', 'yahyaallaoui833@gmail.com', ago(1));
+    await user('u_f2', 'allaouiyahya@outlook.com', ago(1));
+    await user('u_s1', 'john1@gmail.com', ago(20));
+    await analysis('an_s1', 'u_s1');
+    await user('u_s2', 'john2@gmail.com', ago(1));
+    await user('u_d1', 'mariasilva@gmail.com', ago(1));
   });
 
   afterAll(async () => {
@@ -88,7 +95,15 @@ integration('PostgreSQL descartavel: conta repetida pelo e-mail', () => {
     expect(await isRepeatEmailAccount(prisma, 'u_a1')).toBe(false);
     expect(await isRepeatEmailAccount(prisma, 'u_a2')).toBe(true);
     expect(await isRepeatEmailAccount(prisma, 'u_a3')).toBe(true);
-    expect(await isRepeatEmailAccount(prisma, 'u_b190')).toBe(false);
+    // Mesma familia (outro numero) da u_a1, que ja usou: repetida desde 01/12/2026.
+    expect(await isRepeatEmailAccount(prisma, 'u_b190')).toBe(true);
+  });
+
+  it('familia de e-mail: partes trocadas sim; outro dominio, radical curto e outro nome nao', async () => {
+    expect(await isRepeatEmailAccount(prisma, 'u_f1')).toBe(true);
+    expect(await isRepeatEmailAccount(prisma, 'u_f2')).toBe(false);
+    expect(await isRepeatEmailAccount(prisma, 'u_s2')).toBe(false);
+    expect(await isRepeatEmailAccount(prisma, 'u_d1')).toBe(false);
   });
 
   it('conta antiga sem uso nao torna a nova repetida; com opiniao, torna', async () => {
@@ -104,7 +119,8 @@ integration('PostgreSQL descartavel: conta repetida pelo e-mail', () => {
     // Repetida que ja tinha trial: cota zero do mesmo jeito.
     expect(await getFreeQuota(prisma, 'u_a2')).toMatchObject({ repeatEmail: true, exhausted: true });
     expect(await getFreeQuota(prisma, 'u_a1')).toMatchObject({ repeatEmail: false, exhausted: false });
-    expect(await getFreeQuota(prisma, 'u_b190')).toMatchObject({ repeatEmail: false, exhausted: false });
+    expect(await getFreeQuota(prisma, 'u_b190')).toMatchObject({ repeatEmail: true, exhausted: true });
+    expect(await getFreeQuota(prisma, 'u_d1')).toMatchObject({ repeatEmail: false, exhausted: false });
   });
 
   it('trial: repetida ganha linha negada repeat_email, sem erro de e-mail; outra conta ganha trial', async () => {
@@ -112,7 +128,20 @@ integration('PostgreSQL descartavel: conta repetida pelo e-mail', () => {
     await expect(trial.ensure('u_a3')).resolves.toBeNull();
     expect(await readTrial(prisma, 'u_a3')).toMatchObject({ status: 'denied', denyReason: 'repeat_email' });
     await expect(trial.ensure('u_a3')).resolves.toBeNull();
-    expect(await trial.ensure('u_b190')).toMatchObject({ status: 'active' });
+    expect(await trial.ensure('u_d1')).toMatchObject({ status: 'active' });
+  });
+
+  it('trial: rede de conta repetida nega a conta nova (repeat_network); rede limpa segue normal', async () => {
+    process.env.TRIAL_MODE = 'true';
+    await expect(trial.ensure('u_f1', { ip: '10.9.9.9' })).resolves.toBeNull();
+    expect(await readTrial(prisma, 'u_f1')).toMatchObject({ status: 'denied', denyReason: 'repeat_email' });
+    await user('u_n1', 'outronome777@gmail.com', ago(0));
+    await expect(trial.ensure('u_n1', { ip: '10.9.9.9' })).resolves.toBeNull();
+    expect(await readTrial(prisma, 'u_n1')).toMatchObject({ status: 'denied', denyReason: 'repeat_network' });
+    await expect(trial.ensure('u_n1', { ip: '10.9.9.9' })).resolves.toBeNull();
+    expect(await getFreeQuota(prisma, 'u_n1')).toMatchObject({ exhausted: true });
+    await user('u_n2', 'pessoalimpa@gmail.com', ago(0));
+    expect(await trial.ensure('u_n2', { ip: '10.1.1.1' })).toMatchObject({ status: 'active' });
   });
 
   it('/admin Origem conta pessoas, nao contas', async () => {

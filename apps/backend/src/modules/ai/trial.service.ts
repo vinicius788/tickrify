@@ -121,7 +121,7 @@ export class TrialService implements OnModuleInit {
     if (existing) {
       // Repetida cai no paywall normal (cota zero em getFreeQuota), sem mensagem de e-mail.
       if (existing.status === 'denied') {
-        if (existing.denyReason === 'repeat_email') return null;
+        if (existing.denyReason === 'repeat_email' || existing.denyReason === 'repeat_network') return null;
         throw TRIAL_ERRORS.emailNotAllowed();
       }
       if (tz && !existing.timezone) {
@@ -141,9 +141,12 @@ export class TrialService implements OnModuleInit {
     if (used > 0) return null;
     // Ex-assinante nao ganha trial depois de cancelar: cai no modo leitura.
     if (await hadEndedSubscription(this.prisma, userId)) return null;
-    // Mesmo e-mail (normalizado) ja usou o produto em conta mais antiga: sem trial.
+    // Rede gravada tambem na linha negada: e o que alimenta a trava de rede.
+    const ipHash = ctx.ip ? createHash('sha256').update(`tickrify-trial|${ctx.ip}`).digest('hex').slice(0, 32) : null;
+
+    // Mesmo e-mail (ou familia de e-mail) ja usou o produto em conta mais antiga: sem trial.
     if (await isRepeatEmailAccount(this.prisma, userId)) {
-      await this.insert(userId, { tz, ipHash: null, status: 'denied', denyReason: 'repeat_email', source: 'signup' });
+      await this.insert(userId, { tz, ipHash, status: 'denied', denyReason: 'repeat_email', source: 'signup' });
       this.logger.log(`[trial] repeat_email user=${userId}`);
       void trackTrialDenied(this.prisma, userId, 'repeat_email');
       return null;
@@ -160,7 +163,12 @@ export class TrialService implements OnModuleInit {
     const profile = user.clerkUserId ? await fetchClerkProfile(user.clerkUserId) : null;
     if (profile?.emailVerified === false) throw TRIAL_ERRORS.emailUnverified();
 
-    const ipHash = ctx.ip ? createHash('sha256').update(`tickrify-trial|${ctx.ip}`).digest('hex').slice(0, 32) : null;
+    if (ipHash && (await this.isAbuseNetwork(userId, ipHash))) {
+      await this.insert(userId, { tz, ipHash, status: 'denied', denyReason: 'repeat_network', source: 'signup' });
+      this.logger.log(`[trial] repeat_network user=${userId}`);
+      void trackTrialDenied(this.prisma, userId, 'repeat_network');
+      return null;
+    }
     if (ipHash) {
       const rows = await this.prisma.$queryRawUnsafe<Array<{ n: bigint | number }>>(
         `SELECT COUNT(*) AS n FROM "tickrify"."UserTrial" WHERE "ipHash" = $1 AND "startedAt" > NOW() - INTERVAL '24 hours'`,
@@ -175,6 +183,33 @@ export class TrialService implements OnModuleInit {
     const row = await this.insert(userId, { tz, ipHash, status: 'active', denyReason: null, source: 'signup' });
     if (row) void trackTrialStarted(this.prisma, userId, 'signup', row.startedAt);
     return row;
+  }
+
+  /**
+   * Rede (IP) usada, nos ultimos `abuseNetworkWindowDays`, por conta que ja foi
+   * negada como repetida ou cujo e-mail tem mais de uma conta. Pega quem troca
+   * de e-mail mas volta pela mesma rede. Erro = false (nunca pune por falha).
+   */
+  private async isAbuseNetwork(userId: string, ipHash: string): Promise<boolean> {
+    try {
+      const rows = await this.prisma.$queryRawUnsafe<Array<{ hit: boolean }>>(
+        `SELECT EXISTS (
+           SELECT 1 FROM "tickrify"."UserTrial" t
+             JOIN "tickrify"."User" u ON u."id" = t."userId"
+            WHERE t."ipHash" = $1 AND t."userId" <> $2
+              AND t."startedAt" > NOW() - ($3::int * INTERVAL '1 day')
+              AND (t."denyReason" IN ('repeat_email', 'repeat_network')
+                   OR EXISTS (SELECT 1 FROM "tickrify"."User" o
+                               WHERE o."emailNormalized" = u."emailNormalized" AND o."id" <> u."id"))
+         ) AS "hit"`,
+        ipHash,
+        userId,
+        TRIAL_RULES.abuseNetworkWindowDays,
+      );
+      return rows?.[0]?.hit === true;
+    } catch {
+      return false;
+    }
   }
 
   private async insert(

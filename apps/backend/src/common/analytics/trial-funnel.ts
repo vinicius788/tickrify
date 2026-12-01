@@ -72,8 +72,8 @@ export async function trackTrialStarted(db: TrialFunnelDb, userId: string, sourc
   }
 }
 
-/** Trial negado. So o e-mail repetido emite (23/11/2026); o e-mail nunca vai ao evento. */
-export async function trackTrialDenied(db: TrialFunnelDb, userId: string, reason: 'repeat_email') {
+/** Trial negado: e-mail repetido (23/11/2026) ou rede de abuso (01/12/2026); o e-mail nunca vai ao evento. */
+export async function trackTrialDenied(db: TrialFunnelDb, userId: string, reason: 'repeat_email' | 'repeat_network') {
   try {
     const w = await who(db, userId);
     if (!w) return;
