@@ -150,6 +150,13 @@ const BOOT_SQL = [
     CONSTRAINT "AlertPriceCheck_pkey" PRIMARY KEY ("symbol")
   )`,
   `ALTER TABLE "tickrify"."AlertPriceCheck" ADD COLUMN IF NOT EXISTS "intervalMs" INTEGER`,
+  // "Esquecer" no Vigiando (01/12/2026): a linha some da lista em todos os aparelhos.
+  `CREATE TABLE IF NOT EXISTS "tickrify"."WatchDismissal" (
+    "userId" TEXT NOT NULL,
+    "analysisId" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "WatchDismissal_pkey" PRIMARY KEY ("userId", "analysisId")
+  )`,
 ];
 
 /**
@@ -891,6 +898,7 @@ export class SetupAlertsService implements OnModuleInit {
       FROM "tickrify"."Analysis"
       WHERE "userId" = ${userId} AND "status" = 'completed' AND "createdAt" > ${new Date(now.getTime() - WATCHING_RULES.lookbackMs)}
         AND "result"->>'signalState' = 'WATCH'
+        AND NOT EXISTS (SELECT 1 FROM "tickrify"."WatchDismissal" d WHERE d."userId" = ${userId} AND d."analysisId" = "Analysis"."id")
       ORDER BY "createdAt" DESC
       LIMIT 100
     `;
@@ -1073,6 +1081,63 @@ export class SetupAlertsService implements OnModuleInit {
     } catch (error) {
       this.logger.warn(`[alerts] Alertas do My assets nao cancelados: ${error instanceof Error ? error.message : error}`);
     }
+  }
+
+  /**
+   * "Esquecer" no Vigiando (01/12/2026): a linha sai da lista, os alertas
+   * ativos dela acabam e os disparados contam como vistos (o contador cai).
+   * O setup so deixa de ser seguido quando nao sobra nenhum WATCH dele na
+   * lista: esquecer a versao antiga nao larga a versao aberta mais nova.
+   * Nao toca na analise.
+   */
+  async dismissWatching(user: { id: string; clerkUserId: string }, analysisIds: string[]): Promise<{ dismissed: number }> {
+    this.assertReady();
+    const ids = [...new Set(analysisIds)];
+    if (ids.length === 0) return { dismissed: 0 };
+    const owned = await this.prisma.$queryRaw<Array<{ id: string; setupId: string | null }>>`
+      SELECT "id", "setupId" FROM "tickrify"."Analysis" WHERE "userId" = ${user.id} AND "id" IN (${Prisma.join(ids)})
+    `;
+    if (owned.length === 0) return { dismissed: 0 };
+    const ownedIds = owned.map((row) => row.id);
+    const alertSetups = await this.prisma.$transaction(async (tx) => {
+      for (const id of ownedIds) {
+        await tx.$executeRaw`
+          INSERT INTO "tickrify"."WatchDismissal" ("userId", "analysisId") VALUES (${user.id}, ${id})
+          ON CONFLICT ("userId", "analysisId") DO NOTHING
+        `;
+      }
+      await tx.$executeRaw`
+        UPDATE "tickrify"."SetupAlert" SET "status" = 'cancelled', "cancelledAt" = NOW(), "updatedAt" = NOW()
+        WHERE "userId" = ${user.id} AND "analysisId" IN (${Prisma.join(ownedIds)}) AND "status" = 'active'
+      `;
+      await tx.$executeRaw`
+        UPDATE "tickrify"."SetupAlert" SET "seenAt" = NOW(), "updatedAt" = NOW()
+        WHERE "userId" = ${user.id} AND "analysisId" IN (${Prisma.join(ownedIds)}) AND "status" = 'triggered' AND "seenAt" IS NULL
+      `;
+      return tx.$queryRaw<Array<{ setupId: string | null }>>`
+        SELECT DISTINCT "setupId" FROM "tickrify"."SetupAlert" WHERE "userId" = ${user.id} AND "analysisId" IN (${Prisma.join(ownedIds)})
+      `;
+    });
+    const candidates = [...new Set([...owned.map((row) => row.setupId), ...alertSetups.map((row) => row.setupId)].filter((id): id is string => Boolean(id)))];
+    if (candidates.length > 0) {
+      const stillWatched = await this.prisma.$queryRaw<Array<{ setupId: string }>>`
+        SELECT DISTINCT a."setupId" FROM "tickrify"."Analysis" a
+        WHERE a."userId" = ${user.id} AND a."setupId" IN (${Prisma.join(candidates)}) AND a."status" = 'completed'
+          AND a."result"->>'signalState' = 'WATCH' AND a."createdAt" > ${new Date(Date.now() - WATCHING_RULES.lookbackMs)}
+          AND NOT EXISTS (SELECT 1 FROM "tickrify"."WatchDismissal" d WHERE d."userId" = ${user.id} AND d."analysisId" = a."id")
+      `;
+      const keep = new Set(stillWatched.map((row) => row.setupId));
+      for (const setupId of candidates.filter((id) => !keep.has(id))) {
+        try {
+          await this.setups.setStatus(user, setupId, 'untracked');
+        } catch {
+          // Setup de outra pessoa ou ja largado: nada a fazer.
+        }
+        await this.cancelForSetup(user.id, setupId);
+      }
+    }
+    captureServer(user.clerkUserId, 'watch_dismissed', { count: ownedIds.length });
+    return { dismissed: ownedIds.length };
   }
 
   /** Setup largado ou arquivado: os alertas ativos dele acabam junto. Nunca lanca. */

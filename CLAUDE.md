@@ -305,6 +305,7 @@ Detalhe completo de cada item: `_local/CLAUDE-historico-ate-2026-11-23.md`.
 - **Watching** (`/dashboard/watching`): WATCH e item pendente, nunca operacao;
   My Trades e Diario mostram so operacoes. "I entered" registra entrada num WATCH
   (`Analysis.watchEntry`).
+- **Esquecer no Vigiando** (01/12, autorizado pelo dono em `modules/ai`, fora do motor): X por linha e "Clear all" no Preco chegou/Encerrados; `POST /setups/watching/dismiss` grava `WatchDismissal` (SQL no boot), cancela os alertas ativos, marca os disparados como vistos e larga o setup so quando nao sobra WATCH dele.
 - **My assets** (`watch-assets.ts`): niveis do dia sem IA, alerta nos niveis
   (sem setup). Quiz de conta nova (`OnboardingQuiz.tsx`).
 - **Prints extras da nova analise** (`NewAnalysis.tsx`, 24/11, so assinante): espacos fixos por papel (direcao, setup), guia recolhivel `upload_guide_opened`, `analysis_started.extra_charts`; tempo marcado no extra (nao vai ao motor) avisa se menor que o da dica de ativo.

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, NotFoundException, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, NotFoundException, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { AuthGuard } from '../auth/auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -11,6 +11,7 @@ import { SETUP_ALERT_EMAIL_FLAG } from '../mail/setup-alert-email';
 import { PrismaService } from '../database/prisma.service';
 import {
   ANALYSIS_ID_PATTERN,
+  DismissWatchingDto,
   CreateSetupAlertDto,
   FollowSetupDto,
   ListSetupAlertsQueryDto,
@@ -86,6 +87,15 @@ export class SetupsController {
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   async watching(@CurrentUser() user: AuthenticatedUser) {
     return this.alerts.watching(await this.unlocked(user));
+  }
+
+  @Post('watching/dismiss')
+  @UseGuards(AuthGuard)
+  @HttpCode(200)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  async dismissWatching(@CurrentUser() user: AuthenticatedUser, @Body() body: DismissWatchingDto) {
+    const userId = await this.unlocked(user);
+    return this.alerts.dismissWatching({ id: userId, clerkUserId: user.clerkUserId }, body.analysisIds);
   }
 
   @Get('alerts/options/:analysisId')

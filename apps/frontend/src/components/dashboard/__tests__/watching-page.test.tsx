@@ -15,6 +15,7 @@ vi.mock('@/lib/analytics', async (importOriginal) => ({
 let watchingItems: WatchingItem[] = [];
 const seenMutate = vi.fn();
 const followMutate = vi.fn();
+const dismissMutate = vi.fn();
 const navigate = vi.fn();
 vi.mock('react-router-dom', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router-dom')>()),
@@ -25,6 +26,7 @@ vi.mock('@/lib/setups', async (importOriginal) => ({
   useWatching: () => ({ data: { items: watchingItems }, isLoading: false }),
   useAlertActions: () => ({ seen: { mutate: seenMutate } }),
   useSetupActions: () => ({ follow: { mutate: followMutate, isPending: false } }),
+  useDismissWatching: () => ({ mutate: dismissMutate, isPending: false }),
 }));
 vi.mock('@/components/dashboard/SetupsSection', () => ({
   default: ({ hiddenSetupIds }: { hiddenSetupIds: ReadonlySet<string> }) => <p data-testid="setups-list">{[...hiddenSetupIds].join(',')}</p>,
@@ -56,6 +58,7 @@ afterEach(() => {
   navigate.mockClear();
   seenMutate.mockClear();
   followMutate.mockClear();
+  dismissMutate.mockClear();
   track.mockClear();
 });
 
@@ -193,5 +196,27 @@ describe('WatchingLink (My Trades e Diario)', () => {
     watchingItems = [item()];
     link();
     expect(screen.getByTestId('watching-link').textContent).toBe('1 setup being watched');
+  });
+});
+
+describe('Esquecer no Vigiando', () => {
+  it('o X de uma linha esquece so ela', () => {
+    watchingItems = [item(), item({ analysisId: 'w2' })];
+    page();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Forget XAUUSD' })[1]);
+    expect(dismissMutate).toHaveBeenCalledWith(['w2'], expect.anything());
+    expect(track).toHaveBeenCalledWith('watch_dismiss_clicked', { count: 1, surface: 'open' });
+  });
+
+  it('Clear all no Preco chegou esquece todas de uma vez; com uma linha so, nao aparece', () => {
+    const reached = (id: string) => item({ analysisId: id, alert: { id: `al-${id}`, setupId: 's1', status: 'triggered', triggeredAt: '2026-11-09T12:00:00Z', seenAt: null } });
+    watchingItems = [reached('r1'), reached('r2'), item({ analysisId: 'o1' })];
+    page();
+    fireEvent.click(screen.getByTestId('watching-reached-clear'));
+    expect(dismissMutate).toHaveBeenCalledWith(['r1', 'r2'], expect.anything());
+    cleanup();
+    watchingItems = [reached('r1')];
+    page();
+    expect(screen.queryByTestId('watching-reached-clear')).toBeNull();
   });
 });

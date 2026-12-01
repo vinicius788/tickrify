@@ -11,7 +11,7 @@ import {
   runAlertMonitor,
   sideFor,
 } from './setup-alerts.service';
-import { CreateSetupAlertDto, ListSetupAlertsQueryDto } from './dto/setups.dto';
+import { CreateSetupAlertDto, DismissWatchingDto, ListSetupAlertsQueryDto } from './dto/setups.dto';
 import { SetupsController } from './setups.controller';
 import { TwelveDataUnavailableError, __setTwelveDataForTests, fxMarketClosed } from '../market/twelve-data';
 import { fetchFxLatest5m as fetchFxLatest5mMock, fetchCrypto1m as fetchCrypto1mMock, priceSymbolOf, type Candle } from '../market/candles';
@@ -1260,5 +1260,47 @@ describe('Watch que arma sozinho: monitor', () => {
     await runAlertMonitor({ prisma, now: () => NOW2, fetchCrypto: jest.fn(async () => hours([98, 103])), isPaused: async () => false, log: jest.fn() });
     const upd = calls.find((c) => c.kind === 'execute' && c.text.includes(`"armCheck"->>'status' = 'pending'`))!;
     expect(JSON.parse(upd.values[0] as string).status).toBe('armed');
+  });
+});
+
+describe('esquecer no Vigiando (01/12/2026)', () => {
+  const pipe = new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true });
+  const META = { type: 'body' as const, metatype: DismissWatchingDto };
+
+  it('DTO: uma lista de ids de analise, de 1 a 50, nada mais', async () => {
+    await expect(pipe.transform({ analysisIds: ['analysis00001'] }, META)).resolves.toMatchObject({ analysisIds: ['analysis00001'] });
+    await expect(pipe.transform({ analysisIds: [] }, META)).rejects.toBeDefined();
+    await expect(pipe.transform({ analysisIds: ['../x'] }, META)).rejects.toBeDefined();
+    await expect(pipe.transform({ analysisIds: Array.from({ length: 51 }, (_, i) => `analysis${String(i).padStart(5, '0')}`) }, META)).rejects.toBeDefined();
+    await expect(pipe.transform({ analysisIds: ['analysis00001'], userId: 'u2' }, META)).rejects.toBeDefined();
+  });
+
+  function dismissService(stillWatched: string[]) {
+    const { prisma, calls } = makePrisma([
+      ['SELECT "id", "setupId" FROM "tickrify"."Analysis"', () => [{ id: 'analysis00001', setupId: SETUP.id }]],
+      ['SELECT DISTINCT "setupId" FROM "tickrify"."SetupAlert"', () => [{ setupId: SETUP.id }]],
+      ['SELECT DISTINCT a."setupId"', () => stillWatched.map((setupId) => ({ setupId }))],
+    ]);
+    const setups = { setStatus: jest.fn(async () => ({ setup: SETUP })) };
+    return { service: new SetupAlertsService(prisma, setups as any), calls, setups };
+  }
+  const executed = (calls: Array<{ kind: string; text: string }>, needle: string) => calls.filter((c) => c.kind === 'execute' && c.text.includes(needle));
+
+  it('esconde a linha, cancela os alertas ativos e marca os disparados como vistos; ultimo WATCH do setup larga o setup', async () => {
+    const { service, calls, setups } = dismissService([]);
+    await service.onModuleInit();
+    await expect(service.dismissWatching({ id: 'u1', clerkUserId: 'clerk_1' }, ['analysis00001', 'analysis00001'])).resolves.toEqual({ dismissed: 1 });
+    expect(executed(calls, 'INSERT INTO "tickrify"."WatchDismissal"')).toHaveLength(1);
+    expect(executed(calls, `"status" = 'cancelled'`).length).toBeGreaterThanOrEqual(1);
+    expect(executed(calls, 'SET "seenAt" = NOW()')).toHaveLength(1);
+    expect(setups.setStatus).toHaveBeenCalledWith({ id: 'u1', clerkUserId: 'clerk_1' }, SETUP.id, 'untracked');
+    expect(captureServer).toHaveBeenCalledWith('clerk_1', 'watch_dismissed', { count: 1 });
+  });
+
+  it('setup com outro WATCH ainda na lista continua sendo seguido', async () => {
+    const { service, setups } = dismissService([SETUP.id]);
+    await service.onModuleInit();
+    await service.dismissWatching({ id: 'u1', clerkUserId: 'clerk_1' }, ['analysis00001']);
+    expect(setups.setStatus).not.toHaveBeenCalled();
   });
 });

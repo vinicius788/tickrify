@@ -274,6 +274,32 @@ export function useAlertTabTitle(unseen: number, routeKey: string) {
   }, [unseen, routeKey]);
 }
 
+/**
+ * "Esquecer" no Vigiando (01/12/2026): a linha some em todos os aparelhos, o
+ * alerta dela para e o disparado conta como visto. Sai da tela na hora.
+ */
+export function useDismissWatching() {
+  const token = useToken();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (analysisIds: string[]) =>
+      send<{ dismissed: number }>('/api/setups/watching/dismiss', { method: 'POST', body: JSON.stringify({ analysisIds }) }, await token()),
+    onMutate: async (analysisIds) => {
+      await queryClient.cancelQueries({ queryKey: ['setups', 'watching'] });
+      const previous = queryClient.getQueryData<{ items: WatchingItem[] }>(['setups', 'watching']);
+      if (previous) {
+        const gone = new Set(analysisIds);
+        queryClient.setQueryData(['setups', 'watching'], { ...previous, items: previous.items.filter((item) => !gone.has(item.analysisId)) });
+      }
+      return { previous };
+    },
+    onError: (_error, _ids, context) => {
+      if (context?.previous) queryClient.setQueryData(['setups', 'watching'], context.previous);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['setups'] }),
+  });
+}
+
 /** WATCH valendo e encerrados ha ate 7 dias: aba Watching do painel. */
 export function useWatching(enabled: boolean) {
   const token = useToken();

@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsNumber, IsOptional, IsPositive, IsString, Matches, Max, Min } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsNumber, IsOptional, IsPositive, IsString, Matches, Max, Min } from 'class-validator';
 import { ALERT_LABELS, type AlertLabel } from '../setup-alerts.service';
 
 /**
@@ -72,4 +72,14 @@ export class ListSetupAlertsQueryDto {
   @IsString()
   @Matches(SETUP_ID_PATTERN)
   setupId?: string;
+}
+
+/** "Esquecer" no Vigiando: uma linha (X) ou todas do "Preco chegou" de uma vez. */
+export class DismissWatchingDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(50)
+  @IsString({ each: true })
+  @Matches(ANALYSIS_ID_PATTERN, { each: true })
+  analysisIds!: string[];
 }

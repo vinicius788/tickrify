@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, RefreshCw } from 'lucide-react';
+import { Eye, RefreshCw, X } from 'lucide-react';
 import { formatNumber } from '@/lib/i18n';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { useToast } from '@/hooks/use-toast';
@@ -16,6 +16,7 @@ import {
   formatUtcTime,
   isWatchOpen,
   useAlertActions,
+  useDismissWatching,
   useExpiryClock,
   useSetupActions,
   useWatching,
@@ -75,6 +76,7 @@ function WatchRow({ item, now, base }: { item: WatchingItem; now: number; base: 
   const { toast } = useToast();
   const { seen } = useAlertActions();
   const { follow } = useSetupActions();
+  const dismiss = useDismissWatching();
   const { watch, alert } = item;
   const price = (v: number) => formatAssetPrice(v, item.symbol, locale);
   const open = isWatchOpen(watch, now);
@@ -159,16 +161,52 @@ function WatchRow({ item, now, base }: { item: WatchingItem; now: number; base: 
             <span>{w.recheck}</span>
           </button>
         ) : null}
+        <button
+          key="dismiss"
+          type="button"
+          data-testid="watch-dismiss"
+          aria-label={w.dismissAria.replace('{asset}', displayAsset(item.symbol))}
+          title={w.dismiss}
+          disabled={dismiss.isPending}
+          onClick={() => {
+            track('watch_dismiss_clicked', { count: 1, surface: closed ? 'closed' : review ? 'reached' : 'open' });
+            dismiss.mutate([item.analysisId], { onError: () => toast({ title: t.setups.actionFailed, variant: 'destructive' }) });
+          }}
+          className="rounded-lg border border-[var(--border-default)] p-2 text-[var(--text-secondary)] transition-colors hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)] disabled:opacity-60"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
       </div>
     </li>
   );
 }
 
-function Group({ id, title, note, items, now, base }: { id: string; title: string; note?: string; items: WatchingItem[]; now: number; base: string }) {
+function Group({ id, title, note, items, now, base, clearAll = false }: { id: string; title: string; note?: string; items: WatchingItem[]; now: number; base: string; clearAll?: boolean }) {
+  const { t } = useLanguage();
+  const { toast } = useToast();
+  const dismiss = useDismissWatching();
   if (items.length === 0) return null;
+  const clear = () => {
+    track('watch_dismiss_clicked', { count: items.length, surface: id });
+    dismiss.mutate(items.map((item) => item.analysisId), { onError: () => toast({ title: t.setups.actionFailed, variant: 'destructive' }) });
+  };
   return (
     <section data-testid={`watching-${id}`} aria-label={title} className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5">
-      <h2 className="tk-stat-label">{`${title} (${items.length})`}</h2>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="tk-stat-label">{`${title} (${items.length})`}</h2>
+        {clearAll && items.length > 1 ? (
+          <button
+            key="clear"
+            type="button"
+            data-testid={`watching-${id}-clear`}
+            onClick={clear}
+            disabled={dismiss.isPending}
+            className="text-xs text-[var(--text-secondary)] underline-offset-2 transition-colors hover:text-[var(--text-primary)] hover:underline disabled:opacity-60"
+          >
+            {t.watching.dismissAll}
+          </button>
+        ) : null}
+      </div>
       {note ? <p className="mt-1 text-xs text-[var(--text-secondary)]">{note}</p> : null}
       <ul className="mt-4 divide-y divide-[var(--border-subtle)]">
         {items.map((item) => <WatchRow key={item.analysisId} item={item} now={now} base={base} />)}
@@ -216,10 +254,10 @@ const WatchingPage = ({ base, eyebrow, onStartAnalysis }: { base: string; eyebro
           </button>
         </div>
       ) : null}
-      <Group id="reached" title={w.reachedTitle} items={reached} now={now} base={base} />
+      <Group id="reached" title={w.reachedTitle} items={reached} now={now} base={base} clearAll />
       <Group id="open" title={w.openTitle} items={open} now={now} base={base} />
       <SetupsSection base={base} part="list" hiddenSetupIds={shown} />
-      <Group id="closed" title={w.closedTitle} note={w.note} items={closed} now={now} base={base} />
+      <Group id="closed" title={w.closedTitle} note={w.note} items={closed} now={now} base={base} clearAll />
     </div>
   );
 };
