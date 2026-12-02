@@ -601,7 +601,18 @@ export interface OpenTrade {
   symbol: string | null;
   timeframe: string | null;
   direction: 'BUY' | 'SELL';
+  /** Quando abriu (ou virou ordem pendente). */
+  since: string;
   updatedAt: string;
+}
+
+/** Analise do mesmo ativo nas ultimas 2h: a tela oferece atualizar em vez de comecar do zero. */
+export interface RecentSameAsset {
+  analysisId: string;
+  symbol: string;
+  timeframe: string | null;
+  createdAt: string;
+  signalState: string | null;
 }
 
 /** Fuso IANA do navegador (ex.: America/Sao_Paulo), ou null. */
@@ -1256,11 +1267,12 @@ class APIClient {
     return this.tradesCall<{ trades: OpenTrade[] }>('/open', { method: 'GET' }, token, getFreshToken);
   }
 
-  matchTrade(payload: { imageFile?: File; base64Image?: string }, token: string | null, getFreshToken?: FreshTokenGetter) {
+  matchTrade(payload: { imageFile?: File; base64Image?: string; hintSymbol?: string }, token: string | null, getFreshToken?: FreshTokenGetter) {
     const form = new FormData();
     if (payload.imageFile) form.append('image', payload.imageFile);
     if (payload.base64Image) form.append('base64Image', payload.base64Image);
-    return this.tradesCall<{ symbol: string | null; matches: OpenTrade[] }>('/match', { method: 'POST', body: form }, token, getFreshToken);
+    if (payload.hintSymbol) form.append('hintSymbol', payload.hintSymbol);
+    return this.tradesCall<{ symbol: string | null; matches: OpenTrade[]; recent?: RecentSameAsset[] }>('/match', { method: 'POST', body: form }, token, getFreshToken);
   }
 
   async getStrategy(

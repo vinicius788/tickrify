@@ -75,8 +75,8 @@ import SetupsSection from "../dashboard/SetupsSection";
 import WatchingPage from "../dashboard/WatchingPage";
 import SetupPage from "../dashboard/SetupPage";
 import TradePanel from "../dashboard/TradePanel";
-import { displayAsset, tradeQueryKey, type OpenTrade, type TradeCloseReason } from "@/lib/api";
-import { SETUP_ID_PATTERN, formatSetupDay, useExpiryClock, isWatchOpen, useAlertActions, useAlertTabTitle, useSetupAlerts, useSetupVersions, useWatchAssets } from "@/lib/setups";
+import { displayAsset, tradeQueryKey, type OpenTrade, type RecentSameAsset, type TradeCloseReason } from "@/lib/api";
+import { SETUP_ID_PATTERN, formatSetupDay, useExpiryClock, isWatchOpen, useAlertActions, useAlertTabTitle, useSetupActions, useSetupAlerts, useSetupVersions, useWatchAssets } from "@/lib/setups";
 import { openChat, useChatThread } from "@/lib/support-chat";
 
 // Textos do dashboard que estavam hardcoded em PT — agora EN por padrão (público global),
@@ -125,6 +125,9 @@ function SideItemBody({ collapsed, icon, label, badge = null }: { collapsed: boo
 
 import officialIcon from "@/assets/tickrify-icon-official.png";
 import BrandLoader from "../ui/BrandLoader";
+
+/** Analise do mesmo ativo ha ate isto: a tela oferece atualizar (mesma janela do servidor, trades.service.ts). */
+const RECENT_SAME_ASSET_MS = 2 * 60 * 60 * 1000;
 
 const DATE_LOCALES: Record<string, string> = {
   pt: 'pt-BR', en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', ja: 'ja-JP',
@@ -357,11 +360,16 @@ const DashboardPage = () => {
   const [verdictSnoozed, setVerdictSnoozed] = useState<boolean>(isVerdictPromptSnoozed);
   // Grafico novo com operacao aberta do mesmo ativo: perguntar antes de analisar
   // (estado da operacao, 13/10/2026). `step` = qual pergunta esta na tela.
+  // Grafico novo com operacao aberta e/ou analise recente do MESMO ativo (01/12/2026):
+  // a pessoa escolhe entre conferir a operacao, atualizar a analise ou comecar do zero.
   const [followUp, setFollowUp] = useState<{
-    trade: OpenTrade;
-    step: 'is_follow_up' | 'still_open' | 'close_reason';
+    trade: OpenTrade | null;
+    recent: RecentSameAsset | null;
+    step: 'ask' | 'still_open' | 'close_reason';
     params: { imageUrl: string | null; imageFile: File | null; htfBase64Images: string[]; analysisType: 'quick' | 'deep' };
   } | null>(null);
+  const [checkingChart, setCheckingChart] = useState(false);
+  const { follow: followSetup } = useSetupActions();
   const [followUpReason, setFollowUpReason] = useState<TradeCloseReason>('manual');
   const [followUpBusy, setFollowUpBusy] = useState(false);
   // Id da análise que está sendo exibida no resultado. Vem do `createAnalysis`,
@@ -813,8 +821,10 @@ const DashboardPage = () => {
     imageFile: File | null = null,
     htfBase64Images: string[] = [],
     analysisType: 'quick' | 'deep' = 'quick',
-    /** A pessoa ja respondeu que NAO e acompanhamento da operacao aberta. */
+    /** A pessoa ja respondeu a pergunta da operacao aberta / analise recente. */
     skipFollowUpCheck = false,
+    /** "Atualizar essa analise": o setup da analise recente, recem-seguido. */
+    setupOverride: string | null = null,
   ) => {
     // Modo DEMO: apenas simula, não faz análise real
     if (isDemo) {
@@ -865,18 +875,26 @@ const DashboardPage = () => {
       return;
     }
 
-    const setupId = updatingSetup?.setup.id;
+    const setupId = setupOverride ?? updatingSetup?.setup.id;
 
-    // Operacao aberta do MESMO ativo: quem decide se e acompanhamento e o
-    // trader, nunca a imagem sozinha. Sem operacao aberta, nada muda.
+    // Operacao aberta ou analise das ultimas 2h do MESMO ativo: quem decide se
+    // e acompanhamento e o trader, nunca a imagem sozinha. Sem nenhuma das duas
+    // (pelo que a tela ja sabe), nem pergunta ao servidor: o envio segue direto.
     if (!skipFollowUpCheck && !setupId) {
-      const open = await apiClient.listOpenTrades().catch(() => ({ trades: [] as OpenTrade[] }));
-      if (open.trades.length > 0) {
+      const now = Date.now();
+      const recentHere = lastAnalysisId !== null || rawAnalyses.some((a) => a.status === 'completed' && a.createdAt && now - new Date(a.createdAt).getTime() < RECENT_SAME_ASSET_MS);
+      const openHere = openTradesQuery.data === undefined || openTradesQuery.data.trades.length > 0;
+      if (recentHere || openHere) {
+        setCheckingChart(true);
         const match = await apiClient
-          .matchTrade({ imageFile: imageFile ?? undefined, base64Image: imageFile ? undefined : imageUrl ?? undefined })
-          .catch(() => null);
-        if (match && match.matches.length > 0) {
-          setFollowUp({ trade: match.matches[0], step: 'is_follow_up', params: { imageUrl, imageFile, htfBase64Images, analysisType } });
+          .matchTrade({ imageFile: imageFile ?? undefined, base64Image: imageFile ? undefined : imageUrl ?? undefined, hintSymbol: assetHintRef.current?.symbol })
+          .catch(() => null)
+          .finally(() => setCheckingChart(false));
+        const trade = match?.matches[0] ?? null;
+        const recent = match?.recent?.[0] ?? null;
+        if (trade || recent) {
+          track('followup_prompt_shown', { trade: Boolean(trade), recent: Boolean(recent) });
+          setFollowUp({ trade, recent, step: 'ask', params: { imageUrl, imageFile, htfBase64Images, analysisType } });
           return;
         }
       }
@@ -1105,8 +1123,9 @@ const DashboardPage = () => {
   // com o grafico novo e abre a pagina dela. "Nao": pergunta se a anterior
   // continua aberta e segue com a analise nova, independente.
   const answerFollowUpYes = async () => {
-    if (!followUp) return;
+    if (!followUp?.trade) return;
     const { trade, params } = followUp;
+    track('followup_choice', { choice: 'check_trade' });
     setFollowUpBusy(true);
     try {
       const { view } = await apiClient.checkTrade(trade.analysisId, {
@@ -1131,8 +1150,32 @@ const DashboardPage = () => {
     setFollowUp(null);
     void handleStartAnalysis(params.imageUrl, params.imageFile, params.htfBase64Images, params.analysisType, true);
   };
-  const closePreviousAndContinue = async () => {
+  // "Nao, analise nova": com operacao aberta, antes pergunta se ela segue aberta.
+  const answerFollowUpNew = () => {
     if (!followUp) return;
+    track('followup_choice', { choice: 'new' });
+    if (followUp.trade) setFollowUp({ ...followUp, step: 'still_open' });
+    else continueAsNewAnalysis();
+  };
+  // "Atualizar essa analise": segue o setup da analise recente e envia como versao nova dele.
+  const updateRecentAnalysis = async () => {
+    if (!followUp?.recent) return;
+    const { recent, params } = followUp;
+    track('followup_choice', { choice: 'update_recent' });
+    setFollowUpBusy(true);
+    let linkedSetup: string | null = null;
+    try {
+      linkedSetup = (await followSetup.mutateAsync(recent.analysisId)).setup.id;
+    } catch {
+      toast({ title: t.trade.recentFailed });
+    } finally {
+      setFollowUpBusy(false);
+    }
+    setFollowUp(null);
+    void handleStartAnalysis(params.imageUrl, params.imageFile, params.htfBase64Images, params.analysisType, true, linkedSetup);
+  };
+  const closePreviousAndContinue = async () => {
+    if (!followUp?.trade) return;
     setFollowUpBusy(true);
     try {
       await apiClient.markTrade(followUp.trade.analysisId, { status: 'closed', closeReason: followUpReason });
@@ -1701,7 +1744,7 @@ const DashboardPage = () => {
               <div role="status" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3 text-sm text-[var(--text-secondary)]">
                 {t.trade.openTradeNotice
                   .replace('{asset}', displayAsset(otherOpenTrade.symbol))
-                  .replace('{date}', new Date(otherOpenTrade.updatedAt).toLocaleDateString(DATE_LOCALES[language] ?? 'en-US'))}
+                  .replace('{date}', new Date(otherOpenTrade.since).toLocaleDateString(DATE_LOCALES[language] ?? 'en-US'))}
               </div>
             ) : null}
             <AnalysisResult analysisData={analysisData} uploadedImage={uploadedImage} alertsEnabled={!isDemo && !freeLocked} base={base} />
@@ -2193,24 +2236,50 @@ const DashboardPage = () => {
               >
                 {renderContent()}
               </Sentry.ErrorBoundary>
+              {checkingChart && !followUp ? (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--scrim)] px-4" role="status">
+                  <p className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] px-5 py-4 text-sm text-[var(--text-primary)]">{t.trade.checkingChart}</p>
+                </div>
+              ) : null}
               {followUp ? (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--scrim)] px-4" role="dialog" aria-modal="true">
                   <div className="w-full max-w-md space-y-4 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] p-5">
-                    {followUp.step === 'is_follow_up' ? (
-                      <div key="is_follow_up" className="space-y-4">
+                    {followUp.step === 'ask' ? (
+                      <div key="ask" className="space-y-4">
                         <p className="text-base font-semibold text-[var(--text-primary)]">
-                          {t.trade.followUpTitle.replace('{asset}', displayAsset(followUp.trade.symbol))}
+                          {followUp.trade
+                            ? t.trade.followUpTitle
+                                .replace('{asset}', displayAsset(followUp.trade.symbol))
+                                .replace('{date}', new Date(followUp.trade.since).toLocaleString(DATE_LOCALES[language] ?? 'en-US', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))
+                            : followUp.recent
+                              ? t.trade.recentTitle
+                                  .replace('{asset}', `${displayAsset(followUp.recent.symbol)}${followUp.recent.timeframe ? ` ${followUp.recent.timeframe}` : ''}`)
+                                  .replace('{time}', new Date(followUp.recent.createdAt).toLocaleTimeString(DATE_LOCALES[language] ?? 'en-US', { hour: '2-digit', minute: '2-digit' }))
+                              : null}
                         </p>
-                        <div className="flex flex-col gap-2 sm:flex-row">
-                          <Button type="button" disabled={followUpBusy} onClick={() => void answerFollowUpYes()}>
-                            {followUpBusy ? t.trade.checking : t.trade.followUpYes}
-                          </Button>
-                          <Button type="button" variant="outline" disabled={followUpBusy} onClick={() => setFollowUp({ ...followUp, step: 'still_open' })}>
+                        <div className="flex flex-col gap-3">
+                          {followUp.trade ? (
+                            <div key="check" className="flex flex-col gap-1">
+                              <Button type="button" disabled={followUpBusy} onClick={() => void answerFollowUpYes()}>
+                                <span key={followUpBusy ? 'busy' : 'idle'}>{followUpBusy ? t.trade.checking : t.trade.followUpYes}</span>
+                              </Button>
+                              <p className="text-xs text-[var(--text-secondary)]">{t.trade.followUpYesHint}</p>
+                            </div>
+                          ) : null}
+                          {followUp.recent ? (
+                            <div key="update" className="flex flex-col gap-1">
+                              <Button type="button" variant={followUp.trade ? 'outline' : 'default'} disabled={followUpBusy} onClick={() => void updateRecentAnalysis()}>
+                                {t.trade.recentUpdate}
+                              </Button>
+                              <p className="text-xs text-[var(--text-secondary)]">{t.trade.recentUpdateHint}</p>
+                            </div>
+                          ) : null}
+                          <Button type="button" variant="outline" disabled={followUpBusy} onClick={answerFollowUpNew}>
                             {t.trade.followUpNo}
                           </Button>
                         </div>
                       </div>
-                    ) : followUp.step === 'still_open' ? (
+                    ) : followUp.step === 'still_open' && followUp.trade ? (
                       <div key="still_open" className="space-y-4">
                         <p className="text-base font-semibold text-[var(--text-primary)]">
                           {t.trade.stillOpenTitle.replace('{asset}', displayAsset(followUp.trade.symbol))}

@@ -462,6 +462,9 @@ export type FunnelEvent =
   // Novidades do painel (01/12/2026): `unseen` ao abrir e o item clicado.
   | 'whats_new_viewed'
   | 'whats_new_item_clicked'
+  // Grafico novo com operacao aberta ou analise recente do mesmo ativo (01/12/2026).
+  | 'followup_prompt_shown'
+  | 'followup_choice'
   // Chat com o fundador (12/10/2026). Nunca leva o texto: so superficie,
   // nao lidas e tamanho. O envio confirmado e `chat_message_sent` (servidor).
   | 'chat_opened'

@@ -48,7 +48,7 @@ export class TradesController {
     @UploadedFile() file: UploadedFileType,
     @Body() body: MatchTradeDto,
   ) {
-    return this.trades.matchOpen(await this.userId(user), file, body.base64Image);
+    return this.trades.matchOpen(await this.userId(user), file, body.base64Image, body.hintSymbol);
   }
 
   @Get(':analysisId')

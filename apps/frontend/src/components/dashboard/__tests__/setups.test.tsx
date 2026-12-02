@@ -302,7 +302,7 @@ describe('Today no inicio do painel', () => {
       <TodaySection
         base="/dashboard"
         alerts={list([active])}
-        openTrades={[{ analysisId: 'analysis00009', status: 'in_trade', symbol: 'BTCUSD', timeframe: '1H', direction: 'SELL', updatedAt: '2026-10-27T10:00:00Z' }]}
+        openTrades={[{ analysisId: 'analysis00009', status: 'in_trade', symbol: 'BTCUSD', timeframe: '1H', direction: 'SELL', since: '2026-10-27T09:00:00Z', updatedAt: '2026-10-27T10:00:00Z' }]}
       />,
     );
     expect(screen.getByText('Entry 4,140 · 0.24% away')).toBeTruthy();

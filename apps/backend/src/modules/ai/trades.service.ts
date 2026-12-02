@@ -93,6 +93,23 @@ const BOOT_SQL = [
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** No boot, so operacoes abertas ha ate isto ganham alertas (as antigas costumam estar esquecidas). */
 const ALERT_BACKFILL_MS = 3 * DAY_MS;
+/** Grafico novo: analise do mesmo ativo ha ate isto vira a pergunta "atualizar essa analise?". */
+export const RECENT_ANALYSIS_MS = 2 * 60 * 60 * 1000;
+/** Leitura do ativo antes de enviar: passou disto, segue como analise nova (nunca segura o envio). */
+const MATCH_READ_TIMEOUT_MS = 8_000;
+
+export type OpenTradeSummary = {
+  analysisId: string;
+  status: TradeStatus;
+  symbol: string | null;
+  timeframe: string | null;
+  direction: Direction;
+  /** Quando abriu (ou virou ordem pendente): e isso que a tela mostra e o que conta na janela. */
+  since: string;
+  updatedAt: string;
+};
+
+export type RecentAnalysisSummary = { analysisId: string; symbol: string; timeframe: string | null; createdAt: string; signalState: string | null };
 
 export type TradeView = {
   analysisId: string;
@@ -498,23 +515,21 @@ export class TradesService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  /** Operacoes pendentes ou abertas dentro da janela, para a pergunta de follow-up. */
-  async listOpen(userId: string): Promise<Array<{
-    analysisId: string;
-    status: TradeStatus;
-    symbol: string | null;
-    timeframe: string | null;
-    direction: Direction;
-    updatedAt: string;
-  }>> {
+  /**
+   * Operacoes pendentes ou abertas dentro da janela, para a pergunta de follow-up.
+   * A janela conta de quando ABRIU, nao da ultima gravacao: o backfill de 01/12
+   * regravou entradas antigas de WATCH e elas voltaram a perguntar.
+   */
+  async listOpen(userId: string): Promise<OpenTradeSummary[]> {
     if (!this.ready) return [];
-    const rows = await this.prisma.$queryRawUnsafe<Array<StateRow & { updatedAt: Date }>>(
+    const rows = await this.prisma.$queryRawUnsafe<Array<StateRow & { updatedAt: Date; since: Date }>>(
       `SELECT "analysisId", "status", "direction", "symbol", "timeframe", "entryPrice", "plannedEntry", "stopLoss",
-              "target", "pendingAt", "closeReason", "timeline", "updatedAt"
+              "target", "pendingAt", "closeReason", "timeline", "updatedAt",
+              COALESCE("openedAt", "pendingAt", "createdAt") AS "since"
          FROM "tickrify"."TradeState"
         WHERE "userId" = $1 AND "status" IN ('pending_order', 'in_trade')
-          AND "updatedAt" > NOW() - ($2 || ' days')::interval
-        ORDER BY "updatedAt" DESC LIMIT 20`,
+          AND COALESCE("openedAt", "pendingAt", "createdAt") > NOW() - ($2 || ' days')::interval
+        ORDER BY COALESCE("openedAt", "pendingAt", "createdAt") DESC LIMIT 20`,
       userId,
       String(TRADE_RULES.followUpWindowDays),
     );
@@ -532,23 +547,60 @@ export class TradesService implements OnModuleInit, OnModuleDestroy {
         symbol: state.symbol,
         timeframe: state.timeframe,
         direction: state.direction,
+        since: new Date(raw.since).toISOString(),
         updatedAt: new Date(raw.updatedAt).toISOString(),
       });
     }
     return out;
   }
 
+  /** Analises concluidas da pessoa nas ultimas 2h (so o que a pergunta precisa). */
+  private async listRecent(userId: string, now = Date.now()): Promise<RecentAnalysisSummary[]> {
+    const rows = await this.prisma.$queryRawUnsafe<Array<{ id: string; createdAt: Date; symbol: string | null; timeframe: string | null; signalState: string | null }>>(
+      `SELECT "id", "createdAt",
+              COALESCE("result"->'analysis'->>'symbol', "result"->>'symbol') AS "symbol",
+              COALESCE("result"->'analysis'->>'timeframe', "result"->>'timeframe') AS "timeframe",
+              "result"->>'signalState' AS "signalState"
+         FROM "tickrify"."Analysis"
+        WHERE "userId" = $1 AND "status" = 'completed' AND "isDemo" = false AND "createdAt" > $2
+        ORDER BY "createdAt" DESC LIMIT 20`,
+      userId,
+      new Date(now - RECENT_ANALYSIS_MS),
+    );
+    return rows.flatMap((r) =>
+      r.symbol
+        ? [{ analysisId: r.id, symbol: normalizeSymbol(r.symbol), timeframe: r.timeframe, createdAt: new Date(r.createdAt).toISOString(), signalState: r.signalState }]
+        : [],
+    );
+  }
+
   /**
-   * Grafico novo chegando: le o simbolo (barato, sem cota) e devolve as
-   * operacoes abertas do MESMO ativo. Quem decide e o trader (a tela pergunta).
+   * Grafico novo chegando: o ativo (a dica que a pessoa escolheu ou uma leitura
+   * barata, sem cota, com teto de 8 s) e o que existe do MESMO ativo: operacoes
+   * abertas e a analise mais nova das ultimas 2h. Sem nenhuma das duas, nem le
+   * a imagem. Quem decide e o trader (a tela pergunta).
    */
-  async matchOpen(userId: string, imageFile?: UploadedFile, base64Image?: string) {
-    const open = await this.listOpen(userId);
-    if (open.length === 0) return { symbol: null, matches: [] };
-    const prepared = this.prepare(imageFile, base64Image);
-    const symbol = await this.adapter.readChartSymbol(prepared.dataUrl).catch(() => null);
-    const normalized = symbol ? normalizeSymbol(symbol) : null;
-    return { symbol: normalized, matches: normalized ? open.filter((t) => sameAsset(t.symbol, normalized)) : [] };
+  async matchOpen(userId: string, imageFile?: UploadedFile, base64Image?: string, hintSymbol?: string) {
+    const [open, recent] = await Promise.all([this.listOpen(userId), this.listRecent(userId).catch(() => [])]);
+    const empty = { symbol: null, matches: [] as OpenTradeSummary[], recent: [] as RecentAnalysisSummary[] };
+    if (open.length === 0 && recent.length === 0) return empty;
+    let symbol = hintSymbol ? normalizeSymbol(hintSymbol) : null;
+    if (!symbol) {
+      const prepared = this.prepare(imageFile, base64Image);
+      let timer: NodeJS.Timeout | undefined;
+      const read = await Promise.race([
+        this.adapter.readChartSymbol(prepared.dataUrl).catch(() => null),
+        new Promise<null>((resolve) => {
+          timer = setTimeout(() => resolve(null), MATCH_READ_TIMEOUT_MS);
+          timer.unref?.();
+        }),
+      ]);
+      if (timer) clearTimeout(timer);
+      symbol = read ? normalizeSymbol(read) : null;
+    }
+    if (!symbol) return empty;
+    const same = (s: string | null) => sameAsset(s, symbol);
+    return { symbol, matches: open.filter((t) => same(t.symbol)), recent: recent.filter((r) => same(r.symbol)).slice(0, 1) };
   }
 
   private prepare(imageFile?: UploadedFile, base64Image?: string) {

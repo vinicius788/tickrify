@@ -45,4 +45,11 @@ export class MatchTradeDto {
   @IsString()
   @MaxLength(14_000_000)
   base64Image?: string;
+
+  /** Ativo que a pessoa escolheu na nova analise: dispensa a leitura do print. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  @Matches(/^[A-Za-z0-9./+-]+$/)
+  hintSymbol?: string;
 }
