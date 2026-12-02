@@ -59,6 +59,7 @@ const COPY: Record<AffiliateWelcomeLanguage, Copy> = {
       `Commissions are confirmed ${v.holdDays} days after each payment and can be withdrawn from ${v.minPayoutUsd} USD. Everything is tracked in your partner dashboard:`,
     tipsTitle: 'A few tips that work well:',
     tips: (v) => [
+      'Your post kit is ready in your partner dashboard: an image and a short video with your code, plus captions to copy.',
       'Show a real analysis you ran on a chart you trade.',
       `Mention the weekly plan (${v.weeklyPrice}): it's the easiest way to start.`,
       'Tickrify is an educational tool, not financial advice. Please never promise profits or results.',
@@ -79,6 +80,7 @@ const COPY: Record<AffiliateWelcomeLanguage, Copy> = {
       `As comissões são confirmadas ${v.holdDays} dias depois de cada pagamento e podem ser sacadas a partir de ${v.minPayoutUsd} USD. Tudo fica registrado no seu painel de parceiro:`,
     tipsTitle: 'Algumas dicas que funcionam bem:',
     tips: (v) => [
+      'Seu kit de post já está no painel de parceiro: imagem e vídeo curto com o seu cupom, mais legendas prontas para copiar.',
       'Mostre uma análise real que você fez num gráfico que você opera.',
       `Fale do plano semanal (${v.weeklyPrice}): é o jeito mais fácil de começar.`,
       'A Tickrify é uma ferramenta educacional, não é recomendação financeira. Nunca prometa lucro ou resultado.',
@@ -99,6 +101,7 @@ const COPY: Record<AffiliateWelcomeLanguage, Copy> = {
       `Las comisiones se confirman ${v.holdDays} días después de cada pago y se pueden retirar a partir de ${v.minPayoutUsd} USD. Todo queda registrado en tu panel de partner:`,
     tipsTitle: 'Algunos consejos que funcionan bien:',
     tips: (v) => [
+      'Tu kit de publicación ya está en tu panel de partner: una imagen y un video corto con tu código, y textos listos para copiar.',
       'Muestra un análisis real que hiciste sobre un gráfico que operas.',
       `Menciona el plan semanal (${v.weeklyPrice}): es la forma más fácil de empezar.`,
       'Tickrify es una herramienta educativa, no asesoramiento financiero. Nunca prometas ganancias ni resultados.',
@@ -119,6 +122,7 @@ const COPY: Record<AffiliateWelcomeLanguage, Copy> = {
       `Les commissions sont confirmées ${v.holdDays} jours après chaque paiement et peuvent être retirées à partir de ${v.minPayoutUsd} USD. Tout est suivi dans votre tableau de bord partenaire :`,
     tipsTitle: 'Quelques conseils qui marchent bien :',
     tips: (v) => [
+      'Votre kit de publication est prêt dans votre tableau de bord partenaire : une image et une courte vidéo avec votre code, plus des légendes à copier.',
       'Montrez une vraie analyse faite sur un graphique que vous tradez.',
       `Parlez de l'offre hebdomadaire (${v.weeklyPrice}) : c'est la façon la plus simple de commencer.`,
       "Tickrify est un outil pédagogique, pas un conseil financier. Ne promettez jamais de gains ni de résultats.",
@@ -139,6 +143,7 @@ const COPY: Record<AffiliateWelcomeLanguage, Copy> = {
       `Provisionen werden ${v.holdDays} Tage nach jeder Zahlung bestätigt und können ab ${v.minPayoutUsd} USD ausgezahlt werden. Alles siehst du in deinem Partner-Dashboard:`,
     tipsTitle: 'Ein paar Tipps, die gut funktionieren:',
     tips: (v) => [
+      'Dein Post-Kit liegt im Partner-Dashboard bereit: ein Bild und ein kurzes Video mit deinem Code, dazu fertige Texte zum Kopieren.',
       'Zeig eine echte Analyse, die du auf einem Chart gemacht hast, den du tradest.',
       `Erwähne den Wochenplan (${v.weeklyPrice}): Das ist der einfachste Einstieg.`,
       'Tickrify ist ein Lernwerkzeug, keine Finanzberatung. Bitte versprich nie Gewinne oder Ergebnisse.',
@@ -159,6 +164,7 @@ const COPY: Record<AffiliateWelcomeLanguage, Copy> = {
       `コミッションは各お支払いの ${v.holdDays} 日後に確定し、${v.minPayoutUsd} USD から出金できます。すべてパートナーダッシュボードで確認できます:`,
     tipsTitle: 'うまくいくコツ:',
     tips: (v) => [
+      'パートナーダッシュボードに投稿キットを用意しました。コード入りの画像と短い動画、コピーして使えるキャプションがあります。',
       '実際にトレードしているチャートで行った本物の分析を見せてください。',
       `週間プラン (${v.weeklyPrice}) を紹介してください。いちばん始めやすいプランです。`,
       'Tickrify は学習用のツールで、投資助言ではありません。利益や結果を約束しないでください。',

@@ -376,12 +376,20 @@ export type FunnelEvent =
   | 'chart_pasted'
   | 'analysis_question_clicked'
   | 'analysis_questions_opened'
+  | 'analysis_questions_invite_viewed'
+  | 'analysis_questions_invite_clicked'
   // Card de compartilhamento: `step` diz onde a pessoa parou
   // (opened | copied | downloaded | x_opened | native_shared | video_downloaded),
   // `card` = read | trade, `format` = post | feed | story. O card de trade leva
   // `result` (profit | loss | breakeven), nunca o valor. Sem isto não dá para
   // saber se o card é gerado e nunca postado, que é a falha mais provável.
   | 'analysis_shared'
+  // Kit do afiliado (/affiliate): mesmos `step` do card acima.
+  | 'affiliate_kit_shared'
+  // Legenda pronta copiada no kit: `kind` = post | bio | dm.
+  | 'affiliate_caption_copied'
+  // Pagina publica /affiliates: "Apply with this code" com a previa preenchida.
+  | 'affiliate_apply_clicked'
   | 'free_limit_reached'
   | 'upgrade_modal_viewed'
   | 'pricing_viewed'

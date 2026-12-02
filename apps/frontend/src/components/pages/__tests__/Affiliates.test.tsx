@@ -21,7 +21,7 @@ function json(body: unknown) {
   return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
 }
 
-function renderWith(ui: ReactNode, routes: Record<string, unknown>) {
+function renderWith(ui: ReactNode, routes: Record<string, unknown>, path = '/') {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, _init?: RequestInit) => {
@@ -32,7 +32,7 @@ function renderWith(ui: ReactNode, routes: Record<string, unknown>) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <LanguageProvider><MemoryRouter>{ui}</MemoryRouter></LanguageProvider>
+      <LanguageProvider><MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter></LanguageProvider>
     </QueryClientProvider>,
   );
 }
@@ -51,7 +51,8 @@ describe('programa de afiliados na tela', () => {
     expect(text).toContain('Earn recurring commissions by referring traders to Tickrify.');
     expect(text).toContain('Approved partners receive recurring commissions for eligible customers they refer');
     // So o desconto do CLIENTE (10%) pode aparecer; nenhuma taxa de comissao.
-    expect(text.match(/\d+%/g)).toEqual(['10%']);
+    // A previa do post repete o desconto do cliente; nenhuma outra porcentagem.
+    expect(new Set(text.match(/\d+%/g))).toEqual(new Set(['10%']));
     expect(text).not.toMatch(/20%|25%|30%|tier/i);
     // Sem oferta de lancamento (EARLY35 saiu em 23/11/2026): o desconto e o do afiliado, sem "at least".
     expect(text).toContain('Your link and your code give them 10% off their first payment.');
@@ -71,7 +72,8 @@ describe('programa de afiliados na tela', () => {
       },
     });
     await screen.findByText(/Your commission: 25%/);
-    expect(document.body.textContent?.match(/\d+%/g)).toEqual(['25%']);
+    // 25% = a taxa dele; 10% = o desconto do cliente no kit de post. Nenhuma outra.
+    expect(new Set(document.body.textContent?.match(/\d+%/g))).toEqual(new Set(['25%', '10%']));
   });
 
   const joinBody = () => {
@@ -163,5 +165,62 @@ describe('programa de afiliados na tela', () => {
     await screen.findByText(`${window.location.origin}/?ref=EIGLA10`);
     expect(screen.getByText('EIGLA10')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Copy' })).toHaveLength(2);
+  });
+
+  const ACTIVE_ME = {
+    affiliate: { status: 'ACTIVE', joinedAt: '2026-11-23', referralCode: 'EIGLA10', couponCode: 'EIGLA10', commissionPercent: 20 },
+    program: PROGRAM,
+    stats: { clicks: 0, signups: 0, paidCustomers: 0, revenueCents: 0 },
+    balances: { pendingCents: 0, availableCents: 0, inPayoutCents: 0, paidCents: 0, totalEarnedCents: 0 },
+    canRequestPayout: false,
+    commissions: [],
+    payouts: [],
+  };
+
+  it('afiliado ACTIVE recebe o kit: post com o cupom e tres legendas com o link e o desconto', async () => {
+    renderWith(<AffiliateDashboardPage />, { '/api/affiliates/me': ACTIVE_ME });
+    await screen.findByText('Your code, ready to post');
+    expect(screen.getByRole('button', { name: 'Open your post' })).toBeTruthy();
+    for (const name of ['Copy post caption', 'Copy bio line', 'Copy direct message']) {
+      expect(screen.getByRole('button', { name })).toBeTruthy();
+    }
+    const text = document.body.textContent ?? '';
+    expect(text).toContain('Code EIGLA10 gives you 10% off your first payment.');
+    expect(text).toContain('https://tickrify.com/?ref=EIGLA10');
+    expect(text).not.toMatch(/guarantee|profit/i);
+  });
+
+  it('afiliado suspenso nao recebe o kit', async () => {
+    renderWith(<AffiliateDashboardPage />, {
+      '/api/affiliates/me': { ...ACTIVE_ME, affiliate: { ...ACTIVE_ME.affiliate, status: 'SUSPENDED' } },
+    });
+    await screen.findByText('Your affiliate account is suspended');
+    expect(screen.queryByText('Your code, ready to post')).toBeNull();
+  });
+
+  it('pagina publica: a previa acompanha o @ e o codigo, e o botao leva o codigo ao pedido', async () => {
+    renderWith(<AffiliatesPage />, { '/api/affiliates/program': PROGRAM });
+    await screen.findByText(/for 12 months from their first payment/i);
+    expect(screen.getAllByText('tickrify.com/?ref=YOURCODE').length).toBeGreaterThan(0);
+
+    fireEvent.change(screen.getByPlaceholderText('@yourname'), { target: { value: '@@gold trader!' } });
+    fireEvent.change(screen.getByPlaceholderText('YOURCODE'), { target: { value: 'gold-10' } });
+    expect(screen.getByText('@goldtrader')).toBeTruthy();
+    expect(screen.getAllByText('tickrify.com/?ref=GOLD10').length).toBe(2);
+
+    const apply = screen.getByRole('link', { name: 'Apply with this code' });
+    expect(apply.getAttribute('href')).toBe('/affiliate?code=GOLD10');
+  });
+
+  it('codigo curto na previa: o botao vira o pedido comum, sem codigo', async () => {
+    renderWith(<AffiliatesPage />, { '/api/affiliates/program': PROGRAM });
+    fireEvent.change(await screen.findByPlaceholderText('YOURCODE'), { target: { value: 'ab' } });
+    expect(screen.getAllByRole('link', { name: 'Apply to join' })[0].getAttribute('href')).toBe('/affiliate');
+  });
+
+  it('pedido aberto a partir da previa ja vem com o codigo escolhido', async () => {
+    renderWith(<AffiliateDashboardPage />, { ...FREE, '/api/affiliates/me': { affiliate: null, program: PROGRAM } }, '/affiliate?code=GOLD10');
+    const input = (await screen.findByLabelText(/Your coupon code/)) as HTMLInputElement;
+    await waitFor(() => expect(input.value).toBe('GOLD10'));
   });
 });

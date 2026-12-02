@@ -11,6 +11,8 @@ import {
   ANIMATION_MS,
   SHARE_FORMATS,
   SHARE_FORMAT_ORDER,
+  buildAffiliateCaption,
+  buildAffiliateCard,
   buildReadCard,
   buildReadShareText,
   buildTradeCard,
@@ -23,6 +25,7 @@ import {
   renderSharePng,
   tradeResult,
   videoMimeType,
+  type AffiliateShareData,
   type ReadShareData,
   type ShareAssets,
   type ShareCardModel,
@@ -528,6 +531,44 @@ export function TradeShareButton({ analysisId, trade }: { analysisId: string; tr
         fileBase={`tickrify-${slugify(trade.symbol)}-trade`}
         onTrack={onTrack}
         amountToggle={{ state: hideAmountState(data), on: hideAmount, onChange: setHideAmount }}
+      />
+    </>
+  );
+}
+
+/**
+ * Kit do afiliado aprovado (/affiliate): o post com o cupom dele, em imagem ou
+ * video, e a legenda pronta. Texto do modal em ingles, como o painel.
+ */
+export function AffiliateShareButton({ data }: { data: AffiliateShareData }) {
+  const [open, setOpen] = useState(false);
+  const model = useMemo(() => buildAffiliateCard(data), [data]);
+  const onTrack = useCallback(
+    (step: string, props?: Record<string, unknown>) => track('affiliate_kit_shared', { step, ...props }),
+    [],
+  );
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(true);
+          onTrack('opened');
+        }}
+        className="site-btn site-btn-primary"
+      >
+        Open your post
+      </button>
+      <ShareDialog
+        open={open}
+        onOpenChange={setOpen}
+        title="Your post, ready to share"
+        note="Your code and your link are on it. Download it as an image or a short video, in the size each network uses."
+        model={model}
+        shareText={buildAffiliateCaption(data, 'post')}
+        fileBase={`tickrify-${slugify(data.couponCode)}`}
+        onTrack={onTrack}
       />
     </>
   );

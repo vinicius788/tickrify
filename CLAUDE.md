@@ -272,6 +272,10 @@ Detalhe completo de cada item: `_local/CLAUDE-historico-ate-2026-11-23.md`.
   aviso ao support@ (teto 10/h); aprovar no /admin so libera se a Stripe criar o
   promotion code no cupom de `STRIPE_AFFILIATE_COUPON_ID`; boas-vindas 1x
   (`affiliate_welcome_sent`) no idioma do perfil. 20% por 12 meses, saque manual.
+- Kit e previa (02/12): /affiliates mostra a bio e o post ao vivo com o @ e o codigo digitados e manda o codigo
+  para `/affiliate?code=`; afiliado ACTIVE tem "Your post kit" (`buildAffiliateCard`/`buildAffiliateCaption` em
+  `lib/share-card.ts`, imagem e video nos 3 formatos, 3 legendas). Eventos `affiliate_apply_clicked`,
+  `affiliate_kit_shared`, `affiliate_caption_copied`. Taxa de comissao segue fora da pagina publica.
 - Pacotes avulsos removidos; se voltarem, separar saldo comprado do reset mensal.
 
 ### 3.4 Analytics

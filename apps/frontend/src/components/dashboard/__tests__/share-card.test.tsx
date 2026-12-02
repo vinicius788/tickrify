@@ -6,6 +6,8 @@ import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import {
   ANIMATION_MS,
   SHARE_FORMAT_ORDER,
+  buildAffiliateCaption,
+  buildAffiliateCard,
   buildReadCard,
   buildReadShareText,
   buildTradeCard,
@@ -337,5 +339,39 @@ describe('My Trades: compartilhar resultado', () => {
     const toggle = screen.getByRole('switch', { name: /hide amount/i });
     expect(toggle.hasAttribute('disabled')).toBe(true);
     expect(screen.getByText(/no return in R or percent logged/i)).toBeTruthy();
+  });
+});
+
+describe('card do afiliado', () => {
+  const base = { couponCode: 'gold10', referralCode: 'GOLD10', discountPercent: 10 };
+
+  it('cupom em destaque, desconto na linha de baixo e o link com o codigo de indicacao', () => {
+    const card = buildAffiliateCard(base);
+    expect(card.hero).toBe('GOLD10');
+    expect(card.symbol).toBe('USE MY CODE');
+    expect(card.status).toBe('10% off your first payment');
+    expect(card.footerUrl).toBe('tickrify.com/?ref=GOLD10');
+    expect(card.stats).toEqual([]);
+  });
+
+  it('sem cupom na Stripe o card e as legendas nao prometem desconto', () => {
+    const data = { ...base, discountPercent: null };
+    expect(buildAffiliateCard(data).status).not.toMatch(/%/);
+    for (const kind of ['post', 'bio', 'dm'] as const) {
+      const text = buildAffiliateCaption(data, kind);
+      expect(text).not.toMatch(/%/);
+      expect(text).toContain('https://tickrify.com/?ref=GOLD10');
+    }
+  });
+
+  it('legendas sem travessao, sem emoji e sem prometer resultado', () => {
+    for (const kind of ['post', 'bio', 'dm'] as const) {
+      const text = buildAffiliateCaption(base, kind);
+      expect(text).not.toMatch(/[\u2014\u2013]/);
+      expect(text).not.toMatch(/\p{Extended_Pictographic}/u);
+      expect(text).not.toMatch(/guarantee|profit|win rate/i);
+      expect(text).toContain('GOLD10');
+    }
+    expect(buildAffiliateCaption(base, 'post')).toContain('Code GOLD10 gives you 10% off your first payment.');
   });
 });

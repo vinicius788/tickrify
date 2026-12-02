@@ -375,6 +375,71 @@ export function buildTradeShareText(data: TradeShareData): string {
   ].join('\n');
 }
 
+// ── Card 3: kit do afiliado ─────────────────────────────────────────────────
+
+/**
+ * Post pronto do afiliado aprovado (02/12/2026): o cupom dele em destaque e o
+ * link com o codigo de indicacao. O desconto so aparece quando a Stripe tem
+ * o cupom (`customerDiscountPercent`); sem ele, o card nao promete desconto.
+ */
+export interface AffiliateShareData {
+  couponCode: string;
+  referralCode: string;
+  discountPercent: number | null;
+}
+
+const AFFILIATE_PITCH = 'An AI second opinion on your chart.';
+const AFFILIATE_HOW = 'Upload a screenshot. Get a plan, or a reason to wait.';
+
+export function affiliateLink(referralCode: string): string {
+  return `tickrify.com/?ref=${cardText(referralCode)}`;
+}
+
+export function buildAffiliateCard(data: AffiliateShareData): ShareCardModel {
+  const code = cardText(data.couponCode).toUpperCase();
+  const discount = data.discountPercent && data.discountPercent > 0 ? data.discountPercent : null;
+  return {
+    theme: 'bull',
+    date: null,
+    symbol: 'USE MY CODE',
+    tag: null,
+    hero: code,
+    heroCount: null,
+    status: discount ? `${discount}% off your first payment` : AFFILIATE_PITCH,
+    secondary: discount ? AFFILIATE_PITCH : AFFILIATE_HOW,
+    read: [],
+    stats: [],
+    footerUrl: affiliateLink(data.referralCode),
+    footerLines: ['Not a signal. The final call is yours.', 'Illustrative candles'],
+  };
+}
+
+export type AffiliateCaption = 'post' | 'bio' | 'dm';
+
+/** Legendas prontas, em ingles, sem prometer resultado (regra 4.4). */
+export function buildAffiliateCaption(data: AffiliateShareData, kind: AffiliateCaption): string {
+  const code = cardText(data.couponCode).toUpperCase();
+  const link = `https://${affiliateLink(data.referralCode)}`;
+  const discount = data.discountPercent && data.discountPercent > 0 ? data.discountPercent : null;
+  const offer = discount ? `Code ${code} gives you ${discount}% off your first payment.` : `My code: ${code}.`;
+  if (kind === 'bio') return `AI second opinion on my charts: ${link} (code ${code})`;
+  if (kind === 'dm') {
+    return [
+      'Before I take a trade I run the chart through Tickrify for a second read. It gives a plan with entry, stop and targets, or tells me to wait.',
+      `${offer} ${link}`,
+    ].join(' ');
+  }
+  return [
+    'Before I commit to a trade, I get a second read on the chart.',
+    'Tickrify reads the screenshot and returns a plan, or tells me to wait.',
+    '',
+    offer,
+    link,
+    '',
+    'Not financial advice. The final call is always yours.',
+  ].join('\n');
+}
+
 // ── Assets e fontes ─────────────────────────────────────────────────────────
 
 export interface ShareAssets {

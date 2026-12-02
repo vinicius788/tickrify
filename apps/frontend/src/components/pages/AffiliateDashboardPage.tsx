@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useUser } from '@clerk/clerk-react';
 import SiteLayout from '@/components/layout/SiteLayout';
 import { seoFor, useSeo } from '@/hooks/useSeo';
 import { useToast } from '@/hooks/use-toast';
+import { AffiliateShareButton } from '@/components/dashboard/ShareCard';
+import { track } from '@/lib/analytics';
+import { buildAffiliateCaption, type AffiliateCaption, type AffiliateShareData } from '@/lib/share-card';
 import {
   AFFILIATE_CODE_PATTERN,
   cleanAffiliateCode,
@@ -228,11 +231,68 @@ function CopyField({ label, value }: { label: string; value: string }) {
   );
 }
 
+const CAPTIONS: Array<{ kind: AffiliateCaption; label: string; hint: string }> = [
+  { kind: 'post', label: 'Post caption', hint: 'For X, Instagram, TikTok or a community post, with the image.' },
+  { kind: 'bio', label: 'Bio line', hint: 'For your profile bio or a pinned comment.' },
+  { kind: 'dm', label: 'Direct message', hint: 'For when someone asks what you use.' },
+];
+
+/**
+ * Kit pronto do afiliado ativo (02/12/2026): o post com o cupom (imagem ou
+ * video, renderizado no navegador por `lib/share-card.ts`) e tres legendas
+ * para copiar. Nada e gravado nem publicado daqui.
+ */
+function PostKit({ data }: { data: AffiliateShareData }) {
+  const { toast } = useToast();
+  const copy = async (kind: AffiliateCaption, label: string) => {
+    try {
+      await navigator.clipboard.writeText(buildAffiliateCaption(data, kind));
+      track('affiliate_caption_copied', { kind });
+      toast({ title: `${label} copied` });
+    } catch {
+      toast({ title: 'Could not copy. Select the text and copy it manually.' });
+    }
+  };
+  return (
+    <div className="mb-12">
+      <span className="site-eyebrow">Your post kit</span>
+      <div className="site-callout">
+        <h3>Your code, ready to post</h3>
+        <p>
+          An image with your coupon code and your link, in the sizes of a post, a feed and a story, plus a short video
+          version. Pair it with one of the captions below.
+        </p>
+        <AffiliateShareButton data={data} />
+      </div>
+      <div className="mt-6 grid gap-4 md:grid-cols-3">
+        {CAPTIONS.map((c) => (
+          <div key={c.kind} className="site-kpi flex flex-col">
+            <div className="site-kpi-label">{c.label}</div>
+            <p className="mt-1 text-xs text-[var(--s-fg-3)]">{c.hint}</p>
+            <p className="mt-3 flex-1 whitespace-pre-line text-sm text-[var(--s-fg)]">{buildAffiliateCaption(data, c.kind)}</p>
+            <button
+              type="button"
+              onClick={() => copy(c.kind, c.label)}
+              aria-label={`Copy ${c.label.toLowerCase()}`}
+              className="site-btn site-btn-sm site-btn-ghost mt-4 self-start"
+            >
+              Copy
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const AffiliateDashboardPage = () => {
   useSeo(seoFor('/affiliate'));
   const { toast } = useToast();
   const { query, join, requestPayout, checkCode } = useAffiliateDashboard();
   const { user } = useUser();
+  const [params] = useSearchParams();
+  // Codigo escolhido na previa da pagina publica (/affiliates): vale se passa no formato.
+  const codeFromPreview = cleanAffiliateCode(params.get('code') ?? '');
   const [method, setMethod] = useState('');
   const data = query.data;
   const program = data?.program;
@@ -276,7 +336,11 @@ const AffiliateDashboardPage = () => {
                 sending={join.isPending}
                 onSubmit={onJoin}
                 checkCode={checkCode}
-                suggestedCode={suggestAffiliateCode(user?.firstName, program?.customerDiscountPercent)}
+                suggestedCode={
+                  AFFILIATE_CODE_PATTERN.test(codeFromPreview)
+                    ? codeFromPreview
+                    : suggestAffiliateCode(user?.firstName, program?.customerDiscountPercent)
+                }
               />
             </div>
           </div>
@@ -324,6 +388,16 @@ const AffiliateDashboardPage = () => {
                 {program?.commissionMonths ?? 12} months.
               </p>
             </div>
+
+            {data.affiliate.status === 'ACTIVE' && data.affiliate.couponCode && data.affiliate.referralCode ? (
+              <PostKit
+                data={{
+                  couponCode: data.affiliate.couponCode,
+                  referralCode: data.affiliate.referralCode,
+                  discountPercent: program?.customerDiscountPercent ?? null,
+                }}
+              />
+            ) : null}
 
             <div className="mb-12">
               <span className="site-eyebrow">Earnings</span>
