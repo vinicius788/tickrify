@@ -70,6 +70,7 @@ import { loadSavedDemoResult } from "@/lib/demo-api";
 import SetupAlertBar from "../dashboard/SetupAlertBar";
 import { isWatchPlan } from "../dashboard/WatchPlanCard";
 import TodaySection from "../dashboard/TodaySection";
+import MirrorSection from "../dashboard/MirrorSection";
 import MyAssets from "../dashboard/MyAssets";
 import SetupsSection from "../dashboard/SetupsSection";
 import WatchingPage from "../dashboard/WatchingPage";
@@ -1262,6 +1263,9 @@ const DashboardPage = () => {
             </div>
           </div>
         </div>
+
+        {/* Seu espelho: melhor contexto e habito mais caro, so dos resultados marcados. */}
+        {!isDemo && !freeLocked && <MirrorSection base={base} />}
 
         {/* Today: alertas disparados, niveis vigiados e operacoes abertas. Conta
             travada: os alertas ficam pausados e o paywall cita o ativo real. */}

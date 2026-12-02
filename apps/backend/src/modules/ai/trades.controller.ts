@@ -51,6 +51,15 @@ export class TradesController {
     return this.trades.matchOpen(await this.userId(user), file, body.base64Image, body.hintSymbol);
   }
 
+  /** Antes de ':analysisId' (senao "mirror" vira id). Atras da trava do gratis. */
+  @Get('mirror')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  async mirror(@CurrentUser() user: { id?: string; clerkUserId: string }) {
+    const id = await this.userId(user);
+    if (await this.ai.isFreeLocked(id)) throw this.ai.freeLockedError();
+    return this.trades.mirror(id);
+  }
+
   @Get(':analysisId')
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   async view(@CurrentUser() user: { id?: string; clerkUserId: string }, @Param('analysisId') analysisId: string) {

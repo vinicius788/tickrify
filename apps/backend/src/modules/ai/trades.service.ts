@@ -30,6 +30,7 @@ import { sanitizeWatchEntry, type WatchEntry } from './watch-entry';
 import { storedWatchPlan } from './watch-pending';
 import { syncTradeAlerts, tradeAlertsOf, type TradeAlertView } from './setup-alerts.service';
 import { priceSymbolOf } from '../market/candles';
+import { computeTradeMirror, mirrorRowsQuery, type MirrorRow, type TradeMirror } from './trade-mirror';
 
 /**
  * Estado da operacao ligado a analise (13/10/2026). Regras puras em
@@ -513,6 +514,16 @@ export class TradesService implements OnModuleInit, OnModuleDestroy {
       alerts: await tradeAlertsOf(this.prisma, userId, analysisId).catch(() => []),
       alertsAvailable: priceSymbolOf(state?.symbol ?? plan.symbol) !== null,
     };
+  }
+
+  /** "Seu espelho" do painel: so as operacoes fechadas da pessoa (calculo em trade-mirror.ts). */
+  async mirror(userId: string): Promise<TradeMirror> {
+    try {
+      return computeTradeMirror(userId, await this.prisma.$queryRaw<MirrorRow[]>(mirrorRowsQuery(userId)));
+    } catch (error) {
+      this.logger.warn(`[trades] Espelho indisponivel: ${error instanceof Error ? error.message : error}`);
+      throw tradeError('mirror_unavailable', 'Your mirror is temporarily unavailable.', HttpStatus.SERVICE_UNAVAILABLE);
+    }
   }
 
   /**

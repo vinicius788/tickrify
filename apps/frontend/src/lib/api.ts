@@ -595,6 +595,16 @@ export function displayAsset(symbol: string | null | undefined): string {
   return String(symbol || '').replace(/^[A-Za-z0-9_]+:/, '') || 'N/A';
 }
 
+/** "Seu espelho" (02/12/2026): calculado no servidor so com os resultados que a pessoa marcou. */
+export interface TradeMirror {
+  closed: number;
+  minSample: number;
+  bestContext: { symbol: string; timeframe: string; hourBandUtc: number | null; trades: number; wins: number; winRate: number } | null;
+  contextMissing: number;
+  costlyHabit: { habit: 'watch_entry' | 'watch_level_unreached' | 'high_volatility'; trades: number; wins: number; winRate: number; othersWinRate: number } | null;
+  habitMissing: number;
+}
+
 export interface OpenTrade {
   analysisId: string;
   status: TradeStatus;
@@ -1263,6 +1273,10 @@ class APIClient {
     );
   }
 
+  getTradeMirror(token: string | null, getFreshToken?: FreshTokenGetter) {
+    return this.tradesCall<TradeMirror>('/mirror', { method: 'GET' }, token, getFreshToken);
+  }
+
   listOpenTrades(token: string | null, getFreshToken?: FreshTokenGetter) {
     return this.tradesCall<{ trades: OpenTrade[] }>('/open', { method: 'GET' }, token, getFreshToken);
   }
@@ -1484,6 +1498,11 @@ export function useAPIClient() {
     return apiClient.listOpenTrades(token, getFreshToken);
   }, [getFreshToken, getInitialToken]);
 
+  const getTradeMirror = useCallback(async () => {
+    const token = await getInitialToken();
+    return apiClient.getTradeMirror(token, getFreshToken);
+  }, [getFreshToken, getInitialToken]);
+
   const matchTrade = useCallback(async (payload: Parameters<APIClient['matchTrade']>[0]) => {
     const token = await getInitialToken();
     return apiClient.matchTrade(payload, token, getFreshToken);
@@ -1530,6 +1549,7 @@ export function useAPIClient() {
     markTrade,
     checkTrade,
     listOpenTrades,
+    getTradeMirror,
     matchTrade,
-  }), [createAnalysis, getAnalysis, listAnalyses, getJournal, getAnalysisUsage, syncUserProfile, setAcquisitionSource, setTechnicalAttribution, setOutcome, setWatchEntry, clearWatchEntry, setFavorite, setTradeNote, listQuestions, askQuestion, getStrategy, saveStrategy, waitForAnalysisCompletion, getTrade, markTrade, checkTrade, listOpenTrades, matchTrade]);
+  }), [createAnalysis, getAnalysis, listAnalyses, getJournal, getAnalysisUsage, syncUserProfile, setAcquisitionSource, setTechnicalAttribution, setOutcome, setWatchEntry, clearWatchEntry, setFavorite, setTradeNote, listQuestions, askQuestion, getStrategy, saveStrategy, waitForAnalysisCompletion, getTrade, markTrade, checkTrade, listOpenTrades, getTradeMirror, matchTrade]);
 }

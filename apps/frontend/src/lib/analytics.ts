@@ -469,6 +469,9 @@ export type FunnelEvent =
   // "Esquecer" no Vigiando (01/12/2026): `count` linhas; o servidor emite `watch_dismissed`.
   | 'watch_dismiss_clicked'
   // Novidades do painel (01/12/2026): `unseen` ao abrir e o item clicado.
+  // "Seu espelho" no topo do painel (02/12/2026): `cards` que apareceram e o clicado.
+  | 'mirror_viewed'
+  | 'mirror_card_clicked'
   | 'whats_new_viewed'
   | 'whats_new_item_clicked'
   // Grafico novo com operacao aberta ou analise recente do mesmo ativo (01/12/2026).

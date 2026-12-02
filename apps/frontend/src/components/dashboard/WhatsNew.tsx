@@ -17,6 +17,7 @@ import { track } from '@/lib/analytics';
 type ItemId = keyof Translations['whatsNew']['items'];
 
 export const WHATS_NEW: ReadonlyArray<{ id: ItemId; date: string; to: string | null }> = [
+  { id: 'mirror', date: '2026-12-02', to: '' },
   { id: 'resultsView', date: '2026-12-02', to: '/journal' },
   { id: 'continueAnalysis', date: '2026-12-01', to: '/new' },
   { id: 'openTradeAlerts', date: '2026-12-01', to: '/trades' },

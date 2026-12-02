@@ -71,7 +71,7 @@ describe('novidades do painel', () => {
   it('item com destino abre a area do painel e registra o clique', () => {
     renderPage();
     const list = screen.getByTestId('whats-new-list');
-    const first = within(list).getAllByRole('listitem')[2];
+    const first = within(list).getAllByRole('listitem')[3];
     expect(within(first).getByText(getTranslations('en').whatsNew.items.openTradeAlerts.title)).toBeTruthy();
     const link = within(first).getByRole('link', { name: 'Open' });
     expect(link.getAttribute('href')).toBe('/dashboard/trades');
