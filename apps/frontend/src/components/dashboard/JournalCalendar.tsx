@@ -23,7 +23,7 @@ import { LOCALES } from '@/lib/i18n';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { entrySide, getRecommendationMeta, resolveSignalState, signalStateLabel, signalStateTone } from '@/lib/trading-ui';
 import { VERDICT_CFG, asLoggedTrade, isTradeCall, verdictFromOutcome, type Verdict } from '@/lib/verdict';
-import { buildMonthGrid, computeAiComparison, computeMonthStats, type AiComparison, dayKey, monthRange, summarizeByDay, weekStartFor, type GroupRow, type MonthStats } from '@/lib/journal';
+import { buildMonthGrid, computeAiComparison, computeMonthStats, computeOutcomeStats, type AiComparison, type OutcomeStats, dayKey, monthRange, summarizeByDay, weekStartFor, type GroupRow, type MonthStats } from '@/lib/journal';
 import { WatchingLink } from './WatchingPage';
 
 const DATE_LOCALES: Record<string, string> = {
@@ -63,7 +63,7 @@ function sideOf(a: AIAnalysisResponse): 'BUY' | 'SELL' | null {
 }
 
 /** Curva do P&L acumulado: linha simples com o zero tracejado. */
-function EquityCurve({ points }: { points: MonthStats['equity'] }) {
+function EquityCurve({ points }: { points: Array<{ at: string; value: number }> }) {
   const values = [0, ...points.map((p) => p.value)];
   const min = Math.min(...values);
   const max = Math.max(...values);
@@ -109,6 +109,62 @@ function GroupCard({ title, rows, label, j }: { title: string; rows: GroupRow[];
         ))}
       </div>
     </div>
+  );
+}
+
+/**
+ * Resultados marcados (02/12/2026): alvo primeiro, stop primeiro, abertas, acerto
+ * com faixa de 95% (Wilson), linha de empate pelo R medio dos alvos e curva de R.
+ * So o que o trader marcou; sem marcacao o cartao so explica como preencher.
+ */
+function OutcomesCard({ o, j, locale }: { o: OutcomeStats; j: JournalCopy; locale: string }) {
+  const decided = o.targetFirst + o.stopFirst;
+  if (decided === 0 && o.open === 0) return null;
+  const pct = (v: number) => String(Math.round(v * 100));
+  const tile = 'rounded-lg bg-[var(--bg-base)] px-3 py-2';
+  return (
+    <section className="mt-4 rounded-lg border border-[var(--border-subtle)] p-3" aria-labelledby="journal-outcomes-title" data-testid="journal-outcomes">
+      <h3 id="journal-outcomes-title" className="text-sm font-semibold text-[var(--text-primary)]">{j.outcomesTitle}</h3>
+      <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">{j.outcomesSub}</p>
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className={tile}>
+          <p className="text-xs text-[var(--text-secondary)]">{j.targetFirst}</p>
+          <p className="tabular-nums text-lg font-semibold text-[var(--signal-buy)]">{o.targetFirst}</p>
+        </div>
+        <div className={tile}>
+          <p className="text-xs text-[var(--text-secondary)]">{j.stopFirst}</p>
+          <p className="tabular-nums text-lg font-semibold text-[var(--signal-sell)]">{o.stopFirst}</p>
+        </div>
+        <div className={tile}>
+          <p className="text-xs text-[var(--text-secondary)]">{j.stillOpen}</p>
+          <p className="tabular-nums text-lg font-semibold text-[var(--text-primary)]">{o.open}</p>
+        </div>
+        <div className={tile}>
+          <p className="text-xs text-[var(--text-secondary)]">{j.hitRate}</p>
+          <p className="tabular-nums text-lg font-semibold text-[var(--text-primary)]">
+            <span key={o.winRate === null ? 'none' : 'rate'}>{o.winRate === null ? '·' : `${pct(o.winRate)}%`}</span>
+          </p>
+          {o.interval ? (
+            <p data-testid="journal-hit-range" className="tabular-nums text-[10px] text-[var(--text-secondary)]">
+              {j.hitRateRange.replace('{low}', pct(o.interval.low)).replace('{high}', pct(o.interval.high)).replace('{n}', String(decided))}
+            </p>
+          ) : null}
+        </div>
+      </div>
+      {o.breakeven !== null && o.avgWinR !== null ? (
+        <p data-testid="journal-breakeven" className="mt-2 text-xs text-[var(--text-secondary)]">
+          {j.breakevenLine
+            .replace('{r}', o.avgWinR.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }))
+            .replace('{p}', pct(o.breakeven))}
+        </p>
+      ) : null}
+      {o.rCurve.length > 1 ? (
+        <div className="mt-3">
+          <p className="mb-1 text-xs text-[var(--text-secondary)]">{j.rCurve}</p>
+          <EquityCurve points={o.rCurve} />
+        </div>
+      ) : null}
+    </section>
   );
 }
 
@@ -272,6 +328,7 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
   const { days, totals } = useMemo(() => summarizeByDay(items, verdictOf, pnlOf), [items]);
   const stats = useMemo(() => computeMonthStats(items, verdictOf, pnlOf, sideOf, plannedRr, (a) => a.tradeNote), [items]);
   const comparison = useMemo(() => computeAiComparison(items, verdictOf, sideOf, (a) => a.marketOutcome), [items]);
+  const outcomes = useMemo(() => computeOutcomeStats(items, verdictOf, plannedRr), [items]);
 
   const weekStart = weekStartFor(language);
   const grid = useMemo(() => buildMonthGrid(cursor.year, cursor.month, weekStart), [cursor, weekStart]);
@@ -617,6 +674,7 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
                   )}
                 </div>
 
+                <OutcomesCard o={outcomes} j={j} locale={locale} />
                 <JournalStats stats={stats} j={j} locale={locale} />
                 <AiComparisonCard c={comparison} j={j} />
               </>

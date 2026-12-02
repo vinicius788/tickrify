@@ -34,7 +34,8 @@ export async function trackUserActivity(
     | 'trade_management_requested'
     | 'trade_closed'
     | 'watch_entry_logged'
-    | 'watch_entry_removed',
+    | 'watch_entry_removed'
+    | 'chart_credit_used',
   properties: Record<string, unknown>,
   options: CaptureOptions = {},
 ): Promise<void> {

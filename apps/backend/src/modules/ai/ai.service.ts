@@ -84,7 +84,8 @@ import {
   runPostHooks,
 } from './analysis-pipeline';
 import { buildEngineRecord, type AnalysisIntakeTimings } from './engine-contract';
-import { registerCandleStore } from '../market/candle-store';
+import { candleMarketOf, registerCandleStore } from '../market/candle-store';
+import { CHART_PROMO, CHART_PROMO_SQL, chartCreditsLeft, chartPromoActive, claimChartCredit, saveChartCredit } from '../../common/chart-promo';
 
 const ACTIVE_SUBSCRIPTION_STATUSES = ['active', 'trialing'];
 
@@ -125,6 +126,12 @@ export type AnalysisClientContext = {
   /** Painel web: o que a pessoa disse que o grafico e. O motor so usa onde a leitura da imagem falhou. */
   hintSymbol?: string;
   hintTimeframe?: string;
+  /**
+   * Analisar pelo grafico (02/12/2026): a imagem foi desenhada pela propria tela
+   * com as velas reais. So marca a origem (para comparar com o print) e os
+   * creditos de teste (common/chart-promo.ts); o motor recebe a imagem igual.
+   */
+  origin?: 'chart';
 };
 
 export function buildClientContext(body: {
@@ -134,12 +141,15 @@ export function buildClientContext(body: {
   chartTimeframe?: string;
   hintSymbol?: string;
   hintTimeframe?: string;
+  origin?: string;
 }): AnalysisClientContext | null {
   if (body.source !== 'extension') {
     // Ativo sem fonte de preco nao vira dica: nao ha velas para buscar.
     const hintSymbol = canonicalWatchSymbol(body.hintSymbol);
     if (!hintSymbol) return null;
-    return { source: 'web', hintSymbol, ...(body.hintTimeframe ? { hintTimeframe: body.hintTimeframe } : {}) };
+    // Grafico desenhado pela tela so existe para cripto (velas publicas que podem aparecer).
+    const chart = body.origin === 'chart' && candleMarketOf(hintSymbol)?.market === 'crypto';
+    return { source: 'web', hintSymbol, ...(body.hintTimeframe ? { hintTimeframe: body.hintTimeframe } : {}), ...(chart ? { origin: 'chart' as const } : {}) };
   }
   const context: AnalysisClientContext = { source: 'extension' };
   if (body.platform) context.platform = body.platform;
@@ -158,6 +168,8 @@ export class AiService implements OnModuleInit {
   private watchEntryReady = false;
   /** true quando a coluna da origem da analise existe (se falhar, so a marcacao para). */
   private clientContextReady = false;
+  /** true quando a tabela dos creditos de teste do grafico existe (se falhar, o grafico custa igual ao print). */
+  private chartPromoReady = false;
 
   constructor(
     private prisma: PrismaService,
@@ -303,6 +315,14 @@ export class AiService implements OnModuleInit {
     } catch (err) {
       this.clientContextReady = false;
       this.logger.warn(`[outcome] Coluna de origem indisponivel: ${err instanceof Error ? err.message : err}`);
+    }
+    // Creditos de teste do grafico (02/12/2026): tabela por SQL, fora do schema.prisma.
+    try {
+      for (const sql of CHART_PROMO_SQL) await this.prisma.$executeRawUnsafe(sql);
+      this.chartPromoReady = true;
+    } catch (err) {
+      this.chartPromoReady = false;
+      this.logger.warn(`[chart] Creditos de teste indisponiveis (o grafico custa igual ao print): ${err instanceof Error ? err.message : err}`);
     }
     // Telemetria por analise (12/10/2026): snapshot que a OpenAI usou e numeros
     // do grounding. Fora do schema.prisma ate existir em producao; gravada por
@@ -590,6 +610,8 @@ export class AiService implements OnModuleInit {
         strategyHash,
       },
       paidAccess,
+      // Credito de teste: so analise rapida pelo grafico, com a tabela pronta.
+      { chartCredit: clientContext?.origin === 'chart' && normalizedAnalysisType === 'quick' && this.chartPromoReady },
     );
 
     if (clientContext) await this.saveClientContext(analysis.id, clientContext);
@@ -1803,6 +1825,8 @@ export class AiService implements OnModuleInit {
      * chamada de rede a Stripe repetida no caminho critico.
      */
     knownPaidAccess?: boolean,
+    /** Analise pelo grafico que pode usar um credito de teste (common/chart-promo.ts). */
+    options: { chartCredit?: boolean } = {},
   ) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -1823,14 +1847,18 @@ export class AiService implements OnModuleInit {
       // Debit and create must commit together. A separate successful debit
       // followed by a failed Analysis insert would charge the user for no job.
       const analysis = await this.prisma.$transaction(async (tx) => {
-        await this.ticksService.debitTicks(
-          userId,
-          tickCost,
-          `Análise ${analysisType === 'deep' ? 'deep' : 'rápida'} de gráfico`,
-          { analysisType },
-          tx,
-        );
-        return tx.analysis.create({
+        // Credito de teste do grafico: esta analise nao debita tick.
+        const credited = options.chartCredit ? await claimChartCredit(tx, userId) : false;
+        if (!credited) {
+          await this.ticksService.debitTicks(
+            userId,
+            tickCost,
+            `Análise ${analysisType === 'deep' ? 'deep' : 'rápida'} de gráfico`,
+            { analysisType },
+            tx,
+          );
+        }
+        const created = await tx.analysis.create({
           data: {
             userId,
             imageUrl: rowData.imageUrl,
@@ -1841,7 +1869,10 @@ export class AiService implements OnModuleInit {
             strategyHash: rowData.strategyHash ?? null,
           },
         });
+        if (credited) await saveChartCredit(tx, userId, created.id);
+        return Object.assign(created, { chartCredited: credited });
       });
+      if (analysis.chartCredited) this.logChartCredit(userId, analysis.id, 'paid');
 
       return { isDemo: false, analysis };
     }
@@ -1862,7 +1893,9 @@ export class AiService implements OnModuleInit {
             throw new ForbiddenException(this.DEMO_LIMIT_ERROR);
           }
 
-          return tx.analysis.create({
+          // Credito de teste do grafico: so depois da cota de sempre (nao destrava ninguem).
+          const credited = options.chartCredit ? await claimChartCredit(tx, userId) : false;
+          const created = await tx.analysis.create({
             data: {
               userId,
               imageUrl: rowData.imageUrl,
@@ -1872,9 +1905,12 @@ export class AiService implements OnModuleInit {
               isDemo: true,
             },
           });
+          if (credited) await saveChartCredit(tx, userId, created.id);
+          return Object.assign(created, { chartCredited: credited });
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
+      if (analysis.chartCredited) this.logChartCredit(userId, analysis.id, 'free');
 
       return { isDemo: true, analysis };
     } catch (error) {
@@ -1897,6 +1933,18 @@ export class AiService implements OnModuleInit {
 
       throw error;
     }
+  }
+
+  private logChartCredit(userId: string, analysisId: string, plan: 'paid' | 'free'): void {
+    this.logger.log(`[chart] Credito de teste usado analysis=${analysisId} plan=${plan}`);
+    void trackUserActivity(this.prisma, userId, 'chart_credit_used', { analysisId, plan });
+  }
+
+  /** Creditos de teste do grafico da conta, para a tela (0 e inativo depois da data). */
+  async getChartPromo(userId: string): Promise<{ active: boolean; left: number; limit: number; until: string }> {
+    const active = this.chartPromoReady && chartPromoActive();
+    const left = active ? await chartCreditsLeft(this.prisma.$queryRawUnsafe.bind(this.prisma), userId) : 0;
+    return { active, left, limit: CHART_PROMO.perUser, until: CHART_PROMO.until.toISOString() };
   }
 
   /**

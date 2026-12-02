@@ -485,6 +485,23 @@ export interface CreateAnalysisPayload {
   /** O ativo que a pessoa indicou para este grafico; o motor so usa se a imagem nao mostrar. */
   hintSymbol?: string;
   hintTimeframe?: string;
+  /** Analisar pelo grafico (02/12/2026): imagem desenhada pela tela com velas reais (so cripto). */
+  origin?: 'chart';
+}
+
+/** Velas do grafico do Tickrify: [abertura (ms), open, high, low, close], mais antiga primeiro. */
+export type ChartCandle = [number, number, number, number, number];
+export interface ChartCandlesResponse {
+  symbol: string;
+  timeframe: string;
+  candles: ChartCandle[];
+}
+/** Creditos de teste do "Analisar pelo grafico". */
+export interface ChartPromo {
+  active: boolean;
+  left: number;
+  limit: number;
+  until: string;
 }
 
 export interface AnalysisUsageResponse {
@@ -827,6 +844,7 @@ class APIClient {
     if (payload.hintSymbol) {
       formData.append('hintSymbol', payload.hintSymbol);
       if (payload.hintTimeframe) formData.append('hintTimeframe', payload.hintTimeframe);
+      if (payload.origin) formData.append('origin', payload.origin);
     }
 
     const response = await this.request(
@@ -956,6 +974,32 @@ class APIClient {
       throw await this.buildApiError(response, 'Failed to fetch analysis usage');
     }
 
+    return response.json();
+  }
+
+  /** Velas do grafico do Tickrify (so cripto; 422 chart_asset_unsupported fora disso). */
+  async getChartCandles(symbol: string, timeframe: string, token: string | null, getFreshToken?: FreshTokenGetter): Promise<ChartCandlesResponse> {
+    const params = new URLSearchParams({ symbol, timeframe });
+    const response = await this.request(
+      `/api/market/candles?${params}`,
+      { method: 'GET', headers: { ...this.getAuthHeader(token) } },
+      'Failed to fetch candles',
+      APIClient.REQUEST_TIMEOUT_MS,
+      getFreshToken,
+    );
+    if (!response.ok) throw await this.buildApiError(response, 'Failed to fetch candles');
+    return response.json();
+  }
+
+  async getChartPromo(token: string | null, getFreshToken?: FreshTokenGetter): Promise<ChartPromo> {
+    const response = await this.request(
+      '/api/ai/chart-promo',
+      { method: 'GET', headers: { ...this.getAuthHeader(token) } },
+      'Failed to fetch chart credits',
+      APIClient.REQUEST_TIMEOUT_MS,
+      getFreshToken,
+    );
+    if (!response.ok) throw await this.buildApiError(response, 'Failed to fetch chart credits');
     return response.json();
   }
 
@@ -1406,6 +1450,16 @@ export function useAPIClient() {
     return apiClient.getAnalysisUsage(token, getFreshToken);
   }, [getFreshToken, getInitialToken]);
 
+  const getChartCandles = useCallback(async (symbol: string, timeframe: string) => {
+    const token = await getInitialToken();
+    return apiClient.getChartCandles(symbol, timeframe, token, getFreshToken);
+  }, [getFreshToken, getInitialToken]);
+
+  const getChartPromo = useCallback(async () => {
+    const token = await getInitialToken();
+    return apiClient.getChartPromo(token, getFreshToken);
+  }, [getFreshToken, getInitialToken]);
+
   const syncUserProfile = useCallback(async () => {
     const token = await getInitialToken();
     return apiClient.syncUserProfile(token, getFreshToken);
@@ -1531,5 +1585,7 @@ export function useAPIClient() {
     checkTrade,
     listOpenTrades,
     matchTrade,
-  }), [createAnalysis, getAnalysis, listAnalyses, getJournal, getAnalysisUsage, syncUserProfile, setAcquisitionSource, setTechnicalAttribution, setOutcome, setWatchEntry, clearWatchEntry, setFavorite, setTradeNote, listQuestions, askQuestion, getStrategy, saveStrategy, waitForAnalysisCompletion, getTrade, markTrade, checkTrade, listOpenTrades, matchTrade]);
+    getChartCandles,
+    getChartPromo,
+  }), [createAnalysis, getAnalysis, listAnalyses, getJournal, getAnalysisUsage, syncUserProfile, setAcquisitionSource, setTechnicalAttribution, setOutcome, setWatchEntry, clearWatchEntry, setFavorite, setTradeNote, listQuestions, askQuestion, getStrategy, saveStrategy, waitForAnalysisCompletion, getTrade, markTrade, checkTrade, listOpenTrades, matchTrade, getChartCandles, getChartPromo]);
 }

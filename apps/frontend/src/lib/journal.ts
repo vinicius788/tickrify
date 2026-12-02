@@ -327,3 +327,83 @@ export function computeAiComparison<T>(
   }
   return c;
 }
+
+/** Intervalo de Wilson a 95% para `wins` em `n` (0 a 1). Com n pequeno ele fica largo, de proposito. */
+export function wilsonInterval(wins: number, n: number): { low: number; high: number } | null {
+  if (n <= 0) return null;
+  const z = 1.96;
+  const p = wins / n;
+  const den = 1 + (z * z) / n;
+  const center = (p + (z * z) / (2 * n)) / den;
+  const half = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / den;
+  return { low: Math.max(0, center - half), high: Math.min(1, center + half) };
+}
+
+export interface OutcomeStats {
+  targetFirst: number;
+  stopFirst: number;
+  open: number;
+  /** Alvo primeiro / (alvo + stop). null sem trade fechado. */
+  winRate: number | null;
+  interval: { low: number; high: number } | null;
+  /** R medio planejado dos alvos atingidos; base da linha de empate. */
+  avgWinR: number | null;
+  /** 1 / (1 + R medio dos alvos). null sem alvo com R planejado. */
+  breakeven: number | null;
+  /** R acumulado trade a trade (stop = -1R, alvo = R planejado), em ordem de criacao. */
+  rCurve: Array<{ at: string; value: number }>;
+}
+
+/**
+ * Resultados (02/12/2026): so o que o trader marcou (resultado do servidor).
+ * Alvo primeiro = TP1/TP2; stop primeiro = SL; abertos = OPEN. Sem marcacao, nao conta.
+ */
+export function computeOutcomeStats<T extends { createdAt: string }>(
+  items: T[],
+  verdictOf: (item: T) => Verdict,
+  rrOf: (item: T, verdict: 'TP1' | 'TP2') => number | null,
+): OutcomeStats {
+  let targetFirst = 0;
+  let stopFirst = 0;
+  let open = 0;
+  let winRSum = 0;
+  let winRCount = 0;
+  const steps: Array<{ at: number; iso: string; r: number }> = [];
+  for (const item of items) {
+    const verdict = verdictOf(item);
+    if (verdict === 'OPEN') { open += 1; continue; }
+    if (verdict !== 'TP1' && verdict !== 'TP2' && verdict !== 'SL') continue;
+    const at = new Date(item.createdAt).getTime();
+    if (verdict === 'SL') {
+      stopFirst += 1;
+      if (!Number.isNaN(at)) steps.push({ at, iso: item.createdAt, r: -1 });
+      continue;
+    }
+    targetFirst += 1;
+    const r = rrOf(item, verdict);
+    if (r !== null && Number.isFinite(r) && r > 0) {
+      winRSum += r;
+      winRCount += 1;
+      if (!Number.isNaN(at)) steps.push({ at, iso: item.createdAt, r });
+    }
+  }
+  const decided = targetFirst + stopFirst;
+  const avgWinR = winRCount > 0 ? round2(winRSum / winRCount) : null;
+  steps.sort((a, b) => a.at - b.at);
+  let running = 0;
+  const rCurve = steps.map((s) => {
+    running += s.r;
+    return { at: s.iso, value: round2(running) };
+  });
+  return {
+    targetFirst,
+    stopFirst,
+    open,
+    winRate: decided > 0 ? targetFirst / decided : null,
+    interval: wilsonInterval(targetFirst, decided),
+    avgWinR,
+    breakeven: avgWinR !== null ? 1 / (1 + avgWinR) : null,
+    rCurve,
+  };
+}
+

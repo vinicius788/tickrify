@@ -40,6 +40,7 @@
  * porque todo chamador confere o acesso pago antes.
  */
 import { readFeedbackBonus } from './feedback-bonus';
+import { chartCreditIds } from './chart-promo';
 import { TRIAL_TOTAL_ANALYSES, computeTrialState, isRepeatEmailAccount, readTrial, type TrialState } from './trial';
 
 export const FREE_SIGNAL_LIMIT = 3;
@@ -121,13 +122,17 @@ export async function getFreeQuota(prisma: FreeQuotaCounter, userId: string): Pr
       repeatEmail: true,
     };
   }
-  const trial = await getTrialQuota(prisma, userId);
+  // Analises pagas com credito de teste do grafico (chart-promo.ts) nao contam na cota.
+  const credited = await chartCreditIds(prisma.$queryRawUnsafe?.bind(prisma), userId);
+  const notCredited = credited.length > 0 ? { id: { notIn: credited } } : {};
+  const trial = await getTrialQuota(prisma, userId, notCredited);
   if (trial) return trial;
 
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { freeQuotaResetAt: true } });
   const base = {
     userId,
     isDemo: true,
+    ...notCredited,
     ...(user?.freeQuotaResetAt ? { createdAt: { gt: user.freeQuotaResetAt } } : {}),
   };
   // Checagem de operacao (trade-state.ts) conta como analise no total.
@@ -151,7 +156,7 @@ export async function getFreeQuota(prisma: FreeQuotaCounter, userId: string): Pr
 
   if (formerSubscriber) {
     // Modo leitura: so o bonus da opiniao libera analise, contado desde o credito.
-    const since = bonus ? { userId, isDemo: true, createdAt: { gte: bonus.grantedAt } } : null;
+    const since = bonus ? { userId, isDemo: true, ...notCredited, createdAt: { gte: bonus.grantedAt } } : null;
     const bonusChecks = bonus ? checks.filter((c) => c.createdAt.getTime() >= bonus.grantedAt.getTime()) : [];
     const bonusLive = since ? (await prisma.analysis.count({ where: { ...since, status: { not: 'failed' } } })) + bonusChecks.length : 0;
     const bonusDone = since
@@ -241,12 +246,12 @@ async function freeTradeChecks(prisma: FreeQuotaCounter, userId: string, since: 
 }
 
 /** Cota de quem esta em trial, no formato da cota gratis. null = sem trial. */
-async function getTrialQuota(prisma: FreeQuotaCounter, userId: string): Promise<FreeQuota | null> {
+async function getTrialQuota(prisma: FreeQuotaCounter, userId: string, notCredited: Record<string, unknown> = {}): Promise<FreeQuota | null> {
   if (!prisma.$queryRawUnsafe || !prisma.analysis.findMany) return null;
   const row = await readTrial({ $queryRawUnsafe: prisma.$queryRawUnsafe.bind(prisma) }, userId);
   if (!row) return null;
   const analyses = await prisma.analysis.findMany({
-    where: { userId, isDemo: true, createdAt: { gte: row.startedAt } },
+    where: { userId, isDemo: true, ...notCredited, createdAt: { gte: row.startedAt } },
     select: { createdAt: true, status: true },
   });
   // Checagem de operacao conta como analise no dia do trial.

@@ -558,6 +558,8 @@ export default {
     },
     result: {
       rrBelowIdeal: 'R/R unter dem Ideal',
+      breakeven: "Bei {r}R musst du {p} % der Trades gewinnen, um vor Kosten auf null zu kommen.",
+      askChart: "Frage zu diesem Chart",
       rrTp1Label: 'R/R (TP1)',
       invalidTradePlan: 'Widersprüchliche Niveaus: Stop oder Ziel liegt auf der falschen Seite des Einstiegs. Diesen Plan nicht ausführen.',
       entryCautionRRLow: 'Warte auf einen Rücklauf in die Einstiegszone, Markt-R/R unter dem Ideal.',
@@ -890,6 +892,15 @@ export default {
     statsTitle: "Deine erfassten Ergebnisse",
     equity: 'Ergebniskurve (erfasster P&L)',
     equityHint: 'Erfasse den Betrag deiner geschlossenen Trades in My Trades, um die Kurve zu sehen.',
+    outcomesTitle: "Erfasste Ergebnisse",
+    outcomesSub: "Nur Trades, bei denen du das Ergebnis erfasst hast.",
+    targetFirst: "Ziel zuerst",
+    stopFirst: "Stop zuerst",
+    stillOpen: "Offen",
+    hitRate: "Trefferquote",
+    hitRateRange: "Wahrscheinlicher Bereich: {low} % bis {high} % (n = {n})",
+    breakevenLine: "Bei einem durchschnittlichen Ziel von {r}R liegt der Break-even bei {p} % Trefferquote.",
+    rCurve: "Kumuliertes R",
     avgR: 'Durchschnittliches R',
     avgRSub: 'geplantes R pro geschlossenem Trade ({n})',
     profitFactor: 'Profitfaktor',
@@ -1474,6 +1485,7 @@ export default {
     descDailyLimitAlerts: "Deine Alarme bleiben aktiv. Dein Test geht an deinem nächsten Nutzungstag weiter, innerhalb von 7 Tagen nach dem Start.",
   },
   askAnalysis: {
+    close: "Schließen",
     title: "Frage zu dieser Analyse",
     suggestions: {
       WATCH: ["Warum warten statt einsteigen?", "Was muss passieren, damit ich einsteige?", "Wie stark ist diese Einschätzung?"],
@@ -1624,6 +1636,28 @@ export default {
     ja: '日本語',
   },
   // Chat com o fundador (12/10/2026), dentro da bolha "Chat, feedback or problem".
+  // Analisar pelo grafico (02/12/2026, beta): ChartAnalysis.tsx.
+  chartAnalysis: {
+    title: "Aus einem Chart analysieren",
+    beta: "Beta",
+    note: "Neue Art, eine Analyse zu starten: Tickrify zeichnet den Chart aus echten Kerzen und schickt ihn durch dieselbe Engine wie einen Screenshot. Wir messen die Qualität noch.",
+    tabsLabel: "Wie die Analyse starten",
+    tabScreenshot: "Screenshot",
+    tabChart: "Chart",
+    inputLabel: "Asset und Zeitrahmen",
+    inputPlaceholder: "BTC 15m",
+    go: "Anzeigen",
+    timeframeLabel: "Zeitrahmen",
+    loading: "Kerzen werden geladen...",
+    gesture: "Ziehen zum Verschieben, Scrollen oder Zwei-Finger-Geste zum Zoomen. Die Analyse liest, was du siehst.",
+    cryptoOnly: "Der Chart gibt es vorerst nur für Krypto. Für Forex, Gold und Indizes schick einen Screenshot.",
+    unavailable: "Gerade keine Kerzen für dieses Asset. Versuch es gleich noch einmal.",
+    analyze: "Diesen Chart analysieren",
+    analyzing: "Wird gestartet...",
+    credits: "{left} kostenlose Testanalysen im Chart bis {date}",
+    creditsUsed: "Testanalysen verbraucht. Analysen aus dem Chart zählen jetzt wie jede andere.",
+    source: "Kerzen aus öffentlichen Börsendaten.",
+  },
   // Novidades do painel (01/12/2026): o que entrou nas ultimas semanas (WhatsNew.tsx).
   whatsNew: {
     menu: "Neuigkeiten",
@@ -1633,6 +1667,8 @@ export default {
     open: "Öffnen",
     badge: "{n} neu",
     items: {
+      chartAnalysis: { title: "Vom Chart analysieren (Beta)", body: "Öffne unter Neue Analyse den Tab Chart, gib ein Asset und einen Zeitrahmen wie BTC 15m ein und analysiere den Kerzenchart ohne Screenshot. Vorerst nur Krypto. Jedes Konto hat auf diesem Weg bis 31.12. 5 Testanalysen, ohne die Analysen deines Plans zu verbrauchen." },
+      resultsView: { title: "Ergebnisse im Journal, Break-even bei jedem Plan", body: "Dein Journal zeigt jetzt Ziel zuerst, Stop zuerst und offene Trades, mit wahrscheinlichem Bereich der Trefferquote und einer Kurve des kumulierten R. Jeder Plan zeigt, welche Trefferquote sein R für den Break-even braucht, und am Computer kannst du direkt am Chart Fragen zur Analyse stellen." },
       continueAnalysis: { title: "Da weitermachen, wo du warst", body: "Schick einen neuen Chart eines Assets, das du in den letzten 2 Stunden analysiert hast, und Tickrify bietet an, diese Analyse zu aktualisieren, statt neu anzufangen." },
       openTradeAlerts: { title: "Alarme für deinen offenen Trade", body: "Markiere den Trade als offen oder trage deinen Einstieg in einem Warteplan ein, und wir beobachten Stop und Ziel 1 bei Krypto, Forex und Metallen. Du bekommst eine Nachricht per Telegram, aufs Handy oder per E-Mail, wenn der Preis dort ankommt, bis du den Trade schließt." },
       pasteChart: { title: "Chart einfügen", body: "In Neue Analyse fügst du den Screenshot mit Strg+V oder Cmd+V ein. Weitere eingefügte Screenshots füllen die zusätzlichen Plätze der Reihe nach." },

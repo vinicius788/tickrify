@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildMonthGrid, computeAiComparison, computeMonthStats, dayKey, monthRange, summarizeByDay, weekStartFor } from '@/lib/journal';
+import { buildMonthGrid, computeAiComparison, computeMonthStats, computeOutcomeStats, dayKey, monthRange, summarizeByDay, weekStartFor, wilsonInterval } from '@/lib/journal';
 import { outcomeFromVerdict, verdictFromOutcome, type Verdict } from '@/lib/verdict';
 
 type Row = { id: string; createdAt: string; verdict: Verdict; pnl: number | null };
@@ -206,5 +206,40 @@ describe('journal: recortes pela anotacao', () => {
       { key: 'oversized', closed: 2, wins: 0, pnl: -80 },
       { key: 'early_exit', closed: 1, wins: 0, pnl: -50 },
     ]);
+  });
+});
+
+describe('computeOutcomeStats (resultados marcados)', () => {
+  type O = { createdAt: string; verdict: Verdict; rr: number | null };
+  const o = (day: number, verdict: Verdict, rr: number | null = null): O => ({ createdAt: new Date(2026, 11, day, 10).toISOString(), verdict, rr });
+  const run = (rows: O[]) => computeOutcomeStats(rows, (r) => r.verdict, (r) => r.rr);
+
+  it('conta alvo primeiro, stop primeiro e abertas; ignora sem marcacao', () => {
+    const s = run([o(1, 'TP1', 1.5), o(2, 'SL'), o(3, 'TP2', 2.5), o(4, 'OPEN'), o(5, null), o(6, 'NO_FILL')]);
+    expect([s.targetFirst, s.stopFirst, s.open]).toEqual([2, 1, 1]);
+    expect(s.winRate).toBeCloseTo(2 / 3);
+    expect(s.avgWinR).toBe(2);
+    expect(s.breakeven).toBeCloseTo(1 / 3);
+  });
+
+  it('curva de R: stop = -1R, alvo = R planejado, em ordem de criacao', () => {
+    const s = run([o(3, 'TP1', 2), o(1, 'SL'), o(2, 'SL')]);
+    expect(s.rCurve.map((p) => p.value)).toEqual([-1, -2, 0]);
+  });
+
+  it('sem trade fechado nao inventa taxa nem empate', () => {
+    const s = run([o(1, 'OPEN')]);
+    expect(s.winRate).toBeNull();
+    expect(s.interval).toBeNull();
+    expect(s.breakeven).toBeNull();
+  });
+
+  it('Wilson a 95%: largo com n pequeno, dentro de 0 a 1', () => {
+    const small = wilsonInterval(3, 5)!;
+    expect(small.low).toBeCloseTo(0.231, 2);
+    expect(small.high).toBeCloseTo(0.882, 2);
+    const all = wilsonInterval(4, 4)!;
+    expect(all.high).toBe(1);
+    expect(wilsonInterval(0, 0)).toBeNull();
   });
 });

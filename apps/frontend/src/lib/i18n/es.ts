@@ -558,6 +558,8 @@ export default {
     },
     result: {
       rrBelowIdeal: 'R/R por debajo de lo ideal',
+      breakeven: "Con {r}R, necesitas acertar el {p}% de las operaciones para quedar en equilibrio, antes de costos.",
+      askChart: "Preguntar sobre este gráfico",
       rrTp1Label: 'R/R (TP1)',
       invalidTradePlan: 'Niveles incoherentes: el stop o el objetivo está del lado incorrecto de la entrada. No ejecutes este plan.',
       entryCautionRRLow: 'Espera un retroceso a la zona de entrada, R/R a mercado por debajo de lo ideal.',
@@ -890,6 +892,15 @@ export default {
     statsTitle: "Tus resultados registrados",
     equity: 'Curva de resultado (P&L registrado)',
     equityHint: 'Registra el monto de tus operaciones cerradas en My Trades para ver la curva.',
+    outcomesTitle: "Resultados marcados",
+    outcomesSub: "Solo las operaciones en las que marcaste el resultado.",
+    targetFirst: "Objetivo primero",
+    stopFirst: "Stop primero",
+    stillOpen: "Abiertas",
+    hitRate: "Acierto",
+    hitRateRange: "Rango probable: {low}% a {high}% (n = {n})",
+    breakevenLine: "Con un objetivo medio de {r}R, el equilibrio está en {p}% de acierto.",
+    rCurve: "R acumulado",
     avgR: 'R medio',
     avgRSub: 'R planificado por operación cerrada ({n})',
     profitFactor: 'Factor de beneficio',
@@ -1474,6 +1485,7 @@ export default {
     descDailyLimitAlerts: "Tus alertas siguen activas. Tu prueba sigue en tu próximo día de uso, dentro de los 7 días desde el inicio.",
   },
   askAnalysis: {
+    close: "Cerrar",
     title: "Pregunta sobre este análisis",
     suggestions: {
       WATCH: ["¿Por qué esperar en lugar de entrar?", "¿Qué tiene que pasar para entrar?", "¿Qué tan fuerte es esta lectura?"],
@@ -1624,6 +1636,28 @@ export default {
     ja: '日本語',
   },
   // Chat com o fundador (12/10/2026), dentro da bolha "Chat, feedback or problem".
+  // Analisar pelo grafico (02/12/2026, beta): ChartAnalysis.tsx.
+  chartAnalysis: {
+    title: "Analizar desde un gráfico",
+    beta: "Beta",
+    note: "Nueva forma de empezar un análisis: Tickrify dibuja el gráfico con velas reales y lo envía por el mismo motor que una captura. Aún estamos midiendo la calidad.",
+    tabsLabel: "Cómo empezar el análisis",
+    tabScreenshot: "Captura",
+    tabChart: "Gráfico",
+    inputLabel: "Activo y temporalidad",
+    inputPlaceholder: "BTC 15m",
+    go: "Mostrar",
+    timeframeLabel: "Temporalidad",
+    loading: "Cargando velas...",
+    gesture: "Arrastra para mover, usa la rueda o pellizca para hacer zoom. El análisis lee lo que ves.",
+    cryptoOnly: "Por ahora el gráfico es solo para cripto. Para forex, oro e índices, envía una captura.",
+    unavailable: "No hay velas para este activo ahora. Inténtalo de nuevo en un momento.",
+    analyze: "Analizar este gráfico",
+    analyzing: "Iniciando...",
+    credits: "{left} análisis de prueba gratis en el gráfico hasta el {date}",
+    creditsUsed: "Análisis de prueba usados. El análisis desde el gráfico ahora cuenta como cualquier otro.",
+    source: "Velas de datos públicos de exchange.",
+  },
   // Novidades do painel (01/12/2026): o que entrou nas ultimas semanas (WhatsNew.tsx).
   whatsNew: {
     menu: "Novedades",
@@ -1633,6 +1667,8 @@ export default {
     open: "Abrir",
     badge: "{n} novedades",
     items: {
+      chartAnalysis: { title: "Analizar desde el gráfico (beta)", body: "En Nuevo análisis, abre la pestaña Gráfico, escribe un activo y un marco temporal como BTC 15m y analiza el gráfico de velas sin hacer captura. Solo cripto por ahora. Cada cuenta tiene 5 análisis de prueba por esta vía hasta el 31/12, sin usar los análisis de tu plan." },
+      resultsView: { title: "Resultados en tu Diario y equilibrio en cada plan", body: "Tu Diario ahora muestra objetivo primero, stop primero y operaciones abiertas, con el rango probable de acierto y la curva de R acumulado. Cada plan muestra el acierto que su R necesita para quedar en equilibrio, y en el ordenador puedes preguntar sobre el análisis desde el gráfico." },
       continueAnalysis: { title: "Sigue donde lo dejaste", body: "Envía un gráfico nuevo de un activo que analizaste en las últimas 2 horas y Tickrify te ofrece actualizar ese análisis en lugar de empezar de cero." },
       openTradeAlerts: { title: "Alertas de tu operación abierta", body: "Marca la operación como abierta, o registra tu entrada en un plan de espera, y vigilamos el stop y el objetivo 1 en cripto, forex y metales. Recibes un mensaje por Telegram, en el móvil o por email cuando el precio llega allí, hasta que cierres la operación." },
       pasteChart: { title: "Pega tu gráfico", body: "En Nuevo análisis, pega la captura con Ctrl+V o Cmd+V. Las siguientes capturas pegadas llenan los espacios extra en orden." },

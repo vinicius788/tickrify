@@ -558,6 +558,8 @@ export default {
     },
     result: {
       rrBelowIdeal: 'R/R が理想以下',
+      breakeven: "{r}Rなら、コスト前で損益ゼロにするには勝率{p}%が必要です。",
+      askChart: "このチャートについて質問",
       rrTp1Label: 'R/R (TP1)',
       invalidTradePlan: '価格水準に矛盾があります。損切りまたは目標がエントリーの反対側にありません。この取引計画は実行しないでください。',
       entryCautionRRLow: 'エントリーゾーンへの押し目を待ってください、成行のR/Rが理想以下です。',
@@ -890,6 +892,15 @@ export default {
     statsTitle: "あなたが記録した取引結果",
     equity: '損益曲線（記録した損益）',
     equityHint: 'My Trades で決済済みトレードの金額を記録すると曲線が表示されます。',
+    outcomesTitle: "記録した結果",
+    outcomesSub: "結果を記録したトレードのみ。",
+    targetFirst: "目標が先",
+    stopFirst: "ストップが先",
+    stillOpen: "保有中",
+    hitRate: "勝率",
+    hitRateRange: "推定範囲: {low}%〜{high}%（n = {n}）",
+    breakevenLine: "平均目標{r}Rなら、損益ゼロの勝率は{p}%です。",
+    rCurve: "累積R",
     avgR: '平均R',
     avgRSub: '決済済みトレードあたりの計画R（{n}件）',
     profitFactor: 'プロフィットファクター',
@@ -1474,6 +1485,7 @@ export default {
     descDailyLimitAlerts: "アラートは有効なままです。トライアルは開始から7日以内の次の利用日に続きます。",
   },
   askAnalysis: {
+    close: "閉じる",
     title: "この分析について質問する",
     suggestions: {
       WATCH: ["なぜエントリーせずに待つのですか？", "エントリーするには何が必要ですか？", "この判断の強さはどのくらいですか？"],
@@ -1624,6 +1636,28 @@ export default {
     ja: '日本語',
   },
   // Chat com o fundador (12/10/2026), dentro da bolha "Chat, feedback or problem".
+  // Analisar pelo grafico (02/12/2026, beta): ChartAnalysis.tsx.
+  chartAnalysis: {
+    title: "チャートから分析",
+    beta: "ベータ",
+    note: "分析の新しい始め方：Tickrifyが実際のローソク足でチャートを描き、スクリーンショットと同じエンジンに送ります。品質はまだ測定中です。",
+    tabsLabel: "分析の始め方",
+    tabScreenshot: "スクリーンショット",
+    tabChart: "チャート",
+    inputLabel: "銘柄と時間足",
+    inputPlaceholder: "BTC 15m",
+    go: "表示",
+    timeframeLabel: "時間足",
+    loading: "ローソク足を読み込み中...",
+    gesture: "ドラッグで移動、スクロールかピンチでズーム。分析は表示中の範囲を読みます。",
+    cryptoOnly: "現在チャートは暗号資産のみです。FX・金・指数はスクリーンショットを送ってください。",
+    unavailable: "この銘柄のローソク足を今は取得できません。少し後でもう一度お試しください。",
+    analyze: "このチャートを分析",
+    analyzing: "開始中...",
+    credits: "{date}までチャートでの無料テスト分析が残り{left}回",
+    creditsUsed: "テスト分析を使い切りました。チャートからの分析は通常の分析と同じく数えられます。",
+    source: "取引所の公開データによるローソク足。",
+  },
   // Novidades do painel (01/12/2026): o que entrou nas ultimas semanas (WhatsNew.tsx).
   whatsNew: {
     menu: "新着情報",
@@ -1633,6 +1667,8 @@ export default {
     open: "開く",
     badge: "新着{n}件",
     items: {
+      chartAnalysis: { title: "チャートから分析（ベータ）", body: "新しい分析で「チャート」タブを開き、BTC 15m のように銘柄と時間足を入力すると、スクリーンショットなしでローソク足チャートを分析できます。現在は暗号資産のみ。各アカウントは12月31日まで、この方法で5回のテスト分析をプランの分析回数を使わずに利用できます。" },
+      resultsView: { title: "ジャーナルの結果と各プランの損益分岐", body: "ジャーナルに目標が先・ストップが先・保有中の件数、推定される勝率の範囲、累積Rの曲線が表示されるようになりました。各プランには、そのRで損益ゼロに必要な勝率が表示され、パソコンではチャートから分析について質問できます。" },
       continueAnalysis: { title: "前回の続きから", body: "直近2時間に分析した銘柄の新しいチャートを送ると、最初からやり直す代わりにその分析を更新するよう提案します。" },
       openTradeAlerts: { title: "保有中トレードのアラート", body: "トレードを保有中にするか、待機プランでエントリーを記録すると、暗号資産・FX・貴金属でストップとターゲット1を監視します。価格が到達すると、トレードを閉じるまでTelegram、スマホ、メールでお知らせします。" },
       pasteChart: { title: "チャートを貼り付け", body: "新しい分析でCtrl+VまたはCmd+Vでスクリーンショットを貼り付けられます。続けて貼り付けると追加チャートの枠に順番に入ります。" },

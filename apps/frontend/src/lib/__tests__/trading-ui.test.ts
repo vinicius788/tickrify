@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getScenarioMeta, normalizeConfluenceScore, resolveSignalState, signalStateTone } from '@/lib/trading-ui';
+import { getScenarioMeta, normalizeConfluenceScore, resolveSignalState, signalStateTone, breakevenWinRate } from '@/lib/trading-ui';
 
 // Estes casos impedem que uma mudança visual converta WAIT em NEUTRAL ou em um sinal de compra/venda.
 describe('cenário separado da ação', () => {
@@ -47,5 +47,13 @@ describe('estado do copiloto', () => {
     expect(signalStateTone('ENTER_NOW', 'SELL')).toBe('sell');
     expect(signalStateTone('WATCH', 'BUY')).toBe('hold');
     expect(signalStateTone('NO_TRADE', 'SELL')).toBe('hold');
+  });
+});
+
+describe('breakevenWinRate', () => {
+  it('1 / (1 + R) em % inteiro', () => {
+    expect(breakevenWinRate(1.5)).toBe(40);
+    expect(breakevenWinRate(2)).toBe(33);
+    expect(breakevenWinRate(1)).toBe(50);
   });
 });

@@ -14,6 +14,7 @@ import {
   CircleHelp,
   Eye,
   Lightbulb,
+  MessageCircle,
   Minus,
   ShieldAlert,
   SlidersVertical,
@@ -28,6 +29,8 @@ import { MarketResultCard } from './MarketResult';
 import { WatchPlanCard, isWatchLevels, isWatchPlan, watchWindowOpen } from './WatchPlanCard';
 import { WatchEntryLog } from './WatchEntryLog';
 import { CopyPrice } from './CopyPrice';
+import { ASK_ANALYSIS_EVENT } from './AnalysisQuestions';
+import { breakevenWinRate } from '@/lib/trading-ui';
 import { ReadModePanel, WherePriceIs, type ReadModeData } from './ReadModePanel';
 import { LevelMapCard, WatchVerdict } from './PendingLevels';
 import { AnalysisShareButton } from './ShareCard';
@@ -1465,11 +1468,25 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
             </CardHeader>
             <CardContent>
               {imageUrl ? (
-                <img
-                  src={String(imageUrl)}
-                  alt={t.analysis.chartAnalyzed}
-                  className="block h-auto max-h-[70vh] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-base)] object-contain"
-                />
+                <div className="relative">
+                  <img
+                    src={String(imageUrl)}
+                    alt={t.analysis.chartAnalyzed}
+                    className="block h-auto max-h-[70vh] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-base)] object-contain"
+                  />
+                  {/* Chat sobre o grafico (02/12/2026): abre o "Ask about this analysis" flutuante. */}
+                  {!sample && alertsEnabled && analysisData.id && analysisData.status === 'completed' ? (
+                    <button
+                      type="button"
+                      data-testid="ask-chart-button"
+                      onClick={() => window.dispatchEvent(new Event(ASK_ANALYSIS_EVENT))}
+                      className="absolute bottom-3 right-3 flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-floating)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] shadow-lg backdrop-blur transition-opacity hover:opacity-90"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      <span>{r.askChart}</span>
+                    </button>
+                  ) : null}
+                </div>
               ) : (
                 <div className="flex aspect-video items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-base)] text-sm text-[var(--text-secondary)]">
                   {t.analysis.imageUnavailable}
@@ -1543,6 +1560,14 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
                 </p>
               </div>
             </div>
+            {/* Empate (02/12/2026): so conta, 1 / (1 + R). Ensina o que o R exige, sem prometer acerto. */}
+            {riskReward !== null && riskReward > 0 ? (
+              <p data-testid="breakeven-line" className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                {r.breakeven
+                  .replace('{r}', formatNumber(riskReward, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }))
+                  .replace('{p}', String(breakevenWinRate(riskReward)))}
+              </p>
+            ) : null}
 
             <div className="space-y-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
               <div className="flex items-center justify-between gap-3 rounded px-2 py-1">

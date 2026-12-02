@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import AnalysisQuestions from '@/components/dashboard/AnalysisQuestions';
+import AnalysisQuestions, { ASK_ANALYSIS_EVENT } from '@/components/dashboard/AnalysisQuestions';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import { getTranslations } from '@/lib/i18n';
 import { APIError } from '@/lib/api';
@@ -59,9 +59,9 @@ describe('Ask about this analysis', () => {
     ['ENTER_NOW', ['Why enter now?', 'What invalidates this trade?']],
   ] as const)('sugestoes pelo estado %s, contador e aviso fixo', async (state, expected) => {
     renderBox(state);
-    expect(await screen.findByText(en.title)).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: en.title })).toBeTruthy();
     for (const s of expected) expect(screen.getByRole('button', { name: s })).toBeTruthy();
-    expect(screen.getAllByRole('button').filter((b) => b.getAttribute('type') === 'button')).toHaveLength(3);
+    expect(screen.getAllByRole('button').filter((b) => b.getAttribute('type') === 'button' && !b.dataset.testid)).toHaveLength(3);
     expect(screen.getByTestId('questions-left').textContent).toBe('3 questions left');
     expect(screen.getByText('Explains this analysis. Educational, not financial advice.')).toBeTruthy();
     const input = screen.getByRole('textbox');
@@ -121,13 +121,29 @@ describe('Ask about this analysis', () => {
     let resolve: (v: unknown) => void = () => undefined;
     askQuestion.mockReturnValueOnce(new Promise((r) => { resolve = r; }));
     const { container } = renderBox('WATCH');
-    await screen.findByText(en.title);
+    await screen.findByRole('heading', { name: en.title });
     simulateGoogleTranslate(container);
-    fireEvent.click(container.querySelectorAll('button[type="button"]')[0]);
+    fireEvent.click(container.querySelectorAll('[data-testid="analysis-questions"] button[type="button"]')[0]);
     await act(async () => {
       resolve({ item: { id: 'q1', question: 'Why wait?', answer: 'Stretched.', createdAt: '2026-11-25T10:00:00Z' }, remaining: 0, perAnalysis: 3 });
     });
     expect(container.textContent).toContain('Stretched.');
     expect(container.textContent).toContain(en.noneAnalysis);
+  });
+
+  it('chat flutuante: a pilula e o botao do grafico abrem o painel, o X fecha', async () => {
+    renderBox('WATCH');
+    await screen.findByRole('heading', { name: en.title });
+    const box = screen.getByTestId('analysis-questions');
+    expect(box.className).toContain('md:hidden');
+    fireEvent.click(screen.getByTestId('analysis-questions-pill'));
+    expect(box.className).toContain('md:fixed');
+    expect(screen.queryByTestId('analysis-questions-pill')).toBeNull();
+    expect(track).toHaveBeenCalledWith('analysis_questions_opened', { surface: 'pill' });
+    fireEvent.click(screen.getByRole('button', { name: en.close }));
+    expect(box.className).toContain('md:hidden');
+    act(() => { window.dispatchEvent(new Event(ASK_ANALYSIS_EVENT)); });
+    expect(box.className).toContain('md:fixed');
+    expect(track).toHaveBeenCalledWith('analysis_questions_opened', { surface: 'chart' });
   });
 });

@@ -56,6 +56,25 @@ describe('stored trade-plan integrity', () => {
     expect(screen.queryByText(`${new Intl.NumberFormat(LOCALES[getStoredLanguage()], { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(4)} : 1`)).toBeNull();
   });
 
+  it('mostra a linha do empate pelo R do TP1 e o botao de perguntar sobre o grafico', () => {
+    const listener = vi.fn();
+    window.addEventListener('tk:ask-analysis', listener);
+    render(<LanguageProvider><AnalysisResult analysisData={{ ...analysis(110), imageUrl: 'https://img.test/chart.png' }} uploadedImage={null} alertsEnabled /></LanguageProvider>);
+    const t = getTranslations('pt').analysis;
+    // TP1 = 2R: empate em 1 / (1 + 2) = 33%.
+    expect(screen.getByTestId('breakeven-line').textContent).toContain('33%');
+    fireEvent.click(screen.getByTestId('ask-chart-button'));
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('ask-chart-button').textContent).toBe(t.result.askChart);
+    window.removeEventListener('tk:ask-analysis', listener);
+  });
+
+  it('sem plano valido nao mostra empate nem botao fora da conta logada', () => {
+    render(<LanguageProvider><AnalysisResult analysisData={{ ...analysis(90), imageUrl: 'https://img.test/chart.png' }} uploadedImage={null} /></LanguageProvider>);
+    expect(screen.queryByTestId('breakeven-line')).toBeNull();
+    expect(screen.queryByTestId('ask-chart-button')).toBeNull();
+  });
+
   // Synthetic values exercise the known numeric field contract; they do not
   // claim to reproduce any of the unavailable 21 manual-review inputs.
   it.each([0, 1, 7, 8, 10, 71.43])('renders confluenceScore %s on the percentage scale', score => {

@@ -246,3 +246,12 @@ const DATA_QUALITY_REASON =
 export function isDataQualityReason(text: string): boolean {
   return DATA_QUALITY_REASON.test(text);
 }
+
+/**
+ * Taxa de acerto que empata com um alvo de `r` vezes o risco, antes dos custos:
+ * 1 / (1 + R), em % inteiro. 1,5R = 40%; 2R = 33%; 1R = 50%.
+ */
+export function breakevenWinRate(r: number): number {
+  return Math.round(100 / (1 + r));
+}
+

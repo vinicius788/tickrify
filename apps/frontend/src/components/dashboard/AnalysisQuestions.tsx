@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { MessageCircle, X } from 'lucide-react';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { track } from '@/lib/analytics';
 import { APIError, useAPIClient, type AnalysisQuestion } from '@/lib/api';
@@ -9,11 +10,21 @@ const MAX_CHARS = 500;
 
 type Notice = 'error' | 'tooShort' | 'noneAnalysis' | 'noneDay' | null;
 
+/** Botao "Ask about this chart" em cima do print (AnalysisResult) abre o chat por este evento. */
+export const ASK_ANALYSIS_EVENT = 'tk:ask-analysis';
+const isDesktop = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 768px)').matches;
+
 /**
  * "Ask about this analysis" (25/11/2026): abaixo do resultado de uma analise
  * concluida da propria conta. A resposta EXPLICA a decisao gravada; o servidor
  * conta os limites e nada daqui muda a analise. Cada texto que muda fica num
+ * contar os limites e nada daqui muda a analise. Cada texto que muda fica num
  * <span> com `key` (Google Translate, CLAUDE.md 4.3).
+ *
+ * Chat flutuante (02/12/2026): no computador vira um painel no canto da tela,
+ * aberto pela pilula ou pelo botao em cima do grafico, e fica por cima do print
+ * enquanto a pessoa le. No celular segue no fluxo da pagina (um painel fixo
+ * cobriria o grafico); o botao do grafico rola ate ele.
  */
 export default function AnalysisQuestions({ analysisId, signalState }: { analysisId: string; signalState: SignalStateCanonical }) {
   const { t } = useLanguage();
@@ -25,6 +36,19 @@ export default function AnalysisQuestions({ analysisId, signalState }: { analysi
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
+  const [open, setOpen] = useState(false);
+  const sectionRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const onAsk = () => {
+      setOpen(true);
+      track('analysis_questions_opened', { surface: 'chart' });
+      const node = sectionRef.current;
+      if (!isDesktop() && node && typeof node.scrollIntoView === 'function') node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+    window.addEventListener(ASK_ANALYSIS_EVENT, onAsk);
+    return () => window.removeEventListener(ASK_ANALYSIS_EVENT, onAsk);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -84,17 +108,44 @@ export default function AnalysisQuestions({ analysisId, signalState }: { analysi
   const outText = notice === 'noneDay' ? a.noneDay : a.noneAnalysis;
 
   return (
+    <>
+    {!open ? (
+      <button
+        type="button"
+        data-testid="analysis-questions-pill"
+        onClick={() => {
+          setOpen(true);
+          track('analysis_questions_opened', { surface: 'pill' });
+        }}
+        className="fixed bottom-20 right-4 z-40 hidden items-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--bg-floating)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] shadow-lg backdrop-blur transition-opacity hover:opacity-90 md:flex"
+      >
+        <MessageCircle className="h-4 w-4" />
+        <span>{a.title}</span>
+      </button>
+    ) : null}
     <section
+      ref={sectionRef}
       aria-label={a.title}
       data-testid="analysis-questions"
       translate="no"
-      className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5"
+      className={`rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 ${
+        open
+          ? 'md:fixed md:bottom-20 md:right-4 md:z-50 md:max-h-[min(560px,calc(100dvh-7rem))] md:w-[380px] md:overflow-y-auto md:border-[var(--border-strong)] md:bg-[var(--bg-solid)] md:shadow-2xl'
+          : 'md:hidden'
+      }`}
     >
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="tk-display text-base text-[var(--text-primary)]">{a.title}</h3>
-        <p className="tk-meta tabular-nums text-xs text-[var(--text-secondary)]">
-          <span key={out ? 'out' : `left-${remaining}`} data-testid="questions-left">{out ? '' : leftText}</span>
-        </p>
+        <div className="flex items-center gap-2">
+          <p className="tk-meta tabular-nums text-xs text-[var(--text-secondary)]">
+            <span key={out ? 'out' : `left-${remaining}`} data-testid="questions-left">{out ? '' : leftText}</span>
+          </p>
+          {open ? (
+            <button type="button" aria-label={a.close} onClick={() => setOpen(false)} className="hidden rounded-md p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] md:inline-flex">
+              <X className="h-4 w-4" />
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {items.length > 0 && (
@@ -161,5 +212,6 @@ export default function AnalysisQuestions({ analysisId, signalState }: { analysi
 
       <p className="tk-meta mt-4 text-xs text-[var(--text-secondary)]">{a.disclaimer}</p>
     </section>
+    </>
   );
 }
