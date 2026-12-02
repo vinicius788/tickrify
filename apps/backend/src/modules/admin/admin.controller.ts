@@ -16,7 +16,7 @@ import { AiService } from '../ai/ai.service';
 import { TWELVE_DATA_BUDGET, twelveDataUsage } from '../market/twelve-data';
 import { billingCycleForPriceId } from '../../config/stripe.config';
 import { CampaignSendDto } from './dto/campaign-send.dto';
-import { FounderReminderDto, FounderSendDto } from './dto/founder-send.dto';
+import { FounderQueueDto, FounderReminderDto, FounderSendDto } from './dto/founder-send.dto';
 import { StripeService } from '../payments/stripe.service';
 import { MailService } from '../mail/mail.service';
 import { publicUrl } from '../mail/lifecycle-email';
@@ -36,6 +36,8 @@ import {
   FOUNDER_XMAS_ACTION,
   FOUNDER_REMINDER_STAGES,
   founderReminderAction,
+  pendingFounderQueue,
+  queueFounderInvites,
   renderFounderEmail,
   renderFounderReminderEmail,
   sendFounderCampaign,
@@ -146,6 +148,7 @@ export class AdminController {
     return {
       invitesSent: await this.prisma.adminAudit.count({ where: { action: FOUNDER_AUDIT_ACTION } }),
       xmasInvitesSent: await this.prisma.adminAudit.count({ where: { action: FOUNDER_XMAS_ACTION } }),
+      queuePending: (await pendingFounderQueue(this.prisma)).length,
       remindersSent: await this.prisma.adminAudit.count({ where: { action: founderReminderAction('reminder') } }),
       lastCallsSent: await this.prisma.adminAudit.count({ where: { action: founderReminderAction('last_call') } }),
       endsAt: FOUNDER_OFFER_ENDS.toISOString(),
@@ -179,6 +182,13 @@ export class AdminController {
     } finally {
       this.campaignRunning = false;
     }
+  }
+
+  /** Fila do piloto automatico (worker, uma volta por dia a partir das 13h UTC). */
+  @Post('campaigns/founder/queue')
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  fundadorFila(@Body() body: FounderQueueDto) {
+    return queueFounderInvites(this.prisma, body.emails);
   }
 
   /** Cria (se preciso) o cupom de Natal e o codigo `CHRISTMAS` antes do story. Idempotente. */

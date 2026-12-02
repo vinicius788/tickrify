@@ -19,9 +19,8 @@ import { sendMetaEvent, type MetaAdsContext } from '../../common/analytics/meta-
 import { funnelLog, safeErrorFields } from '../../common/observability/funnel-log';
 import {
   FOUNDER_CLOSED,
-  FOUNDER_COUPON_ID,
-  ensureFounderCoupon,
-  ensureFounderPublicCode,
+  ensureFounderOffer,
+  founderCouponUsage,
   findFounderPromotion,
   founderOfferFromPromotion,
   type FounderOffer,
@@ -227,20 +226,12 @@ export class StripeService implements OnModuleInit {
 
   /** Garante o cupom de Natal e o codigo `CHRISTMAS`. Uso: campanha do /admin. */
   async ensureFounderPublicCode(): Promise<{ id: string; code: string; created: boolean }> {
-    const stripe = this.getStripeClient();
-    await ensureFounderCoupon(stripe);
-    return ensureFounderPublicCode(stripe);
+    return ensureFounderOffer(this.getStripeClient());
   }
 
   /** Usos do cupom de Natal, para a conferencia do /admin. null = cupom ainda nao criado. */
   async founderSeats(): Promise<{ used: number; total: number | null; valid: boolean } | null> {
-    try {
-      const coupon = await this.getStripeClient().coupons.retrieve(FOUNDER_COUPON_ID);
-      return { used: coupon.times_redeemed, total: coupon.max_redemptions, valid: coupon.valid };
-    } catch (error) {
-      if ((error as { statusCode?: number })?.statusCode === 404) return null;
-      throw error;
-    }
+    return founderCouponUsage(this.getStripeClient());
   }
 
   private getStripeClient(): Stripe {

@@ -7,6 +7,11 @@ import {
   founderReminderAction,
   renderFounderEmail,
   renderFounderReminderEmail,
+  FOUNDER_DAY_ACTION,
+  FOUNDER_QUEUE_ACTION,
+  pendingFounderQueue,
+  queueFounderInvites,
+  runFounderAutopilot,
   sendFounderCampaign,
   sendFounderReminders,
   type FounderDeps,
@@ -299,5 +304,116 @@ describe('campanha Founding Member', () => {
       expect(deps.prisma.adminAudit.delete).toHaveBeenCalledWith({ where: { id: 'aud_1' } });
     });
 
+  });
+
+  describe('piloto automatico (fila + volta diaria)', () => {
+    type Row = { id: string; action: string; targetUserId?: string | null; targetEmail?: string | null; createdAt: Date; details?: unknown };
+    const match = (v: unknown, cond: any) =>
+      cond === undefined ? true : cond && typeof cond === 'object' && 'in' in cond ? cond.in.includes(v) : v === cond;
+
+    function world(opts: { users: U[]; now: Date; rows?: Row[]; sendOk?: () => boolean }) {
+      const rows: Row[] = [...(opts.rows ?? [])];
+      let seq = rows.length;
+      const users = opts.users.map((u) => ({ name: null, role: 'user', subscriptions: [], ...u }));
+      const sent: string[] = [];
+      const where = (w: any) => (r: Row) =>
+        match(r.action, w?.action) && match(r.targetEmail, w?.targetEmail) && match(r.targetUserId, w?.targetUserId);
+      const prisma: any = {
+        user: {
+          findMany: jest.fn(async ({ where: w }: any) =>
+            users.filter((u) => (w.email ? w.email.in.includes(u.email.toLowerCase()) : w.id.in.includes(u.id))),
+          ),
+        },
+        adminAudit: {
+          findMany: jest.fn(async ({ where: w }: any) => rows.filter(where(w))),
+          findFirst: jest.fn(async ({ where: w }: any) => rows.find(where(w)) ?? null),
+          create: jest.fn(async ({ data }: any) => {
+            seq += 1;
+            const row = { id: `r${String(seq).padStart(4, '0')}`, createdAt: opts.now, ...data };
+            rows.push(row);
+            return { id: row.id };
+          }),
+          delete: jest.fn(async ({ where: w }: any) => {
+            const i = rows.findIndex((r) => r.id === w.id);
+            if (i >= 0) rows.splice(i, 1);
+            return {};
+          }),
+        },
+      };
+      const deps: FounderDeps = {
+        prisma,
+        mail: {
+          sendLifecycle: jest.fn(async (to: string) => {
+            sent.push(to);
+            return opts.sendOk ? opts.sendOk() : true;
+          }),
+        },
+        stripe: { ensureCode: jest.fn().mockResolvedValue({}), seats: jest.fn().mockResolvedValue({ used: 0, total: null, valid: true }) },
+        appUrl: 'https://tickrify.com',
+        apiBaseUrl: 'https://api.tickrify.com',
+        now: () => opts.now,
+        sleep: async () => undefined,
+        log: jest.fn(),
+      };
+      return { deps, rows, sent, prisma };
+    }
+
+    it('fila: sem repetir e-mail; pendentes sao os da fila que ainda nao receberam o convite de Natal', async () => {
+      const { prisma } = world({ users: [], now: NOW, rows: [{ id: 'x1', action: FOUNDER_XMAS_ACTION, targetEmail: 'b@x.com', createdAt: NOW }] });
+      expect(await queueFounderInvites(prisma, ['A@x.com', 'b@x.com', 'a@x.com'])).toEqual({ queued: 2, alreadyQueued: 0 });
+      expect(await queueFounderInvites(prisma, ['a@x.com', 'c@x.com'])).toEqual({ queued: 1, alreadyQueued: 1 });
+      expect(await pendingFounderQueue(prisma)).toEqual(['a@x.com', 'c@x.com']);
+    });
+
+    it('antes das 13h UTC e depois do fim da oferta nao faz nada', async () => {
+      for (const now of [new Date('2026-12-03T12:59:00Z'), new Date('2027-01-01T13:30:00Z')]) {
+        const { deps, rows } = world({ users: [{ id: 'u1', email: 'a@x.com' }], now, rows: [{ id: 'q1', action: FOUNDER_QUEUE_ACTION, targetEmail: 'a@x.com', createdAt: now }] });
+        expect(await runFounderAutopilot(deps)).toBeNull();
+        expect(rows).toHaveLength(1);
+      }
+    });
+
+    it('uma volta por dia: convida a fila ate 40, pulando quem nao pode receber sem travar; a segunda chamada do dia nao envia', async () => {
+      const now = new Date('2026-12-03T13:05:00Z');
+      const users: U[] = Array.from({ length: 45 }, (_, i) => ({ id: `u${i}`, email: `p${i}@x.com` }));
+      users[0] = { id: 'u0', email: 'p0@x.com', subscriptions: [{ status: 'active', stripeId: 'sub_1' }] };
+      const queue: Row[] = users.map((u, i) => ({ id: `q${String(i).padStart(3, '0')}`, action: FOUNDER_QUEUE_ACTION, targetEmail: u.email, createdAt: NOW }));
+      const { deps, sent } = world({ users, now, rows: queue });
+      const out = await runFounderAutopilot(deps);
+      expect(out?.day).toBe('2026-12-03');
+      expect(out?.invites).toMatchObject({ sent: 40, skipped: { subscriber: 1 } });
+      expect(out?.reminders).toBeNull();
+      expect(sent).toHaveLength(40);
+      expect(sent).not.toContain('p0@x.com');
+      expect(await runFounderAutopilot(deps)).toBeNull();
+      expect(sent).toHaveLength(40);
+    });
+
+    it('com sobra de cota manda o lembrete; a partir de 29/12 manda o ultimo aviso', async () => {
+      const invited: Row = { id: 'i1', action: FOUNDER_XMAS_ACTION, targetUserId: 'u1', targetEmail: 'a@x.com', createdAt: new Date('2026-12-02T19:00:00Z') };
+      const a = world({ users: [{ id: 'u1', email: 'a@x.com' }], now: new Date('2026-12-05T13:10:00Z'), rows: [invited] });
+      const out = await runFounderAutopilot(a.deps);
+      expect(out?.invites).toBeNull();
+      expect(out?.reminders).toMatchObject({ stage: 'reminder', sent: 1 });
+      expect(a.rows.some((r) => r.action === founderReminderAction('reminder'))).toBe(true);
+
+      const b = world({ users: [{ id: 'u1', email: 'a@x.com' }], now: new Date('2026-12-29T14:00:00Z'), rows: [invited] });
+      expect((await runFounderAutopilot(b.deps))?.reminders).toMatchObject({ stage: 'last_call', sent: 1 });
+    });
+
+    it('duas instancias no mesmo dia: so a primeira marca roda', async () => {
+      const now = new Date('2026-12-03T13:05:00Z');
+      const { deps, rows } = world({
+        users: [{ id: 'u1', email: 'a@x.com' }],
+        now,
+        rows: [{ id: 'r0000', action: FOUNDER_DAY_ACTION, targetEmail: 'other', createdAt: now }],
+      });
+      // A outra instancia marcou o mesmo dia um instante antes, entre a nossa leitura e a nossa marca.
+      (deps.prisma.adminAudit.findFirst as jest.Mock).mockResolvedValueOnce(null);
+      rows.push({ id: 'r0001', action: FOUNDER_DAY_ACTION, targetEmail: '2026-12-03', createdAt: now });
+      expect(await runFounderAutopilot(deps)).toBeNull();
+      expect(rows.filter((r) => r.action === FOUNDER_DAY_ACTION && r.targetEmail === '2026-12-03')).toHaveLength(1);
+      expect(deps.mail.sendLifecycle).not.toHaveBeenCalled();
+    });
   });
 });

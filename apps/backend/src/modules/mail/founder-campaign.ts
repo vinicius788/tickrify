@@ -37,6 +37,17 @@ export { FOUNDER_OFFER_ENDS };
 /** Remetente da campanha: a marca no nome, a resposta cai na caixa do fundador. */
 export const FOUNDER_MAIL_FROM = 'Tickrify <vinicius@tickrify.com>';
 export const FOUNDER_REMINDER_STAGES = ['reminder', 'last_call'] as const;
+/** Fila do piloto automatico: quem o dono mandou convidar e ainda nao recebeu. */
+export const FOUNDER_QUEUE_ACTION = `${FOUNDER_XMAS_ACTION}:queued`;
+/** Marca de "a volta de hoje ja rodou" (uma por dia UTC, mesmo com 2 instancias). */
+export const FOUNDER_DAY_ACTION = `${FOUNDER_XMAS_ACTION}:day`;
+/** E-mails da campanha por dia: o Resend gratis e 100/dia para o site inteiro. */
+export const FOUNDER_DAILY_BUDGET = 40;
+export const FOUNDER_QUEUE_MAX = 200;
+/** A volta do dia sai a partir das 13h UTC (10h em Brasilia). */
+const AUTOPILOT_HOUR_UTC = 13;
+/** Daqui em diante o lembrete do dia e o ultimo aviso. */
+export const FOUNDER_LAST_CALL_FROM = new Date('2026-12-29T13:00:00Z');
 export type FounderReminderStage = (typeof FOUNDER_REMINDER_STAGES)[number];
 /** Lembrete so sai para convite com pelo menos 2 dias. */
 const REMINDER_MIN_AGE_MS = 2 * 24 * 60 * 60 * 1000;
@@ -171,10 +182,22 @@ export type FounderResult = {
   skipped: { notFound: number; admin: number; subscriber: number; unsubscribed: number; alreadySent: number };
 };
 
-export async function sendFounderCampaign(deps: FounderDeps, emails: string[], dryRun: boolean): Promise<FounderResult> {
+/**
+ * Disparo do /admin: ate `FOUNDER_MAX_PER_SEND` e-mails da lista. Com
+ * `maxSends` (piloto automatico) percorre a lista inteira, ate a fila maxima,
+ * e para quando sairam `maxSends`: quem e pulado nao trava a fila.
+ */
+export async function sendFounderCampaign(
+  deps: FounderDeps,
+  emails: string[],
+  dryRun: boolean,
+  opts?: { maxSends: number },
+): Promise<FounderResult> {
   const sleep = deps.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
   const now = deps.now ? deps.now() : new Date();
-  const wanted = [...new Set(emails.map((e) => e.trim().toLowerCase()).filter(Boolean))].slice(0, FOUNDER_MAX_PER_SEND);
+  const cap = opts ? FOUNDER_QUEUE_MAX : FOUNDER_MAX_PER_SEND;
+  const maxSends = Math.min(opts?.maxSends ?? FOUNDER_MAX_PER_SEND, FOUNDER_MAX_PER_SEND);
+  const wanted = [...new Set(emails.map((e) => e.trim().toLowerCase()).filter(Boolean))].slice(0, cap);
   const result: FounderResult = {
     dryRun,
     requested: wanted.length,
@@ -205,6 +228,7 @@ export async function sendFounderCampaign(deps: FounderDeps, emails: string[], d
   let codeReady = false;
 
   for (const address of wanted) {
+    if (result.sent + result.failed >= maxSends) break;
     const user = byEmail.get(address);
     if (!user || !user.email) { result.skipped.notFound += 1; continue; }
     if (user.role === 'admin') { result.skipped.admin += 1; continue; }
@@ -295,6 +319,7 @@ export async function sendFounderReminders(
   deps: FounderDeps,
   stage: FounderReminderStage,
   dryRun: boolean,
+  limit = FOUNDER_MAX_PER_SEND,
 ): Promise<FounderReminderResult> {
   const sleep = deps.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
   const now = deps.now ? deps.now() : new Date();
@@ -344,7 +369,7 @@ export async function sendFounderReminders(
 
   let consecutiveFailures = 0;
   for (const invite of invites) {
-    if (result.sent + result.failed >= FOUNDER_MAX_PER_SEND) break;
+    if (result.sent + result.failed >= Math.min(limit, FOUNDER_MAX_PER_SEND)) break;
     const user = invite.targetUserId ? byId.get(invite.targetUserId) : undefined;
     if (!user || !user.email || user.role === 'admin') { result.skipped.notFound += 1; continue; }
     if (user.subscriptions.some((s) => ['active', 'trialing'].includes(s.status) || s.stripeId.startsWith('manual_'))) {
@@ -395,4 +420,83 @@ export async function sendFounderReminders(
   }
   deps.log('log', `[founder] ${FOUNDER_CAMPAIGN} ${stage} fim ${JSON.stringify(result)}`);
   return result;
+}
+
+/** Poe e-mails na fila do piloto automatico (uma linha por e-mail, sem repetir). */
+export async function queueFounderInvites(
+  prisma: Pick<PrismaClient, 'adminAudit'>,
+  emails: string[],
+): Promise<{ queued: number; alreadyQueued: number }> {
+  const wanted = [...new Set(emails.map((e) => e.trim().toLowerCase()).filter(Boolean))].slice(0, FOUNDER_QUEUE_MAX);
+  const existing = await prisma.adminAudit.findMany({
+    where: { action: FOUNDER_QUEUE_ACTION, targetEmail: { in: wanted } },
+    select: { targetEmail: true },
+  });
+  const have = new Set(existing.map((e) => String(e.targetEmail).toLowerCase()));
+  const fresh = wanted.filter((e) => !have.has(e));
+  for (const email of fresh) {
+    await prisma.adminAudit.create({ data: { action: FOUNDER_QUEUE_ACTION, targetEmail: email }, select: { id: true } });
+  }
+  return { queued: fresh.length, alreadyQueued: wanted.length - fresh.length };
+}
+
+/** Quantos da fila ainda nao receberam o convite de Natal. */
+export async function pendingFounderQueue(prisma: Pick<PrismaClient, 'adminAudit'>): Promise<string[]> {
+  const [queued, invited] = await Promise.all([
+    prisma.adminAudit.findMany({
+      where: { action: FOUNDER_QUEUE_ACTION },
+      select: { targetEmail: true },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    }),
+    prisma.adminAudit.findMany({ where: { action: FOUNDER_XMAS_ACTION }, select: { targetEmail: true } }),
+  ]);
+  const done = new Set(invited.map((i) => String(i.targetEmail ?? '').toLowerCase()));
+  return queued.map((q) => String(q.targetEmail ?? '').toLowerCase()).filter((e) => e && !done.has(e));
+}
+
+export type FounderAutopilotResult = {
+  day: string;
+  invites: FounderResult | null;
+  reminders: FounderReminderResult | null;
+};
+
+/**
+ * Piloto automatico da campanha de Natal (worker, de hora em hora): uma volta
+ * por dia UTC, a partir das 13h, ate o fim da oferta. Primeiro a fila de
+ * convites, depois o lembrete do dia (`last_call` a partir de 29/12), tudo
+ * dentro de `FOUNDER_DAILY_BUDGET`. Com 2 instancias, so a primeira marca do
+ * dia roda; a outra apaga a sua e sai.
+ */
+export async function runFounderAutopilot(deps: FounderDeps): Promise<FounderAutopilotResult | null> {
+  const now = deps.now ? deps.now() : new Date();
+  if (now.getTime() >= FOUNDER_OFFER_ENDS.getTime() || now.getUTCHours() < AUTOPILOT_HOUR_UTC) return null;
+  const day = now.toISOString().slice(0, 10);
+  const claimed = await deps.prisma.adminAudit.findFirst({
+    where: { action: FOUNDER_DAY_ACTION, targetEmail: day },
+    select: { id: true },
+  });
+  if (claimed) return null;
+  const mine = await deps.prisma.adminAudit.create({
+    data: { action: FOUNDER_DAY_ACTION, targetEmail: day },
+    select: { id: true },
+  });
+  const first = await deps.prisma.adminAudit.findFirst({
+    where: { action: FOUNDER_DAY_ACTION, targetEmail: day },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    select: { id: true },
+  });
+  if (first && first.id !== mine.id) {
+    await deps.prisma.adminAudit.delete({ where: { id: mine.id } }).catch(() => undefined);
+    return null;
+  }
+
+  let budget = FOUNDER_DAILY_BUDGET;
+  const pending = await pendingFounderQueue(deps.prisma);
+  const invites = pending.length ? await sendFounderCampaign(deps, pending, false, { maxSends: budget }) : null;
+  if (invites) budget -= invites.sent + invites.failed;
+
+  const stage: FounderReminderStage = now.getTime() >= FOUNDER_LAST_CALL_FROM.getTime() ? 'last_call' : 'reminder';
+  const reminders = budget > 0 ? await sendFounderReminders(deps, stage, false, budget) : null;
+  deps.log('log', `[founder] piloto ${day}: ${JSON.stringify({ invites, reminders })}`);
+  return { day, invites, reminders };
 }

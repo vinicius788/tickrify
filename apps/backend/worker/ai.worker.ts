@@ -51,6 +51,8 @@ import { MailService } from '../src/modules/mail/mail.service';
 import { notifyIfFreeQuotaExhausted, retryRecoveryEmails, type RecoveryEmailDeps } from '../src/modules/mail/recovery-email';
 import { LIFECYCLE_FLAG, publicUrl, runLifecycleSweep } from '../src/modules/mail/lifecycle-email';
 import { ANALYSIS_RESULT_FLAG, runAnalysisResultSweep } from '../src/modules/mail/analysis-result-email';
+import { runFounderAutopilot } from '../src/modules/mail/founder-campaign';
+import { ensureFounderOffer, founderCouponUsage } from '../src/modules/payments/founding-offer';
 import { recordSetupVersion } from '../src/modules/ai/setups.service';
 import { ALERT_RULES, createAlertTick, createEntryAlerts, createWatchAlert, runAlertMonitor } from '../src/modules/ai/setup-alerts.service';
 import { loadPriorPlan, type PriorPlan } from '../src/modules/ai/setup-continuation';
@@ -1703,6 +1705,27 @@ if (referralStripeKey) {
     void referralTick();
     setInterval(() => void referralTick(), REFERRAL_RULES.sweepIntervalMs).unref();
   }, 10 * 60 * 1000).unref();
+}
+
+// Campanha de Natal (founder-campaign.ts): piloto automatico de hora em hora;
+// uma volta por dia a partir das 13h UTC ate 31/12 (convites da fila do /admin,
+// depois lembrete ou ultimo aviso), no maximo 40 e-mails por dia.
+if (referralStripeKey) {
+  const founderStripe = new Stripe(referralStripeKey, { apiVersion: '2023-10-16' });
+  const founderTick = async () => {
+    await runFounderAutopilot({
+      prisma,
+      mail: workerMail,
+      stripe: { ensureCode: () => ensureFounderOffer(founderStripe), seats: () => founderCouponUsage(founderStripe) },
+      appUrl: publicUrl(process.env.FRONTEND_URL, 'https://tickrify.com'),
+      apiBaseUrl: publicUrl(process.env.PUBLIC_API_URL || process.env.RENDER_EXTERNAL_URL, 'https://tickrify.onrender.com'),
+      log: (level, message) => (level === 'warn' ? console.warn(message) : console.log(message)),
+    }).catch((err) => console.warn(`[founder] Piloto falhou: ${(err as Error)?.message ?? err}`));
+  };
+  setTimeout(() => {
+    void founderTick();
+    setInterval(() => void founderTick(), 60 * 60 * 1000).unref();
+  }, 7 * 60 * 1000).unref();
 }
 
 // Recap mensal (monthly-recap.ts): dias 1 a 7, a partir das 13h UTC, aviso

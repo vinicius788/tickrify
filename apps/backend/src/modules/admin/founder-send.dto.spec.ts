@@ -1,5 +1,5 @@
 import { ValidationPipe } from '@nestjs/common';
-import { FounderReminderDto, FounderSendDto } from './dto/founder-send.dto';
+import { FounderQueueDto, FounderReminderDto, FounderSendDto } from './dto/founder-send.dto';
 
 const PIPE_CONFIG = { whitelist: true, transform: true, forbidNonWhitelisted: true };
 const META = { type: 'body' as const, metatype: FounderSendDto };
@@ -35,5 +35,19 @@ describe('FounderReminderDto contra o ValidationPipe real', () => {
     await expect(pipe.transform({}, meta)).rejects.toBeDefined();
     await expect(pipe.transform({ stage: 'reminder', confirm: 'yes' }, meta)).rejects.toBeDefined();
     await expect(pipe.transform({ stage: 'reminder', extra: 1 }, meta)).rejects.toBeDefined();
+  });
+});
+
+describe('FounderQueueDto contra o ValidationPipe real', () => {
+  const pipe = new ValidationPipe(PIPE_CONFIG);
+  const meta = { type: 'body' as const, metatype: FounderQueueDto };
+
+  it('1 a 200 e-mails validos, nada alem disso', async () => {
+    const many = Array.from({ length: 200 }, (_, i) => `p${i}@x.com`);
+    await expect(pipe.transform({ emails: many }, meta)).resolves.toBeDefined();
+    await expect(pipe.transform({ emails: [...many, 'x@y.com'] }, meta)).rejects.toBeDefined();
+    await expect(pipe.transform({ emails: [] }, meta)).rejects.toBeDefined();
+    await expect(pipe.transform({ emails: ['nope'] }, meta)).rejects.toBeDefined();
+    await expect(pipe.transform({ emails: ['a@x.com'], confirm: 'SEND' }, meta)).rejects.toBeDefined();
   });
 });

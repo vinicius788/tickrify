@@ -102,3 +102,22 @@ export async function ensureFounderPublicCode(
   });
   return { id: promo.id, code: promo.code, created: true };
 }
+
+/** Usos do cupom de Natal (conferencia do /admin e trava dos lembretes). null = cupom ainda nao criado. */
+export async function founderCouponUsage(
+  stripe: Pick<Stripe, 'coupons'>,
+): Promise<{ used: number; total: number | null; valid: boolean } | null> {
+  try {
+    const coupon = await stripe.coupons.retrieve(FOUNDER_COUPON_ID);
+    return { used: coupon.times_redeemed, total: coupon.max_redemptions, valid: coupon.valid };
+  } catch (error) {
+    if ((error as { statusCode?: number })?.statusCode === 404) return null;
+    throw error;
+  }
+}
+
+/** Cupom e codigo `CHRISTMAS` garantidos num cliente Stripe qualquer (servico ou worker). */
+export async function ensureFounderOffer(stripe: Pick<Stripe, 'coupons' | 'promotionCodes'>) {
+  await ensureFounderCoupon(stripe);
+  return ensureFounderPublicCode(stripe);
+}
