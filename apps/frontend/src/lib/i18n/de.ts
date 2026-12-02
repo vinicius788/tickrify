@@ -1647,6 +1647,14 @@ export default {
     pushDenied: 'Benachrichtigungen für tickrify.com sind blockiert. Erlaube sie in den Browser- oder Handyeinstellungen und komm dann zurück.',
     pushUnsupported: 'Dieser Browser kann keine Benachrichtigungen empfangen. Versuche Chrome auf Android oder Safari auf dem iPhone.',
     pushInstallIos: 'Auf dem iPhone füge Tickrify zuerst zum Home-Bildschirm hinzu: Tippe auf Teilen und dann auf Zum Home-Bildschirm. Öffne Tickrify über das neue Symbol und kehre zu den Einstellungen zurück.',
+    ritualsTitle: "Wochenrückblick und Levels des Tages",
+    ritualsSub: "Erinnerungen per Handy-Benachrichtigung oder Telegram, nur aus deinen eigenen Daten. Verbinde oben einen dieser Kanäle, um sie zu erhalten.",
+    ritualWeeklyTitle: "Wochenrückblick",
+    ritualWeeklySub: "Sonntagabend: deine Analysen der Woche, die markierten Ergebnisse, das Highlight aus Dein Spiegel und die noch offenen Watches. Ohne Benachrichtigungen und Telegram kommt er per E-Mail.",
+    ritualPremarketTitle: "Levels für heute",
+    ritualPremarketSub: "Zur Marktöffnung (Krypto um 8 Uhr in deiner Zeitzone, Forex und Metalle zur Londoner Eröffnung): die Levels der Assets aus Meine Assets in einer Nachricht. Nur Handy und Telegram.",
+    ritualOn: "An",
+    ritualOff: "Aus",
     help: 'Brauchst du Hilfe? Schreib an support@tickrify.com.',
   },
   counter: {
@@ -1698,6 +1706,7 @@ export default {
     open: "Öffnen",
     badge: "{n} neu",
     items: {
+      rituals: { title: "Wochenrückblick und Levels des Tages", body: "Sonntagabend kommt der Rückblick auf deine Woche, zur Marktöffnung die Levels deiner Assets. Per Benachrichtigung oder Telegram, jedes einzeln abschaltbar in den Einstellungen." },
       recap: { title: "Dein Monat bei Tickrify", body: "In den ersten 7 Tagen jedes Monats zeigt die Startseite des Dashboards einen Rückblick auf den Vormonat: Analysen, verfolgte Setups und markierte Ergebnisse. Teile ihn als Bild oder Video, mit deinem Empfehlungslink." },
       referral: { title: "Empfehlen und verdienen", body: "Jeder Nutzer hat einen eigenen Link, in den Einstellungen und in der Fußzeile der Teilen-Karten. Wenn jemand darüber abonniert und die Bedingungen erfüllt, bekommst du 1 Gratismonat." },
       mirror: { title: "Dein Spiegel im Dashboard", body: "Die Dashboard-Startseite zeigt das Asset und den Zeitrahmen, in dem du am häufigsten triffst, und das Muster, das dich am meisten kostet, nur aus deinen markierten Ergebnissen." },

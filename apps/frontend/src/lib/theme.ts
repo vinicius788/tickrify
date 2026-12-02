@@ -70,18 +70,36 @@ export function useTheme(): [Theme, (theme: Theme) => void] {
   return [theme, set];
 }
 
+const browserTimezone = (): string | null => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+  } catch {
+    return null;
+  }
+};
+
 /**
- * Depois do login: a escolha guardada na conta vence a do aparelho (outro
+ * Depois do login: o tema guardado na conta vence o do aparelho (outro
  * aparelho, ou outra pessoa que usou este navegador). null no servidor =
  * nunca escolheu = escuro. Falha de rede mantem o que o aparelho tem.
+ * Tambem grava o fuso do navegador quando a conta tem outro (horario do
+ * resumo de domingo e dos niveis do dia).
  */
-export async function syncThemeFromServer(token: string): Promise<void> {
+export async function syncAccountPreferences(token: string): Promise<void> {
   try {
     const res = await fetch(buildApiUrl('/api/auth/preferences'), { headers: { Authorization: `Bearer ${token}` } });
     if (!res.ok) return;
-    const data = (await res.json()) as { theme?: unknown };
+    const data = (await res.json()) as { theme?: unknown; timezone?: unknown };
     const theme: Theme = isTheme(data?.theme) ? data.theme : 'dark';
     if (theme !== getStoredTheme()) storeTheme(theme);
+    const timezone = browserTimezone();
+    if (timezone && timezone !== data?.timezone) {
+      await fetch(buildApiUrl('/api/auth/preferences'), {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ timezone }),
+      });
+    }
   } catch {
     /* sem resposta: fica o tema do aparelho */
   }

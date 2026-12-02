@@ -1647,6 +1647,14 @@ export default {
     pushDenied: 'Las notificaciones están bloqueadas para tickrify.com. Permítelas en los ajustes del navegador o del móvil y vuelve aquí.',
     pushUnsupported: 'Este navegador no puede recibir notificaciones. Prueba Chrome en Android o Safari en iPhone.',
     pushInstallIos: 'En iPhone, primero añade Tickrify a tu pantalla de inicio: toca Compartir y luego Añadir a pantalla de inicio. Abre Tickrify desde el nuevo icono y vuelve a Ajustes.',
+    ritualsTitle: "Resumen semanal y niveles del día",
+    ritualsSub: "Recordatorios por notificación en el móvil o Telegram, hechos solo con tus datos. Conecta uno de esos canales arriba para recibirlos.",
+    ritualWeeklyTitle: "Resumen semanal",
+    ritualWeeklySub: "Domingo por la noche: tus análisis de la semana, los resultados que marcaste, lo destacado de Tu espejo y los Watches abiertos. Si no tienes notificaciones ni Telegram, llega por correo.",
+    ritualPremarketTitle: "Niveles del día",
+    ritualPremarketSub: "En la apertura del mercado (cripto a las 8 en tu zona horaria, forex y metales en la apertura de Londres): los niveles de los activos de Mis activos, en un solo mensaje. Solo móvil y Telegram.",
+    ritualOn: "Activado",
+    ritualOff: "Desactivado",
     help: '¿Necesitas ayuda? Escribe a support@tickrify.com.',
   },
   counter: {
@@ -1698,6 +1706,7 @@ export default {
     open: "Abrir",
     badge: "{n} novedades",
     items: {
+      rituals: { title: "Resumen semanal y niveles del día", body: "El domingo por la noche llega el resumen de tu semana; en la apertura del mercado, los niveles de tus activos. Por el móvil o Telegram, y puedes desactivar cada uno en Configuración." },
       recap: { title: "Tu mes en Tickrify", body: "En los primeros 7 días de cada mes, el inicio del panel muestra el resumen del mes anterior: análisis, setups seguidos y resultados marcados. Puedes compartirlo como imagen o video, con tu enlace de referido." },
       referral: { title: "Recomienda y gana", body: "Cada usuario tiene un enlace propio, en Configuración y en el pie de las tarjetas para compartir. Cuando alguien se suscribe por él y cumple las condiciones, ganas 1 mes gratis." },
       mirror: { title: "Tu espejo en el panel", body: "El inicio del panel muestra el activo y la temporalidad donde más aciertas y el patrón que más te cuesta, solo con los resultados que marcaste." },

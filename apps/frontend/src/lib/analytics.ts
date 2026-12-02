@@ -475,6 +475,9 @@ export type FunnelEvent =
   // Recap mensal (02/12/2026): visto no painel e passos do card (mesmos do analysis_shared).
   | 'recap_viewed'
   | 'recap_shared'
+  // Rituais (02/12/2026): aberto pelo link do resumo semanal ou dos niveis do dia (`source`).
+  | 'weekly_digest_opened'
+  | 'premarket_levels_opened'
   // Indique e ganhe (02/12/2026): copiar o link proprio nas Configuracoes.
   | 'referral_link_copied'
   | 'whats_new_viewed'

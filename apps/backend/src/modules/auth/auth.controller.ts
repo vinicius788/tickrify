@@ -8,6 +8,7 @@ import { MailService } from '../mail/mail.service';
 import { fetchClerkEmail } from '../../common/utils/clerk-email';
 import { sendMetaEvent } from '../../common/analytics/meta-capi';
 import { captureServer } from '../../common/analytics/posthog';
+import { validTimezone } from '../../common/trial';
 
 /** Sinal de cadastro para o Meta. Todo campo com decorator: o ValidationPipe rejeita o resto. */
 export class AdsSignupDto {
@@ -145,6 +146,20 @@ export class SetPreferencesDto {
   @ValidateIf((_object, value) => value !== undefined)
   @IsIn(['en', 'pt', 'es', 'fr', 'de', 'ja'])
   language?: 'en' | 'pt' | 'es' | 'fr' | 'de' | 'ja';
+
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsBoolean()
+  weeklyDigest?: boolean;
+
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsBoolean()
+  premarketLevels?: boolean;
+
+  /** Fuso IANA do navegador; invalido e ignorado. */
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsString()
+  @MaxLength(64)
+  timezone?: string;
 }
 
 @Controller('auth')
@@ -175,6 +190,10 @@ export class AuthController implements OnModuleInit {
       // escuro. Fora do schema.prisma de proposito (migracao 20261013150000).
       'ALTER TABLE "tickrify"."User" ADD COLUMN IF NOT EXISTS "themePreference" TEXT',
       'ALTER TABLE "tickrify"."User" ADD COLUMN IF NOT EXISTS "languagePreference" TEXT',
+      // Rituais (02/12/2026, ai/rituals.ts): NULL = ligado; fuso IANA do navegador.
+      'ALTER TABLE "tickrify"."User" ADD COLUMN IF NOT EXISTS "ritualWeeklyDigest" BOOLEAN',
+      'ALTER TABLE "tickrify"."User" ADD COLUMN IF NOT EXISTS "ritualPremarket" BOOLEAN',
+      'ALTER TABLE "tickrify"."User" ADD COLUMN IF NOT EXISTS "timezone" TEXT',
     ];
     for (const sql of colunas) {
       try {
@@ -310,8 +329,11 @@ export class AuthController implements OnModuleInit {
   @UseGuards(AuthGuard)
   async getPreferences(@CurrentUser() user: { id?: string; clerkUserId: string }) {
     try {
-      const rows = await this.prisma.$queryRawUnsafe<Array<{ themePreference: string | null; languagePreference: string | null }>>(
-        'SELECT "themePreference", "languagePreference" FROM "tickrify"."User" WHERE "clerkUserId" = $1',
+      const rows = await this.prisma.$queryRawUnsafe<Array<{
+        themePreference: string | null; languagePreference: string | null;
+        ritualWeeklyDigest: boolean | null; ritualPremarket: boolean | null; timezone: string | null;
+      }>>(
+        'SELECT "themePreference", "languagePreference", "ritualWeeklyDigest", "ritualPremarket", "timezone" FROM "tickrify"."User" WHERE "clerkUserId" = $1',
         user.clerkUserId,
       );
       const theme = rows[0]?.themePreference;
@@ -319,9 +341,13 @@ export class AuthController implements OnModuleInit {
       return {
         theme: theme === 'light' || theme === 'dark' ? theme : null,
         language: language && ['en', 'pt', 'es', 'fr', 'de', 'ja'].includes(language) ? language : null,
+        // Rituais: NULL = ligado (padrao para quem tem o canal).
+        weeklyDigest: rows[0]?.ritualWeeklyDigest !== false,
+        premarketLevels: rows[0]?.ritualPremarket !== false,
+        timezone: validTimezone(rows[0]?.timezone),
       };
     } catch {
-      return { theme: null, language: null };
+      return { theme: null, language: null, weeklyDigest: true, premarketLevels: true, timezone: null };
     }
   }
 
@@ -346,7 +372,34 @@ export class AuthController implements OnModuleInit {
         body.language,
       );
     }
-    return { ...(body.theme !== undefined ? { theme: body.theme } : {}), ...(body.language !== undefined ? { language: body.language } : {}) };
+    for (const [ritual, column, value] of [
+      ['weekly_digest', 'ritualWeeklyDigest', body.weeklyDigest],
+      ['premarket_levels', 'ritualPremarket', body.premarketLevels],
+    ] as const) {
+      if (value === undefined) continue;
+      const changed = await this.prisma.$executeRawUnsafe(
+        `UPDATE "tickrify"."User" SET "${column}" = $2
+          WHERE "clerkUserId" = $1 AND COALESCE("${column}", true) IS DISTINCT FROM $2`,
+        user.clerkUserId,
+        value,
+      );
+      if (changed > 0) captureServer(user.clerkUserId, 'ritual_toggled', { ritual, on: value });
+    }
+    const timezone = validTimezone(body.timezone);
+    if (timezone) {
+      await this.prisma.$executeRawUnsafe(
+        `UPDATE "tickrify"."User" SET "timezone" = $2 WHERE "clerkUserId" = $1 AND "timezone" IS DISTINCT FROM $2`,
+        user.clerkUserId,
+        timezone,
+      );
+    }
+    return {
+      ...(body.theme !== undefined ? { theme: body.theme } : {}),
+      ...(body.language !== undefined ? { language: body.language } : {}),
+      ...(body.weeklyDigest !== undefined ? { weeklyDigest: body.weeklyDigest } : {}),
+      ...(body.premarketLevels !== undefined ? { premarketLevels: body.premarketLevels } : {}),
+      ...(timezone ? { timezone } : {}),
+    };
   }
 
   @Get('me')

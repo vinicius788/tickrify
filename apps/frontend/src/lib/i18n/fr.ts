@@ -1647,6 +1647,14 @@ export default {
     pushDenied: 'Les notifications sont bloquées pour tickrify.com. Autorisez-les dans les réglages du navigateur ou du téléphone, puis revenez ici.',
     pushUnsupported: 'Ce navigateur ne peut pas recevoir de notifications. Essayez Chrome sur Android ou Safari sur iPhone.',
     pushInstallIos: 'Sur iPhone, ajoutez d\'abord Tickrify à l\'écran d\'accueil : touchez Partager, puis Sur l\'écran d\'accueil. Ouvrez Tickrify depuis la nouvelle icône et revenez aux Réglages.',
+    ritualsTitle: "Résumé hebdo et niveaux du jour",
+    ritualsSub: "Des rappels par notification sur le téléphone ou Telegram, faits uniquement avec vos données. Connectez l’un de ces canaux ci-dessus pour les recevoir.",
+    ritualWeeklyTitle: "Résumé hebdomadaire",
+    ritualWeeklySub: "Le dimanche soir : vos analyses de la semaine, les résultats marqués, le point fort de Votre miroir et les Watches encore ouverts. Sans notifications ni Telegram, il arrive par e-mail.",
+    ritualPremarketTitle: "Niveaux du jour",
+    ritualPremarketSub: "À l’ouverture du marché (crypto à 8 h dans votre fuseau, forex et métaux à l’ouverture de Londres) : les niveaux des actifs de Mes actifs, en un seul message. Téléphone et Telegram uniquement.",
+    ritualOn: "Activé",
+    ritualOff: "Désactivé",
     help: 'Besoin d’aide ? Écrivez à support@tickrify.com.',
   },
   counter: {
@@ -1698,6 +1706,7 @@ export default {
     open: "Ouvrir",
     badge: "{n} nouveautés",
     items: {
+      rituals: { title: "Résumé hebdo et niveaux du jour", body: "Le dimanche soir, le résumé de votre semaine ; à l’ouverture du marché, les niveaux de vos actifs. Par notification ou Telegram, et chacun se désactive dans les Paramètres." },
       recap: { title: "Votre mois sur Tickrify", body: "Les 7 premiers jours de chaque mois, l’accueil du tableau de bord affiche le récap du mois précédent : analyses, setups suivis et résultats marqués. Partagez-le en image ou en vidéo, avec votre lien de parrainage." },
       referral: { title: "Parrainez et gagnez", body: "Chaque utilisateur a un lien personnel, dans les Paramètres et en pied des cartes de partage. Quand quelqu’un s’abonne par ce lien et remplit les conditions, vous gagnez 1 mois gratuit." },
       mirror: { title: "Votre miroir dans le tableau de bord", body: "L'accueil du tableau de bord montre l'actif et l'unité de temps où vous réussissez le plus et le schéma qui vous coûte le plus, uniquement avec les résultats que vous avez marqués." },

@@ -130,6 +130,15 @@ export const FLAG_REGISTRY: readonly FlagDefinition[] = [
     risk: 'medio',
   },
   {
+    key: 'EMAIL_WEEKLY_DIGEST',
+    type: 'boolean',
+    label: 'E-mail do resumo semanal',
+    description:
+      'Domingo a noite no fuso da pessoa: um e-mail por semana ("Your week on Tickrify") para quem analisou na semana, deixou o resumo ligado em Configuracoes e nao tem push nem Telegram (esses recebem por la, sem chave). Assinante primeiro; no maximo 25 por 24h e so enquanto a soma dos e-mails do dia deixa 20 livres na cota de 100 da Resend; respeita o descadastro e 1 e-mail de ciclo de vida em 20h. DESLIGADO: so loga quem receberia ([lifecycle] dry-run).',
+    defaultValue: 'false',
+    risk: 'medio',
+  },
+  {
     key: 'CHAT_FEEDBACK_ASK',
     type: 'boolean',
     label: 'Chat: fundador pede feedback ao entrar',

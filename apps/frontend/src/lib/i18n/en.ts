@@ -1647,6 +1647,14 @@ export default {
     pushDenied: 'Notifications are blocked for tickrify.com. Allow them in your browser or phone settings, then come back here.',
     pushUnsupported: 'This browser cannot receive notifications. Try Chrome on Android or Safari on iPhone.',
     pushInstallIos: 'On iPhone, add Tickrify to your Home Screen first: tap Share, then Add to Home Screen. Open Tickrify from the new icon and come back to Settings.',
+    ritualsTitle: "Weekly summary and daily levels",
+    ritualsSub: "Reminders by phone notification or Telegram, built only from your own data. Connect one of those channels above to receive them.",
+    ritualWeeklyTitle: "Weekly summary",
+    ritualWeeklySub: "Sunday evening: your analyses of the week, the outcomes you marked, your mirror highlight and the Watches still open. If you have neither phone notifications nor Telegram, it comes by email.",
+    ritualPremarketTitle: "Today's levels",
+    ritualPremarketSub: "At market open (crypto at 8 AM in your time zone, forex and metals at the London open): the levels of the assets in My assets, in one message. Phone and Telegram only.",
+    ritualOn: "On",
+    ritualOff: "Off",
     help: 'Need help? Write to support@tickrify.com.',
   },
   counter: {
@@ -1698,6 +1706,7 @@ export default {
     open: "Open",
     badge: "{n} new",
     items: {
+      rituals: { title: "Weekly summary and daily levels", body: "Sunday evening brings a summary of your week; at market open, the levels of your assets. By phone notification or Telegram, and you can turn each one off in Settings." },
       recap: { title: "Your month on Tickrify", body: "During the first 7 days of each month, the dashboard home shows a recap of the month before: analyses, setups followed and outcomes you marked. Share it as an image or a video, with your referral link." },
       referral: { title: "Refer and earn", body: "Every user has a personal link, in Settings and in the footer of the share cards. When someone subscribes through it and meets the conditions, you get 1 free month." },
       mirror: { title: "Your mirror on the dashboard", body: "The dashboard home shows the asset and timeframe where you hit most and the pattern that costs you most, using only the outcomes you marked." },

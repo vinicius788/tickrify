@@ -1647,6 +1647,14 @@ export default {
     pushDenied: 'tickrify.com の通知がブロックされています。ブラウザまたはスマホの設定で許可してから、ここに戻ってください。',
     pushUnsupported: 'このブラウザは通知を受け取れません。Android の Chrome か iPhone の Safari をお試しください。',
     pushInstallIos: 'iPhone では、まず Tickrify をホーム画面に追加してください。共有をタップし、「ホーム画面に追加」を選びます。新しいアイコンから Tickrify を開き、設定に戻ってください。',
+    ritualsTitle: "週間まとめと今日のレベル",
+    ritualsSub: "スマートフォンの通知またはTelegramで届くリマインダーで、あなた自身のデータだけで作られます。受け取るには上でどちらかのチャネルを接続してください。",
+    ritualWeeklyTitle: "週間まとめ",
+    ritualWeeklySub: "日曜の夜：今週の分析、記録した結果、「あなたの鏡」のハイライト、まだオープン中のWatch。通知もTelegramもない場合はメールで届きます。",
+    ritualPremarketTitle: "今日のレベル",
+    ritualPremarketSub: "市場のオープン時（暗号資産はあなたのタイムゾーンの8時、FXと金属はロンドンのオープン）に、マイ銘柄のレベルを1通にまとめて送ります。通知とTelegramのみ。",
+    ritualOn: "オン",
+    ritualOff: "オフ",
     help: 'お困りですか？ support@tickrify.com までご連絡ください。',
   },
   counter: {
@@ -1698,6 +1706,7 @@ export default {
     open: "開く",
     badge: "新着{n}件",
     items: {
+      rituals: { title: "週間まとめと今日のレベル", body: "日曜の夜に1週間のまとめ、市場のオープン時にあなたの銘柄のレベルが届きます。通知またはTelegramで、それぞれ設定でオフにできます。" },
       recap: { title: "Tickrifyでのあなたの1か月", body: "毎月最初の7日間、ダッシュボードのホームに前月のまとめが表示されます：分析、フォローしたセットアップ、記録した結果。紹介リンク付きの画像や動画で共有できます。" },
       referral: { title: "紹介して特典を獲得", body: "すべてのユーザーに専用リンクがあります。設定と共有カードのフッターにあります。誰かがそのリンクから登録し条件を満たすと、1か月無料を獲得します。" },
       mirror: { title: "ダッシュボードに「あなたの鏡」", body: "ダッシュボードのホームに、最も的中する銘柄と時間足、最もコストの高いパターンを表示します。使うのはあなたが記録した結果だけです。" },

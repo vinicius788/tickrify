@@ -27,6 +27,11 @@
  *   monthly_recap          dias 1 a 7 do mes, uma vez por mes (`lifecycle:monthly_recap:AAAA-MM`),
  *                          so para quem nao tem push nem Telegram; assinante tambem
  *                          recebe; teto diario e candidatos em ai/monthly-recap.ts
+ * Resumo semanal (02/12/2026, chave EMAIL_WEEKLY_DIGEST):
+ *   weekly_digest          domingo a noite no fuso, uma vez por semana
+ *                          (`lifecycle:weekly_digest:<domingo>`), so para quem nao
+ *                          tem push nem Telegram e analisou na semana; assinante
+ *                          primeiro; teto e cota da Resend em ai/rituals.ts
  * Regra geral (todos os tipos): no maximo 1 e-mail de ciclo de vida por
  * pessoa em 20h.
  *
@@ -68,6 +73,7 @@ export type LifecycleKind =
   | 'second_analysis'
   | 'checkout_winback'
   | 'monthly_recap'
+  | 'weekly_digest'
   | TrialEmailKind;
 
 export const TRIAL_EMAIL_KINDS: readonly TrialEmailKind[] = [
@@ -94,6 +100,8 @@ export const WINDOWS: Record<LifecycleKind, { minAgeMs: number; maxAgeMs: number
   checkout_winback: { minAgeMs: 3 * 24 * HOUR, maxAgeMs: 30 * 24 * HOUR },
   // Dias 1 a 7 do mes (a janela real e decidida em ai/monthly-recap.ts).
   monthly_recap: { minAgeMs: 0, maxAgeMs: 7 * 24 * HOUR },
+  // Domingo a noite no fuso (a janela real e decidida em ai/rituals.ts).
+  weekly_digest: { minAgeMs: 0, maxAgeMs: 24 * HOUR },
   // Trial: idade do inicio (first), da ultima analise (day2, last_day) ou do fim.
   trial_first_analysis: { minAgeMs: 3 * HOUR, maxAgeMs: 24 * HOUR },
   trial_day2: { minAgeMs: 20 * HOUR, maxAgeMs: 48 * HOUR },
@@ -164,10 +172,13 @@ export function letter(params: {
   /** false: sai sem a assinatura pessoal (e-mail automatico da marca). */
   signed?: boolean;
   plain?: boolean;
+  /** Saudacao no idioma do texto (padrao "Hi"). */
+  hello?: string;
 }): string {
   const p = (html: string) =>
     `<p style="margin:0 0 16px;font-family:${FONT};font-size:16px;line-height:26px;color:#1f2a36;">${html}</p>`;
-  const greeting = params.firstName ? p(`Hi ${escapeHtml(params.firstName)},`) : p('Hi,');
+  const hello = params.hello ?? 'Hi';
+  const greeting = params.firstName ? p(`${escapeHtml(hello)} ${escapeHtml(params.firstName)},`) : p(`${escapeHtml(hello)},`);
   return `<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
@@ -358,6 +369,8 @@ export function renderLifecycleEmail(
     openTradeSymbol?: string | null;
     /** monthly_recap: mes fechado e quantas analises a pessoa fez nele. */
     recap?: { monthName: string; analyses: number };
+    /** weekly_digest: texto ja montado no idioma da pessoa (ai/rituals.ts). */
+    digest?: { subject: string; paragraphs: string[]; cta: string; hello: string };
   },
 ): RenderedEmail {
   const app = params.appUrl.replace(/\/+$/, '');
@@ -385,6 +398,23 @@ export function renderLifecycleEmail(
           'Your recap is on your dashboard during the first 7 days of the month: the asset you analyzed most, the setups you followed and the outcomes you marked. You can share it as an image or a short video.',
         ],
         cta: { label: 'See your recap', url: link },
+      }),
+    };
+  }
+
+  if (kind === 'weekly_digest' && params.digest) {
+    const d = params.digest;
+    return {
+      kind,
+      unsubscribeUrl: params.unsubscribeUrl,
+      subject: d.subject,
+      html: letter({
+        ...base,
+        preview: d.paragraphs[0] ?? d.subject,
+        paragraphs: d.paragraphs,
+        cta: { label: d.cta, url: `${app}/dashboard?ritual=weekly_digest&utm_source=email&utm_medium=notification&utm_campaign=weekly_digest` },
+        signed: false,
+        hello: d.hello,
       }),
     };
   }
@@ -532,6 +562,7 @@ export const LIFECYCLE_FLAG: Record<LifecycleKind, string> = {
   second_analysis: 'EMAIL_SECOND_ANALYSIS_NUDGE',
   checkout_winback: 'EMAIL_CHECKOUT_WINBACK',
   monthly_recap: 'EMAIL_MONTHLY_RECAP',
+  weekly_digest: 'EMAIL_WEEKLY_DIGEST',
   trial_first_analysis: 'EMAIL_TRIAL_SEQUENCE',
   trial_day2: 'EMAIL_TRIAL_SEQUENCE',
   trial_last_day: 'EMAIL_TRIAL_SEQUENCE',
@@ -558,6 +589,8 @@ export type LifecycleCandidate = {
   auditAction?: string;
   clerkUserId?: string | null;
   recap?: { month: string; monthName: string; analyses: number };
+  /** Resumo semanal: periodo (domingo local) e o texto no idioma da pessoa. */
+  digest?: { period: string; analyses: number; subject: string; paragraphs: string[]; cta: string; hello: string };
 };
 type Candidate = LifecycleCandidate;
 
@@ -581,6 +614,8 @@ export type LifecycleDeps = {
   hasTrial?: (userId: string) => Promise<boolean>;
   /** Recap mensal (ai/monthly-recap.ts). Ausente = sem e-mail de recap. */
   loadRecapCandidates?: (now: Date) => Promise<LifecycleCandidate[]>;
+  /** Resumo semanal (ai/rituals.ts). Ausente = sem e-mail de resumo. */
+  loadDigestCandidates?: (now: Date) => Promise<LifecycleCandidate[]>;
   mail: { sendLifecycle(to: string, email: RenderedEmail): Promise<boolean> };
   isEnabled(kind: LifecycleKind): boolean;
   appUrl: string;
@@ -792,6 +827,7 @@ export async function runLifecycleSweep(deps: LifecycleDeps): Promise<Record<Lif
     ['second_analysis', () => secondAnalysisCandidates(deps, now)],
     ['checkout_winback', () => winbackCandidates(deps, now)],
     ['monthly_recap', async () => (deps.loadRecapCandidates ? deps.loadRecapCandidates(now) : [])],
+    ['weekly_digest', async () => (deps.loadDigestCandidates ? deps.loadDigestCandidates(now) : [])],
     ...TRIAL_EMAIL_KINDS.map(
       (kind): [LifecycleKind, () => Promise<Candidate[]>] => [kind, () => trialCandidates(trialDeps, kind, now)],
     ),
@@ -805,8 +841,8 @@ export async function runLifecycleSweep(deps: LifecycleDeps): Promise<Record<Lif
         const auditAction = c.auditAction ?? lifecycleAuditAction(kind);
         if (await hasAudit(deps, c.userId, auditAction)) continue;
         if (await hasAudit(deps, c.userId, UNSUBSCRIBE_AUDIT_ACTION)) continue;
-        // O recap e de quem usa, assinante incluido; o resto fala de assinar.
-        if (kind !== 'monthly_recap' && (await isPaying(deps, c.userId))) continue;
+        // Recap e resumo sao de quem usa, assinante incluido; o resto fala de assinar.
+        if (kind !== 'monthly_recap' && kind !== 'weekly_digest' && (await isPaying(deps, c.userId))) continue;
         // Quem esta no trial nao recebe os e-mails que falam dos 3 planos gratis.
         if (LEGACY_FREE_KINDS.includes(kind) && deps.hasTrial && (await deps.hasTrial(c.userId))) continue;
         // No maximo 1 e-mail de ciclo de vida por pessoa em 20h.
@@ -849,11 +885,17 @@ export async function runLifecycleSweep(deps: LifecycleDeps): Promise<Record<Lif
           firstWasWait: c.firstWasWait,
           openTradeSymbol: c.openTradeSymbol,
           recap: c.recap,
+          digest: c.digest,
         });
         const ok = await deps.mail.sendLifecycle(c.email, email);
         if (ok && c.recap && c.clerkUserId) {
           captureServer(c.clerkUserId, 'recap_notified', { month: c.recap.month, channels: ['email'] }, {
             dedupeKey: `recap_notified:${c.userId}:${c.recap.month}`,
+          });
+        }
+        if (ok && c.digest && c.clerkUserId) {
+          captureServer(c.clerkUserId, 'weekly_digest_sent', { channel: 'email', period: c.digest.period, analyses: c.digest.analyses }, {
+            dedupeKey: `weekly_digest_sent:${c.userId}:${c.digest.period}:email`,
           });
         }
         // Recusado (ex.: cota diaria da Resend, 06/10/2026): tira a marca e a

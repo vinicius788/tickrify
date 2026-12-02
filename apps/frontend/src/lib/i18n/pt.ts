@@ -1660,6 +1660,14 @@ export default {
     pushDenied: 'As notificações estão bloqueadas para tickrify.com. Libere nas configurações do navegador ou do celular e volte aqui.',
     pushUnsupported: 'Este navegador não recebe notificações. Use o Chrome no Android ou o Safari no iPhone.',
     pushInstallIos: 'No iPhone, adicione a Tickrify à Tela de Início primeiro: toque em Compartilhar e depois em Adicionar à Tela de Início. Abra pelo ícone novo e volte às Configurações.',
+    ritualsTitle: "Resumo e níveis do dia",
+    ritualsSub: "Lembretes pelo celular ou Telegram, feitos só com os seus dados. Ligue um desses canais acima para receber.",
+    ritualWeeklyTitle: "Resumo semanal",
+    ritualWeeklySub: "Domingo à noite: suas análises da semana, os resultados marcados, o destaque do Seu espelho e os Watches abertos. Se você não tem celular nem Telegram ligados, chega por e-mail.",
+    ritualPremarketTitle: "Níveis do dia",
+    ritualPremarketSub: "Na abertura do mercado (cripto às 8h no seu fuso, forex e metais na abertura de Londres): os níveis dos ativos de Meus ativos, numa mensagem só. Só celular e Telegram.",
+    ritualOn: "Ligado",
+    ritualOff: "Desligado",
     help: 'Precisa de ajuda? Escreva para support@tickrify.com.',
   },
   counter: {
@@ -1716,6 +1724,7 @@ export default {
     open: "Abrir",
     badge: "{n} novidades",
     items: {
+      rituals: { title: "Resumo semanal e níveis do dia", body: "Domingo à noite chega o resumo da sua semana; na abertura do mercado, os níveis dos seus ativos. Pelo celular ou Telegram, e dá para desligar cada um nas Configurações." },
       recap: { title: "Seu mês no Tickrify", body: "Nos 7 primeiros dias do mês, o início do painel mostra o recap do mês anterior: análises, setups seguidos e resultados marcados. Dá para compartilhar em imagem ou vídeo, com o seu link de indicação." },
       referral: { title: "Indique e ganhe", body: "Todo usuário tem um link próprio, nas Configurações e no rodapé dos cards de compartilhar. Quando alguém assina por ele e cumpre as condições, você ganha 1 mês grátis." },
       mirror: { title: "Seu espelho no painel", body: "O início do painel mostra o ativo e o tempo gráfico em que você mais acerta e o padrão que mais custa, só com os resultados que você marcou." },

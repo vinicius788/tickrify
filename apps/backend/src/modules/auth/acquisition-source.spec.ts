@@ -126,11 +126,47 @@ describe('account language preferences', () => {
     const prisma: any = { $queryRawUnsafe: jest.fn() };
     const controller = new AuthController(prisma, {} as any);
     prisma.$queryRawUnsafe.mockResolvedValue([{ languagePreference: 'es', themePreference: 'light' }]);
-    await expect(controller.getPreferences({ clerkUserId: 'owner' })).resolves.toEqual({ language: 'es', theme: 'light' });
+    await expect(controller.getPreferences({ clerkUserId: 'owner' })).resolves.toEqual({ language: 'es', theme: 'light', weeklyDigest: true, premarketLevels: true, timezone: null });
     expect(prisma.$queryRawUnsafe.mock.calls[0].slice(1)).toEqual(['owner']);
     prisma.$queryRawUnsafe.mockResolvedValue([{ languagePreference: null, themePreference: null }]);
-    await expect(controller.getPreferences({ clerkUserId: 'new' })).resolves.toEqual({ language: null, theme: null });
+    await expect(controller.getPreferences({ clerkUserId: 'new' })).resolves.toEqual({ language: null, theme: null, weeklyDigest: true, premarketLevels: true, timezone: null });
     prisma.$queryRawUnsafe.mockResolvedValue([{ languagePreference: 'xx', themePreference: 'dark' }]);
-    await expect(controller.getPreferences({ clerkUserId: 'legacy' })).resolves.toEqual({ language: null, theme: 'dark' });
+    await expect(controller.getPreferences({ clerkUserId: 'legacy' })).resolves.toEqual({ language: null, theme: 'dark', weeklyDigest: true, premarketLevels: true, timezone: null });
+  });
+});
+
+describe('rituais em /auth/preferences', () => {
+  const pipe = new ValidationPipe(PIPE_CONFIG);
+  const meta = { type: 'body' as const, metatype: SetPreferencesDto };
+
+  it('valida o corpo real: booleanos e fuso em texto curto', async () => {
+    await expect(pipe.transform({ weeklyDigest: false }, meta)).resolves.toMatchObject({ weeklyDigest: false });
+    await expect(pipe.transform({ premarketLevels: true, timezone: 'America/Sao_Paulo' }, meta)).resolves.toMatchObject({ premarketLevels: true });
+    for (const body of [{ weeklyDigest: 'no' }, { premarketLevels: null }, { timezone: 'x'.repeat(65) }, { timezone: 3 }]) {
+      await expect(pipe.transform(body, meta)).rejects.toBeDefined();
+    }
+  });
+
+  it('liga e desliga pela conta do token, ritual_toggled so quando muda; fuso invalido e ignorado', async () => {
+    captureServer.mockClear();
+    const prisma: any = { $executeRawUnsafe: jest.fn().mockResolvedValueOnce(1).mockResolvedValueOnce(0).mockResolvedValue(1) };
+    const controller = new AuthController(prisma, {} as any);
+    await expect(controller.setPreferences({ clerkUserId: 'owner' }, { weeklyDigest: false })).resolves.toEqual({ weeklyDigest: false });
+    await controller.setPreferences({ clerkUserId: 'owner' }, { weeklyDigest: false });
+    expect(prisma.$executeRawUnsafe.mock.calls[0]).toEqual([expect.stringContaining('"ritualWeeklyDigest"'), 'owner', false]);
+    expect(captureServer).toHaveBeenCalledTimes(1);
+    expect(captureServer).toHaveBeenCalledWith('owner', 'ritual_toggled', { ritual: 'weekly_digest', on: false });
+
+    prisma.$executeRawUnsafe.mockClear();
+    await expect(controller.setPreferences({ clerkUserId: 'owner' }, { timezone: 'Mars/Base' })).resolves.toEqual({});
+    expect(prisma.$executeRawUnsafe).not.toHaveBeenCalled();
+    await expect(controller.setPreferences({ clerkUserId: 'owner' }, { timezone: 'Europe/Lisbon' })).resolves.toEqual({ timezone: 'Europe/Lisbon' });
+    expect(prisma.$executeRawUnsafe.mock.calls[0]).toEqual([expect.stringContaining('"timezone"'), 'owner', 'Europe/Lisbon']);
+  });
+
+  it('le desligado e fuso salvos; NULL = ligado', async () => {
+    const prisma: any = { $queryRawUnsafe: jest.fn().mockResolvedValue([{ ritualWeeklyDigest: false, ritualPremarket: null, timezone: 'Asia/Tokyo' }]) };
+    const controller = new AuthController(prisma, {} as any);
+    await expect(controller.getPreferences({ clerkUserId: 'owner' })).resolves.toMatchObject({ weeklyDigest: false, premarketLevels: true, timezone: 'Asia/Tokyo' });
   });
 });

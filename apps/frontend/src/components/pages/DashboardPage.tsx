@@ -582,6 +582,16 @@ const DashboardPage = () => {
     track('setup_alert_opened', { source, alertId: alertParam, setupId: setupParam, ...(route.section === 'analysis' ? { trade: true } : {}) });
     markAlertSeen.mutate(alertParam);
   }, [alertParam, isDemo, location.search, markAlertSeen, route.section, setupParam]);
+  // Link do resumo semanal ou dos niveis do dia (rituals.ts): /dashboard?ritual=<tipo>&utm_source=<canal>.
+  const ritualParam = route.section === 'home' ? new URLSearchParams(location.search).get('ritual') : null;
+  const openedRitualRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (isDemo || (ritualParam !== 'weekly_digest' && ritualParam !== 'premarket_levels') || openedRitualRef.current === ritualParam) return;
+    openedRitualRef.current = ritualParam;
+    const utm = new URLSearchParams(location.search).get('utm_source');
+    const source = utm === 'email' || utm === 'telegram' || utm === 'push' ? utm : 'other';
+    track(ritualParam === 'weekly_digest' ? 'weekly_digest_opened' : 'premarket_levels_opened', { source });
+  }, [isDemo, location.search, ritualParam]);
   const updatingSetupId = setupParam && SETUP_ID_PATTERN.test(setupParam) && !isDemo ? setupParam : null;
   const updatingSetupQuery = useSetupVersions(updatingSetupId, 1);
   const updatingSetupPage = updatingSetupQuery.data?.pages[0];

@@ -3,7 +3,7 @@ import { Navigate, useLocation } from "react-router-dom";
 import { ReactNode, useEffect, useLayoutEffect } from "react";
 import BrandLoader from "../ui/BrandLoader";
 import { setPageTranslatable } from "@/lib/utils";
-import { applyThemeForPath, syncThemeFromServer } from "@/lib/theme";
+import { applyThemeForPath, syncAccountPreferences } from "@/lib/theme";
 
 interface ProtectedRouteProps {
   children: ReactNode;
@@ -26,11 +26,11 @@ const ProtectedRoute = ({ children }: ProtectedRouteProps) => {
     };
   }, []);
 
-  // Tema guardado na conta (vale em outro aparelho e depois de sair e entrar).
+  // Tema guardado na conta (vale em outro aparelho e depois de sair e entrar) e fuso do navegador.
   useEffect(() => {
     if (!isSignedIn || !userId) return;
     void getToken()
-      .then((token) => (token ? syncThemeFromServer(token) : undefined))
+      .then((token) => (token ? syncAccountPreferences(token) : undefined))
       .catch(() => undefined);
   }, [isSignedIn, userId, getToken]);
 
