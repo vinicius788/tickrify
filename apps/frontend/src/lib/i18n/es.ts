@@ -1636,29 +1636,6 @@ export default {
     ja: '日本語',
   },
   // Chat com o fundador (12/10/2026), dentro da bolha "Chat, feedback or problem".
-  // Analisar pelo grafico (02/12/2026, beta): ChartAnalysis.tsx.
-  chartAnalysis: {
-    title: "Analizar desde un gráfico",
-    beta: "Beta",
-    note: "Nueva forma de empezar un análisis: Tickrify dibuja el gráfico con velas reales y lo envía por el mismo motor que una captura. Aún estamos midiendo la calidad.",
-    tabsLabel: "Cómo empezar el análisis",
-    tabScreenshot: "Captura",
-    tabChart: "Gráfico",
-    inputLabel: "Activo y temporalidad",
-    inputPlaceholder: "BTC 15m",
-    queryInvalid: "No lo entendí. Escribe el activo y el marco temporal, como BTC 15m o ETH 1h.",
-    go: "Mostrar",
-    timeframeLabel: "Temporalidad",
-    loading: "Cargando velas...",
-    gesture: "Arrastra para mover, usa la rueda o pellizca para hacer zoom. El análisis lee lo que ves.",
-    cryptoOnly: "Por ahora el gráfico es solo para cripto. Para forex, oro e índices, envía una captura.",
-    unavailable: "No hay velas para este activo ahora. Inténtalo de nuevo en un momento.",
-    analyze: "Analizar este gráfico",
-    analyzing: "Iniciando...",
-    credits: "{left} análisis de prueba gratis en el gráfico hasta el {date}",
-    creditsUsed: "Análisis de prueba usados. El análisis desde el gráfico ahora cuenta como cualquier otro.",
-    source: "Velas de datos públicos de exchange.",
-  },
   // Novidades do painel (01/12/2026): o que entrou nas ultimas semanas (WhatsNew.tsx).
   whatsNew: {
     menu: "Novedades",
@@ -1668,7 +1645,6 @@ export default {
     open: "Abrir",
     badge: "{n} novedades",
     items: {
-      chartAnalysis: { title: "Analizar desde el gráfico (beta)", body: "En Nuevo análisis, abre la pestaña Gráfico, escribe un activo y un marco temporal como BTC 15m y analiza el gráfico de velas sin hacer captura. Solo cripto por ahora. Cada cuenta tiene 5 análisis de prueba por esta vía hasta el 31/12, sin usar los análisis de tu plan." },
       resultsView: { title: "Resultados en tu Diario y equilibrio en cada plan", body: "Tu Diario ahora muestra objetivo primero, stop primero y operaciones abiertas, con el rango probable de acierto y la curva de R acumulado. Cada plan muestra el acierto que su R necesita para quedar en equilibrio, y en el ordenador puedes preguntar sobre el análisis desde el gráfico." },
       continueAnalysis: { title: "Sigue donde lo dejaste", body: "Envía un gráfico nuevo de un activo que analizaste en las últimas 2 horas y Tickrify te ofrece actualizar ese análisis en lugar de empezar de cero." },
       openTradeAlerts: { title: "Alertas de tu operación abierta", body: "Marca la operación como abierta, o registra tu entrada en un plan de espera, y vigilamos el stop y el objetivo 1 en cripto, forex y metales. Recibes un mensaje por Telegram, en el móvil o por email cuando el precio llega allí, hasta que cierres la operación." },

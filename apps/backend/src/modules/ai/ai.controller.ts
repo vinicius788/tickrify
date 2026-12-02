@@ -554,16 +554,6 @@ export class AiController {
     return payload;
   }
 
-  /** Creditos de teste do "Analisar pelo grafico" (02/12/2026). */
-  @Get('chart-promo')
-  @UseGuards(AuthGuard)
-  @Throttle({ default: { limit: 60, ttl: 60_000 } })
-  async getChartPromo(@CurrentUser() user: { id?: string; clerkUserId: string }) {
-    const dbUserId = await this.resolveDbUserId(user);
-    if (!dbUserId) throw new UnauthorizedException('Authenticated user not found');
-    return this.aiService.getChartPromo(dbUserId);
-  }
-
   @Get('usage')
   @UseGuards(AuthGuard)
   @Throttle({ default: { limit: 60, ttl: 60_000 } })

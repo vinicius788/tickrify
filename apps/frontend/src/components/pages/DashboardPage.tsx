@@ -48,7 +48,6 @@ import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 import { DiscordIcon } from "@/components/ui/DiscordIcon";
 import { MobileNav } from "@/components/dashboard/MobileNav";
 import WhatsNewPage, { useWhatsNewUnseen } from "@/components/dashboard/WhatsNew";
-import ChartAnalysis, { type ChartTimeframe } from "@/components/dashboard/ChartAnalysis";
 import { afterNextPaint, asRecord, isPageTranslated, scrollToTop } from "@/lib/utils";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
@@ -469,8 +468,6 @@ const DashboardPage = () => {
   // My assets: a pessoa pode indicar qual ativo e o grafico que esta enviando.
   const watchAssetsQuery = useWatchAssets(!isDemo);
   const assetHintRef = useRef<{ symbol: string; timeframe: string } | null>(null);
-  // "Analisar pelo grafico" (02/12/2026): o proximo envio e a foto do grafico do Tickrify.
-  const chartOriginRef = useRef(false);
   const alertsUnseen = alertsQuery.data?.unseen ?? 0;
   const newsUnseen = useWhatsNewUnseen();
   const { seen: markAlertSeen } = useAlertActions();
@@ -584,9 +581,6 @@ const DashboardPage = () => {
   const updatingWatch = updatingSetupPage?.versions[0]?.watch;
   const setupNow = useExpiryClock(Date.parse(updatingWatch?.expiresAt ?? ''));
   const updatingSetup = updatingSetupPage?.setup.status === 'tracking' ? updatingSetupPage : null;
-  // "Analisar pelo grafico" (beta): /dashboard/new?mode=chart. Atualizacao de setup segue so por print.
-  const chartModeAvailable = !isDemo && !updatingSetupId;
-  const chartMode = chartModeAvailable && route.section === 'new' && new URLSearchParams(location.search).get('mode') === 'chart';
 
   // Sinais gratis que ainda restam (o /usage ja desconta); 3 enquanto carrega.
   const samplesFreeLeft = Number.isFinite(remaining) ? Math.max(0, remaining) : (total ?? 3);
@@ -944,12 +938,9 @@ const DashboardPage = () => {
         setupId,
         hintSymbol: assetHintRef.current?.symbol,
         hintTimeframe: assetHintRef.current?.timeframe,
-        origin: chartOriginRef.current ? 'chart' : undefined,
       });
       // A dica vale para UM grafico: o proximo envio comeca sem ela.
       assetHintRef.current = null;
-      if (chartOriginRef.current) void queryClient.invalidateQueries({ queryKey: ['chart-promo'] });
-      chartOriginRef.current = false;
 
       const uploadMs = Math.round(performance.now() - uploadStartedAt);
 
@@ -1126,13 +1117,6 @@ const DashboardPage = () => {
       }
       setFlow('error');
     }
-  };
-
-  // Foto do grafico do Tickrify: segue pelo envio de sempre, com ativo e tempo como dica.
-  const startChartAnalysis = ({ file, previewUrl, symbol, timeframe }: { file: File; previewUrl: string; symbol: string; timeframe: ChartTimeframe }) => {
-    assetHintRef.current = { symbol, timeframe };
-    chartOriginRef.current = true;
-    void handleStartAnalysis(previewUrl, file, [], 'quick');
   };
 
   // Pergunta de acompanhamento (estado da operacao). "Sim": confere a operacao
@@ -1506,38 +1490,10 @@ const DashboardPage = () => {
                 {trialBlocked.message}
               </div>
             ) : (
-              <div id="new-analysis-upload" className="scroll-mt-24 flex flex-col gap-3">
-                {/* Duas portas para a mesma analise: print (a principal) ou o grafico do Tickrify (beta, cripto). */}
-                {chartModeAvailable ? (
-                  <div role="tablist" aria-label={t.chartAnalysis.tabsLabel} className="flex gap-1 self-start rounded-xl border border-[var(--border-subtle)] p-1">
-                    <Link
-                      role="tab"
-                      aria-selected={!chartMode}
-                      to={`${base}${SECTION_PATH.new}`}
-                      className={`rounded-lg px-3 py-1.5 text-sm font-medium ${!chartMode ? 'bg-[var(--inverse-bg)] text-[var(--inverse-fg)]' : 'text-[var(--text-secondary)] hover:bg-[var(--fill-2)]'}`}
-                    >
-                      {t.chartAnalysis.tabScreenshot}
-                    </Link>
-                    <Link
-                      role="tab"
-                      aria-selected={chartMode}
-                      to={`${base}${SECTION_PATH.new}?mode=chart`}
-                      className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium ${chartMode ? 'bg-[var(--inverse-bg)] text-[var(--inverse-fg)]' : 'text-[var(--text-secondary)] hover:bg-[var(--fill-2)]'}`}
-                    >
-                      <span>{t.chartAnalysis.tabChart}</span>
-                      <span className="text-[10px] font-semibold opacity-70">{t.chartAnalysis.beta}</span>
-                    </Link>
-                  </div>
-                ) : null}
-                {chartMode ? (
-                  <ChartAnalysis key="chart" onAnalyze={startChartAnalysis} />
-                ) : (
+              <div id="new-analysis-upload" className="scroll-mt-24">
                 <NewAnalysis
                   key={analysisKey}
-                  onStartAnalysis={(...args: Parameters<typeof handleStartAnalysis>) => {
-                    chartOriginRef.current = false;
-                    return handleStartAnalysis(...args);
-                  }}
+                  onStartAnalysis={handleStartAnalysis}
                   allowHigherTimeframes={!isDemo && isUnlimited}
                   assetChoices={
                     Array.isArray(watchAssetsQuery.data?.assets) && watchAssetsQuery.data.assets.length > 0
@@ -1582,7 +1538,6 @@ const DashboardPage = () => {
                       : null
                   }
                 />
-                )}
               </div>
             )}
           </div>

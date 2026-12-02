@@ -1636,29 +1636,6 @@ export default {
     ja: '日本語',
   },
   // Chat com o fundador (12/10/2026), dentro da bolha "Chat, feedback or problem".
-  // Analisar pelo grafico (02/12/2026, beta): ChartAnalysis.tsx.
-  chartAnalysis: {
-    title: "Analyze from a chart",
-    beta: "Beta",
-    note: "New way to start an analysis: Tickrify draws the chart from real candles and sends it through the same engine as a screenshot. We are still measuring its quality.",
-    tabsLabel: "How to start the analysis",
-    tabScreenshot: "Screenshot",
-    tabChart: "Chart",
-    inputLabel: "Asset and timeframe",
-    inputPlaceholder: "BTC 15m",
-    queryInvalid: "Couldn't read that. Type an asset and timeframe, like BTC 15m or ETH 1h.",
-    go: "Show",
-    timeframeLabel: "Timeframe",
-    loading: "Loading candles...",
-    gesture: "Drag to move, scroll or pinch to zoom. The analysis reads what you see.",
-    cryptoOnly: "Charts are available for crypto for now. For forex, gold and indices, send a screenshot.",
-    unavailable: "No candles for this asset right now. Try again in a moment.",
-    analyze: "Analyze this chart",
-    analyzing: "Starting...",
-    credits: "{left} free test analyses on the chart until {date}",
-    creditsUsed: "Free test analyses used. Chart analyses now count like any other.",
-    source: "Candles from public exchange data.",
-  },
   // Novidades do painel (01/12/2026): o que entrou nas ultimas semanas (WhatsNew.tsx).
   whatsNew: {
     menu: "What's new",
@@ -1668,7 +1645,6 @@ export default {
     open: "Open",
     badge: "{n} new",
     items: {
-      chartAnalysis: { title: "Analyze from a chart (beta)", body: "On New analysis, open the Chart tab, type an asset and timeframe like BTC 15m, and analyze the candle chart without taking a screenshot. Crypto only for now. Every account gets 5 test analyses this way until Dec 31, without using your plan's analyses." },
       resultsView: { title: "Outcomes in your Journal, break even on every plan", body: "Your Journal now shows target first, stop first and open trades, with a likely hit rate range and a cumulative R curve. Each plan shows the hit rate its R needs to break even, and on desktop you can ask about the analysis right from the chart." },
       continueAnalysis: { title: "Continue where you left off", body: "Send a new chart of an asset you analyzed in the last 2 hours and Tickrify offers to update that analysis instead of starting over." },
       openTradeAlerts: { title: "Alerts for your open trades", body: "Mark a trade as open, or log your entry on a Watch, and we watch its stop and target 1 on crypto, forex and metals. You get a message on Telegram, your phone or email when price gets there, until you close the trade." },

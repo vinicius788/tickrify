@@ -1654,29 +1654,6 @@ export default {
   },
   // Botão flutuante de reportar problema (ReportProblemButton).
   // Chat com o fundador (12/10/2026), dentro da bolha "Chat, feedback or problem".
-  // Analisar pelo grafico (02/12/2026, beta): ChartAnalysis.tsx.
-  chartAnalysis: {
-    title: "Analisar pelo gráfico",
-    beta: "Beta",
-    note: "Nova forma de começar uma análise: o Tickrify desenha o gráfico com candles reais e manda pelo mesmo motor do print. Ainda estamos medindo a qualidade.",
-    tabsLabel: "Como começar a análise",
-    tabScreenshot: "Print",
-    tabChart: "Gráfico",
-    inputLabel: "Ativo e tempo gráfico",
-    inputPlaceholder: "BTC 15m",
-    queryInvalid: "Não entendi. Escreva o ativo e o tempo, como BTC 15m ou ETH 1h.",
-    go: "Mostrar",
-    timeframeLabel: "Tempo gráfico",
-    loading: "Carregando candles...",
-    gesture: "Arraste para mover, role ou faça pinça para dar zoom. A análise lê o que você vê.",
-    cryptoOnly: "Por enquanto o gráfico é só para cripto. Para forex, ouro e índices, envie um print.",
-    unavailable: "Sem candles para este ativo agora. Tente de novo em instantes.",
-    analyze: "Analisar este gráfico",
-    analyzing: "Iniciando...",
-    credits: "{left} análises de teste grátis no gráfico até {date}",
-    creditsUsed: "Análises de teste usadas. A análise pelo gráfico agora conta como qualquer outra.",
-    source: "Candles de dados públicos de corretora.",
-  },
   // Novidades do painel (01/12/2026): o que entrou nas ultimas semanas (WhatsNew.tsx).
   whatsNew: {
     menu: "Novidades",
@@ -1686,7 +1663,6 @@ export default {
     open: "Abrir",
     badge: "{n} novidades",
     items: {
-      chartAnalysis: { title: "Analisar pelo gráfico (beta)", body: "Em Nova análise, abra a aba Gráfico, digite um ativo e um tempo, como BTC 15m, e analise o gráfico de candles sem tirar print. Só cripto por enquanto. Cada conta tem 5 análises de teste por esse caminho até 31/12, sem gastar análises do plano." },
       resultsView: { title: "Resultados no Diário e empate no plano", body: "O Diário agora mostra alvo primeiro, stop primeiro e abertas, com a faixa provável de acerto e a curva de R. Cada plano mostra quanto acerto aquele R exige para empatar, e no computador dá para perguntar sobre a análise sem sair do gráfico." },
       continueAnalysis: { title: "Continue de onde parou", body: "Envie um gráfico novo de um ativo que você analisou nas últimas 2 horas e o Tickrify oferece atualizar aquela análise em vez de começar do zero." },
       openTradeAlerts: { title: "Alertas da sua operação aberta", body: "Marque a operação como aberta, ou registre sua entrada num plano de espera, e vigiamos o stop e o alvo 1 em cripto, forex e metais. Você recebe uma mensagem no Telegram, no celular ou por e-mail quando o preço chegar lá, até encerrar a operação." },

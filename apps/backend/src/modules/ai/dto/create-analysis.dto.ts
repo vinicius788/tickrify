@@ -68,12 +68,6 @@ export class CreateAnalysisDto {
   @IsIn(['1m', '5m', '15m', '1h', '4h'])
   hintTimeframe?: string;
 
-  // Analisar pelo grafico (02/12/2026): a imagem foi desenhada pela tela com as
-  // velas reais. So vale com hintSymbol de cripto; marca a origem e o credito de teste.
-  @IsOptional()
-  @IsIn(['chart'])
-  origin?: 'chart';
-
   // Fuso IANA do navegador (trial de 3 dias: o dia de uso e o dia no fuso da
   // pessoa). O servico confere com Intl e ignora valor invalido.
   @IsOptional()

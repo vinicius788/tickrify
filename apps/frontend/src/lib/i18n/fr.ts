@@ -1636,29 +1636,6 @@ export default {
     ja: '日本語',
   },
   // Chat com o fundador (12/10/2026), dentro da bolha "Chat, feedback or problem".
-  // Analisar pelo grafico (02/12/2026, beta): ChartAnalysis.tsx.
-  chartAnalysis: {
-    title: "Analyser depuis un graphique",
-    beta: "Bêta",
-    note: "Nouvelle façon de lancer une analyse : Tickrify dessine le graphique avec de vraies bougies et l'envoie au même moteur qu'une capture. Nous mesurons encore sa qualité.",
-    tabsLabel: "Comment lancer l'analyse",
-    tabScreenshot: "Capture",
-    tabChart: "Graphique",
-    inputLabel: "Actif et unité de temps",
-    inputPlaceholder: "BTC 15m",
-    queryInvalid: "Je n'ai pas compris. Tapez l'actif et l'unité de temps, comme BTC 15m ou ETH 1h.",
-    go: "Afficher",
-    timeframeLabel: "Unité de temps",
-    loading: "Chargement des bougies...",
-    gesture: "Glissez pour déplacer, molette ou pincement pour zoomer. L'analyse lit ce que vous voyez.",
-    cryptoOnly: "Pour l'instant, le graphique est réservé à la crypto. Pour le forex, l'or et les indices, envoyez une capture.",
-    unavailable: "Pas de bougies pour cet actif pour le moment. Réessayez dans un instant.",
-    analyze: "Analyser ce graphique",
-    analyzing: "Démarrage...",
-    credits: "{left} analyses d'essai gratuites sur le graphique jusqu'au {date}",
-    creditsUsed: "Analyses d'essai utilisées. L'analyse depuis le graphique compte désormais comme les autres.",
-    source: "Bougies issues de données publiques d'exchange.",
-  },
   // Novidades do painel (01/12/2026): o que entrou nas ultimas semanas (WhatsNew.tsx).
   whatsNew: {
     menu: "Nouveautés",
@@ -1668,7 +1645,6 @@ export default {
     open: "Ouvrir",
     badge: "{n} nouveautés",
     items: {
-      chartAnalysis: { title: "Analyser depuis un graphique (bêta)", body: "Dans Nouvelle analyse, ouvrez l'onglet Graphique, tapez un actif et une unité de temps comme BTC 15m, et analysez le graphique en chandeliers sans capture d'écran. Crypto uniquement pour l'instant. Chaque compte a 5 analyses de test par ce moyen jusqu'au 31/12, sans utiliser les analyses de votre abonnement." },
       resultsView: { title: "Résultats dans votre Journal, équilibre sur chaque plan", body: "Votre Journal affiche désormais objectif d'abord, stop d'abord et trades ouverts, avec une fourchette probable de réussite et une courbe de R cumulé. Chaque plan indique le taux de réussite que son R exige pour être à l'équilibre, et sur ordinateur vous pouvez poser une question sur l'analyse depuis le graphique." },
       continueAnalysis: { title: "Reprenez là où vous en étiez", body: "Envoyez un nouveau graphique d'un actif analysé ces 2 dernières heures et Tickrify propose de mettre à jour cette analyse au lieu de repartir de zéro." },
       openTradeAlerts: { title: "Alertes pour votre trade ouvert", body: "Marquez le trade comme ouvert, ou enregistrez votre entrée sur un plan d'attente, et nous surveillons le stop et l'objectif 1 sur la crypto, le forex et les métaux. Vous recevez un message sur Telegram, sur votre téléphone ou par e-mail quand le prix y arrive, jusqu'à la clôture du trade." },

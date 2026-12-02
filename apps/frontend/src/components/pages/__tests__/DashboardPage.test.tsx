@@ -80,14 +80,6 @@ vi.mock('@/components/dashboard/NewAnalysis', () => ({
   ),
 }));
 
-vi.mock('@/components/dashboard/ChartAnalysis', () => ({
-  default: ({ onAnalyze }: { onAnalyze: (input: { file: File; previewUrl: string; symbol: string; timeframe: string }) => void }) => (
-    <button onClick={() => onAnalyze({ file: new File(['png'], 'tickrify-BTCUSDT-15m.png', { type: 'image/png' }), previewUrl: 'data:image/png;base64,QUJD', symbol: 'BTCUSDT', timeframe: '15m' })}>
-      analyze-chart
-    </button>
-  ),
-}));
-
 vi.mock('@/components/dashboard/AnalysisLoading', () => ({
   default: () => <div>Analysis loading</div>,
 }));
@@ -1038,34 +1030,6 @@ describe('DashboardPage', () => {
       const more = screen.getByRole('navigation', { name: 'Navegação do painel' }).querySelector('[data-nav="more"]');
       expect(more?.className).toContain('bg-[var(--fill-5)]');
     });
-  });
-
-  it('analisar pelo grafico: aba Grafico e envio rapido com origem, ativo e tempo; a aba Print volta ao envio de sempre', async () => {
-    const user = userEvent.setup();
-    mockUseUser.mockReturnValue({ user: { id: 'user-1' } });
-    mockUseAnalysisLimit.mockReturnValue({ plan: 'free', total: 3, used: 0, remaining: 3, isUnlimited: false, isLoading: false });
-    const createAnalysis = vi.fn().mockResolvedValue({ id: 'analysis00009', status: 'pending' });
-    mockUseAPIClient.mockReturnValue(makeApiClient({ createAnalysis, listOpenTrades: vi.fn().mockResolvedValue({ trades: [] }) }));
-    renderDashboard('/dashboard/new?mode=chart');
-    expect(await screen.findByRole('tab', { name: /Gráfico/ })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'start-with-image' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'analyze-chart' }));
-    await waitFor(() => expect(createAnalysis).toHaveBeenCalledTimes(1));
-    expect(createAnalysis.mock.calls[0][0]).toMatchObject({ origin: 'chart', hintSymbol: 'BTCUSDT', hintTimeframe: '15m', analysisType: 'quick' });
-    expect(createAnalysis.mock.calls[0][0].imageFile).toBeInstanceOf(File);
-  });
-
-  it('print depois de abrir o grafico: o envio sai sem a origem do grafico', async () => {
-    const user = userEvent.setup();
-    mockUseUser.mockReturnValue({ user: { id: 'user-1' } });
-    mockUseAnalysisLimit.mockReturnValue({ plan: 'free', total: 3, used: 0, remaining: 3, isUnlimited: false, isLoading: false });
-    const createAnalysis = vi.fn().mockResolvedValue({ id: 'analysis00010', status: 'pending' });
-    mockUseAPIClient.mockReturnValue(makeApiClient({ createAnalysis, listOpenTrades: vi.fn().mockResolvedValue({ trades: [] }) }));
-    renderDashboard('/dashboard/new');
-    await user.click(await screen.findByRole('tab', { name: /Print/ }));
-    await user.click((await screen.findAllByRole('button', { name: 'start-with-image' }))[0]);
-    await waitFor(() => expect(createAnalysis).toHaveBeenCalledTimes(1));
-    expect(createAnalysis.mock.calls[0][0].origin).toBeUndefined();
   });
 
   it('novidades: a lateral leva a /dashboard/news, a pagina lista os itens e zera o contador', async () => {
