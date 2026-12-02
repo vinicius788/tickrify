@@ -1,12 +1,14 @@
-import { randomInt } from 'crypto';
 import Stripe from 'stripe';
 
 /**
- * Founding Member (27/10/2026): US$ 15/mes no MENSAL, 30 vagas, so por link
- * pessoal enviado por e-mail. Nao aparece em nenhuma pagina publica.
+ * Founding Member: US$ 14,99/mes no MENSAL. Desde 02/12/2026 e a oferta de Natal:
+ * cupom `XMAS2026` sem limite de usos, que deixa de aceitar resgate em
+ * `FOUNDER_OFFER_ENDS` (31/12), e UM codigo publico, `CHRISTMAS`, usado no
+ * e-mail e no story (`?offer=CHRISTMAS`), so para quem nunca pagou. O cupom de
+ * outubro (`FOUNDER15`, 30 vagas, codigos pessoais `FND-`, 0 usadas) ficou
+ * para tras.
  *
- * Como funciona: UM cupom `forever` (percent_off, 30 usos no total) e UM
- * codigo promocional por pessoa (1 uso, validade curta, so quem nunca pagou).
+ * Como funciona: UM cupom `forever` (percent_off) e o codigo nele.
  * O preco fica travado porque a assinatura continua no MESMO price de US$ 29 e
  * o desconto e percentual dele: preco de lista novo = price novo (a Stripe nao
  * edita valor de price), e quem ja assina nao muda de price sozinho.
@@ -15,15 +17,16 @@ import Stripe from 'stripe';
  *
  * Cada vaga e real: o contador mostrado vem de `times_redeemed` do cupom.
  */
-export const FOUNDER_COUPON_ID = 'FOUNDER15';
-export const FOUNDER_SEATS = 30;
-export const FOUNDER_MONTHLY_USD = 15;
+export const FOUNDER_COUPON_ID = 'XMAS2026';
+export const FOUNDER_MONTHLY_USD = 14.99;
 export const FOUNDER_CAMPAIGN = 'founder_2026_10';
-export const FOUNDER_CODE_PATTERN = /^FND-[A-Z0-9]{8}$/;
-// 29 x (1 - 0,4828) = 14,9988; a Stripe arredonda ao centavo: US$ 15,00.
-const FOUNDER_PERCENT_OFF = 48.28;
-// Sem I, O, 0 e 1: o codigo viaja em link, mas tambem pode ser lido por gente.
-const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+/** Fim da oferta de Natal: resgate do cupom, validade de todo codigo e data citada nos e-mails e no story. */
+export const FOUNDER_OFFER_ENDS = new Date('2026-12-31T23:59:59Z');
+/** O codigo da oferta: e-mail e story (o checkout mostra o nome do cupom). */
+export const FOUNDER_PUBLIC_CODE = 'CHRISTMAS';
+export const FOUNDER_CODE_PATTERN = /^CHRISTMAS$/;
+// Desconto de 2900 x 0,4831 = 1400,99 centavos; a Stripe arredonda ao centavo (1401): US$ 14,99.
+const FOUNDER_PERCENT_OFF = 48.31;
 
 export type FounderOffer = {
   active: boolean;
@@ -66,7 +69,7 @@ export async function findFounderPromotion(
   return promo && promo.code.toUpperCase() === code ? promo : null;
 }
 
-/** Cria o cupom das 30 vagas se ainda nao existir. */
+/** Cria o cupom de Natal se ainda nao existir (sem limite de usos; resgate ate o fim da oferta). */
 export async function ensureFounderCoupon(stripe: Pick<Stripe, 'coupons'>): Promise<void> {
   try {
     await stripe.coupons.retrieve(FOUNDER_COUPON_ID);
@@ -76,27 +79,26 @@ export async function ensureFounderCoupon(stripe: Pick<Stripe, 'coupons'>): Prom
   }
   await stripe.coupons.create({
     id: FOUNDER_COUPON_ID,
-    name: 'Founding member',
+    name: 'Christmas founding price',
     percent_off: FOUNDER_PERCENT_OFF,
     duration: 'forever',
-    max_redemptions: FOUNDER_SEATS,
+    redeem_by: Math.floor(FOUNDER_OFFER_ENDS.getTime() / 1000),
     metadata: { campaign: FOUNDER_CAMPAIGN },
   });
 }
 
-/** Um codigo pessoal: 1 uso, so para quem nunca pagou, vence em `expiresAt` (segundos). */
-export async function createFounderPromotionCode(
+/** Cria o codigo `CHRISTMAS` se ainda nao existir: sem limite de usos, so quem nunca pagou, vence com a oferta. */
+export async function ensureFounderPublicCode(
   stripe: Pick<Stripe, 'promotionCodes'>,
-  params: { userId: string; expiresAt: number },
-): Promise<{ id: string; code: string }> {
-  const suffix = Array.from({ length: 8 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('');
+): Promise<{ id: string; code: string; created: boolean }> {
+  const existing = await findFounderPromotion(stripe, FOUNDER_PUBLIC_CODE);
+  if (existing) return { id: existing.id, code: existing.code, created: false };
   const promo = await stripe.promotionCodes.create({
     coupon: FOUNDER_COUPON_ID,
-    code: `FND-${suffix}`,
-    max_redemptions: 1,
-    expires_at: params.expiresAt,
+    code: FOUNDER_PUBLIC_CODE,
+    expires_at: Math.floor(FOUNDER_OFFER_ENDS.getTime() / 1000),
     restrictions: { first_time_transaction: true },
-    metadata: { campaign: FOUNDER_CAMPAIGN, userId: params.userId },
+    metadata: { campaign: FOUNDER_CAMPAIGN },
   });
-  return { id: promo.id, code: promo.code };
+  return { id: promo.id, code: promo.code, created: true };
 }

@@ -250,7 +250,7 @@ export default {
     partnerInvalid: "Ese código no es válido.",
     canceledTitle: "Pago cancelado",
     canceledDesc: "No se realizó ningún cargo. Puedes suscribirte cuando quieras.",
-    founderEyebrow: "Miembro fundador",
+    founderEyebrow: "Precio fundador de Navidad",
     founderSub: "Precio fijo mientras tu suscripción siga activa",
     founderFeatures: [
       "200 Ticks cada mes (~200 rápidos o 66 profundos)",
@@ -258,10 +258,10 @@ export default {
       "Velas de mercado + calendario económico",
       "Tu precio no sube mientras sigas suscrito"
     ],
-    founderCta: "Obtener mi precio fundador",
+    founderCta: "Obtener mi precio de Navidad",
     founderSeats: "Quedan {left} plazas de fundador",
-    founderUntil: "Tu enlace personal vence el {date}",
-    founderNote: "Oferta única, no publicada en ningún otro lugar. Cobro ahora y cada mes; cancela cuando quieras desde tu panel. Si cancelas, volverás al precio normal.",
+    founderUntil: "La oferta termina el {date}",
+    founderNote: "Oferta de Navidad, fuera de la página de precios. Cobro ahora y cada mes; cancela cuando quieras desde tu panel. Si cancelas, volverás al precio normal.",
     founderSeat: "Queda 1 plaza de fundador",
     billingCycle: "Ciclo de facturación",
     yearlyRenewal: "Se cobran {yearly} ahora y cada año hasta cancelar. Tu saldo se restablece a 200 Ticks cada mes; los Ticks no usados no se acumulan.",

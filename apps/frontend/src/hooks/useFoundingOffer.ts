@@ -121,7 +121,7 @@ export interface FounderOffer {
 }
 
 /**
- * Oferta Founding Member de UM link pessoal (`?offer=FND-XXXXXXXX`).
+ * Oferta Founding Member de Natal pelo codigo do link (`?offer=CHRISTMAS`).
  *
  * Sem codigo, ou com codigo invalido, usado ou vencido, devolve null e a pagina
  * fica exatamente como era: a oferta nao aparece em lugar nenhum publico. O

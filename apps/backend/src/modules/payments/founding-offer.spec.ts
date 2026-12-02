@@ -1,112 +1,103 @@
 import { ValidationPipe } from '@nestjs/common';
 import {
-  FOUNDER_CODE_PATTERN,
-  createFounderPromotionCode,
+  FOUNDER_OFFER_ENDS,
   ensureFounderCoupon,
+  ensureFounderPublicCode,
   findFounderPromotion,
   founderOfferFromPromotion,
 } from './founding-offer';
 import { CreateCheckoutSessionDto } from './dto/create-checkout-session.dto';
 
-describe('oferta Founding Member (link pessoal)', () => {
+describe('oferta de Natal (codigo CHRISTMAS)', () => {
   const promo = (over: Record<string, unknown> = {}, coupon: Record<string, unknown> = {}) =>
     ({
-      id: 'promo_f1',
-      code: 'FND-ABCD2345',
+      id: 'promo_x1',
+      code: 'CHRISTMAS',
       active: true,
-      max_redemptions: 1,
-      times_redeemed: 0,
+      max_redemptions: null,
+      times_redeemed: 40,
       expires_at: Math.floor(Date.now() / 1000) + 86_400,
-      coupon: { id: 'FOUNDER15', valid: true, max_redemptions: 30, times_redeemed: 3, ...coupon },
+      coupon: { id: 'XMAS2026', valid: true, max_redemptions: null, times_redeemed: 40, ...coupon },
       ...over,
     }) as any;
 
-  it('ativa mostra preco, vagas restantes e validade', () => {
+  it('ativa mostra preco e validade, sem limite de vagas', () => {
     const p = promo();
-    expect(founderOfferFromPromotion(p)).toEqual({
-      active: true,
-      priceUsd: 15,
-      seatsLeft: 27,
-      expiresAt: p.expires_at,
-    });
+    expect(founderOfferFromPromotion(p)).toEqual({ active: true, priceUsd: 14.99, seatsLeft: null, expiresAt: p.expires_at });
   });
 
-  it('fechada: sem codigo, ja usado, expirado, desativado, cupom errado ou 30 vagas gastas', () => {
+  it('fechada: sem codigo, expirado, desativado, cupom errado (inclusive o FOUNDER15 de outubro) ou invalido', () => {
     expect(founderOfferFromPromotion(null).active).toBe(false);
-    expect(founderOfferFromPromotion(promo({ times_redeemed: 1 })).active).toBe(false);
     expect(founderOfferFromPromotion(promo({ expires_at: Math.floor(Date.now() / 1000) - 5 })).active).toBe(false);
     expect(founderOfferFromPromotion(promo({ active: false })).active).toBe(false);
+    expect(founderOfferFromPromotion(promo({}, { id: 'FOUNDER15' })).active).toBe(false);
     expect(founderOfferFromPromotion(promo({}, { id: 'EARLY35' })).active).toBe(false);
     expect(founderOfferFromPromotion(promo({}, { valid: false })).active).toBe(false);
-    expect(founderOfferFromPromotion(promo({}, { times_redeemed: 30 })).active).toBe(false);
   });
 
-  it('o codigo so e procurado na Stripe se tiver o formato FND-XXXXXXXX, e a resposta tem que ser o mesmo codigo', async () => {
+  it('so o codigo CHRISTMAS e procurado na Stripe, e a resposta tem que ser o mesmo codigo', async () => {
     const list = jest.fn().mockResolvedValue({ data: [promo()] });
     const stripe = { promotionCodes: { list } } as any;
     expect(await findFounderPromotion(stripe, 'EARLY35')).toBeNull();
-    expect(await findFounderPromotion(stripe, 'fnd-abcd2345')).toBeNull();
+    expect(await findFounderPromotion(stripe, 'FND-ABCD2345')).toBeNull();
+    expect(await findFounderPromotion(stripe, 'christmas')).toBeNull();
     expect(list).not.toHaveBeenCalled();
-    expect((await findFounderPromotion(stripe, 'FND-ABCD2345'))?.id).toBe('promo_f1');
-    expect(await findFounderPromotion(stripe, 'FND-ZZZZ9999')).toBeNull();
+    expect((await findFounderPromotion(stripe, 'CHRISTMAS'))?.id).toBe('promo_x1');
   });
 
-  it('cria o cupom das vagas so quando ele nao existe (404); outro erro sobe', async () => {
+  it('cria o cupom de Natal so quando ele nao existe (404), sem limite e com resgate ate 31/12; outro erro sobe', async () => {
     const create = jest.fn().mockResolvedValue({});
     await ensureFounderCoupon({ coupons: { retrieve: jest.fn().mockResolvedValue({}), create } } as any);
     expect(create).not.toHaveBeenCalled();
 
-    await ensureFounderCoupon({ coupons: { retrieve: jest.fn().mockRejectedValue({ statusCode: 404 }), create } } as any);
-    expect(create).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'FOUNDER15', percent_off: 48.28, duration: 'forever', max_redemptions: 30 }),
-    );
+    const notFound = Object.assign(new Error('No such coupon'), { statusCode: 404 });
+    await ensureFounderCoupon({ coupons: { retrieve: jest.fn().mockRejectedValue(notFound), create } } as any);
+    const params = create.mock.calls[0][0];
+    expect(params).toMatchObject({ id: 'XMAS2026', percent_off: 48.31, duration: 'forever', redeem_by: Math.floor(FOUNDER_OFFER_ENDS.getTime() / 1000) });
+    expect(params.max_redemptions).toBeUndefined();
 
     await expect(
       ensureFounderCoupon({ coupons: { retrieve: jest.fn().mockRejectedValue(new Error('ECONNRESET')), create } } as any),
     ).rejects.toThrow('ECONNRESET');
   });
 
-  it('US$ 29 com o desconto do cupom fica em US$ 15,00 depois do arredondamento da Stripe', () => {
-    expect(Math.round(2900 * 0.4828)).toBe(1400);
-    expect(2900 - Math.round(2900 * 0.4828)).toBe(1500);
-  });
-
-  it('codigo pessoal: formato valido, 1 uso, so para quem nunca pagou, dono na metadata', async () => {
-    const create = jest.fn().mockImplementation(async (params: any) => ({ id: 'promo_new', code: params.code }));
-    const out = await createFounderPromotionCode({ promotionCodes: { create } } as any, { userId: 'usr_1', expiresAt: 1_800_000_000 });
-    expect(out.code).toMatch(FOUNDER_CODE_PATTERN);
-    expect(out.id).toBe('promo_new');
+  it('codigo CHRISTMAS: cria uma vez, so quem nunca pagou, vence com a oferta; se ja existe, nao cria de novo', async () => {
+    const create = jest.fn().mockResolvedValue({ id: 'promo_new', code: 'CHRISTMAS' });
+    const empty = { promotionCodes: { list: jest.fn().mockResolvedValue({ data: [] }), create } } as any;
+    expect(await ensureFounderPublicCode(empty)).toEqual({ id: 'promo_new', code: 'CHRISTMAS', created: true });
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
-        coupon: 'FOUNDER15',
-        max_redemptions: 1,
-        expires_at: 1_800_000_000,
+        coupon: 'XMAS2026',
+        code: 'CHRISTMAS',
+        expires_at: Math.floor(FOUNDER_OFFER_ENDS.getTime() / 1000),
         restrictions: { first_time_transaction: true },
-        metadata: { campaign: 'founder_2026_10', userId: 'usr_1' },
       }),
     );
+    expect(create.mock.calls[0][0].max_redemptions).toBeUndefined();
+
+    const create2 = jest.fn();
+    const existing = { promotionCodes: { list: jest.fn().mockResolvedValue({ data: [promo()] }), create: create2 } } as any;
+    expect(await ensureFounderPublicCode(existing)).toEqual({ id: 'promo_x1', code: 'CHRISTMAS', created: false });
+    expect(create2).not.toHaveBeenCalled();
   });
 
-  it('dois codigos seguidos nao saem iguais', async () => {
-    const create = jest.fn().mockImplementation(async (params: any) => ({ id: 'p', code: params.code }));
-    const stripe = { promotionCodes: { create } } as any;
-    const codes = new Set<string>();
-    for (let i = 0; i < 50; i += 1) codes.add((await createFounderPromotionCode(stripe, { userId: 'u', expiresAt: 1 })).code);
-    expect(codes.size).toBe(50);
+  it('US$ 29 com o desconto do cupom fica em US$ 14,99 depois do arredondamento da Stripe', () => {
+    expect(Math.round(2900 * 0.4831)).toBe(1401);
+    expect(2900 - Math.round(2900 * 0.4831)).toBe(1499);
   });
 });
 
-describe('DTO do checkout aceita so o formato do codigo fundador', () => {
+describe('DTO do checkout aceita so o codigo da oferta', () => {
   const pipe = new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true });
   const META = { type: 'body' as const, metatype: CreateCheckoutSessionDto };
 
-  it('offerCode opcional e com formato fixo', async () => {
+  it('offerCode opcional e so CHRISTMAS', async () => {
     await expect(pipe.transform({ billingCycle: 'monthly' }, META)).resolves.toBeDefined();
-    await expect(pipe.transform({ billingCycle: 'monthly', offerCode: 'FND-ABCD2345' }, META)).resolves.toBeDefined();
-    await expect(pipe.transform({ offerCode: 'fnd-abcd2345' }, META)).rejects.toBeDefined();
+    await expect(pipe.transform({ billingCycle: 'monthly', offerCode: 'CHRISTMAS' }, META)).resolves.toBeDefined();
+    await expect(pipe.transform({ offerCode: 'christmas' }, META)).rejects.toBeDefined();
     await expect(pipe.transform({ offerCode: 'EARLY35' }, META)).rejects.toBeDefined();
-    await expect(pipe.transform({ offerCode: 'FND-ABCD234' }, META)).rejects.toBeDefined();
-    await expect(pipe.transform({ offerCode: 'FND-ABCD2345; DROP' }, META)).rejects.toBeDefined();
+    await expect(pipe.transform({ offerCode: 'FND-ABCD2345' }, META)).rejects.toBeDefined();
+    await expect(pipe.transform({ offerCode: 'CHRISTMAS; DROP' }, META)).rejects.toBeDefined();
   });
 
   it('cupom EARLY35 nao existe mais no checkout (23/11/2026)', async () => {

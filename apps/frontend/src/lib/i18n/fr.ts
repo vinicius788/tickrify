@@ -250,7 +250,7 @@ export default {
     partnerInvalid: "Ce code n’est pas valide.",
     canceledTitle: "Paiement annulé",
     canceledDesc: "Aucun prélèvement n’a été effectué. Vous pouvez vous abonner quand vous le souhaitez.",
-    founderEyebrow: "Membre fondateur",
+    founderEyebrow: "Tarif fondateur de Noël",
     founderSub: "Prix garanti tant que votre abonnement reste actif",
     founderFeatures: [
       "200 Ticks chaque mois (~200 analyses rapides ou 66 approfondies)",
@@ -258,10 +258,10 @@ export default {
       "Bougies de marché + calendrier économique",
       "Votre prix n’augmente pas tant que vous restez abonné"
     ],
-    founderCta: "Obtenir mon tarif fondateur",
+    founderCta: "Obtenir mon tarif de Noël",
     founderSeats: "Il reste {left} places de fondateur",
-    founderUntil: "Votre lien personnel expire le {date}",
-    founderNote: "Offre unique, publiée nulle part ailleurs. Facturation maintenant et chaque mois, annulation à tout moment depuis votre tableau de bord. Si vous annulez, vous reviendrez au tarif normal.",
+    founderUntil: "L'offre se termine le {date}",
+    founderNote: "Offre de Noël, absente de la page des tarifs. Facturation maintenant et chaque mois, annulation à tout moment depuis votre tableau de bord. Si vous annulez, vous reviendrez au tarif normal.",
     founderSeat: "Il reste 1 place de fondateur",
     billingCycle: "Cycle de facturation",
     yearlyRenewal: "{yearly} facturés maintenant et chaque année jusqu’à annulation. Votre solde revient à 200 Ticks chaque mois ; les Ticks inutilisés ne sont pas reportés.",

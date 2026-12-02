@@ -79,24 +79,24 @@ describe('StripeService.createCheckoutSession', () => {
     process.env = { ...originalEnv };
   });
 
-  describe('founding member (link pessoal)', () => {
+  describe('oferta de Natal (codigo CHRISTMAS)', () => {
     const promo = (over: Record<string, unknown> = {}, coupon: Record<string, unknown> = {}) => ({
       id: 'promo_f1',
-      code: 'FND-ABCD2345',
+      code: 'CHRISTMAS',
       active: true,
-      max_redemptions: 1,
-      times_redeemed: 0,
+      max_redemptions: null,
+      times_redeemed: 12,
       expires_at: Math.floor(Date.now() / 1000) + 86_400,
-      coupon: { id: 'FOUNDER15', valid: true, max_redemptions: 30, times_redeemed: 3, ...coupon },
+      coupon: { id: 'XMAS2026', valid: true, max_redemptions: null, times_redeemed: 12, ...coupon },
       ...over,
     });
     const found = (p: unknown) => {
       stripe.promotionCodes = { list: jest.fn().mockResolvedValue({ data: p ? [p] : [] }) };
     };
     const open = (cycle: 'monthly' | 'yearly' = 'monthly') =>
-      service.createCheckoutSession('clerk_1', 'starter', cycle, 'usd', 'pricing', { consent: false }, undefined, 'FND-ABCD2345');
+      service.createCheckoutSession('clerk_1', 'starter', cycle, 'usd', 'pricing', { consent: false }, undefined, 'CHRISTMAS');
 
-    it('aplica o codigo pessoal no lugar do afiliado, e carimba a sessao', async () => {
+    it('aplica o codigo no lugar do afiliado, e carimba a sessao', async () => {
       found(promo());
       affiliates.checkoutDiscountFor.mockResolvedValue({ affiliateId: 'aff_1', discount: { promotion_code: 'promo_1' } });
       await open();
@@ -104,16 +104,16 @@ describe('StripeService.createCheckoutSession', () => {
       const params = stripe.checkout.sessions.create.mock.calls[0][0];
       expect(params.discounts).toEqual([{ promotion_code: 'promo_f1' }]);
       expect(params.allow_promotion_codes).toBeUndefined();
-      expect(params.metadata.coupon).toBe('founder:FND-ABCD2345');
-      expect(params.cancel_url).toContain('/dashboard/plans?canceled=true&offer=FND-ABCD2345');
+      expect(params.metadata.coupon).toBe('founder:CHRISTMAS');
+      expect(params.cancel_url).toContain('/dashboard/plans?canceled=true&offer=CHRISTMAS');
       expect(affiliates.checkoutDiscountFor).not.toHaveBeenCalled();
     });
 
     it.each([
       ['inexistente', null],
-      ['ja usado', promo({ times_redeemed: 1 })],
       ['expirado', promo({ expires_at: Math.floor(Date.now() / 1000) - 5 })],
-      ['30 vagas gastas', promo({}, { times_redeemed: 30 })],
+      ['de outro cupom (FOUNDER15 de outubro)', promo({}, { id: 'FOUNDER15' })],
+      ['cupom vencido', promo({}, { valid: false })],
     ])('codigo %s: recusa com founder_offer_unavailable e NAO abre checkout', async (_nome, p) => {
       found(p);
       await expect(open()).rejects.toMatchObject({ response: { code: 'founder_offer_unavailable' } });
@@ -133,7 +133,7 @@ describe('StripeService.createCheckoutSession', () => {
       expect(stripe.checkout.sessions.create).toHaveBeenCalledTimes(1);
     });
 
-    it('checkout sem afiliado e sem codigo pessoal: nenhum desconto pre-aplicado (EARLY35 saiu)', async () => {
+    it('checkout sem afiliado e sem codigo: nenhum desconto pre-aplicado (EARLY35 saiu)', async () => {
       for (const cycle of ['weekly', 'monthly', 'yearly'] as const) {
         await service.createCheckoutSession('clerk_1', 'starter', cycle, 'usd');
       }

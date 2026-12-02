@@ -66,10 +66,10 @@ describe('createCheckoutSession', () => {
     );
     vi.stubGlobal('fetch', fetchMock);
 
-    await createCheckoutSession('starter', 'tok', 'monthly', 'usd', 'pricing', 'FND-ABCD2345');
+    await createCheckoutSession('starter', 'tok', 'monthly', 'usd', 'pricing', 'CHRISTMAS');
     await createCheckoutSession('starter', 'tok', 'monthly', 'usd', 'pricing');
 
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body).offerCode).toBe('FND-ABCD2345');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).offerCode).toBe('CHRISTMAS');
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).not.toHaveProperty('offerCode');
   });
 

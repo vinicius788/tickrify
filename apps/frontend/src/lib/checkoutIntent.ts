@@ -23,11 +23,11 @@ export type CheckoutIntent = {
   plan: PlanType;
   cycle: BillingCycle;
   source: CheckoutSource;
-  /** Link pessoal Founding Member (FND-XXXXXXXX). So vale no mensal. */
+  /** Codigo da oferta Founding Member de Natal (CHRISTMAS). So vale no mensal. */
   offer?: string;
 };
 
-export const FOUNDER_CODE_PATTERN = /^FND-[A-Z0-9]{8}$/;
+export const FOUNDER_CODE_PATTERN = /^CHRISTMAS$/;
 
 // So o plano vendido na vitrine. `pro`/`elite` sao legado: aceitar aqui
 // deixaria uma URL montada a mao vender o plano de 150 ticks.

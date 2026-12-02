@@ -128,8 +128,7 @@ export class AdminController {
     return {
       ...this.campaignDeps(),
       stripe: {
-        issue: (userId, expiresAt) => this.stripe.issueFounderCode(userId, expiresAt),
-        revoke: (promotionCodeId) => this.stripe.revokeFounderCode(promotionCodeId),
+        ensureCode: () => this.stripe.ensureFounderPublicCode(),
         seats: () => this.stripe.founderSeats(),
       },
     };
@@ -163,7 +162,6 @@ export class AdminController {
       appUrl: deps.appUrl,
       firstName: 'Alex',
       unsubscribeUrl: `${deps.apiBaseUrl}/api/email/unsubscribe?preview=1`,
-      code: 'FND-AB12CD34',
       expiresAt: FOUNDER_OFFER_ENDS,
     };
     return (FOUNDER_REMINDER_STAGES as readonly string[]).includes(stage ?? '')
@@ -181,6 +179,13 @@ export class AdminController {
     } finally {
       this.campaignRunning = false;
     }
+  }
+
+  /** Cria (se preciso) o cupom de Natal e o codigo `CHRISTMAS` antes do story. Idempotente. */
+  @Post('campaigns/founder/code')
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  fundadorCodigo() {
+    return this.stripe.ensureFounderPublicCode();
   }
 
   @Post('campaigns/founder/remind')

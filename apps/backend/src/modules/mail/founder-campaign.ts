@@ -1,6 +1,7 @@
 /**
- * Campanha Founding Member (27/10/2026): oferta unica de US$ 15/mes, preco
- * travado, 30 vagas, so por link pessoal (ver `payments/founding-offer.ts`).
+ * Campanha Founding Member (27/10/2026): US$ 15/mes, preco travado (ver
+ * `payments/founding-offer.ts`). Desde 02/12 sem limite de vagas e com UM codigo,
+ * `CHRISTMAS`, no link de todo e-mail (o mesmo do story).
  * Sai como a oferta de Natal de 2026: todo codigo vence em
  * `FOUNDER_OFFER_ENDS` (31/12) e ha dois lembretes so para quem ainda nao
  * assinou (`sendFounderReminders`, etapas `reminder` e `last_call`).
@@ -13,8 +14,8 @@
  * Regras (as mesmas das outras campanhas):
  * - nunca para assinante, admin, acesso manual nem para quem se descadastrou;
  * - uma vez por pessoa: o AdminAudit e gravado ANTES de enviar;
- * - e-mail recusado pelo provedor perde a marca E o codigo e desativado, para
- *   um proximo disparo tentar de novo so essa pessoa sem deixar codigo solto;
+ * - e-mail recusado pelo provedor perde a marca, para um proximo disparo
+ *   tentar de novo so essa pessoa;
  * - sem `confirm: 'SEND'` e simulacao: conta quem receberia, sem tocar na
  *   Stripe nem no provedor de e-mail;
  * - no maximo 40 por disparo: o Resend gratis e 100 e-mails/dia para o site
@@ -23,7 +24,7 @@
  *   PostHog mostra quem clicou, abriu o checkout e pagou.
  */
 import type { PrismaClient } from '@prisma/client';
-import { FOUNDER_CAMPAIGN, FOUNDER_MONTHLY_USD, FOUNDER_SEATS } from '../payments/founding-offer';
+import { FOUNDER_CAMPAIGN, FOUNDER_MONTHLY_USD, FOUNDER_OFFER_ENDS, FOUNDER_PUBLIC_CODE } from '../payments/founding-offer';
 import { UNSUBSCRIBE_AUDIT_ACTION, letter, letterText, unsubscribeUrl } from './lifecycle-email';
 import { cleanFirstName } from './welcome-email';
 
@@ -32,8 +33,7 @@ export const FOUNDER_AUDIT_ACTION = `campaign:${FOUNDER_CAMPAIGN}`;
 /** Leva de Natal (12/2026): convite e lembretes contam so esta marca; quem recebeu em outubro pode receber de novo. */
 export const FOUNDER_XMAS_ACTION = `${FOUNDER_AUDIT_ACTION}:xmas`;
 export const FOUNDER_MAX_PER_SEND = 40;
-/** Fim da oferta de Natal: validade de TODO codigo e data citada nos e-mails. */
-export const FOUNDER_OFFER_ENDS = new Date('2026-12-31T23:59:59Z');
+export { FOUNDER_OFFER_ENDS };
 /** Remetente da campanha: a marca no nome, a resposta cai na caixa do fundador. */
 export const FOUNDER_MAIL_FROM = 'Tickrify <vinicius@tickrify.com>';
 export const FOUNDER_REMINDER_STAGES = ['reminder', 'last_call'] as const;
@@ -73,10 +73,10 @@ export function founderReminderAction(stage: FounderReminderStage): string {
   return `${FOUNDER_XMAS_ACTION}:${stage}`;
 }
 
-function offerUrl(appUrl: string, code: string, content: 'invite' | FounderReminderStage): string {
+function offerUrl(appUrl: string, content: 'invite' | FounderReminderStage): string {
   const app = appUrl.replace(/\/+$/, '');
   const query = new URLSearchParams({
-    offer: code,
+    offer: FOUNDER_PUBLIC_CODE,
     utm_source: 'email',
     utm_medium: 'email',
     utm_campaign: 'founder_xmas',
@@ -93,7 +93,6 @@ export function renderFounderEmail(params: {
   appUrl: string;
   firstName?: string | null;
   unsubscribeUrl: string;
-  code: string;
   expiresAt: Date;
 }): FounderEmail {
   const until = formatDay(params.expiresAt);
@@ -104,10 +103,10 @@ export function renderFounderEmail(params: {
     paragraphs: [
       'You are one of the traders who really used Tickrify, so before the year ends I am making you an offer that is not on the website.',
       `Christmas founding price: $${FOUNDER_MONTHLY_USD} a month instead of $29. Same plan, same 200 analyses a month. The price stays at $${FOUNDER_MONTHLY_USD} for as long as your subscription stays active, even if Tickrify raises its price later.`,
-      `There are ${FOUNDER_SEATS} spots in total, first come, first served, and the offer ends on ${until}. Your link is personal and works once. If you cancel later you can come back, but at the regular price.`,
+      `The offer ends on ${until}. The price is already applied when you open the link below. If you cancel later you can come back, but at the regular price.`,
       'Tickrify is a second opinion on your chart, not trading signals, and I cannot promise results. If the way it reads a chart is useful to you, this is the lowest price you will see.',
     ],
-    cta: { label: 'Claim my Christmas price', url: offerUrl(params.appUrl, params.code, 'invite') },
+    cta: { label: 'Claim my Christmas price', url: offerUrl(params.appUrl, 'invite') },
     afterCta: ['If something stopped you from subscribing before, reply and tell me what it was. I read every message.'],
   });
 }
@@ -117,7 +116,6 @@ export function renderFounderReminderEmail(params: {
   appUrl: string;
   firstName?: string | null;
   unsubscribeUrl: string;
-  code: string;
   expiresAt: Date;
 }): FounderEmail {
   const until = formatDay(params.expiresAt);
@@ -130,7 +128,7 @@ export function renderFounderReminderEmail(params: {
       unsubscribeUrl: params.unsubscribeUrl,
       preview: lastCall
         ? `$${FOUNDER_MONTHLY_USD} a month instead of $29. After ${until} the plan goes back to $29.`
-        : `$${FOUNDER_MONTHLY_USD} a month instead of $29. Your personal link works until ${until}.`,
+        : `$${FOUNDER_MONTHLY_USD} a month instead of $29. The offer is open until ${until}.`,
       paragraphs: lastCall
         ? [
             `Quick note before the year closes: your Christmas founding price for Tickrify ends on ${until}.`,
@@ -138,9 +136,9 @@ export function renderFounderReminderEmail(params: {
           ]
         : [
             `A few days ago I sent you the Christmas founding price for Tickrify: $${FOUNDER_MONTHLY_USD} a month instead of $29, locked for as long as you keep your plan.`,
-            `Your personal link still works. The ${FOUNDER_SEATS} spots are shared by everyone who got the offer, so when they are gone the offer closes, even before ${until}.`,
+            `The offer is still open until ${until}. After that the plan is back to $29 a month.`,
           ],
-      cta: { label: 'Claim my Christmas price', url: offerUrl(params.appUrl, params.code, params.stage) },
+      cta: { label: 'Claim my Christmas price', url: offerUrl(params.appUrl, params.stage) },
       afterCta: ['If you have a question about the plan, just reply to this email.'],
     },
   );
@@ -150,9 +148,9 @@ export type FounderDeps = {
   prisma: Pick<PrismaClient, 'user' | 'adminAudit'>;
   mail: { sendLifecycle(to: string, email: FounderEmail): Promise<boolean> };
   stripe: {
-    issue(userId: string, expiresAt: number): Promise<{ id: string; code: string }>;
-    revoke(promotionCodeId: string): Promise<void>;
-    /** Vagas do cupom na Stripe; null = consulta falhou. */
+    /** Garante o cupom e o codigo `CHRISTMAS` na Stripe antes do primeiro envio. */
+    ensureCode(): Promise<unknown>;
+    /** Usos do cupom na Stripe; null = cupom ainda nao criado. */
     seats(): Promise<{ used: number; total: number | null; valid: boolean } | null>;
   };
   appUrl: string;
@@ -204,6 +202,7 @@ export async function sendFounderCampaign(deps: FounderDeps, emails: string[], d
     return result;
   }
   let consecutiveFailures = 0;
+  let codeReady = false;
 
   for (const address of wanted) {
     const user = byEmail.get(address);
@@ -226,15 +225,15 @@ export async function sendFounderCampaign(deps: FounderDeps, emails: string[], d
       break;
     }
 
-    let promo: { id: string; code: string };
-    try {
-      promo = await deps.stripe.issue(user.id, Math.floor(expiresAtDate.getTime() / 1000));
-    } catch (error) {
-      deps.log('warn', `[founder] Stripe recusou criar o codigo: ${error instanceof Error ? error.message : String(error)}`);
-      result.failed += 1;
-      consecutiveFailures += 1;
-      if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) break;
-      continue;
+    if (!codeReady) {
+      try {
+        await deps.stripe.ensureCode();
+        codeReady = true;
+      } catch (error) {
+        deps.log('warn', `[founder] Stripe recusou o codigo ${FOUNDER_PUBLIC_CODE}: ${error instanceof Error ? error.message : String(error)}`);
+        result.eligible -= 1;
+        break;
+      }
     }
 
     const audit = await deps.prisma.adminAudit.create({
@@ -242,7 +241,7 @@ export async function sendFounderCampaign(deps: FounderDeps, emails: string[], d
         action: FOUNDER_XMAS_ACTION,
         targetUserId: user.id,
         targetEmail: user.email,
-        details: { promotionCodeId: promo.id, code: promo.code, expiresAt: expiresAtDate.toISOString() },
+        details: { code: FOUNDER_PUBLIC_CODE, expiresAt: expiresAtDate.toISOString() },
       },
       select: { id: true },
     });
@@ -252,7 +251,6 @@ export async function sendFounderCampaign(deps: FounderDeps, emails: string[], d
         appUrl: deps.appUrl,
         firstName: user.name ? user.name.trim().split(/\s+/)[0] : null,
         unsubscribeUrl: url,
-        code: promo.code,
         expiresAt: expiresAtDate,
       }),
     );
@@ -262,7 +260,6 @@ export async function sendFounderCampaign(deps: FounderDeps, emails: string[], d
       consecutiveFailures = 0;
     } else {
       await deps.prisma.adminAudit.delete({ where: { id: audit.id } }).catch(() => undefined);
-      await deps.stripe.revoke(promo.id).catch(() => undefined);
       result.failed += 1;
       consecutiveFailures += 1;
       if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
@@ -284,16 +281,15 @@ export type FounderReminderResult = {
   eligible: number;
   sent: number;
   failed: number;
-  /** Motivo de nada sair: oferta encerrada, vagas esgotadas ou Stripe sem resposta. */
-  closed: 'ended' | 'sold_out' | 'stripe_unavailable' | null;
-  skipped: { subscriber: number; unsubscribed: number; alreadySent: number; tooRecent: number; noCode: number };
+  /** Motivo de nada sair: oferta encerrada, cupom invalido ou sem cupom na Stripe. */
+  closed: 'ended' | 'coupon_invalid' | 'stripe_unavailable' | null;
+  skipped: { notFound: number; subscriber: number; unsubscribed: number; alreadySent: number; tooRecent: number };
 };
 
 /**
- * Lembrete para quem recebeu o convite e nao assinou, com o MESMO codigo
- * pessoal. Uma vez por pessoa e por etapa (marca gravada ANTES de enviar,
- * tirada se o provedor recusar). Nada sai com a oferta encerrada ou as vagas
- * esgotadas, para o e-mail nunca prometer o que o link ja nao entrega.
+ * Lembrete para quem recebeu o convite e nao assinou, com o mesmo link. Uma vez por pessoa e por etapa (marca gravada ANTES de enviar,
+ * tirada se o provedor recusar). Nada sai com a oferta encerrada ou o cupom
+ * invalido, para o e-mail nunca prometer o que o link ja nao entrega.
  */
 export async function sendFounderReminders(
   deps: FounderDeps,
@@ -311,7 +307,7 @@ export async function sendFounderReminders(
     sent: 0,
     failed: 0,
     closed: null,
-    skipped: { subscriber: 0, unsubscribed: 0, alreadySent: 0, tooRecent: 0, noCode: 0 },
+    skipped: { notFound: 0, subscriber: 0, unsubscribed: 0, alreadySent: 0, tooRecent: 0 },
   };
 
   if (now.getTime() >= FOUNDER_OFFER_ENDS.getTime()) {
@@ -324,13 +320,13 @@ export async function sendFounderReminders(
     return result;
   }
   if (!seats.valid || (seats.total != null && seats.used >= seats.total)) {
-    result.closed = 'sold_out';
+    result.closed = 'coupon_invalid';
     return result;
   }
 
   const invites = await deps.prisma.adminAudit.findMany({
     where: { action: FOUNDER_XMAS_ACTION },
-    select: { targetUserId: true, createdAt: true, details: true },
+    select: { targetUserId: true, createdAt: true },
   });
   result.invited = invites.length;
   const userIds = invites.map((i) => i.targetUserId).filter((id): id is string => Boolean(id));
@@ -350,9 +346,7 @@ export async function sendFounderReminders(
   for (const invite of invites) {
     if (result.sent + result.failed >= FOUNDER_MAX_PER_SEND) break;
     const user = invite.targetUserId ? byId.get(invite.targetUserId) : undefined;
-    const details = (invite.details ?? {}) as { code?: unknown };
-    const code = typeof details.code === 'string' ? details.code : '';
-    if (!user || !user.email || user.role === 'admin' || !code) { result.skipped.noCode += 1; continue; }
+    if (!user || !user.email || user.role === 'admin') { result.skipped.notFound += 1; continue; }
     if (user.subscriptions.some((s) => ['active', 'trialing'].includes(s.status) || s.stripeId.startsWith('manual_'))) {
       result.skipped.subscriber += 1;
       continue;
@@ -371,7 +365,7 @@ export async function sendFounderReminders(
       break;
     }
     const audit = await deps.prisma.adminAudit.create({
-      data: { action, targetUserId: user.id, targetEmail: user.email, details: { code } },
+      data: { action, targetUserId: user.id, targetEmail: user.email },
       select: { id: true },
     });
     const ok = await deps.mail.sendLifecycle(
@@ -381,7 +375,6 @@ export async function sendFounderReminders(
         appUrl: deps.appUrl,
         firstName: user.name ? user.name.trim().split(/\s+/)[0] : null,
         unsubscribeUrl: url,
-        code,
         expiresAt: FOUNDER_OFFER_ENDS,
       }),
     );

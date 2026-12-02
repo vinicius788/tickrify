@@ -99,7 +99,7 @@ describe('checkoutIntent', () => {
     );
   });
   describe('oferta Founding Member', () => {
-    const CODE = 'FND-ABCD2345';
+    const CODE = 'CHRISTMAS';
 
     it('o codigo viaja na URL de volta do login e na intencao guardada, sempre no mensal', () => {
       expect(parseCheckoutIntent(`?checkout=starter&cycle=yearly&source=pricing&offer=${CODE}`)).toEqual({
@@ -112,7 +112,7 @@ describe('checkoutIntent', () => {
     });
 
     it('codigo fora do formato some, e o resto da intencao continua igual', () => {
-      for (const bad of ['EARLY35', 'fnd-abcd2345', 'FND-ABCD234', 'FND-ABCD23456', 'FND-ABCD234!', '']) {
+      for (const bad of ['EARLY35', 'christmas', 'FND-ABCD2345', 'CHRISTMAS!', 'XMAS15', '']) {
         expect(parseCheckoutIntent(`?checkout=starter&cycle=yearly&source=pricing&offer=${bad}`)).toEqual({
           plan: 'starter', cycle: 'yearly', source: 'pricing',
         });

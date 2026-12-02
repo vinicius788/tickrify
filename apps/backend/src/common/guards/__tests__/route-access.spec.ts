@@ -278,7 +278,7 @@ describe('controle de acesso das rotas', () => {
         'market.controller.ts::getContext',
         // Depoimentos do site: so com licenca do assinante e aprovacao do admin.
         'ratings.controller.ts::testimonials',
-        // Oferta Founding Member: confere um link pessoal (FND-XXXXXXXX) e so devolve
+        // Oferta Founding Member: confere o codigo da oferta (CHRISTMAS) e so devolve
         // se o codigo existe e esta valido na Stripe; nao expoe lista nem enumera.
         'stripe.controller.ts::getFounderOffer',
         // Preco do plano por moeda (vitrine sem login); so le os prices da Stripe.

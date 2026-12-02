@@ -250,7 +250,7 @@ export default {
     partnerInvalid: "Dieser Code ist ungültig.",
     canceledTitle: "Zahlung abgebrochen",
     canceledDesc: "Es wurde nichts abgebucht. Du kannst jederzeit ein Abonnement abschließen.",
-    founderEyebrow: "Gründungsmitglied",
+    founderEyebrow: "Weihnachts-Gründerpreis",
     founderSub: "Festpreis, solange dein Abonnement aktiv bleibt",
     founderFeatures: [
       "200 Ticks pro Monat (~200 schnelle oder 66 ausführliche Analysen)",
@@ -258,10 +258,10 @@ export default {
       "Marktkerzen + Wirtschaftskalender",
       "Dein Preis steigt nicht, solange du abonniert bleibst"
     ],
-    founderCta: "Meinen Gründerpreis sichern",
+    founderCta: "Meinen Weihnachtspreis sichern",
     founderSeats: "Noch {left} Gründerplätze verfügbar",
-    founderUntil: "Dein persönlicher Link läuft am {date} ab",
-    founderNote: "Einmaliges Angebot, nirgendwo sonst aufgeführt. Zahlung jetzt und jeden Monat, jederzeit im Dashboard kündbar. Bei einer Rückkehr nach Kündigung gilt der reguläre Preis.",
+    founderUntil: "Das Angebot endet am {date}",
+    founderNote: "Weihnachtsangebot, nicht auf der Preisseite. Zahlung jetzt und jeden Monat, jederzeit im Dashboard kündbar. Bei einer Rückkehr nach Kündigung gilt der reguläre Preis.",
     founderSeat: "Noch 1 Gründerplatz verfügbar",
     billingCycle: "Abrechnungszyklus",
     yearlyRenewal: "{yearly} werden jetzt und jedes Jahr bis zur Kündigung berechnet. Dein Guthaben wird jeden Monat auf 200 Ticks zurückgesetzt; ungenutzte Ticks werden nicht übertragen.",

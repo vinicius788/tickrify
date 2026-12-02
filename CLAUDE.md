@@ -146,7 +146,7 @@ relatar e esperar.
   analises, ate 7 dias. Bonus de opiniao: +3 analises, uma vez.
 - **Cupons:** EARLY35 saiu do site e do checkout em 23/11 (ninguem assinou com ele
   desde out). Desconto so do afiliado (link, vinculo ou codigo dele) ou FOUNDER15
-  (Founding Member, US$ 15 travado, campanha de Natal ate 31/12, ver 6.2).
+  (Founding Member de Natal: codigo `CHRISTMAS`, US$ 14,99 travado, ate 31/12, ver 6.2).
 - **Assinantes:** poucos (3 em set/26, 1 semanal em 05/10). Conta do dono =
   `manual_owner_1` no banco: **toda contagem filtra
   `WHERE "stripeId" NOT LIKE 'manual_%'`.**
@@ -492,7 +492,7 @@ Uma linha cada. Detalhe e SQL antigos no arquivo historico (grep pela data).
 | 09/11 | Branches sem decisao (patches em `_local/arquivo-2026-11-09/`): `claude/funnel-paywall-webhook-ip`, `claude/watch-pending-level-map`, `codex/tracker-confirmation`, `codex/watch-next-steps`, `claude/chart-sketch`, `claude/feedback-why-drawing`, `claude/result-glance-drawing`, `claude/blissful-heisenberg-dwasmg`. | dono |
 | 04/11 | Textos publicos antigos ainda com BUY/SELL/WAIT em parte do blog e `og:image:alt`; tabela "48 hours later" da home le o sweeper (decidir se rotula o motor). | dono / Claude |
 | 03/11 | Supabase Storage: apagar `_local/storage-recompress/backup` no fim de novembro se nenhuma imagem der problema; ate fim de dezembro decidir Supabase Pro x gravar prints menores. | dono |
-| 02/12 | **Natal = Founding Member** (FOUNDER15, US$ 15 travado, 30 vagas; todo codigo vence 31/12, `FOUNDER_OFFER_ENDS`; remetente `Tickrify <vinicius@>`; links com `utm_campaign=founder_xmas`). Convite: `POST /admin/campaigns/founder/send` (lista A+B filtrada no PostHog por pais e fuso, max 40 por vez). Lembretes: `POST .../founder/remind` `reminder` (convite 2+ dias) e `last_call` (~29/12). Leva de outubro: 32 convites, 0 vagas usadas (codigos vencidos); a de Natal tem marca propria (`FOUNDER_XMAS_ACTION`) e reconvida essas pessoas. Nada sai sem o OK do dono na hora; medir pelo `founder_xmas` no PostHog. | dono / Claude |
+| 02/12 | **Natal = Founding Member** (cupom `XMAS2026`, US$ 14,99 travado `forever`, SEM limite, resgate ate 31/12 `FOUNDER_OFFER_ENDS`; UM codigo publico `CHRISTMAS` no e-mail e no story, `?offer=CHRISTMAS`, so quem nunca pagou; remetente `Tickrify <vinicius@>`; UTM `founder_xmas`). Criar o codigo: `POST /admin/campaigns/founder/code` (idempotente; o 1o envio tambem cria). Convite: `POST .../founder/send` (lista A+B filtrada no PostHog por pais e fuso, max 40). Lembretes: `POST .../founder/remind` `reminder` (convite 2+ dias) e `last_call` (~29/12). Leva de outubro (FOUNDER15, 30 vagas, codigos `FND-`): 32 convites, 0 usos, encerrada. Teste de 02/12: carta com logo e botao caiu em Promocoes; agora carta simples + texto puro. Nada sai sem o OK do dono na hora. | dono / Claude |
 | 13/10 | Antes de ligar Anthropic como provedor principal: atualizar /privacy. Cancelamento: aprovar texto "How to cancel" e e-mail de cancelamento. | dono |
 | 08/10 | Experimento de teste mais longo: so ideia; "3 dias por US$ 1" RECUSADO pelo dono (nao propor de novo). | dono |
 | 05/10 | Decidir `allow_promotion_codes` no anual/semanal (codigo digitado pode valer). | dono |

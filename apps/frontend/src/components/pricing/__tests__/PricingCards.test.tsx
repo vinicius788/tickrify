@@ -184,9 +184,9 @@ describe('PricingCards: precos sem oferta de lancamento', () => {
   });
 });
 
-describe('PricingCards: oferta Founding Member (link pessoal)', () => {
-  const CODE = 'FND-ABCD2345';
-  const active = { active: true, priceUsd: 15, seatsLeft: 27, expiresAt: Math.floor(Date.UTC(2026, 10, 4, 12) / 1000) };
+describe('PricingCards: oferta Founding Member de Natal (codigo CHRISTMAS)', () => {
+  const CODE = 'CHRISTMAS';
+  const active = { active: true, priceUsd: 14.99, seatsLeft: null, expiresAt: Math.floor(Date.UTC(2026, 10, 4, 12) / 1000) };
 
   beforeEach(() => {
     clearCheckoutIntent();
@@ -216,7 +216,7 @@ describe('PricingCards: oferta Founding Member (link pessoal)', () => {
     expect(screen.queryByText(/founding/i)).toBeNull();
   });
 
-  it('codigo recusado pelo servidor (usado, vencido): pagina normal, sem cartao', () => {
+  it('codigo recusado pelo servidor (vencido): pagina normal, sem cartao', () => {
     founder.current = null;
     stubLocation(`https://tickrify.com/pricing?offer=${CODE}`);
     render(<PricingCards />);
@@ -224,26 +224,26 @@ describe('PricingCards: oferta Founding Member (link pessoal)', () => {
     expect(screen.queryByText(/founding/i)).toBeNull();
   });
 
-  it('codigo valido: mostra US$ 15, vagas reais e validade, e o plano normal segue abaixo', () => {
+  it('codigo valido (mesmo em minusculas): mostra US$ 14,99 e o fim da oferta, sem vagas, e o plano normal segue abaixo', () => {
     founder.current = active;
     stubLocation(`https://tickrify.com/pricing?offer=${CODE.toLowerCase()}`);
     render(<PricingCards />);
     expect(founder.lastCode).toBe(CODE);
-    expect(screen.getByText('$15')).toBeTruthy();
-    expect(screen.getByText('27 founding spots left')).toBeTruthy();
-    expect(screen.getByText(/Your personal link expires on November 4/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: /claim my founding price/i })).toBeTruthy();
+    expect(screen.getByText('$14.99')).toBeTruthy();
+    expect(screen.queryByText(/spots left/)).toBeNull();
+    expect(screen.getByText(/The offer ends on November 4/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /claim my christmas price/i })).toBeTruthy();
     expect(screen.getByRole('button', { name: /get started/i })).toBeTruthy();
   });
 
-  it('logado: o clique abre o checkout mensal com o codigo pessoal', async () => {
+  it('logado: o clique abre o checkout mensal com o codigo', async () => {
     auth.isSignedIn = true;
     founder.current = active;
     createCheckoutSession.mockResolvedValue({ sessionId: 'cs_f', url: 'https://checkout.stripe.com/c/pay/cs_f' });
     const location = stubLocation(`https://tickrify.com/dashboard/plans?offer=${CODE}`);
 
     render(<PricingCards />);
-    await userEvent.click(screen.getByRole('button', { name: /claim my founding price/i }));
+    await userEvent.click(screen.getByRole('button', { name: /claim my christmas price/i }));
 
     await waitFor(() => expect(location.assigned).toBe('https://checkout.stripe.com/c/pay/cs_f'));
     expect(createCheckoutSession).toHaveBeenCalledWith('starter', 'tok', 'monthly', 'usd', 'pricing', CODE, 'usd');
@@ -255,7 +255,7 @@ describe('PricingCards: oferta Founding Member (link pessoal)', () => {
     const location = stubLocation(`https://tickrify.com/pricing?offer=${CODE}`);
 
     render(<PricingCards />);
-    await userEvent.click(screen.getByRole('button', { name: /claim my founding price/i }));
+    await userEvent.click(screen.getByRole('button', { name: /claim my christmas price/i }));
 
     expect(location.assigned).toBe(
       `/sign-in?redirect_url=${encodeURIComponent(`/dashboard/plans?checkout=starter&cycle=monthly&source=pricing&offer=${CODE}`)}`,
@@ -286,7 +286,7 @@ describe('PricingCards: oferta Founding Member (link pessoal)', () => {
     const location = stubLocation(`https://tickrify.com/dashboard/plans?offer=${CODE}`);
 
     render(<PricingCards />);
-    await userEvent.click(screen.getByRole('button', { name: /claim my founding price/i }));
+    await userEvent.click(screen.getByRole('button', { name: /claim my christmas price/i }));
 
     await waitFor(() => expect(createCheckoutSession).toHaveBeenCalledTimes(1));
     expect(location.assigned).toBe('');

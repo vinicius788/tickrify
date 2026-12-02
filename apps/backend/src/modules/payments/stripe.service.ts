@@ -20,8 +20,8 @@ import { funnelLog, safeErrorFields } from '../../common/observability/funnel-lo
 import {
   FOUNDER_CLOSED,
   FOUNDER_COUPON_ID,
-  createFounderPromotionCode,
   ensureFounderCoupon,
+  ensureFounderPublicCode,
   findFounderPromotion,
   founderOfferFromPromotion,
   type FounderOffer,
@@ -212,7 +212,7 @@ export class StripeService implements OnModuleInit {
   }
 
   /**
-   * Oferta Founding Member de UM codigo (link pessoal). Nunca lanca: erro da
+   * Oferta Founding Member de UM codigo (CHRISTMAS). Nunca lanca: erro da
    * Stripe = oferta fechada, e a vitrine so mostra o que o servidor confirma.
    */
   async getFounderOffer(code: string): Promise<FounderOffer> {
@@ -225,19 +225,14 @@ export class StripeService implements OnModuleInit {
     }
   }
 
-  /** Cria (se preciso) o cupom das vagas e um codigo pessoal para `userId`. Uso: campanha do /admin. */
-  async issueFounderCode(userId: string, expiresAt: number): Promise<{ id: string; code: string }> {
+  /** Garante o cupom de Natal e o codigo `CHRISTMAS`. Uso: campanha do /admin. */
+  async ensureFounderPublicCode(): Promise<{ id: string; code: string; created: boolean }> {
     const stripe = this.getStripeClient();
     await ensureFounderCoupon(stripe);
-    return createFounderPromotionCode(stripe, { userId, expiresAt });
+    return ensureFounderPublicCode(stripe);
   }
 
-  /** Desativa um codigo que nao chegou a sair (e-mail recusado pelo provedor). */
-  async revokeFounderCode(promotionCodeId: string): Promise<void> {
-    await this.getStripeClient().promotionCodes.update(promotionCodeId, { active: false });
-  }
-
-  /** Vagas usadas, para a conferencia do /admin. null = cupom ainda nao criado. */
+  /** Usos do cupom de Natal, para a conferencia do /admin. null = cupom ainda nao criado. */
   async founderSeats(): Promise<{ used: number; total: number | null; valid: boolean } | null> {
     try {
       const coupon = await this.getStripeClient().coupons.retrieve(FOUNDER_COUPON_ID);
@@ -475,7 +470,7 @@ export class StripeService implements OnModuleInit {
       const customerId = await this.resolveOrCreateCustomerId(user);
       const stripe = this.getStripeClient();
 
-      // Founding Member (link pessoal): valida o codigo na Stripe ANTES de abrir
+      // Founding Member (codigo CHRISTMAS): valida o codigo na Stripe ANTES de abrir
       // a sessao. Codigo recusado NUNCA cai no preco cheio em silencio: quem
       // clicou esperando US$ 15 e chegasse num checkout de US$ 29 sentiria que
       // foi enganado. Falha explicita e a tela explica.
@@ -498,7 +493,7 @@ export class StripeService implements OnModuleInit {
       }
 
       // UM desconto por sessao. Sem EARLY35 desde 23/11/2026 (decisao do dono):
-      // o link pessoal Founding Member vale primeiro; senao, quem chegou pelo
+      // o codigo Founding Member vale primeiro; senao, quem chegou pelo
       // link do afiliado (vinculo gravado) ou digitou o codigo dele recebe o
       // desconto do afiliado. Sem afiliado, sem desconto.
       const sessionCurrency = await this.sessionCurrencyFor(priceId, localCurrency, Boolean(founderPromotionId));

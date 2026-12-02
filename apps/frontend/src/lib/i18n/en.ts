@@ -250,7 +250,7 @@ export default {
     partnerInvalid: "That code is not valid.",
     canceledTitle: "Payment canceled",
     canceledDesc: "No charge was made. You can subscribe whenever you want.",
-    founderEyebrow: "Founding member",
+    founderEyebrow: "Christmas founding price",
     founderSub: "Locked for as long as your subscription stays active",
     founderFeatures: [
       "200 Ticks every month (~200 quick or 66 deep)",
@@ -258,10 +258,10 @@ export default {
       "Market candles + economic calendar",
       "Your price never goes up while you stay subscribed"
     ],
-    founderCta: "Claim my founding price",
+    founderCta: "Claim my Christmas price",
     founderSeats: "{left} founding spots left",
-    founderUntil: "Your personal link expires on {date}",
-    founderNote: "One-time offer, not listed anywhere else. Billed now and every month, cancel anytime from your dashboard. If you cancel, you come back at the regular price.",
+    founderUntil: "The offer ends on {date}",
+    founderNote: "Christmas offer, not on the pricing page. Billed now and every month, cancel anytime from your dashboard. If you cancel, you come back at the regular price.",
     founderSeat: "1 founding spot left",
     billingCycle: "Billing cycle",
     yearlyRenewal: "{yearly} billed now and every year until canceled. Your balance resets to 200 Ticks each month; unused Ticks do not carry over.",

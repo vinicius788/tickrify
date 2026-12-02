@@ -154,9 +154,9 @@ export class StripeController {
    * o serviço rejeita antes de tocar o banco.
    */
   /**
-   * Oferta Founding Member de UM link pessoal. Publica porque quem abre o link
-   * pode estar sem login. O codigo tem 8 caracteres sorteados (~1 trilhao de
-   * combinacoes) e a rota so devolve "ativa, preco, vagas, validade".
+   * Oferta Founding Member de UM codigo (CHRISTMAS). Publica porque quem abre o link
+   * pode estar sem login. O codigo e publico de proposito (e-mail e story) e a
+   * rota so devolve "ativa, preco, vagas, validade".
    */
   /**
    * Precos do plano em cada moeda de cobranca, lidos da Stripe (13/11/2026).

@@ -113,7 +113,7 @@ function cycleFromUrl(): BillingCycle | null {
   return (CYCLES_FROM_URL as readonly string[]).includes(value ?? "") ? (value as BillingCycle) : null;
 }
 
-/** Link pessoal da oferta Founding Member (`?offer=FND-XXXXXXXX`). */
+/** Codigo da oferta Founding Member de Natal (`?offer=CHRISTMAS`). */
 function offerFromUrl(): string | null {
   if (typeof window === "undefined") return null;
   const value = (new URLSearchParams(window.location.search).get("offer") ?? "").trim().toUpperCase();
@@ -132,8 +132,8 @@ export function PricingCards() {
   const planCopy = t.pricingPlan;
   const weeklyCopy = t.pricingWeekly;
   const local = useLocalPrices(language);
-  // Oferta Founding Member: so existe com um link pessoal valido. Sem codigo, ou
-  // com codigo usado ou vencido, a pagina fica exatamente como sempre foi.
+  // Oferta Founding Member de Natal: so existe com o codigo valido no link. Sem
+  // codigo, ou com codigo vencido, a pagina fica exatamente como sempre foi.
   const [offerCode] = useState<string | null>(() => offerFromUrl());
   const founder = useFounderOffer(offerCode);
   const founderActive = Boolean(founder);

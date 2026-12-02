@@ -435,8 +435,8 @@ export type FunnelEvent =
   // Voltou da Stripe na success_url. So UX: a confirmacao de pagamento e o
   // `checkout_completed` do backend.
   | 'checkout_success_viewed'
-  // Oferta Founding Member (link pessoal por e-mail, 27/10/2026): so aparece
-  // para quem tem um codigo valido. A compra e o `checkout_*` com `offer: true`.
+  // Oferta Founding Member (27/10/2026; de Natal com o codigo CHRISTMAS desde
+  // 02/12/2026): so aparece para quem abre o link com o codigo valido. A compra e o `checkout_*` com `offer: true`.
   | 'founder_offer_viewed'
   // Filme 04 no paywall/janela de upgrade (`surface`: locked | upgrade_modal).
   | 'upgrade_video_played'

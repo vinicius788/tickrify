@@ -22,7 +22,7 @@ type U = {
   subscriptions?: Array<{ status: string; stripeId: string }>;
 };
 
-type Invite = { targetUserId: string; createdAt: Date; details: unknown };
+type Invite = { targetUserId: string; createdAt: Date };
 
 function makeDeps(opts: {
   users: U[];
@@ -35,7 +35,6 @@ function makeDeps(opts: {
   const order: string[] = [];
   const created: any[] = [];
   const sent: Array<{ to: string; subject: string; html: string }> = [];
-  let n = 0;
   const deps: FounderDeps = {
     prisma: {
       user: {
@@ -63,13 +62,11 @@ function makeDeps(opts: {
       }),
     },
     stripe: {
-      issue: jest.fn(async () => {
-        order.push('issue');
-        n += 1;
-        return { id: `promo_${n}`, code: `FND-AAAA000${n}` };
+      ensureCode: jest.fn(async () => {
+        order.push('code');
+        return { id: 'promo_x', code: 'CHRISTMAS', created: false };
       }),
-      revoke: jest.fn().mockResolvedValue(undefined),
-      seats: jest.fn().mockResolvedValue(opts.seats === undefined ? { used: 2, total: 30, valid: true } : opts.seats),
+      seats: jest.fn().mockResolvedValue(opts.seats === undefined ? { used: 2, total: null, valid: true } : opts.seats),
     },
     appUrl: 'https://tickrify.com',
     apiBaseUrl: 'https://api.tickrify.com',
@@ -90,27 +87,26 @@ describe('campanha Founding Member', () => {
     else process.env.EMAIL_UNSUBSCRIBE_SECRET = saved;
   });
 
-  it('e-mail: preco, 30 vagas, prazo de Natal, link pessoal com UTM, remetente da marca; sem travessao nem emoji', () => {
+  it('e-mail: preco, prazo de Natal, link com o codigo CHRISTMAS e UTM, remetente da marca; sem travessao nem emoji', () => {
     const mail = renderFounderEmail({
       appUrl: 'https://tickrify.com/',
       firstName: 'Alex',
       unsubscribeUrl: 'https://api.tickrify.com/u',
-      code: 'FND-AB12CD34',
       expiresAt: FOUNDER_OFFER_ENDS,
     });
     expect(mail.subject).toBe('Your Christmas price for Tickrify');
     // Carta simples: sem logo e sem botao (foi para Promocoes no teste); texto puro com o mesmo link.
     expect(mail.html).not.toContain('<img');
     expect(mail.html).not.toContain('bgcolor="#2eb872"');
-    expect(mail.text).toContain('Claim my Christmas price: https://tickrify.com/pricing?offer=FND-AB12CD34&utm_source=email');
+    expect(mail.text).toContain('Claim my Christmas price: https://tickrify.com/pricing?offer=CHRISTMAS&utm_source=email');
     expect(mail.text).toContain('Unsubscribe: https://api.tickrify.com/u');
     expect(mail.text).not.toMatch(/<[a-z]/);
     expect(mail.from).toBe(FOUNDER_MAIL_FROM);
     expect(mail.html).toContain(
-      'https://tickrify.com/pricing?offer=FND-AB12CD34&amp;utm_source=email&amp;utm_medium=email&amp;utm_campaign=founder_xmas&amp;utm_content=invite',
+      'https://tickrify.com/pricing?offer=CHRISTMAS&amp;utm_source=email&amp;utm_medium=email&amp;utm_campaign=founder_xmas&amp;utm_content=invite',
     );
     expect(mail.html).toContain('December 31');
-    expect(mail.html).toContain('30 spots');
+    expect(mail.html).not.toContain('spots');
     expect(mail.html).toContain('https://api.tickrify.com/u');
     expect(mail.html).toContain('Hi Alex,');
     expect(`${mail.subject} ${mail.html}`).not.toMatch(/—|–/);
@@ -141,25 +137,25 @@ describe('campanha Founding Member', () => {
       sent: 0,
       skipped: { notFound: 1, admin: 1, subscriber: 2, unsubscribed: 1, alreadySent: 1 },
     });
-    expect(deps.stripe.issue).not.toHaveBeenCalled();
+    expect(deps.stripe.ensureCode).not.toHaveBeenCalled();
     expect(deps.mail.sendLifecycle).not.toHaveBeenCalled();
     expect(deps.prisma.adminAudit.create).not.toHaveBeenCalled();
   });
 
-  it('envio real: cria o codigo, grava a marca ANTES de enviar e manda o link pessoal', async () => {
-    const { deps, order, created, sent } = makeDeps({ users: [{ id: 'u1', email: 'A@x.com', name: 'Alex Lima' }] });
-    const out = await sendFounderCampaign(deps, [' A@X.com '], false);
-    expect(out).toMatchObject({ dryRun: false, eligible: 1, sent: 1, failed: 0 });
-    expect(order).toEqual(['issue', 'audit', 'mail']);
+  it('envio real: garante o codigo uma vez, grava a marca ANTES de enviar e manda o link', async () => {
+    const { deps, order, created, sent } = makeDeps({
+      users: [{ id: 'u1', email: 'A@x.com', name: 'Alex Lima' }, { id: 'u2', email: 'b@x.com' }],
+    });
+    const out = await sendFounderCampaign(deps, [' A@X.com ', 'b@x.com'], false);
+    expect(out).toMatchObject({ dryRun: false, eligible: 2, sent: 2, failed: 0 });
+    expect(order).toEqual(['code', 'audit', 'mail', 'audit', 'mail']);
     expect(created[0]).toMatchObject({
       action: FOUNDER_XMAS_ACTION,
       targetUserId: 'u1',
-      details: { promotionCodeId: 'promo_1', code: 'FND-AAAA0001' },
+      details: { code: 'CHRISTMAS', expiresAt: FOUNDER_OFFER_ENDS.toISOString() },
     });
-    expect(sent[0].html).toContain('?offer=FND-AAAA0001');
+    expect(sent[0].html).toContain('?offer=CHRISTMAS');
     expect(sent[0].html).toContain('Hi Alex,');
-    const expiresAt = (deps.stripe.issue as jest.Mock).mock.calls[0][1];
-    expect(expiresAt).toBe(Math.floor(FOUNDER_OFFER_ENDS.getTime() / 1000));
   });
 
   it('leva de Natal: quem recebeu em outubro (codigo vencido) recebe de novo; quem ja recebeu no Natal nao', async () => {
@@ -178,15 +174,14 @@ describe('campanha Founding Member', () => {
     const { deps } = makeDeps({ users: [{ id: 'u1', email: 'a@x.com' }], now: new Date('2027-01-01T00:00:00Z') });
     const out = await sendFounderCampaign(deps, ['a@x.com'], false);
     expect(out).toMatchObject({ sent: 0, eligible: 0 });
-    expect(deps.stripe.issue).not.toHaveBeenCalled();
+    expect(deps.stripe.ensureCode).not.toHaveBeenCalled();
   });
 
-  it('e-mail recusado pelo provedor: tira a marca e desativa o codigo (nada solto na Stripe)', async () => {
+  it('e-mail recusado pelo provedor: tira a marca para tentar de novo', async () => {
     const { deps } = makeDeps({ users: [{ id: 'u1', email: 'a@x.com' }], sendOk: () => false });
     const out = await sendFounderCampaign(deps, ['a@x.com'], false);
     expect(out).toMatchObject({ sent: 0, failed: 1 });
     expect(deps.prisma.adminAudit.delete).toHaveBeenCalledWith({ where: { id: 'aud_1' } });
-    expect(deps.stripe.revoke).toHaveBeenCalledWith('promo_1');
   });
 
   it('para depois de 5 falhas seguidas do provedor', async () => {
@@ -199,9 +194,9 @@ describe('campanha Founding Member', () => {
 
   it('Stripe fora do ar: nenhum e-mail sai sem codigo', async () => {
     const { deps } = makeDeps({ users: [{ id: 'u1', email: 'a@x.com' }] });
-    (deps.stripe.issue as jest.Mock).mockRejectedValue(new Error('stripe down'));
+    (deps.stripe.ensureCode as jest.Mock).mockRejectedValue(new Error('stripe down'));
     const out = await sendFounderCampaign(deps, ['a@x.com'], false);
-    expect(out).toMatchObject({ sent: 0, failed: 1 });
+    expect(out).toMatchObject({ sent: 0, eligible: 0 });
     expect(deps.mail.sendLifecycle).not.toHaveBeenCalled();
     expect(deps.prisma.adminAudit.create).not.toHaveBeenCalled();
   });
@@ -214,7 +209,7 @@ describe('campanha Founding Member', () => {
       const { deps } = makeDeps({ users: [{ id: 'u1', email: 'a@x.com' }] });
       const out = await sendFounderCampaign(deps, ['a@x.com'], false);
       expect(out).toMatchObject({ sent: 0, eligible: 0 });
-      expect(deps.stripe.issue).not.toHaveBeenCalled();
+      expect(deps.stripe.ensureCode).not.toHaveBeenCalled();
     } finally {
       if (savedClerk !== undefined) process.env.CLERK_SECRET_KEY = savedClerk;
     }
@@ -229,26 +224,22 @@ describe('campanha Founding Member', () => {
 
   describe('lembretes', () => {
     const OLD = new Date('2026-11-30T12:00:00Z');
-    const invite = (id: string, createdAt = OLD, code: unknown = `FND-CODE000${id.slice(-1)}`): Invite => ({
-      targetUserId: id,
-      createdAt,
-      details: { promotionCodeId: `promo_${id}`, code },
-    });
+    const invite = (id: string, createdAt = OLD): Invite => ({ targetUserId: id, createdAt });
 
-    it('e-mails: mesmo link pessoal com a etapa na UTM; sem travessao nem emoji', () => {
+    it('e-mails: mesmo link com o codigo CHRISTMAS e a etapa na UTM; sem travessao nem emoji', () => {
       for (const stage of ['reminder', 'last_call'] as const) {
         const mail = renderFounderReminderEmail({
           stage,
           appUrl: 'https://tickrify.com',
           firstName: 'Alex',
           unsubscribeUrl: 'https://api.tickrify.com/u',
-          code: 'FND-AB12CD34',
           expiresAt: FOUNDER_OFFER_ENDS,
         });
         expect(mail.from).toBe(FOUNDER_MAIL_FROM);
         expect(mail.subject).not.toContain('$');
         expect(mail.text).toContain(`utm_content=${stage}`);
-        expect(mail.html).toContain(`?offer=FND-AB12CD34&amp;utm_source=email`);
+        expect(mail.html).toContain(`?offer=CHRISTMAS&amp;utm_source=email`);
+        expect(mail.html).not.toContain('spots');
         expect(mail.html).toContain(`utm_content=${stage}`);
         expect(mail.html).toContain('December 31');
         expect(`${mail.subject} ${mail.html}`).not.toMatch(/—|–/);
@@ -280,7 +271,7 @@ describe('campanha Founding Member', () => {
         skipped: { subscriber: 1, unsubscribed: 1, alreadySent: 1, tooRecent: 1 },
       });
       expect(sent.map((m) => m.to)).toEqual(['a@x.com']);
-      expect(sent[0].html).toContain('?offer=FND-CODE0001');
+      expect(sent[0].html).toContain('?offer=CHRISTMAS');
       expect(created[0]).toMatchObject({ action: founderReminderAction('reminder'), targetUserId: 'u1' });
     });
 
@@ -292,9 +283,9 @@ describe('campanha Founding Member', () => {
       expect(deps.prisma.adminAudit.create).not.toHaveBeenCalled();
     });
 
-    it('vagas esgotadas, Stripe sem resposta ou oferta encerrada: nada sai', async () => {
+    it('cupom invalido, sem cupom na Stripe ou oferta encerrada: nada sai', async () => {
       const base = { users: [{ id: 'u1', email: 'a@x.com' }], invites: [invite('u1')] };
-      expect((await sendFounderReminders(makeDeps({ ...base, seats: { used: 30, total: 30, valid: true } }).deps, 'reminder', false)).closed).toBe('sold_out');
+      expect((await sendFounderReminders(makeDeps({ ...base, seats: { used: 3, total: null, valid: false } }).deps, 'reminder', false)).closed).toBe('coupon_invalid');
       expect((await sendFounderReminders(makeDeps({ ...base, seats: null }).deps, 'reminder', false)).closed).toBe('stripe_unavailable');
       const ended = makeDeps({ ...base, now: new Date('2027-01-01T00:00:00Z') });
       expect((await sendFounderReminders(ended.deps, 'reminder', false)).closed).toBe('ended');
@@ -308,10 +299,5 @@ describe('campanha Founding Member', () => {
       expect(deps.prisma.adminAudit.delete).toHaveBeenCalledWith({ where: { id: 'aud_1' } });
     });
 
-    it('convite sem codigo gravado e pulado', async () => {
-      const { deps } = makeDeps({ users: [{ id: 'u1', email: 'a@x.com' }], invites: [invite('u1', OLD, null)] });
-      const out = await sendFounderReminders(deps, 'reminder', false);
-      expect(out).toMatchObject({ sent: 0, skipped: { noCode: 1 } });
-    });
   });
 });

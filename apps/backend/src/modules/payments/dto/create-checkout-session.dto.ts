@@ -1,5 +1,6 @@
 import { IsBoolean, IsEnum, IsIn, IsOptional, Matches } from 'class-validator';
 import { BillingCycle, CHARGE_CURRENCIES, ChargeCurrency, Currency, PlanType } from '../../../config/stripe.config';
+import { FOUNDER_CODE_PATTERN } from '../founding-offer';
 
 enum PlanTypeDto {
   STARTER = 'starter',
@@ -75,11 +76,12 @@ export class CreateCheckoutSessionDto {
   affiliateCode?: string;
 
   /**
-   * Link pessoal da oferta Founding Member (FND-XXXXXXXX). So identifica o
-   * codigo: o servidor confere na Stripe se esta ativo, e so vale no mensal.
+   * Oferta Founding Member de Natal (codigo CHRISTMAS, do e-mail e do story).
+   * So identifica o codigo: o servidor confere na Stripe se esta ativo, e so
+   * vale no mensal.
    */
   @IsOptional()
-  @Matches(/^FND-[A-Z0-9]{8}$/)
+  @Matches(FOUNDER_CODE_PATTERN)
   offerCode?: string;
 
   @IsOptional()

@@ -250,7 +250,7 @@ export default {
     partnerInvalid: "このコードは無効です。",
     canceledTitle: "支払いがキャンセルされました",
     canceledDesc: "請求は発生していません。いつでも契約できます。",
-    founderEyebrow: "創設メンバー",
+    founderEyebrow: "クリスマス創設メンバー価格",
     founderSub: "契約が有効な間は価格が固定されます",
     founderFeatures: [
       "毎月200 Ticks（クイック約200回または詳細66回）",
@@ -258,10 +258,10 @@ export default {
       "市場のローソク足 + 経済カレンダー",
       "契約を継続する限り料金は上がりません"
     ],
-    founderCta: "創設メンバー価格を確保",
+    founderCta: "クリスマス価格を確保",
     founderSeats: "創設メンバー枠は残り{left}名",
-    founderUntil: "個人用リンクの有効期限は{date}です",
-    founderNote: "他では公開していない一度限りのオファーです。今すぐ、その後毎月請求されます。ダッシュボードからいつでも解約できます。解約後に再契約する場合は通常料金になります。",
+    founderUntil: "オファーは{date}に終了します",
+    founderNote: "料金ページには掲載していないクリスマス限定のオファーです。今すぐ、その後毎月請求されます。ダッシュボードからいつでも解約できます。解約後に再契約する場合は通常料金になります。",
     founderSeat: "創設メンバー枠は残り1名",
     billingCycle: "請求サイクル",
     yearlyRenewal: "今すぐ{yearly}、その後解約まで毎年請求されます。残高は毎月200 Ticksにリセットされ、未使用のTicksは繰り越されません。",
