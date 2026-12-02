@@ -305,7 +305,7 @@ export class MailService {
    */
   async sendLifecycle(
     to: string,
-    email: { kind: string; subject: string; html: string; unsubscribeUrl: string; from?: string; replyTo?: string },
+    email: { kind: string; subject: string; html: string; unsubscribeUrl: string; from?: string; replyTo?: string; text?: string },
   ): Promise<boolean> {
     // Nome do dono: Vinicius, nunca "Vini" (Founder e CEO valem). Sem acento no
     // cabecalho From de proposito: nome com acento exige codificacao especial
@@ -316,6 +316,7 @@ export class MailService {
       kind: email.kind,
       from,
       replyTo,
+      ...(email.text ? { text: email.text } : {}),
       headers: {
         'List-Unsubscribe': `<${email.unsubscribeUrl}>`,
         'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',

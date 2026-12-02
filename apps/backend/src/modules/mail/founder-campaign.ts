@@ -24,7 +24,7 @@
  */
 import type { PrismaClient } from '@prisma/client';
 import { FOUNDER_CAMPAIGN, FOUNDER_MONTHLY_USD, FOUNDER_SEATS } from '../payments/founding-offer';
-import { UNSUBSCRIBE_AUDIT_ACTION, letter, unsubscribeUrl } from './lifecycle-email';
+import { UNSUBSCRIBE_AUDIT_ACTION, letter, letterText, unsubscribeUrl } from './lifecycle-email';
 import { cleanFirstName } from './welcome-email';
 
 /** Leva de outubro (codigos de 7 dias, ja vencidos). So leitura: a leva de Natal tem marca propria. */
@@ -46,7 +46,28 @@ const MONTHS = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
-export type FounderEmail = { kind: string; subject: string; html: string; unsubscribeUrl: string; from: string };
+export type FounderEmail = { kind: string; subject: string; html: string; text: string; unsubscribeUrl: string; from: string };
+
+type LetterBody = {
+  preview: string;
+  firstName: string | null;
+  paragraphs: string[];
+  cta: { label: string; url: string };
+  afterCta: string[];
+  unsubscribeUrl: string;
+};
+
+/** Carta simples (sem logo nem botao) + texto puro: a campanha foi para Promocoes no teste de 02/12. */
+function founderLetter(kind: string, subject: string, body: LetterBody): FounderEmail {
+  return {
+    kind,
+    from: FOUNDER_MAIL_FROM,
+    subject,
+    unsubscribeUrl: body.unsubscribeUrl,
+    html: letter({ ...body, plain: true }),
+    text: letterText(body),
+  };
+}
 
 export function founderReminderAction(stage: FounderReminderStage): string {
   return `${FOUNDER_XMAS_ACTION}:${stage}`;
@@ -76,25 +97,19 @@ export function renderFounderEmail(params: {
   expiresAt: Date;
 }): FounderEmail {
   const until = formatDay(params.expiresAt);
-  return {
-    kind: 'campaign_founder',
-    from: FOUNDER_MAIL_FROM,
+  return founderLetter('campaign_founder', 'Your Christmas price for Tickrify', {
+    firstName: cleanFirstName(params.firstName),
     unsubscribeUrl: params.unsubscribeUrl,
-    subject: `Your Christmas price for Tickrify: $${FOUNDER_MONTHLY_USD}/month, locked`,
-    html: letter({
-      firstName: cleanFirstName(params.firstName),
-      unsubscribeUrl: params.unsubscribeUrl,
-      preview: `${FOUNDER_SEATS} spots, until ${until}. The price stays for as long as you keep your plan.`,
-      paragraphs: [
-        'You are one of the traders who really used Tickrify, so before the year ends I am making you an offer that is not on the website.',
-        `Christmas founding price: $${FOUNDER_MONTHLY_USD} a month instead of $29. Same plan, same 200 analyses a month. The price stays at $${FOUNDER_MONTHLY_USD} for as long as your subscription stays active, even if Tickrify raises its price later.`,
-        `There are ${FOUNDER_SEATS} spots in total, first come, first served, and the offer ends on ${until}. Your link is personal and works once. If you cancel later you can come back, but at the regular price.`,
-        'Tickrify is a second opinion on your chart, not trading signals, and I cannot promise results. If the way it reads a chart is useful to you, this is the lowest price you will see.',
-      ],
-      cta: { label: 'Claim my Christmas price', url: offerUrl(params.appUrl, params.code, 'invite') },
-      afterCta: ['If something stopped you from subscribing before, reply and tell me what it was. I read every message.'],
-    }),
-  };
+    preview: `$${FOUNDER_MONTHLY_USD} a month instead of $29, locked for as long as you keep your plan. Until ${until}.`,
+    paragraphs: [
+      'You are one of the traders who really used Tickrify, so before the year ends I am making you an offer that is not on the website.',
+      `Christmas founding price: $${FOUNDER_MONTHLY_USD} a month instead of $29. Same plan, same 200 analyses a month. The price stays at $${FOUNDER_MONTHLY_USD} for as long as your subscription stays active, even if Tickrify raises its price later.`,
+      `There are ${FOUNDER_SEATS} spots in total, first come, first served, and the offer ends on ${until}. Your link is personal and works once. If you cancel later you can come back, but at the regular price.`,
+      'Tickrify is a second opinion on your chart, not trading signals, and I cannot promise results. If the way it reads a chart is useful to you, this is the lowest price you will see.',
+    ],
+    cta: { label: 'Claim my Christmas price', url: offerUrl(params.appUrl, params.code, 'invite') },
+    afterCta: ['If something stopped you from subscribing before, reply and tell me what it was. I read every message.'],
+  });
 }
 
 export function renderFounderReminderEmail(params: {
@@ -107,19 +122,15 @@ export function renderFounderReminderEmail(params: {
 }): FounderEmail {
   const until = formatDay(params.expiresAt);
   const lastCall = params.stage === 'last_call';
-  return {
-    kind: lastCall ? 'campaign_founder_last_call' : 'campaign_founder_reminder',
-    from: FOUNDER_MAIL_FROM,
-    unsubscribeUrl: params.unsubscribeUrl,
-    subject: lastCall
-      ? `Your $${FOUNDER_MONTHLY_USD} Tickrify price ends on ${until}`
-      : `Your $${FOUNDER_MONTHLY_USD} Tickrify price is still waiting`,
-    html: letter({
+  return founderLetter(
+    lastCall ? 'campaign_founder_last_call' : 'campaign_founder_reminder',
+    lastCall ? `Your Christmas price for Tickrify ends on ${until}` : 'Your Christmas price for Tickrify is still open',
+    {
       firstName: cleanFirstName(params.firstName),
       unsubscribeUrl: params.unsubscribeUrl,
       preview: lastCall
-        ? 'After that, the plan goes back to $29 a month.'
-        : `Your personal link works until ${until}.`,
+        ? `$${FOUNDER_MONTHLY_USD} a month instead of $29. After ${until} the plan goes back to $29.`
+        : `$${FOUNDER_MONTHLY_USD} a month instead of $29. Your personal link works until ${until}.`,
       paragraphs: lastCall
         ? [
             `Quick note before the year closes: your Christmas founding price for Tickrify ends on ${until}.`,
@@ -131,8 +142,8 @@ export function renderFounderReminderEmail(params: {
           ],
       cta: { label: 'Claim my Christmas price', url: offerUrl(params.appUrl, params.code, params.stage) },
       afterCta: ['If you have a question about the plan, just reply to this email.'],
-    }),
-  };
+    },
+  );
 }
 
 export type FounderDeps = {

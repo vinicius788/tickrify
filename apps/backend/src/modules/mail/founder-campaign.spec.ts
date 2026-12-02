@@ -98,7 +98,13 @@ describe('campanha Founding Member', () => {
       code: 'FND-AB12CD34',
       expiresAt: FOUNDER_OFFER_ENDS,
     });
-    expect(mail.subject).toBe('Your Christmas price for Tickrify: $15/month, locked');
+    expect(mail.subject).toBe('Your Christmas price for Tickrify');
+    // Carta simples: sem logo e sem botao (foi para Promocoes no teste); texto puro com o mesmo link.
+    expect(mail.html).not.toContain('<img');
+    expect(mail.html).not.toContain('bgcolor="#2eb872"');
+    expect(mail.text).toContain('Claim my Christmas price: https://tickrify.com/pricing?offer=FND-AB12CD34&utm_source=email');
+    expect(mail.text).toContain('Unsubscribe: https://api.tickrify.com/u');
+    expect(mail.text).not.toMatch(/<[a-z]/);
     expect(mail.from).toBe(FOUNDER_MAIL_FROM);
     expect(mail.html).toContain(
       'https://tickrify.com/pricing?offer=FND-AB12CD34&amp;utm_source=email&amp;utm_medium=email&amp;utm_campaign=founder_xmas&amp;utm_content=invite',
@@ -240,6 +246,8 @@ describe('campanha Founding Member', () => {
           expiresAt: FOUNDER_OFFER_ENDS,
         });
         expect(mail.from).toBe(FOUNDER_MAIL_FROM);
+        expect(mail.subject).not.toContain('$');
+        expect(mail.text).toContain(`utm_content=${stage}`);
         expect(mail.html).toContain(`?offer=FND-AB12CD34&amp;utm_source=email`);
         expect(mail.html).toContain(`utm_content=${stage}`);
         expect(mail.html).toContain('December 31');

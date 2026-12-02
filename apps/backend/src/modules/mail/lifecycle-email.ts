@@ -151,6 +151,8 @@ const FONT = `-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif`;
  * fundador, nao um aviso do sistema. Marca no topo (icone + "Tickrify" em
  * texto, porque o Gmail esconde imagem de remetente novo), um botao,
  * assinatura com o icone ("Vinícius, CEO", nunca "Vini") e descadastro.
+ * `plain`: carta sem logo, sem botao e sem imagem (link no texto), para o
+ * Gmail tratar como e-mail pessoal e nao jogar em Promocoes (teste de 02/12).
  */
 export function letter(params: {
   preview: string;
@@ -161,6 +163,7 @@ export function letter(params: {
   unsubscribeUrl: string;
   /** false: sai sem a assinatura pessoal (e-mail automatico da marca). */
   signed?: boolean;
+  plain?: boolean;
 }): string {
   const p = (html: string) =>
     `<p style="margin:0 0 16px;font-family:${FONT};font-size:16px;line-height:26px;color:#1f2a36;">${html}</p>`;
@@ -174,21 +177,23 @@ export function letter(params: {
   <tr><td align="center" style="padding:32px 16px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
       <tr><td>
-        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;">
+        ${params.plain ? '' : `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;">
           <tr>
             <td valign="middle" style="padding-right:8px;"><img src="${WELCOME_ICON_URL}" alt="" width="20" height="24" style="display:block;width:20px;height:24px;border:0;"></td>
             <td valign="middle" style="font-family:${FONT};font-size:18px;line-height:24px;font-weight:700;color:#0b0f14;">Tickrify</td>
           </tr>
-        </table>
+        </table>`}
         ${greeting}
         ${params.paragraphs.map(p).join('\n        ')}
-        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px;">
+        ${params.plain
+          ? p(`<a href="${escapeHtml(params.cta.url)}" target="_blank" style="color:#1a6fd1;text-decoration:underline;">${escapeHtml(params.cta.label)}</a>`)
+          : `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px;">
           <tr><td bgcolor="#2eb872" style="border-radius:10px;">
             <a href="${escapeHtml(params.cta.url)}" target="_blank" style="display:inline-block;padding:13px 26px;font-family:${FONT};font-size:16px;font-weight:700;color:#04240f;text-decoration:none;border-radius:10px;">${escapeHtml(params.cta.label)}</a>
           </td></tr>
-        </table>
+        </table>`}
         ${(params.afterCta ?? []).map(p).join('\n        ')}
-        ${params.signed === false ? '' : `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px;">
+        ${params.signed === false ? '' : params.plain ? p('Vinícius<br>CEO, Tickrify') : `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px;">
           <tr>
             <td valign="middle" style="padding-right:12px;"><img src="${WELCOME_ICON_URL}" alt="Tickrify" width="30" height="36" style="display:block;width:30px;height:36px;border:0;"></td>
             <td valign="middle" style="font-family:${FONT};font-size:15px;line-height:21px;color:#1f2a36;"><b>Vinícius</b><br>CEO, Tickrify</td>
@@ -204,6 +209,25 @@ export function letter(params: {
 </table>
 </body>
 </html>`;
+}
+
+/** Versao em texto puro da mesma carta (multipart): ajuda a entrega e a aba Principal. */
+export function letterText(params: {
+  firstName: string | null;
+  paragraphs: string[];
+  cta: { label: string; url: string };
+  afterCta?: string[];
+  unsubscribeUrl: string;
+}): string {
+  return [
+    params.firstName ? `Hi ${params.firstName},` : 'Hi,',
+    ...params.paragraphs,
+    `${params.cta.label}: ${params.cta.url}`,
+    ...(params.afterCta ?? []),
+    'Vinícius\nCEO, Tickrify',
+    'Tickrify gives a second opinion on your chart, not financial advice. Trading involves risk and the decision is yours.',
+    `You get this email because you created a Tickrify account. Unsubscribe: ${params.unsubscribeUrl}`,
+  ].join('\n\n');
 }
 
 export type RenderedEmail = { kind: LifecycleKind; subject: string; html: string; unsubscribeUrl: string };
