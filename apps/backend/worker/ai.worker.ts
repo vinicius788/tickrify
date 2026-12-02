@@ -67,6 +67,8 @@ import { readTrial } from '../src/common/trial';
 import Stripe from 'stripe';
 import { getPriceId, getStripeConfig } from '../src/config/stripe.config';
 import { REFERRAL_RULES, runReferralSweep, stripeReferralClient } from '../src/modules/referrals/referral-rewards';
+import { canSeeRecap, loadRecapEmailCandidates, runRecapNoticeSweep } from '../src/modules/ai/monthly-recap';
+import { getFreeQuota } from '../src/common/free-quota';
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({
@@ -1620,6 +1622,8 @@ const lifecycleTick = async () => {
       Boolean(await readTrial(prisma, userId)) ||
       (flagBool('TRIAL_MODE') &&
         (await prisma.analysis.count({ where: { userId, isDemo: true, status: { not: 'failed' } } })) === 0),
+    // Recap mensal: so para quem nao tem push nem Telegram, com teto diario.
+    loadRecapCandidates: (now) => loadRecapEmailCandidates(prisma, recapVisible, now),
     mail: workerMail,
     isEnabled: (kind) => flagBool(LIFECYCLE_FLAG[kind]),
     appUrl: publicUrl(process.env.FRONTEND_URL, 'https://tickrify.com'),
@@ -1697,6 +1701,29 @@ if (referralStripeKey) {
     setInterval(() => void referralTick(), REFERRAL_RULES.sweepIntervalMs).unref();
   }, 10 * 60 * 1000).unref();
 }
+
+// Recap mensal (monthly-recap.ts): dias 1 a 7, a partir das 13h UTC, aviso
+// uma vez por mes por push e Telegram (UserNotice). Volta de hora em hora.
+const recapVisible = (userId: string) =>
+  canSeeRecap(prisma, userId, async (id) => (await getFreeQuota(prisma, id)).settledExhausted);
+const recapTick = async () => {
+  const result = await runRecapNoticeSweep({
+    prisma,
+    vapid: vapidConfig(),
+    telegramToken: telegramToken(),
+    canSee: recapVisible,
+    appUrl: publicUrl(process.env.FRONTEND_URL, 'https://tickrify.com'),
+    log: (level, message) => (level === 'warn' ? console.warn(message) : console.log(message)),
+  }).catch((err) => {
+    console.warn(`[recap] Varredura falhou: ${(err as Error)?.message ?? err}`);
+    return null;
+  });
+  if (result && result.due > 0) console.log(`[recap] Volta: ${JSON.stringify(result)}`);
+};
+setTimeout(() => {
+  void recapTick();
+  setInterval(() => void recapTick(), 60 * 60 * 1000).unref();
+}, 12 * 60 * 1000).unref();
 
 // Alertas de nivel dos setups (setup-alerts.service.ts): uma volta por minuto,
 // so com alertas ativos; o e-mail dos disparos sai na mesma volta (chave

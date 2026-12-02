@@ -31,6 +31,7 @@ import { storedWatchPlan } from './watch-pending';
 import { syncTradeAlerts, tradeAlertsOf, type TradeAlertView } from './setup-alerts.service';
 import { priceSymbolOf } from '../market/candles';
 import { computeTradeMirror, mirrorRowsQuery, type MirrorRow, type TradeMirror } from './trade-mirror';
+import { computeMonthlyRecap, recapMonth, recapRowsQuery, recapSetupsQuery, type MonthlyRecap, type RecapRow } from './monthly-recap';
 
 /**
  * Estado da operacao ligado a analise (13/10/2026). Regras puras em
@@ -523,6 +524,20 @@ export class TradesService implements OnModuleInit, OnModuleDestroy {
     } catch (error) {
       this.logger.warn(`[trades] Espelho indisponivel: ${error instanceof Error ? error.message : error}`);
       throw tradeError('mirror_unavailable', 'Your mirror is temporarily unavailable.', HttpStatus.SERVICE_UNAVAILABLE);
+    }
+  }
+
+  /** "Seu mes no Tickrify": o mes fechado anterior (UTC), so da pessoa (calculo em monthly-recap.ts). */
+  async recap(userId: string, now = new Date()): Promise<{ recap: MonthlyRecap | null }> {
+    const month = recapMonth(now);
+    try {
+      const rows = await this.prisma.$queryRaw<RecapRow[]>(recapRowsQuery(userId, month));
+      if (rows.length === 0) return { recap: null };
+      const [setups] = await this.prisma.$queryRaw<Array<{ n: number }>>(recapSetupsQuery(userId, month));
+      return { recap: computeMonthlyRecap(userId, month.key, rows, Number(setups?.n ?? 0)) };
+    } catch (error) {
+      this.logger.warn(`[trades] Recap indisponivel: ${error instanceof Error ? error.message : error}`);
+      throw tradeError('recap_unavailable', 'Your monthly recap is temporarily unavailable.', HttpStatus.SERVICE_UNAVAILABLE);
     }
   }
 

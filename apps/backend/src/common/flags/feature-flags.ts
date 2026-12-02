@@ -121,6 +121,15 @@ export const FLAG_REGISTRY: readonly FlagDefinition[] = [
     risk: 'medio',
   },
   {
+    key: 'EMAIL_MONTHLY_RECAP',
+    type: 'boolean',
+    label: 'E-mail do recap mensal',
+    description:
+      'Dias 1 a 7 do mes, a partir das 13h UTC: um e-mail por pessoa por mes ("Your November on Tickrify") para quem analisou no mes anterior e nao tem push nem Telegram (esses recebem o aviso por la, sem chave). Assinante primeiro; no maximo 30 por 24h pela cota da Resend; respeita o descadastro e 1 e-mail de ciclo de vida em 20h. DESLIGADO: so loga quem receberia ([lifecycle] dry-run).',
+    defaultValue: 'false',
+    risk: 'medio',
+  },
+  {
     key: 'CHAT_FEEDBACK_ASK',
     type: 'boolean',
     label: 'Chat: fundador pede feedback ao entrar',

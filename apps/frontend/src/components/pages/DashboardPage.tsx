@@ -72,6 +72,7 @@ import SetupAlertBar from "../dashboard/SetupAlertBar";
 import { isWatchPlan } from "../dashboard/WatchPlanCard";
 import TodaySection from "../dashboard/TodaySection";
 import MirrorSection from "../dashboard/MirrorSection";
+import RecapSection from "../dashboard/RecapSection";
 import MyAssets from "../dashboard/MyAssets";
 import SetupsSection from "../dashboard/SetupsSection";
 import WatchingPage from "../dashboard/WatchingPage";
@@ -1268,6 +1269,9 @@ const DashboardPage = () => {
             </div>
           </div>
         </div>
+
+        {/* Seu mes no Tickrify: recap do mes anterior, so nos 7 primeiros dias do mes. */}
+        {!isDemo && !freeLocked && <RecapSection />}
 
         {/* Seu espelho: melhor contexto e habito mais caro, so dos resultados marcados. */}
         {!isDemo && !freeLocked && <MirrorSection base={base} />}

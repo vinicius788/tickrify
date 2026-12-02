@@ -605,6 +605,19 @@ export interface TradeMirror {
   habitMissing: number;
 }
 
+/** "Seu mes no Tickrify": mes fechado anterior (UTC), so contagens e R; nunca dinheiro. */
+export interface MonthlyRecap {
+  month: string;
+  analyses: number;
+  setupsFollowed: number;
+  closed: number;
+  wins: number;
+  winRate: number | null;
+  minClosedForRate: number;
+  topSymbol: { symbol: string; analyses: number } | null;
+  bestTrade: { symbol: string | null; r: number } | null;
+}
+
 export interface OpenTrade {
   analysisId: string;
   status: TradeStatus;
@@ -1277,6 +1290,10 @@ class APIClient {
     return this.tradesCall<TradeMirror>('/mirror', { method: 'GET' }, token, getFreshToken);
   }
 
+  getMonthlyRecap(token: string | null, getFreshToken?: FreshTokenGetter) {
+    return this.tradesCall<{ recap: MonthlyRecap | null }>('/recap', { method: 'GET' }, token, getFreshToken);
+  }
+
   listOpenTrades(token: string | null, getFreshToken?: FreshTokenGetter) {
     return this.tradesCall<{ trades: OpenTrade[] }>('/open', { method: 'GET' }, token, getFreshToken);
   }
@@ -1503,6 +1520,11 @@ export function useAPIClient() {
     return apiClient.getTradeMirror(token, getFreshToken);
   }, [getFreshToken, getInitialToken]);
 
+  const getMonthlyRecap = useCallback(async () => {
+    const token = await getInitialToken();
+    return apiClient.getMonthlyRecap(token, getFreshToken);
+  }, [getFreshToken, getInitialToken]);
+
   const matchTrade = useCallback(async (payload: Parameters<APIClient['matchTrade']>[0]) => {
     const token = await getInitialToken();
     return apiClient.matchTrade(payload, token, getFreshToken);
@@ -1550,6 +1572,7 @@ export function useAPIClient() {
     checkTrade,
     listOpenTrades,
     getTradeMirror,
+    getMonthlyRecap,
     matchTrade,
-  }), [createAnalysis, getAnalysis, listAnalyses, getJournal, getAnalysisUsage, syncUserProfile, setAcquisitionSource, setTechnicalAttribution, setOutcome, setWatchEntry, clearWatchEntry, setFavorite, setTradeNote, listQuestions, askQuestion, getStrategy, saveStrategy, waitForAnalysisCompletion, getTrade, markTrade, checkTrade, listOpenTrades, getTradeMirror, matchTrade]);
+  }), [createAnalysis, getAnalysis, listAnalyses, getJournal, getAnalysisUsage, syncUserProfile, setAcquisitionSource, setTechnicalAttribution, setOutcome, setWatchEntry, clearWatchEntry, setFavorite, setTradeNote, listQuestions, askQuestion, getStrategy, saveStrategy, waitForAnalysisCompletion, getTrade, markTrade, checkTrade, listOpenTrades, getTradeMirror, getMonthlyRecap, matchTrade]);
 }

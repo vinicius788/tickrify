@@ -60,6 +60,15 @@ export class TradesController {
     return this.trades.mirror(id);
   }
 
+  /** Recap do mes fechado anterior. Antes de ':analysisId'. Atras da trava do gratis. */
+  @Get('recap')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  async recap(@CurrentUser() user: { id?: string; clerkUserId: string }) {
+    const id = await this.userId(user);
+    if (await this.ai.isFreeLocked(id)) throw this.ai.freeLockedError();
+    return this.trades.recap(id);
+  }
+
   @Get(':analysisId')
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   async view(@CurrentUser() user: { id?: string; clerkUserId: string }, @Param('analysisId') analysisId: string) {

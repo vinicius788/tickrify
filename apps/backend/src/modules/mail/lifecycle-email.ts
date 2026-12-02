@@ -23,6 +23,10 @@
  *   trial_ended            ate 24h depois do fim sem assinar
  *   trial_ended_followup   2 dias depois do fim, de manha no fuso
  *   trial_winback_5/_10    5 e 10 dias depois do fim, de manha no fuso; depois para
+ * Recap mensal (02/12/2026, chave EMAIL_MONTHLY_RECAP):
+ *   monthly_recap          dias 1 a 7 do mes, uma vez por mes (`lifecycle:monthly_recap:AAAA-MM`),
+ *                          so para quem nao tem push nem Telegram; assinante tambem
+ *                          recebe; teto diario e candidatos em ai/monthly-recap.ts
  * Regra geral (todos os tipos): no maximo 1 e-mail de ciclo de vida por
  * pessoa em 20h.
  *
@@ -46,6 +50,7 @@ import type { PrismaClient } from '@prisma/client';
 import { WELCOME_ICON_URL, cleanFirstName } from './welcome-email';
 import { FREE_SIGNAL_LIMIT } from '../../common/free-quota';
 import { TRIAL_RULES, localHour, type TrialRow, type TrialState } from '../../common/trial';
+import { captureServer } from '../../common/analytics/posthog';
 
 export type TrialEmailKind =
   | 'trial_first_analysis'
@@ -62,6 +67,7 @@ export type LifecycleKind =
   | 'checkout_recovery'
   | 'second_analysis'
   | 'checkout_winback'
+  | 'monthly_recap'
   | TrialEmailKind;
 
 export const TRIAL_EMAIL_KINDS: readonly TrialEmailKind[] = [
@@ -86,6 +92,8 @@ export const WINDOWS: Record<LifecycleKind, { minAgeMs: number; maxAgeMs: number
   second_analysis: { minAgeMs: 24 * HOUR, maxAgeMs: 72 * HOUR },
   // Idade da ultima sessao de checkout aberta.
   checkout_winback: { minAgeMs: 3 * 24 * HOUR, maxAgeMs: 30 * 24 * HOUR },
+  // Dias 1 a 7 do mes (a janela real e decidida em ai/monthly-recap.ts).
+  monthly_recap: { minAgeMs: 0, maxAgeMs: 7 * 24 * HOUR },
   // Trial: idade do inicio (first), da ultima analise (day2, last_day) ou do fim.
   trial_first_analysis: { minAgeMs: 3 * HOUR, maxAgeMs: 24 * HOUR },
   trial_day2: { minAgeMs: 20 * HOUR, maxAgeMs: 48 * HOUR },
@@ -324,6 +332,8 @@ export function renderLifecycleEmail(
     firstWasWait?: boolean;
     /** trial_day2: ativo da operacao marcada como aberta, se houver. */
     openTradeSymbol?: string | null;
+    /** monthly_recap: mes fechado e quantas analises a pessoa fez nele. */
+    recap?: { monthName: string; analyses: number };
   },
 ): RenderedEmail {
   const app = params.appUrl.replace(/\/+$/, '');
@@ -333,6 +343,26 @@ export function renderLifecycleEmail(
   if ((TRIAL_EMAIL_KINDS as readonly string[]).includes(kind)) {
     const copy = trialCopy(kind as TrialEmailKind, app, { openTradeSymbol: params.openTradeSymbol });
     return { kind, unsubscribeUrl: params.unsubscribeUrl, subject: copy.subject, html: letter({ ...base, ...copy.body }) };
+  }
+
+  if (kind === 'monthly_recap') {
+    const month = params.recap?.monthName ?? 'last month';
+    const n = params.recap?.analyses ?? 0;
+    const link = `${app}/dashboard?utm_source=email&utm_medium=notification&utm_campaign=monthly_recap`;
+    return {
+      kind,
+      unsubscribeUrl: params.unsubscribeUrl,
+      subject: `Your ${month} on Tickrify`,
+      html: letter({
+        ...base,
+        preview: `Your ${month} recap is on your dashboard, ready to share.`,
+        paragraphs: [
+          n > 0 ? `In ${month} you ran ${n} ${n === 1 ? 'analysis' : 'analyses'} on Tickrify.` : `Your ${month} on Tickrify is ready.`,
+          'Your recap is on your dashboard during the first 7 days of the month: the asset you analyzed most, the setups you followed and the outcomes you marked. You can share it as an image or a short video.',
+        ],
+        cta: { label: 'See your recap', url: link },
+      }),
+    };
   }
 
   if (kind === 'activation_1') {
@@ -477,6 +507,7 @@ export const LIFECYCLE_FLAG: Record<LifecycleKind, string> = {
   checkout_recovery: 'EMAIL_CHECKOUT_RECOVERY',
   second_analysis: 'EMAIL_SECOND_ANALYSIS_NUDGE',
   checkout_winback: 'EMAIL_CHECKOUT_WINBACK',
+  monthly_recap: 'EMAIL_MONTHLY_RECAP',
   trial_first_analysis: 'EMAIL_TRIAL_SEQUENCE',
   trial_day2: 'EMAIL_TRIAL_SEQUENCE',
   trial_last_day: 'EMAIL_TRIAL_SEQUENCE',
@@ -492,14 +523,19 @@ export function publicUrl(value: string | undefined, fallback: string): string {
   return /^https:\/\/\S+$/.test(v) ? v.replace(/\/+$/, '') : fallback;
 }
 
-type Candidate = {
+export type LifecycleCandidate = {
   userId: string;
   email: string;
   name: string | null;
   declined?: boolean;
   firstWasWait?: boolean;
   openTradeSymbol?: string | null;
+  /** Marca propria quando o e-mail se repete por periodo (recap: uma por mes). */
+  auditAction?: string;
+  clerkUserId?: string | null;
+  recap?: { month: string; monthName: string; analyses: number };
 };
+type Candidate = LifecycleCandidate;
 
 /** Trial pronto para a varredura de e-mail (estado calculado na hora da volta). */
 export type TrialEmailInput = {
@@ -519,6 +555,8 @@ export type LifecycleDeps = {
   loadTrials?: () => Promise<TrialEmailInput[]>;
   /** Pessoa com trial (fica fora dos e-mails da regra antiga). */
   hasTrial?: (userId: string) => Promise<boolean>;
+  /** Recap mensal (ai/monthly-recap.ts). Ausente = sem e-mail de recap. */
+  loadRecapCandidates?: (now: Date) => Promise<LifecycleCandidate[]>;
   mail: { sendLifecycle(to: string, email: RenderedEmail): Promise<boolean> };
   isEnabled(kind: LifecycleKind): boolean;
   appUrl: string;
@@ -729,6 +767,7 @@ export async function runLifecycleSweep(deps: LifecycleDeps): Promise<Record<Lif
     ['checkout_recovery', () => checkoutCandidates(deps, now)],
     ['second_analysis', () => secondAnalysisCandidates(deps, now)],
     ['checkout_winback', () => winbackCandidates(deps, now)],
+    ['monthly_recap', async () => (deps.loadRecapCandidates ? deps.loadRecapCandidates(now) : [])],
     ...TRIAL_EMAIL_KINDS.map(
       (kind): [LifecycleKind, () => Promise<Candidate[]>] => [kind, () => trialCandidates(trialDeps, kind, now)],
     ),
@@ -739,9 +778,11 @@ export async function runLifecycleSweep(deps: LifecycleDeps): Promise<Record<Lif
       const enabled = deps.isEnabled(kind);
       const candidates = await load();
       for (const c of candidates) {
-        if (await hasAudit(deps, c.userId, lifecycleAuditAction(kind))) continue;
+        const auditAction = c.auditAction ?? lifecycleAuditAction(kind);
+        if (await hasAudit(deps, c.userId, auditAction)) continue;
         if (await hasAudit(deps, c.userId, UNSUBSCRIBE_AUDIT_ACTION)) continue;
-        if (await isPaying(deps, c.userId)) continue;
+        // O recap e de quem usa, assinante incluido; o resto fala de assinar.
+        if (kind !== 'monthly_recap' && (await isPaying(deps, c.userId))) continue;
         // Quem esta no trial nao recebe os e-mails que falam dos 3 planos gratis.
         if (LEGACY_FREE_KINDS.includes(kind) && deps.hasTrial && (await deps.hasTrial(c.userId))) continue;
         // No maximo 1 e-mail de ciclo de vida por pessoa em 20h.
@@ -770,7 +811,7 @@ export async function runLifecycleSweep(deps: LifecycleDeps): Promise<Record<Lif
         const audit = await deps.prisma.adminAudit.create({
           select: { id: true },
           data: {
-            action: lifecycleAuditAction(kind),
+            action: auditAction,
             targetUserId: c.userId,
             targetEmail: c.email,
             details: c.declined ? { declined: true } : {},
@@ -783,8 +824,14 @@ export async function runLifecycleSweep(deps: LifecycleDeps): Promise<Record<Lif
           declined: c.declined,
           firstWasWait: c.firstWasWait,
           openTradeSymbol: c.openTradeSymbol,
+          recap: c.recap,
         });
         const ok = await deps.mail.sendLifecycle(c.email, email);
+        if (ok && c.recap && c.clerkUserId) {
+          captureServer(c.clerkUserId, 'recap_notified', { month: c.recap.month, channels: ['email'] }, {
+            dedupeKey: `recap_notified:${c.userId}:${c.recap.month}`,
+          });
+        }
         // Recusado (ex.: cota diaria da Resend, 06/10/2026): tira a marca e a
         // proxima volta tenta de novo, enquanto a pessoa estiver na janela.
         if (!ok && audit?.id) {

@@ -451,6 +451,79 @@ export function buildAffiliateCaption(data: AffiliateShareData, kind: AffiliateC
   ].join('\n');
 }
 
+// ── Card 4: recap mensal ────────────────────────────────────────────────────
+
+/**
+ * "Seu mes no Tickrify" (02/12/2026): contagens do mes fechado e o link de
+ * indicacao da pessoa no rodape. So o que o servidor calculou com o que ela
+ * marcou; taxa so com o minimo de fechadas; nunca valor em dinheiro.
+ */
+export interface RecapShareData {
+  /** "2026-11" */
+  month: string;
+  analyses: number;
+  setupsFollowed: number;
+  closed: number;
+  wins: number;
+  /** null abaixo do minimo de fechadas (o card mostra so contagens). */
+  winRate: number | null;
+  topSymbol: string | null;
+  bestTrade: { symbol: string | null; r: number } | null;
+}
+
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** "2026-11" -> "November"; null se o texto nao for um mes. */
+export function recapMonthName(month: string): string | null {
+  const m = /^(\d{4})-(\d{2})$/.exec(month);
+  const index = m ? Number(m[2]) - 1 : -1;
+  return index >= 0 && index < 12 ? MONTH_NAMES[index] : null;
+}
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const formatR = (r: number) => `+${r.toFixed(2)}R`;
+
+export function buildRecapCard(data: RecapShareData, referralCode?: string | null): ShareCardModel {
+  const name = recapMonthName(data.month);
+  const stats: ShareCardModel['stats'] = [];
+  const top = cardText(data.topSymbol ?? '').toUpperCase();
+  if (top) stats.push({ label: 'Most analyzed', value: top });
+  stats.push({ label: 'Setups followed', value: String(data.setupsFollowed) });
+  stats.push({ label: 'Closed trades', value: String(data.closed) });
+  const best = data.bestTrade && Number.isFinite(data.bestTrade.r) && data.bestTrade.r > 0 ? data.bestTrade : null;
+  const bestSymbol = cardText(best?.symbol ?? '').toUpperCase();
+  return {
+    theme: 'watch',
+    date: name ? `${name.toUpperCase()} ${data.month.slice(0, 4)}` : null,
+    symbol: 'MY MONTH',
+    tag: null,
+    hero: count(data.analyses, 'ANALYSIS', 'ANALYSES'),
+    heroCount: null,
+    status:
+      data.winRate !== null
+        ? `Target first: ${data.wins} of ${data.closed} closed (${Math.round(data.winRate * 100)}%)`
+        : data.closed > 0
+          ? `${count(data.closed, 'closed trade', 'closed trades')} marked`
+          : null,
+    secondary: best ? `Best trade: ${formatR(best.r)}${bestSymbol ? ` on ${bestSymbol}` : ''}` : null,
+    read: [],
+    stats,
+    footerUrl: withRef('tickrify.com/', referralCode).replace(/\/$/, ''),
+    footerLines: ['Past results do not guarantee future results.', 'Illustrative candles'],
+  };
+}
+
+/** Texto do post do recap: so contagens, sem taxa e sem prometer resultado. */
+export function buildRecapShareText(data: RecapShareData, referralCode?: string | null): string {
+  const name = recapMonthName(data.month) ?? 'month';
+  return [
+    `My ${name} on Tickrify: ${count(data.analyses, 'analysis', 'analyses')}, ${count(data.setupsFollowed, 'setup', 'setups')} followed, ${count(data.closed, 'trade', 'trades')} closed.`,
+    'A second read on the chart before I commit. The final call is mine.',
+    '',
+    withRef('https://tickrify.com/?utm_source=x&utm_medium=social&utm_campaign=share_recap', referralCode),
+  ].join('\n');
+}
+
 // ── Assets e fontes ─────────────────────────────────────────────────────────
 
 export interface ShareAssets {

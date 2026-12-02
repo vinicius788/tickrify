@@ -60,8 +60,12 @@ export interface TradeMirror {
 }
 
 const tally = (wins: number, trades: number): Tally => ({ trades, wins, winRate: trades > 0 ? wins / trades : 0 });
-const isWin = (verdict: string | null) => verdict === 'tp1' || verdict === 'tp2';
-const isClosed = (verdict: string | null) => isWin(verdict) || verdict === 'stop';
+/** Fechada = alvo (TP1/TP2) ou stop; breakeven, aberta e sem marcacao ficam fora. Tambem no recap mensal. */
+export const isWin = (verdict: string | null) => verdict === 'tp1' || verdict === 'tp2';
+export const isClosed = (verdict: string | null) => isWin(verdict) || verdict === 'stop';
+
+/** Ativo gravado da analise `a` (mesma leitura no espelho e no recap). */
+export const analysisSymbolSql = () => Prisma.sql`COALESCE(a."result"->'analysis'->>'symbol', a."result"->>'symbol', a."groundingStats"->>'symbol')`;
 
 function habitsOf(row: MirrorRow): MirrorHabit[] {
   const out: MirrorHabit[] = [];
@@ -152,7 +156,7 @@ export function computeTradeMirror(userId: string, rows: readonly MirrorRow[]): 
 export function mirrorRowsQuery(userId: string): Prisma.Sql {
   return Prisma.sql`
     SELECT a."userId", a."createdAt", a."userVerdict" AS "verdict",
-           COALESCE(a."result"->'analysis'->>'symbol', a."result"->>'symbol', a."groundingStats"->>'symbol') AS "symbol",
+           ${analysisSymbolSql()} AS "symbol",
            COALESCE(a."groundingStats"->>'interval', a."result"->'analysis'->>'timeframe', a."result"->>'timeframe') AS "timeframe",
            a."groundingStats"->'numbers'->>'volRegime' AS "volRegime",
            (a."watchEntry" IS NOT NULL) AS "watchEntry",
