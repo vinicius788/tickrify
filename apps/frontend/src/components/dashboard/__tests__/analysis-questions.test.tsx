@@ -29,6 +29,14 @@ function renderBox(signalState: 'WATCH' | 'NO_TRADE' | 'ENTER_NOW' | 'ARMED' = '
   );
 }
 
+/** Abre o chat pela bolha e espera o painel. */
+async function openBox(signalState: 'WATCH' | 'NO_TRADE' | 'ENTER_NOW' | 'ARMED' = 'WATCH') {
+  const view = renderBox(signalState);
+  fireEvent.click(await screen.findByTestId('analysis-questions-pill'));
+  await screen.findByRole('heading', { name: en.title });
+  return view;
+}
+
 /** Igual ao translate-safety.test.tsx: troca cada no de texto por <font>. */
 function simulateGoogleTranslate(root: Node) {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -44,106 +52,142 @@ function simulateGoogleTranslate(root: Node) {
   }
 }
 
-describe('Ask about this analysis', () => {
+describe('Ask about this analysis (chat flutuante)', () => {
   beforeEach(() => {
+    window.localStorage.clear();
+    window.localStorage.setItem('tk.askInviteSeen', '1');
     listQuestions.mockReset().mockResolvedValue({ items: [], remaining: 3, perAnalysis: 3 });
     askQuestion.mockReset();
     track.mockReset();
   });
-  afterEach(() => cleanup());
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it('fechado: so a bolha; abre pela bolha, pelo botao do grafico, e fecha no X e no Esc', async () => {
+    renderBox('WATCH');
+    await screen.findByTestId('analysis-questions-pill');
+    expect(screen.queryByTestId('analysis-questions')).toBeNull();
+    fireEvent.click(screen.getByTestId('analysis-questions-pill'));
+    expect(await screen.findByTestId('analysis-questions')).toBeTruthy();
+    expect(screen.queryByTestId('analysis-questions-pill')).toBeNull();
+    expect(track).toHaveBeenCalledWith('analysis_questions_opened', { surface: 'pill' });
+    fireEvent.click(screen.getAllByRole('button', { name: en.close }).at(-1)!);
+    expect(screen.queryByTestId('analysis-questions')).toBeNull();
+    act(() => { window.dispatchEvent(new Event(ASK_ANALYSIS_EVENT)); });
+    expect(screen.getByTestId('analysis-questions')).toBeTruthy();
+    expect(track).toHaveBeenCalledWith('analysis_questions_opened', { surface: 'chart' });
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('analysis-questions')).toBeNull();
+  });
 
   it.each([
     ['WATCH', ['Why wait instead of entering?', 'What has to happen to enter?']],
     ['ARMED', ['Why wait instead of entering?', 'What has to happen to enter?']],
     ['NO_TRADE', ['Why no trade here?', 'What would change this?']],
     ['ENTER_NOW', ['Why enter now?', 'What invalidates this trade?']],
-  ] as const)('sugestoes pelo estado %s, contador e aviso fixo', async (state, expected) => {
-    renderBox(state);
-    expect(await screen.findByRole('heading', { name: en.title })).toBeTruthy();
+  ] as const)('sugestoes pelo estado %s, contador, introducao e aviso fixo', async (state, expected) => {
+    await openBox(state);
     for (const s of expected) expect(screen.getByRole('button', { name: s })).toBeTruthy();
-    expect(screen.getAllByRole('button').filter((b) => b.getAttribute('type') === 'button' && !b.dataset.testid)).toHaveLength(3);
+    expect(screen.getByText(en.intro)).toBeTruthy();
     expect(screen.getByTestId('questions-left').textContent).toBe('3 questions left');
-    expect(screen.getByText('Explains this analysis. Educational, not financial advice.')).toBeTruthy();
-    const input = screen.getByRole('textbox');
-    expect(input.className).toContain('text-base');
+    expect(screen.getByText(en.disclaimer)).toBeTruthy();
+    expect(screen.getByRole('textbox').className).toContain('text-base');
   });
 
-  it('sugestao clicada pergunta, mostra o historico e desce o contador', async () => {
-    askQuestion.mockResolvedValue({ item: { id: 'q1', question: 'Why wait instead of entering?', answer: 'Price is stretched above the range.', createdAt: '2026-11-25T10:00:00Z' }, remaining: 1, perAnalysis: 3 });
-    renderBox('WATCH');
-    fireEvent.click(await screen.findByRole('button', { name: 'Why wait instead of entering?' }));
-    expect(await screen.findByText('Price is stretched above the range.')).toBeTruthy();
+  it('pergunta pronta: mostra a pergunta e o digitando, depois a resposta; sugestoes se renovam', async () => {
+    let resolve: (v: unknown) => void = () => undefined;
+    askQuestion.mockReturnValueOnce(new Promise((r) => { resolve = r; }));
+    await openBox('WATCH');
+    fireEvent.click(screen.getByRole('button', { name: 'Why wait instead of entering?' }));
+    expect(screen.getByTestId('analysis-questions-typing')).toBeTruthy();
+    expect(screen.getByTestId('analysis-questions-thread').textContent).toContain('Why wait instead of entering?');
+    await act(async () => {
+      resolve({ item: { id: 'q1', question: 'Why wait instead of entering?', answer: 'Price is stretched above the range.', createdAt: '2026-11-25T10:00:00Z' }, remaining: 2, perAnalysis: 3 });
+    });
+    expect(screen.queryByTestId('analysis-questions-typing')).toBeNull();
+    expect(screen.getByText('Price is stretched above the range.')).toBeTruthy();
     expect(askQuestion).toHaveBeenCalledWith('a1', 'Why wait instead of entering?');
-    expect(track).toHaveBeenCalledWith('analysis_question_clicked', { suggestion: true });
-    expect(screen.getByTestId('questions-left').textContent).toBe('1 question left');
+    expect(track).toHaveBeenCalledWith('analysis_question_clicked', { suggestion: true, followUp: false });
+    expect(screen.getByTestId('questions-left').textContent).toBe('2 questions left');
+    // A pergunta feita sai; entra a primeira de seguimento.
+    expect(screen.queryByRole('button', { name: 'Why wait instead of entering?' })).toBeNull();
+    expect(screen.getByRole('button', { name: en.followUps.WATCH[0] })).toBeTruthy();
+    expect(screen.queryByText(en.intro)).toBeNull();
   });
 
-  it('pergunta digitada manda suggestion=false; curta nao sai', async () => {
-    askQuestion.mockResolvedValue({ item: { id: 'q2', question: 'Is the stop far?', answer: 'The stop sits below the swing.', createdAt: '2026-11-25T10:00:00Z' }, remaining: 2, perAnalysis: 3 });
-    renderBox('ENTER_NOW');
-    const input = await screen.findByRole('textbox');
+  it('pergunta digitada: Enter envia, curta nao sai, falha devolve o texto ao campo', async () => {
+    askQuestion.mockRejectedValueOnce(new APIError("Couldn't answer right now, try again", 503, 'question_failed'));
+    await openBox('ENTER_NOW');
+    const input = screen.getByRole('textbox') as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'ab' } });
-    fireEvent.click(screen.getByRole('button', { name: en.send }));
+    fireEvent.submit(input.form!);
     expect(await screen.findByText(en.tooShort)).toBeTruthy();
     expect(askQuestion).not.toHaveBeenCalled();
     fireEvent.change(input, { target: { value: 'Is the stop far?' } });
-    fireEvent.click(screen.getByRole('button', { name: en.send }));
-    expect(await screen.findByText('The stop sits below the swing.')).toBeTruthy();
-    expect(track).toHaveBeenCalledWith('analysis_question_clicked', { suggestion: false });
+    fireEvent.submit(input.form!);
+    expect(await screen.findByText(en.error)).toBeTruthy();
+    expect(input.value).toBe('Is the stop far?');
+    expect(screen.getByTestId('questions-left').textContent).toBe('3 questions left');
+    expect(track).toHaveBeenCalledWith('analysis_question_clicked', { suggestion: false, followUp: false });
   });
 
-  it('falha mostra a mensagem e o contador nao muda; limite do dia fecha a caixa', async () => {
-    askQuestion.mockRejectedValueOnce(new APIError("Couldn't answer right now, try again", 503, 'question_failed'));
-    renderBox('NO_TRADE');
-    fireEvent.click(await screen.findByRole('button', { name: 'Why no trade here?' }));
-    expect(await screen.findByText(en.error)).toBeTruthy();
-    expect(screen.getByTestId('questions-left').textContent).toBe('3 questions left');
+  it('limite do dia fecha o campo; sem perguntas mostra o historico; 402 esconde tudo', async () => {
     askQuestion.mockRejectedValueOnce(new APIError('Question limit reached', 429, 'question_limit', undefined, { scope: 'day' }));
-    fireEvent.click(screen.getByRole('button', { name: 'What would change this?' }));
+    await openBox('NO_TRADE');
+    fireEvent.click(screen.getByRole('button', { name: 'Why no trade here?' }));
     expect(await screen.findByText(en.noneDay)).toBeTruthy();
     expect(screen.queryByRole('textbox')).toBeNull();
-  });
-
-  it('sem perguntas restantes: mostra o historico e nao o campo; 402 esconde a caixa', async () => {
+    cleanup();
     listQuestions.mockResolvedValueOnce({ items: [{ id: 'q1', question: 'Why wait?', answer: 'Stretched.', createdAt: '2026-11-25T10:00:00Z' }], remaining: 0, perAnalysis: 3 });
-    renderBox('WATCH');
-    expect(await screen.findByText('Stretched.')).toBeTruthy();
+    await openBox('WATCH');
+    expect(screen.getByText('Stretched.')).toBeTruthy();
     expect(screen.getByText(en.noneAnalysis)).toBeTruthy();
-    expect(screen.queryByRole('textbox')).toBeNull();
     cleanup();
     listQuestions.mockRejectedValueOnce(new APIError('locked', 402, 'free_quota_exhausted'));
     const { container } = renderBox('WATCH');
-    await waitFor(() => expect(listQuestions).toHaveBeenCalledTimes(2));
-    expect(container.querySelector('[data-testid="analysis-questions"]')).toBeNull();
+    await waitFor(() => expect(listQuestions).toHaveBeenCalledTimes(3));
+    expect(container.querySelector('[data-testid="analysis-questions-pill"]')).toBeNull();
   });
 
-  it('com a pagina traduzida pelo navegador, perguntar e falhar nao derruba a tela', async () => {
+  it('convite: aparece uma vez para quem nunca perguntou e pergunta ao clicar', async () => {
+    window.localStorage.removeItem('tk.askInviteSeen');
+    askQuestion.mockResolvedValue({ item: { id: 'q1', question: 'Why enter now?', answer: 'Breakout confirmed.', createdAt: '2026-11-25T10:00:00Z' }, remaining: 2, perAnalysis: 3 });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderBox('ENTER_NOW');
+    await screen.findByTestId('analysis-questions-pill');
+    expect(screen.queryByTestId('analysis-questions-invite')).toBeNull();
+    await act(async () => { vi.advanceTimersByTime(4100); });
+    expect(screen.getByTestId('analysis-questions-invite')).toBeTruthy();
+    expect(window.localStorage.getItem('tk.askInviteSeen')).toBe('1');
+    expect(track).toHaveBeenCalledWith('analysis_questions_invite_viewed', { signalState: 'ENTER_NOW' });
+    fireEvent.click(screen.getByTestId('analysis-questions-invite-ask'));
+    expect(track).toHaveBeenCalledWith('analysis_questions_invite_clicked', { signalState: 'ENTER_NOW' });
+    expect(track).toHaveBeenCalledWith('analysis_questions_opened', { surface: 'invite' });
+    expect(askQuestion).toHaveBeenCalledWith('a1', 'Why enter now?');
+    vi.useRealTimers();
+    expect(await screen.findByText('Breakout confirmed.')).toBeTruthy();
+  });
+
+  it('convite ja visto neste aparelho nao volta', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderBox('WATCH');
+    await screen.findByTestId('analysis-questions-pill');
+    await act(async () => { vi.advanceTimersByTime(5000); });
+    expect(screen.queryByTestId('analysis-questions-invite')).toBeNull();
+  });
+
+  it('com a pagina traduzida pelo navegador, perguntar e responder nao derruba a tela', async () => {
     let resolve: (v: unknown) => void = () => undefined;
     askQuestion.mockReturnValueOnce(new Promise((r) => { resolve = r; }));
-    const { container } = renderBox('WATCH');
-    await screen.findByRole('heading', { name: en.title });
+    const { container } = await openBox('WATCH');
     simulateGoogleTranslate(container);
-    fireEvent.click(container.querySelectorAll('[data-testid="analysis-questions"] button[type="button"]')[0]);
+    fireEvent.click(screen.getByRole('button', { name: /Why wait instead of entering\?/ }));
     await act(async () => {
       resolve({ item: { id: 'q1', question: 'Why wait?', answer: 'Stretched.', createdAt: '2026-11-25T10:00:00Z' }, remaining: 0, perAnalysis: 3 });
     });
     expect(container.textContent).toContain('Stretched.');
     expect(container.textContent).toContain(en.noneAnalysis);
-  });
-
-  it('chat flutuante: a pilula e o botao do grafico abrem o painel, o X fecha', async () => {
-    renderBox('WATCH');
-    await screen.findByRole('heading', { name: en.title });
-    const box = screen.getByTestId('analysis-questions');
-    expect(box.className).toContain('md:hidden');
-    fireEvent.click(screen.getByTestId('analysis-questions-pill'));
-    expect(box.className).toContain('md:fixed');
-    expect(screen.queryByTestId('analysis-questions-pill')).toBeNull();
-    expect(track).toHaveBeenCalledWith('analysis_questions_opened', { surface: 'pill' });
-    fireEvent.click(screen.getByRole('button', { name: en.close }));
-    expect(box.className).toContain('md:hidden');
-    act(() => { window.dispatchEvent(new Event(ASK_ANALYSIS_EVENT)); });
-    expect(box.className).toContain('md:fixed');
-    expect(track).toHaveBeenCalledWith('analysis_questions_opened', { surface: 'chart' });
   });
 });
