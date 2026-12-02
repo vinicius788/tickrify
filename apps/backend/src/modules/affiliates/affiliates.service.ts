@@ -7,6 +7,7 @@ import {
   Logger,
   NotFoundException,
   OnModuleInit,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -17,6 +18,7 @@ import { getPriceId, getStripeConfig } from '../../config/stripe.config';
 import { captureServer } from '../../common/analytics/posthog';
 import { MailService } from '../mail/mail.service';
 import { affiliateWelcomeLanguage, renderAffiliateWelcome } from '../mail/affiliate-welcome-email';
+import { ReferralsService, userReferralClickId } from '../referrals/referrals.service';
 
 /**
  * Programa de afiliados.
@@ -250,6 +252,7 @@ export class AffiliatesService implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
+    @Optional() private readonly referrals?: ReferralsService,
   ) {
     const { secretKey } = getStripeConfig();
     this.stripe = secretKey ? new Stripe(secretKey, { apiVersion: '2023-10-16' }) : null;
@@ -350,7 +353,12 @@ export class AffiliatesService implements OnModuleInit {
       where: { referralCode: normalizeCode(code) },
       select: { id: true, status: true, referralCode: true },
     });
-    if (!affiliate || affiliate.status !== 'ACTIVE') return { valid: false };
+    if (!affiliate || affiliate.status !== 'ACTIVE') {
+      // Link "Indique e ganhe" de usuario (02/12/2026): mesmo ?ref=, sem clique gravado e sem desconto.
+      const userCode = normalizeCode(code);
+      if (this.referrals && (await this.referrals.referrerFor(userCode))) return { valid: true, clickId: userReferralClickId(userCode) };
+      return { valid: false };
+    }
     const day = now.toISOString().slice(0, 10);
     const id = device?.ip
       ? `c${createHash('sha256').update(`tickrify-click|${affiliate.id}|${device.ip}|${device.userAgent ?? ''}|${day}`).digest('hex').slice(0, 24)}`
@@ -406,7 +414,11 @@ export class AffiliatesService implements OnModuleInit {
       where: input.kind === 'coupon' ? { couponCode: code } : { referralCode: code },
       include: { user: { select: { email: true } } },
     });
-    if (!affiliate || affiliate.status !== 'ACTIVE') return { attributed: false, reason: 'invalid_code' };
+    if (!affiliate || affiliate.status !== 'ACTIVE') {
+      // Codigo de usuario so vale como link e nunca vira desconto.
+      if (input.kind === 'link' && this.referrals) return this.referrals.claim(userId, code);
+      return { attributed: false, reason: 'invalid_code' };
+    }
 
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true, clerkUserId: true } });
     if (!user) return { attributed: false, reason: 'unknown_user' };
@@ -829,6 +841,7 @@ export class AffiliatesService implements OnModuleInit {
       select: { id: true },
     });
     if (clash) return { available: false, reason: 'taken' };
+    if (this.referrals && (await this.referrals.isUserCode(code))) return { available: false, reason: 'taken' };
     try {
       if (await this.stripeActivePromotionWith(code)) return { available: false, reason: 'taken' };
     } catch (error) {

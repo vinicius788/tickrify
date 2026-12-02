@@ -277,6 +277,9 @@ Detalhe completo de cada item: `_local/CLAUDE-historico-ate-2026-11-23.md`.
   `lib/share-card.ts`, imagem e video nos 3 formatos, 3 legendas). Eventos `affiliate_apply_clicked`,
   `affiliate_kit_shared`, `affiliate_caption_copied`. Taxa de comissao segue fora da pagina publica.
 - Pacotes avulsos removidos; se voltarem, separar saldo comprado do reset mensal.
+- **Indique e ganhe** (02/12, `modules/referrals`): todo usuario tem codigo (`ReferralCode`) e link `/?ref=`; entra pelo mesmo `/affiliates/track` e `/claim`, NUNCA vira cupom; afiliado ACTIVE fica fora e vence o vinculo. Tabelas `ReferralCode`/`UserReferral` por SQL no boot + migracao `20261202120000_user_referral`.
+  - 1 mes gratis quando: soma paga (sem imposto, USD) >= mensal de lista, 14 dias sem reembolso/disputa e analises em 5 dias UTC. Varredura `runReferralSweep` no worker embutido a cada 6 h (log `[referral]`), tudo relido na Stripe.
+  - Credito = customer balance na moeda do cliente, `min(mes dele, mensal de lista)`, chave `referral-reward:<id>` + metadata `referralId`. Sem assinatura fica EARNED; teto 12 por ano UTC. Reembolso/disputa antes do credito cancela.
 
 ### 3.4 Analytics
 
@@ -467,6 +470,9 @@ Uma linha cada. Detalhe e SQL antigos no arquivo historico (grep pela data).
 
 | Desde | Item | Quem |
 |---|---|---|
+| 02/12 | Card verificavel: link publico tickrify.com/r/ID com a leitura e o horario gravado antes do resultado. Dono decide se aceita link publico. | dono / Claude |
+| 02/12 | Presentear 1 mes (checkout avulso que gera codigo de presente). Prioridade baixa. | Claude |
+| 02/12 | Promocao de Natal: 50% nos 2 primeiros meses do mensal. Desativar EARLY35/EARLY50 antes. Deploy separado. | dono / Claude |
 | 01/12 | Alertas da operacao aberta: medir em 14 dias `setup_alert_triggered` e `setup_alert_opened` com `trade`, e se `trade_closed` acompanha o alerta de stop. Ver um disparo real chegar (Telegram/push) com o link do painel. | Claude |
 | 30/11 | Notificacao no celular: criar `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` no Render (comando na 3.5); testar no Android e no iPhone pela Tela de Inicio; linha na /privacy sobre a inscricao do aparelho (texto a aprovar). Medir em 14 dias: `push_invite_viewed` -> `push_subscribed`, `setup_alert_opened` com `source=push`, `analysis_ready_push_sent`, `shared_chart_received`. Testar o compartilhar num Android real (nao testavel na VM). | dono / Claude |
 | 23/11 | Stripe: desativar cupom EARLY35 e promotion codes EARLY35 e EARLY50 (saiu do site). | dono |

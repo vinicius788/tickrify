@@ -447,6 +447,30 @@ export async function isRepeatEmailAccount(db: TrialDb, userId: string): Promise
 }
 
 /**
+ * As duas contas sao da mesma pessoa (mesmo e-mail normalizado ou familia),
+ * pela mesma regra de `isRepeatEmailAccount`. Usado pela indicacao de usuario
+ * (02/12/2026). Erro = true (na duvida, a indicacao nao vale).
+ */
+export async function isSamePerson(db: TrialDb, userA: string, userB: string): Promise<boolean> {
+  if (userA === userB) return true;
+  const sources = await repeatSources(db);
+  if (!sources.column) return false;
+  try {
+    const rows = await db.$queryRawUnsafe<Array<{ same: boolean }>>(
+      `SELECT EXISTS (
+         SELECT 1 FROM "tickrify"."User" me JOIN "tickrify"."User" o ON ${SAME_PERSON_SQL}
+          WHERE me."id" = $1 AND o."id" = $2
+       ) AS "same"`,
+      userA,
+      userB,
+    );
+    return rows?.[0]?.same === true;
+  } catch {
+    return true;
+  }
+}
+
+/**
  * Alguma conta da mesma pessoa (mesmo e-mail ou familia) ja teve assinatura.
  * Quem ja pagou nunca e travado no Clerk por conta repetida (01/12/2026): pode
  * ser cliente que apagou a conta e voltou para assinar. Erro = true (na duvida,

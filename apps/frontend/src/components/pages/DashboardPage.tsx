@@ -43,6 +43,7 @@ import AnalysisQuestions from '@/components/dashboard/AnalysisQuestions';
 import { useAnalysisLimit, useIncrementAnalysis } from "@/hooks/useAnalysisLimit";
 import { APIError, isFreeQuotaExhausted, useAPIClient, type AIAnalysisResponse } from "@/lib/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { loadOwnReferral } from "@/lib/referral";
 import { AnalysisProcessingError, analysisFailureTelemetry } from "@/lib/analysis-failure";
 import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 import { DiscordIcon } from "@/components/ui/DiscordIcon";
@@ -290,6 +291,10 @@ const DashboardPage = () => {
     retry: false,
   });
   const { analyses: rawAnalyses, loading: loadingAnalyses, refetch: refetchAnalyses } = useAnalyses(40);
+  // Codigo "Indique e ganhe" para o rodape dos cards de compartilhar (uma leitura por visita).
+  useEffect(() => {
+    if (!isDemo) void loadOwnReferral(getToken);
+  }, [isDemo, getToken]);
 
   // Logo de carregamento ate o plano e a lista chegarem, para o painel abrir ja
   // preenchido em vez de aparecer vazio e se completar 1-2 s depois (24/09/2026).

@@ -1,0 +1,92 @@
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import ReferralCard from '@/components/dashboard/ReferralCard';
+import { LanguageProvider } from '@/lib/i18n/LanguageContext';
+import { setOwnReferral, type OwnReferral } from '@/lib/referral';
+import { buildReadCard, buildReadShareText, buildTradeCard, buildTradeShareText, type ReadShareData, type TradeShareData } from '@/lib/share-card';
+
+vi.mock('@/lib/api', () => ({ buildApiUrl: (p: string) => `https://api.test${p}` }));
+const track = vi.fn();
+vi.mock('@/lib/analytics', () => ({ track: (...a: unknown[]) => track(...a) }));
+
+const RULES = { holdDays: 14, minAnalysisDays: 5, maxRewardsPerYear: 12 };
+const mine = (over: Partial<OwnReferral> = {}): OwnReferral => ({
+  affiliate: false,
+  code: 'ALICE234',
+  stats: { subscribed: 3, waiting: 1, monthsEarned: 2, monthsHeld: 1 },
+  rules: RULES,
+  ...over,
+});
+
+function mount(body: OwnReferral | null) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => (body ? { ok: true, json: async () => body } : { ok: false, json: async () => ({}) })),
+  );
+  return render(
+    <MemoryRouter>
+      <LanguageProvider>
+        <ReferralCard getToken={async () => 'tok'} className="" />
+      </LanguageProvider>
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  setOwnReferral(null);
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  track.mockClear();
+});
+
+describe('Indique e ganhe nas Configuracoes', () => {
+  it('mostra o link, o placar e as regras lidas do servidor', async () => {
+    mount(mine());
+    expect(await screen.findByDisplayValue('tickrify.com/?ref=ALICE234')).toBeTruthy();
+    expect(screen.getByText('3')).toBeTruthy();
+    expect(screen.getByText('2')).toBeTruthy();
+    expect(screen.getByText(/14/)).toBeTruthy();
+    expect(screen.getByText(/1 on hold|1 guardado|1 en espera|1 en attente|1 zur|1件/)).toBeTruthy();
+  });
+
+  it('copiar leva o link com https e manda referral_link_copied', async () => {
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    mount(mine());
+    await screen.findByDisplayValue('tickrify.com/?ref=ALICE234');
+    await userEvent.click(screen.getByRole('button'));
+    expect(writeText).toHaveBeenCalledWith('https://tickrify.com/?ref=ALICE234');
+    expect(track).toHaveBeenCalledWith('referral_link_copied', { surface: 'settings' });
+  });
+
+  it('afiliado aprovado nao recebe link de usuario', async () => {
+    mount(mine({ affiliate: true, code: null, stats: null }));
+    await waitFor(() => expect(screen.getByRole('link')).toBeTruthy());
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+});
+
+describe('cards de compartilhar com o link do usuario', () => {
+  const read: ReadShareData = {
+    symbol: 'BTCUSDT', timeframe: '1H', scenario: 'BULLISH', action: 'BUY', state: 'ENTER_NOW',
+    read: 'Buyers held the level.', readIsEnglish: true, trendStrength: 'strong', date: new Date('2026-12-02T10:00:00Z'),
+  };
+  const trade: TradeShareData = { symbol: 'BTCUSDT', side: 'buy', verdict: 'TP1', pnlAmount: 120, pnlPercent: 1.2, entryPrice: null, closedAt: null };
+
+  it('com codigo, o rodape e o texto levam ?ref', () => {
+    expect(buildReadCard(read, 'ALICE234').footerUrl).toBe('tickrify.com/?ref=ALICE234');
+    expect(buildReadShareText(read, 'ALICE234')).toContain('https://tickrify.com/accuracy?ref=ALICE234&utm_source=x');
+    expect(buildTradeCard(trade, false, 'ALICE234').footerUrl).toBe('tickrify.com/?ref=ALICE234');
+    expect(buildTradeShareText(trade, 'ALICE234')).toContain('https://tickrify.com/?ref=ALICE234&utm_source=x');
+  });
+
+  it('sem codigo, fica o link de antes', () => {
+    expect(buildReadCard(read).footerUrl).toBe('tickrify.com/accuracy');
+    expect(buildTradeCard(trade, false, null).footerUrl).toBe('tickrify.com');
+    expect(buildReadShareText(read)).not.toContain('ref=');
+  });
+});

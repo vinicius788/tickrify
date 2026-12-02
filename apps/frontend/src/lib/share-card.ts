@@ -245,7 +245,18 @@ export function readDataLine(data: ReadShareData): string {
   return [trend, STATE_LINE[data.state] ?? STATE_LINE.NO_TRADE].filter(Boolean).join(' ');
 }
 
-export function buildReadCard(data: ReadShareData): ShareCardModel {
+/**
+ * "Indique e ganhe" (02/12/2026): quem tem codigo proprio leva o link dele no
+ * rodape e no texto do post. Sem codigo (ou afiliado), fica o link de antes.
+ */
+function withRef(url: string, referralCode?: string | null): string {
+  const code = cardText(referralCode ?? '').toUpperCase();
+  if (!/^[A-Z0-9]{4,20}$/.test(code)) return url;
+  const [base, query] = url.split('?');
+  return `${base}?ref=${code}${query ? `&${query}` : ''}`;
+}
+
+export function buildReadCard(data: ReadShareData, referralCode?: string | null): ShareCardModel {
   const theme = readTheme(data.state, data.action);
   const scenario = publicScenario(data.scenario);
   const hero =
@@ -264,13 +275,13 @@ export function buildReadCard(data: ReadShareData): ShareCardModel {
     secondary,
     read: [...sentences.slice(0, 6), readDataLine(data)],
     stats: [],
-    footerUrl: 'tickrify.com/accuracy',
+    footerUrl: referralCode ? withRef('tickrify.com/', referralCode) : 'tickrify.com/accuracy',
     footerLines: ['Not a signal. The final call is yours.', 'Illustrative candles'],
   };
 }
 
 /** Texto do post no X: ingles, sem numero de performance, sem prometer resultado. */
-export function buildReadShareText(data: ReadShareData): string {
+export function buildReadShareText(data: ReadShareData, referralCode?: string | null): string {
   const scenario = publicScenario(data.scenario);
   const side = publicAction(data.action).toLowerCase();
   const plan =
@@ -285,7 +296,7 @@ export function buildReadShareText(data: ReadShareData): string {
     `${data.symbol} ${data.timeframe}: the AI read ${scenario} and ${plan}.`,
     '',
     'Not a signal, a second read before I commit. Its real hit rate is published:',
-    'https://tickrify.com/accuracy?utm_source=x&utm_medium=social&utm_campaign=share_card',
+    withRef('https://tickrify.com/accuracy?utm_source=x&utm_medium=social&utm_campaign=share_card', referralCode),
   ].join('\n');
 }
 
@@ -337,7 +348,7 @@ export function hideAmountState(data: TradeShareData): 'available' | 'no_amount'
   return finite(data.pnlPercent) ? 'available' : 'no_return';
 }
 
-export function buildTradeCard(data: TradeShareData, hideAmount: boolean): ShareCardModel {
+export function buildTradeCard(data: TradeShareData, hideAmount: boolean, referralCode?: string | null): ShareCardModel {
   const result = tradeResult(data);
   const theme: ShareTheme = result === 'profit' ? 'bull' : result === 'loss' ? 'bear' : 'watch';
   const hide = hideAmount && hideAmountState(data) === 'available';
@@ -360,18 +371,18 @@ export function buildTradeCard(data: TradeShareData, hideAmount: boolean): Share
     secondary: null,
     read: [],
     stats,
-    footerUrl: 'tickrify.com',
+    footerUrl: withRef('tickrify.com/', referralCode).replace(/\/$/, ''),
     footerLines: ['Past results do not guarantee future results.', 'Illustrative candles'],
   };
 }
 
 /** Texto do post do trade: sem o valor e sem dizer que o Tickrify gerou o resultado. */
-export function buildTradeShareText(data: TradeShareData): string {
+export function buildTradeShareText(data: TradeShareData, referralCode?: string | null): string {
   const side = data.side === 'buy' ? 'long' : data.side === 'sell' ? 'short' : 'trade';
   return [
     `${data.symbol} ${side} closed. Logged in my Tickrify trades.`,
     '',
-    'https://tickrify.com?utm_source=x&utm_medium=social&utm_campaign=share_trade',
+    withRef('https://tickrify.com/?utm_source=x&utm_medium=social&utm_campaign=share_trade', referralCode),
   ].join('\n');
 }
 

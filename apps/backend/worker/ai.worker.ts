@@ -64,6 +64,9 @@ import { CHAT_EMAIL_FLAG, CHAT_SWEEP_INTERVAL_MS, runChatReplySweep } from '../s
 import { recordProviderComparison, type ProviderComparison } from '../src/modules/ai/vision-model';
 import { loadTrialsForSweep, syncTrial } from '../src/common/analytics/trial-funnel';
 import { readTrial } from '../src/common/trial';
+import Stripe from 'stripe';
+import { getPriceId, getStripeConfig } from '../src/config/stripe.config';
+import { REFERRAL_RULES, runReferralSweep, stripeReferralClient } from '../src/modules/referrals/referral-rewards';
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({
@@ -1672,6 +1675,28 @@ const chatReplyTick = async () => {
   if (result && result.sent > 0) console.log(`[chat] Avisos de resposta: ${result.sent}`);
 };
 setInterval(() => void chatReplyTick(), CHAT_SWEEP_INTERVAL_MS).unref();
+
+// Indique e ganhe (referral-rewards.ts): a cada 6 h confere as tres condicoes
+// na Stripe e no banco e credita o mes no saldo do indicador. Primeira volta
+// 10 min depois do boot. So aqui (worker embutido), nunca em outro processo.
+const referralStripeKey = getStripeConfig().secretKey;
+if (referralStripeKey) {
+  const referralStripe = stripeReferralClient(
+    new Stripe(referralStripeKey, { apiVersion: '2023-10-16' }),
+    getPriceId('starter', 'monthly', 'usd'),
+  );
+  const referralTick = async () => {
+    const result = await runReferralSweep({ db: prisma, stripe: referralStripe, log: (level, message) => (level === 'warn' ? console.warn(message) : console.log(message)) }).catch((err) => {
+      console.warn(`[referral] Varredura falhou: ${(err as Error)?.message ?? err}`);
+      return null;
+    });
+    if (result && result.checked + result.granted > 0) console.log(`[referral] Volta: ${JSON.stringify(result)}`);
+  };
+  setTimeout(() => {
+    void referralTick();
+    setInterval(() => void referralTick(), REFERRAL_RULES.sweepIntervalMs).unref();
+  }, 10 * 60 * 1000).unref();
+}
 
 // Alertas de nivel dos setups (setup-alerts.service.ts): uma volta por minuto,
 // so com alertas ativos; o e-mail dos disparos sai na mesma volta (chave

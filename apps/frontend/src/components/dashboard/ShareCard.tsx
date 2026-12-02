@@ -7,6 +7,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { track } from '@/lib/analytics';
 import { tradeQueryKey, useAPIClient } from '@/lib/api';
+import { useOwnReferralCode } from '@/lib/referral';
 import {
   ANIMATION_MS,
   SHARE_FORMATS,
@@ -430,7 +431,8 @@ export function AnalysisShareButton({ data }: { data: ReadShareData }) {
   const { t } = useLanguage();
   const s = t.analysis.share;
   const [open, setOpen] = useState(false);
-  const model = useMemo(() => buildReadCard(data), [data]);
+  const referralCode = useOwnReferralCode();
+  const model = useMemo(() => buildReadCard(data, referralCode), [data, referralCode]);
   const verdict = data.action;
 
   const onTrack = useCallback(
@@ -459,7 +461,7 @@ export function AnalysisShareButton({ data }: { data: ReadShareData }) {
         title={s.title}
         note={s.note}
         model={model}
-        shareText={buildReadShareText(data)}
+        shareText={buildReadShareText(data, referralCode)}
         fileBase={`tickrify-${slugify(data.symbol)}-${slugify(data.timeframe)}`}
         onTrack={onTrack}
       />
@@ -482,12 +484,13 @@ export function TradeShareButton({ analysisId, trade }: { analysisId: string; tr
   const [open, setOpen] = useState(false);
   const [logged, setLogged] = useState<{ entryPrice: number | null; closedAt: Date | null } | null>(null);
   const [hideAmount, setHideAmount] = useState(false);
+  const referralCode = useOwnReferralCode();
 
   const data: TradeShareData = useMemo(
     () => ({ ...trade, entryPrice: logged?.entryPrice ?? null, closedAt: logged?.closedAt ?? null }),
     [trade, logged],
   );
-  const model = useMemo(() => (logged ? buildTradeCard(data, hideAmount) : null), [data, hideAmount, logged]);
+  const model = useMemo(() => (logged ? buildTradeCard(data, hideAmount, referralCode) : null), [data, hideAmount, logged, referralCode]);
   const result = tradeResult(data);
 
   const onTrack = useCallback(
@@ -527,7 +530,7 @@ export function TradeShareButton({ analysisId, trade }: { analysisId: string; tr
         title={s.titleTrade}
         note={s.noteTrade}
         model={model}
-        shareText={buildTradeShareText(data)}
+        shareText={buildTradeShareText(data, referralCode)}
         fileBase={`tickrify-${slugify(trade.symbol)}-trade`}
         onTrack={onTrack}
         amountToggle={{ state: hideAmountState(data), on: hideAmount, onChange: setHideAmount }}

@@ -472,6 +472,8 @@ export type FunnelEvent =
   // "Seu espelho" no topo do painel (02/12/2026): `cards` que apareceram e o clicado.
   | 'mirror_viewed'
   | 'mirror_card_clicked'
+  // Indique e ganhe (02/12/2026): copiar o link proprio nas Configuracoes.
+  | 'referral_link_copied'
   | 'whats_new_viewed'
   | 'whats_new_item_clicked'
   // Grafico novo com operacao aberta ou analise recente do mesmo ativo (01/12/2026).
