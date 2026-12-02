@@ -5,6 +5,7 @@ import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { formatNumber } from '@/lib/i18n';
 import { track } from '@/lib/analytics';
 import { useAPIClient } from '@/lib/api';
+import { SectionSkeleton } from './SectionSkeleton';
 
 type Card = 'context' | 'habit';
 
@@ -35,6 +36,7 @@ const MirrorSection = ({ base }: { base: string }) => {
     track('mirror_viewed', { cards, closed: data.closed });
   }, [data]);
 
+  if (query.isPending) return <SectionSkeleton testId="mirror-skeleton" />;
   if (!data) return null;
 
   const pct = (v: number) => formatNumber(v, language, { style: 'percent', maximumFractionDigits: 0 });

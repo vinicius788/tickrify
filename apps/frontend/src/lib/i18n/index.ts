@@ -40,9 +40,23 @@ export function getStoredLanguage(): Language {
   return 'en';
 }
 
-export function setStoredLanguage(lang: Language): void {
+/** Quando a escolha guardada no aparelho foi feita (ms). Sem data = nunca escolheu aqui. */
+export const STORAGE_AT_KEY = 'tickrify-language-at';
+
+export function getStoredLanguageAt(): number | null {
+  try {
+    const at = Number(localStorage.getItem(STORAGE_AT_KEY));
+    return Number.isFinite(at) && at > 0 ? at : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Idioma primeiro, data depois: a outra aba so aplica ao ver a data, e ai o idioma ja esta gravado. */
+export function setStoredLanguage(lang: Language, at?: number | null): void {
   try {
     localStorage.setItem(STORAGE_KEY, lang);
+    if (at) localStorage.setItem(STORAGE_AT_KEY, String(at));
   } catch {
     // Idem: não conseguir LEMBRAR o idioma não pode impedir de TROCAR o idioma.
   }

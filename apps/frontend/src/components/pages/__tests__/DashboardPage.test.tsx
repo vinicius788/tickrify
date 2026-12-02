@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -255,6 +255,38 @@ describe('DashboardPage', () => {
     expect(screen.queryByText('Insight da semana')).toBeNull();
     expect(screen.queryByText('Ao vivo')).toBeNull();
     expect(listAnalyses).toHaveBeenCalledWith(40, null);
+  });
+
+  it('inicio: ordem fixa Hoje, espelho, recap; esqueleto no lugar e nada acima se move quando chegam (02/12/2026)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-03T12:00:00Z')); // dentro dos 7 dias do recap
+    try {
+      mockUseUser.mockReturnValue({ user: { id: 'user-1' } });
+      let mirror!: (value: unknown) => void;
+      let recap!: (value: unknown) => void;
+      mockUseAPIClient.mockReturnValue(makeApiClient({
+        listAnalyses: vi.fn().mockResolvedValue([{ id: 'analysis-1', status: 'completed', symbol: 'BTCUSD', timeframe: '1H', recommendation: 'BUY', bias: 'bullish', createdAt: new Date().toISOString() }]),
+        getTradeMirror: vi.fn(() => new Promise(resolve => { mirror = resolve; })),
+        getMonthlyRecap: vi.fn(() => new Promise(resolve => { recap = resolve; })),
+      }));
+      renderDashboard();
+      // Ordem dos blocos no documento: Hoje, espelho (ou esqueleto), recap (ou esqueleto).
+      const order = () => [...document.querySelectorAll('section[aria-label="Hoje"], [data-testid^="mirror"], [data-testid^="recap"]')]
+        .map(el => (el.getAttribute('aria-label') === 'Hoje' ? 'today' : el.getAttribute('data-testid')!))
+        .filter(id => ['today', 'mirror', 'mirror-skeleton', 'recap', 'recap-skeleton'].includes(id));
+      await waitFor(() => expect(order()).toEqual(['today', 'mirror-skeleton', 'recap-skeleton']), { timeout: 3000 });
+
+      await act(async () => {
+        mirror({ closed: 2, minSample: 5, bestContext: null, contextMissing: 3, costlyHabit: null, habitMissing: 8 });
+        recap({ recap: null });
+      });
+      // Recap sem nada some; o espelho ocupa o lugar do esqueleto, abaixo do Hoje.
+      await waitFor(() => expect(order()).toEqual(['today', 'mirror']));
+      const today = screen.getByRole('region', { name: 'Hoje' });
+      expect(Boolean(today.compareDocumentPosition(screen.getByTestId('mirror')) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('trata erro de upload quando nenhuma imagem é enviada', async () => {

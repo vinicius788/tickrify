@@ -11,6 +11,7 @@ import { initAnalytics, initAnonymousAnalytics, revokeAnalyticsConsent } from '.
 import { CONSENT_EVENT, getConsent } from './lib/consent';
 import { registerAppWorker } from './lib/push';
 import { AnalyticsIdentify } from './components/providers/AnalyticsIdentify';
+import BrandLoader from './components/ui/BrandLoader';
 import { isLoggedAreaPath, isPageTranslated, isTranslatorOnlyError, setPageTranslatable } from './lib/utils';
 import './styles/trading-tokens.css';
 import './index.css';
@@ -282,7 +283,7 @@ function LocalizedClerk() {
   const { language } = useLanguage();
   return (
     <ClerkProvider publishableKey={PUBLISHABLE_KEY} afterSignOutUrl="/" appearance={clerkAppearance} localization={clerkLocales[language]}>
-      <AccountLanguageSync>
+      <AccountLanguageSync fallback={<BrandLoader />}>
         <AnalyticsIdentify />
         <App />
       </AccountLanguageSync>

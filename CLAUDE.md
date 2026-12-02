@@ -398,6 +398,9 @@ Detalhe completo de cada item: `_local/CLAUDE-historico-ate-2026-11-23.md`.
   (Google Translate derruba com `removeChild`). Cada estado num `<span>` com
   `key`. Teste `translate-safety.test.tsx`. Area logada leva `translate="no"`.
 - Navegacao do painel e por URL, nunca `useState`.
+- **Idioma: vale a escolha MAIS RECENTE** entre o aparelho (`tickrify-language-at`) e a conta
+  (`User.languageUpdatedAt`); aba so aplica data mais nova e nunca regrava. Area logada nao pinta
+  antes do idioma resolvido (`AccountLanguageSync` mostra o `BrandLoader`, teto 10 s).
 - Casca do `index.html`: nada de texto dentro do `#root`.
 - **CSS do site publico:** `.site-*`/`.tk-site` ganham do Tailwind. `hidden` num
   `.site-btn` nao esconde (envolver num `<span>`); `tk-site` em portal (Sheet)

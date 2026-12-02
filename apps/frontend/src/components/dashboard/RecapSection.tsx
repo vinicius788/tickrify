@@ -6,6 +6,7 @@ import { track } from '@/lib/analytics';
 import { useAPIClient } from '@/lib/api';
 import type { RecapShareData } from '@/lib/share-card';
 import { RecapShareButton } from './ShareCard';
+import { SectionSkeleton } from './SectionSkeleton';
 
 /** Dias 1 a 7 do mes, em UTC (o mesmo corte do servidor e do aviso). */
 export const RECAP_SHOW_DAYS = 7;
@@ -52,6 +53,7 @@ const RecapSection = ({ now = new Date() }: { now?: Date }) => {
     [recap],
   );
 
+  if (inWindow && query.isPending) return <SectionSkeleton testId="recap-skeleton" />;
   if (!recap || !share || recap.analyses < 1) return null;
 
   const [year, month] = recap.month.split('-').map(Number);

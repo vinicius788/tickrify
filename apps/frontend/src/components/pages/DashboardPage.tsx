@@ -1280,12 +1280,6 @@ const DashboardPage = () => {
           </div>
         </div>
 
-        {/* Seu mes no Tickrify: recap do mes anterior, so nos 7 primeiros dias do mes. */}
-        {!isDemo && !freeLocked && <RecapSection />}
-
-        {/* Seu espelho: melhor contexto e habito mais caro, so dos resultados marcados. */}
-        {!isDemo && !freeLocked && <MirrorSection base={base} />}
-
         {/* Today: alertas disparados, niveis vigiados e operacoes abertas. Conta
             travada: os alertas ficam pausados e o paywall cita o ativo real. */}
         {/* My assets: niveis do dia dos ativos da pessoa, so codigo e velas reais. */}
@@ -1297,6 +1291,15 @@ const DashboardPage = () => {
         {!isDemo && freeLocked && alertsQuery.data?.paused && alertsQuery.data.pausedSymbol
           ? paywallFor('alerts', undefined, alertsQuery.data.pausedSymbol)
           : null}
+
+        {/* Ordem fixa (02/12): Hoje, espelho, recap. Os dois chegam depois e ficam
+            ABAIXO do Hoje, com esqueleto no lugar enquanto carregam: nada empurra
+            o que esta acima. */}
+        {/* Seu espelho: melhor contexto e habito mais caro, so dos resultados marcados. */}
+        {!isDemo && !freeLocked && <MirrorSection base={base} />}
+
+        {/* Seu mes no Tickrify: recap do mes anterior, so nos 7 primeiros dias do mes. */}
+        {!isDemo && !freeLocked && <RecapSection />}
 
         {/* Perfil de estrategia salvo. Os setups seguidos moram na aba Watching. */}
         {!isDemo && !freeLocked && <SetupsSection base={base} part="strategy" />}

@@ -2,7 +2,8 @@ import React, { createContext, useContext, useState, useCallback, useEffect, use
 import { useAuth } from '@clerk/clerk-react';
 import { buildApiUrl } from '../api';
 import { toast } from '@/hooks/use-toast';
-import { Language, Translations, getTranslations, getStoredLanguage, setStoredLanguage, isLanguage, STORAGE_KEY } from './index';
+import { isLoggedAreaPath } from '@/lib/utils';
+import { Language, Translations, getTranslations, getStoredLanguage, getStoredLanguageAt, setStoredLanguage, isLanguage, STORAGE_KEY, STORAGE_AT_KEY } from './index';
 
 interface LanguageContextValue {
   language: Language;
@@ -13,17 +14,31 @@ interface LanguageContextValue {
 /** Exportado so para o inspetor do /admin fixar o inglês na prévia do que a pessoa viu. */
 export const LanguageContext = createContext<LanguageContextValue | null>(null);
 type AccountConnection = { save: (language: Language) => void; revision: number };
+type Choice = React.MutableRefObject<{ language: Language; at: number | null }>;
 const AccountContext = createContext<{
   connection: React.MutableRefObject<AccountConnection | null>;
-  apply: (language: Language) => void;
+  choice: Choice;
+  apply: (language: Language, at: number | null) => void;
 } | null>(null);
 
+const parseAt = (value: unknown): number | null => {
+  const at = typeof value === 'string' ? Date.parse(value) : NaN;
+  return Number.isFinite(at) && at > 0 ? at : null;
+};
+
+/**
+ * Idioma: vale a escolha MAIS RECENTE entre o aparelho (`tickrify-language-at`)
+ * e a conta (`languageUpdatedAt`). Outra aba so muda este idioma com uma data
+ * mais nova e nunca regrava o armazenamento, entao duas abas nao alternam.
+ */
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [language, setLang] = useState<Language>(getStoredLanguage);
+  const choice: Choice = useRef({ language, at: getStoredLanguageAt() });
   const connection = useRef<AccountConnection | null>(null);
-  const apply = useCallback((lang: Language) => {
+  const apply = useCallback((lang: Language, at: number | null) => {
+    choice.current = { language: lang, at: at ?? choice.current.at };
     setLang(lang);
-    setStoredLanguage(lang);
+    setStoredLanguage(lang, at);
   }, []);
 
   useEffect(() => {
@@ -32,14 +47,26 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const receive = (event: StorageEvent) => {
-      if (event.key === STORAGE_KEY && isLanguage(event.newValue)) apply(event.newValue);
+      if (event.key !== STORAGE_AT_KEY) return;
+      const at = Number(event.newValue);
+      let stored: string | null = null;
+      try { stored = localStorage.getItem(STORAGE_KEY); } catch { return; }
+      if (!Number.isFinite(at) || at <= 0 || !isLanguage(stored)) return;
+      const mine = choice.current;
+      if (at > (mine.at ?? 0)) {
+        choice.current = { language: stored, at };
+        setLang(stored);
+      } else if (stored === mine.language) {
+        // Mesma escolha, so a data do servidor: alinha sem trocar nada.
+        choice.current = { language: stored, at };
+      }
     };
     window.addEventListener('storage', receive);
     return () => window.removeEventListener('storage', receive);
-  }, [apply]);
+  }, []);
 
   const setLanguage = useCallback((lang: Language) => {
-    apply(lang);
+    apply(lang, Math.max(Date.now(), (choice.current.at ?? 0) + 1));
     if (connection.current) {
       connection.current.revision += 1;
       connection.current.save(lang);
@@ -48,17 +75,21 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <LanguageContext.Provider value={{ language, t: getTranslations(language), setLanguage }}>
-      <AccountContext.Provider value={{ connection, apply }}>{children}</AccountContext.Provider>
+      <AccountContext.Provider value={{ connection, choice, apply }}>{children}</AccountContext.Provider>
     </LanguageContext.Provider>
   );
 }
 
-/** Inside Clerk, outside App: account language is resolved before analysis screens mount. */
-export function AccountLanguageSync({ children }: { children: React.ReactNode }) {
+/**
+ * Inside Clerk, outside App: account language is resolved before analysis screens mount.
+ * Na area logada mostra `fallback` enquanto o Clerk carrega e enquanto a conta
+ * responde (teto de 10 s); na vitrine so segura depois do login, como antes.
+ */
+export function AccountLanguageSync({ children, fallback = null }: { children: React.ReactNode; fallback?: React.ReactNode }) {
   const { isLoaded, userId, getToken } = useAuth();
   const account = useContext(AccountContext);
   if (!account) throw new Error('AccountLanguageSync must be used inside LanguageProvider');
-  const { connection, apply } = account;
+  const { connection, choice, apply } = account;
   const [resolvedAccount, setResolvedAccount] = useState<string | null>(null);
 
   useEffect(() => {
@@ -87,6 +118,10 @@ export function AccountLanguageSync({ children }: { children: React.ReactNode })
               body: JSON.stringify({ language }),
             });
             if (!res.ok) throw new Error('Preference not saved');
+            const saved: { languageUpdatedAt?: unknown } = await res.json().catch(() => ({}));
+            const at = parseAt(saved.languageUpdatedAt);
+            // A data do servidor passa a ser a do aparelho: no proximo login empatam e nada e regravado.
+            if (active && at && choice.current.language === language) apply(language, at);
           } catch {
             if (active) toast({ description: getTranslations(language).common.languageSaveError, variant: 'destructive' });
           }
@@ -103,9 +138,19 @@ export function AccountLanguageSync({ children }: { children: React.ReactNode })
           signal: AbortSignal.timeout(10_000),
         });
         if (!res.ok) return;
-        const data: { language?: unknown } = await res.json();
-        // NULL means this account has never chosen: keep the visitor's local choice.
-        if (active && current.revision === 0 && isLanguage(data.language)) apply(data.language);
+        const data: { language?: unknown; languageUpdatedAt?: unknown } = await res.json();
+        if (!active || current.revision !== 0) return;
+        const local = choice.current;
+        const accountLanguage = isLanguage(data.language) ? data.language : null;
+        const accountAt = parseAt(data.languageUpdatedAt);
+        if (local.at !== null && (accountLanguage === null || local.at > (accountAt ?? 0))) {
+          // Escolha do aparelho mais nova: a conta passa a ter ela.
+          if (accountLanguage !== local.language) current.save(local.language);
+        } else if (accountLanguage) {
+          // Conta mais nova, ou aparelho sem escolha datada: vale a conta.
+          apply(accountLanguage, accountAt);
+        }
+        // Conta sem idioma e aparelho sem data: fica a escolha local, sem gravar.
       } catch {
         // Offline: keep the local choice. No write-back on login.
       } finally {
@@ -116,9 +161,11 @@ export function AccountLanguageSync({ children }: { children: React.ReactNode })
       active = false;
       if (connection.current === current) connection.current = null;
     };
-  }, [isLoaded, userId, getToken, connection, apply]);
+  }, [isLoaded, userId, getToken, connection, choice, apply]);
 
-  if (isLoaded && userId && resolvedAccount !== userId) return null;
+  const loggedArea = typeof window !== 'undefined' && isLoggedAreaPath(window.location.pathname);
+  if (isLoaded && userId && resolvedAccount !== userId) return <>{loggedArea ? fallback : null}</>;
+  if (!isLoaded && loggedArea) return <>{fallback}</>;
   return <>{children}</>;
 }
 

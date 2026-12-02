@@ -113,25 +113,45 @@ describe('account language preferences', () => {
     await expect(pipe.transform({ theme: null }, meta)).rejects.toBeDefined();
   });
 
-  it('updates only the authenticated account and preserves an omitted theme', async () => {
-    const prisma: any = { $executeRawUnsafe: jest.fn().mockResolvedValue(1) };
+  it('updates only the authenticated account, stamps languageUpdatedAt and preserves an omitted theme', async () => {
+    const at = new Date('2026-12-02T18:00:00.000Z');
+    const prisma: any = { $executeRawUnsafe: jest.fn().mockResolvedValue(1), $queryRawUnsafe: jest.fn().mockResolvedValue([{ languageUpdatedAt: at }]) };
     const controller = new AuthController(prisma, {} as any);
-    await expect(controller.setPreferences({ clerkUserId: 'owner' }, { language: 'ja' })).resolves.toEqual({ language: 'ja' });
-    expect(prisma.$executeRawUnsafe).toHaveBeenCalledTimes(1);
-    expect(prisma.$executeRawUnsafe.mock.calls[0]).toEqual([expect.stringContaining('"languagePreference"'), 'owner', 'ja']);
-    expect(prisma.$executeRawUnsafe.mock.calls[0][0]).not.toContain('themePreference');
+    await expect(controller.setPreferences({ clerkUserId: 'owner' }, { language: 'ja' }))
+      .resolves.toEqual({ language: 'ja', languageUpdatedAt: '2026-12-02T18:00:00.000Z' });
+    expect(prisma.$queryRawUnsafe).toHaveBeenCalledTimes(1);
+    expect(prisma.$executeRawUnsafe).not.toHaveBeenCalled();
+    const [sql, ...args] = prisma.$queryRawUnsafe.mock.calls[0];
+    expect(args).toEqual(['owner', 'ja']);
+    expect(sql).toContain('"languagePreference" = $2');
+    expect(sql).toContain('"languageUpdatedAt" = NOW()');
+    expect(sql).toContain('RETURNING "languageUpdatedAt"');
+    expect(sql).not.toContain('IS DISTINCT FROM');
+    expect(sql).not.toContain('themePreference');
   });
 
-  it('reads saved language, nullable defaults and invalid old data', async () => {
+  it('a theme-only PATCH never touches the language or its date', async () => {
+    const prisma: any = { $executeRawUnsafe: jest.fn().mockResolvedValue(0), $queryRawUnsafe: jest.fn() };
+    const controller = new AuthController(prisma, {} as any);
+    await expect(controller.setPreferences({ clerkUserId: 'owner' }, { theme: 'light' })).resolves.toEqual({ theme: 'light' });
+    expect(prisma.$queryRawUnsafe).not.toHaveBeenCalled();
+    expect(prisma.$executeRawUnsafe.mock.calls.every(([sql]: [string]) => !sql.includes('language'))).toBe(true);
+  });
+
+  it('reads saved language with its date, nullable defaults and invalid old data', async () => {
     const prisma: any = { $queryRawUnsafe: jest.fn() };
     const controller = new AuthController(prisma, {} as any);
-    prisma.$queryRawUnsafe.mockResolvedValue([{ languagePreference: 'es', themePreference: 'light' }]);
-    await expect(controller.getPreferences({ clerkUserId: 'owner' })).resolves.toEqual({ language: 'es', theme: 'light', weeklyDigest: true, premarketLevels: true, timezone: null });
+    const base = { weeklyDigest: true, premarketLevels: true, timezone: null };
+    prisma.$queryRawUnsafe.mockResolvedValue([{ languagePreference: 'es', languageUpdatedAt: new Date('2026-12-01T10:00:00Z'), themePreference: 'light' }]);
+    await expect(controller.getPreferences({ clerkUserId: 'owner' })).resolves.toEqual({ ...base, language: 'es', languageUpdatedAt: '2026-12-01T10:00:00.000Z', theme: 'light' });
+    expect(prisma.$queryRawUnsafe.mock.calls[0][0]).toContain('"languageUpdatedAt"');
     expect(prisma.$queryRawUnsafe.mock.calls[0].slice(1)).toEqual(['owner']);
+    prisma.$queryRawUnsafe.mockResolvedValue([{ languagePreference: 'pt', languageUpdatedAt: null, themePreference: null }]);
+    await expect(controller.getPreferences({ clerkUserId: 'old-choice' })).resolves.toEqual({ ...base, language: 'pt', languageUpdatedAt: null, theme: null });
     prisma.$queryRawUnsafe.mockResolvedValue([{ languagePreference: null, themePreference: null }]);
-    await expect(controller.getPreferences({ clerkUserId: 'new' })).resolves.toEqual({ language: null, theme: null, weeklyDigest: true, premarketLevels: true, timezone: null });
-    prisma.$queryRawUnsafe.mockResolvedValue([{ languagePreference: 'xx', themePreference: 'dark' }]);
-    await expect(controller.getPreferences({ clerkUserId: 'legacy' })).resolves.toEqual({ language: null, theme: 'dark', weeklyDigest: true, premarketLevels: true, timezone: null });
+    await expect(controller.getPreferences({ clerkUserId: 'new' })).resolves.toEqual({ ...base, language: null, languageUpdatedAt: null, theme: null });
+    prisma.$queryRawUnsafe.mockResolvedValue([{ languagePreference: 'xx', languageUpdatedAt: new Date('2026-12-01T10:00:00Z'), themePreference: 'dark' }]);
+    await expect(controller.getPreferences({ clerkUserId: 'legacy' })).resolves.toEqual({ ...base, language: null, languageUpdatedAt: null, theme: 'dark' });
   });
 });
 

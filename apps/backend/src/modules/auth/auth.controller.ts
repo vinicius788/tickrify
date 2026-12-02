@@ -138,6 +138,11 @@ export class SetTechnicalAttributionDto {
 }
 
 /** Tema da area logada (13/10/2026). Lista fechada: o ValidationPipe rejeita o resto. */
+function isoOrNull(value: unknown): string | null {
+  const date = value instanceof Date ? value : typeof value === 'string' ? new Date(value) : null;
+  return date && Number.isFinite(date.getTime()) ? date.toISOString() : null;
+}
+
 export class SetPreferencesDto {
   @ValidateIf((_object, value) => value !== undefined)
   @IsIn(['dark', 'light'])
@@ -190,6 +195,9 @@ export class AuthController implements OnModuleInit {
       // escuro. Fora do schema.prisma de proposito (migracao 20261013150000).
       'ALTER TABLE "tickrify"."User" ADD COLUMN IF NOT EXISTS "themePreference" TEXT',
       'ALTER TABLE "tickrify"."User" ADD COLUMN IF NOT EXISTS "languagePreference" TEXT',
+      // Quando o idioma foi escolhido (02/12/2026): a escolha mais recente vence
+      // entre a conta e o aparelho. NULL = escolha antiga, sem data.
+      'ALTER TABLE "tickrify"."User" ADD COLUMN IF NOT EXISTS "languageUpdatedAt" TIMESTAMP(3)',
       // Rituais (02/12/2026, ai/rituals.ts): NULL = ligado; fuso IANA do navegador.
       'ALTER TABLE "tickrify"."User" ADD COLUMN IF NOT EXISTS "ritualWeeklyDigest" BOOLEAN',
       'ALTER TABLE "tickrify"."User" ADD COLUMN IF NOT EXISTS "ritualPremarket" BOOLEAN',
@@ -330,24 +338,26 @@ export class AuthController implements OnModuleInit {
   async getPreferences(@CurrentUser() user: { id?: string; clerkUserId: string }) {
     try {
       const rows = await this.prisma.$queryRawUnsafe<Array<{
-        themePreference: string | null; languagePreference: string | null;
+        themePreference: string | null; languagePreference: string | null; languageUpdatedAt: Date | null;
         ritualWeeklyDigest: boolean | null; ritualPremarket: boolean | null; timezone: string | null;
       }>>(
-        'SELECT "themePreference", "languagePreference", "ritualWeeklyDigest", "ritualPremarket", "timezone" FROM "tickrify"."User" WHERE "clerkUserId" = $1',
+        'SELECT "themePreference", "languagePreference", "languageUpdatedAt", "ritualWeeklyDigest", "ritualPremarket", "timezone" FROM "tickrify"."User" WHERE "clerkUserId" = $1',
         user.clerkUserId,
       );
       const theme = rows[0]?.themePreference;
-      const language = rows[0]?.languagePreference;
+      const saved = rows[0]?.languagePreference;
+      const language = saved && ['en', 'pt', 'es', 'fr', 'de', 'ja'].includes(saved) ? saved : null;
       return {
         theme: theme === 'light' || theme === 'dark' ? theme : null,
-        language: language && ['en', 'pt', 'es', 'fr', 'de', 'ja'].includes(language) ? language : null,
+        language,
+        languageUpdatedAt: language ? isoOrNull(rows[0]?.languageUpdatedAt) : null,
         // Rituais: NULL = ligado (padrao para quem tem o canal).
         weeklyDigest: rows[0]?.ritualWeeklyDigest !== false,
         premarketLevels: rows[0]?.ritualPremarket !== false,
         timezone: validTimezone(rows[0]?.timezone),
       };
     } catch {
-      return { theme: null, language: null, weeklyDigest: true, premarketLevels: true, timezone: null };
+      return { theme: null, language: null, languageUpdatedAt: null, weeklyDigest: true, premarketLevels: true, timezone: null };
     }
   }
 
@@ -364,13 +374,16 @@ export class AuthController implements OnModuleInit {
       );
       if (changed > 0) captureServer(user.clerkUserId, 'theme_changed', { theme: body.theme, $set: { theme: body.theme } });
     }
+    let languageUpdatedAt: string | null = null;
     if (body.language !== undefined) {
-      await this.prisma.$executeRawUnsafe(
-        `UPDATE "tickrify"."User" SET "languagePreference" = $2
-          WHERE "clerkUserId" = $1 AND "languagePreference" IS DISTINCT FROM $2`,
+      // Toda escolha explicita renova a data, mesmo repetindo o idioma: ela e a mais recente.
+      const rows = await this.prisma.$queryRawUnsafe<Array<{ languageUpdatedAt: Date | null }>>(
+        `UPDATE "tickrify"."User" SET "languagePreference" = $2, "languageUpdatedAt" = NOW()
+          WHERE "clerkUserId" = $1 RETURNING "languageUpdatedAt"`,
         user.clerkUserId,
         body.language,
       );
+      languageUpdatedAt = isoOrNull(rows[0]?.languageUpdatedAt);
     }
     for (const [ritual, column, value] of [
       ['weekly_digest', 'ritualWeeklyDigest', body.weeklyDigest],
@@ -395,7 +408,7 @@ export class AuthController implements OnModuleInit {
     }
     return {
       ...(body.theme !== undefined ? { theme: body.theme } : {}),
-      ...(body.language !== undefined ? { language: body.language } : {}),
+      ...(body.language !== undefined ? { language: body.language, languageUpdatedAt } : {}),
       ...(body.weeklyDigest !== undefined ? { weeklyDigest: body.weeklyDigest } : {}),
       ...(body.premarketLevels !== undefined ? { premarketLevels: body.premarketLevels } : {}),
       ...(timezone ? { timezone } : {}),
