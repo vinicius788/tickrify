@@ -49,6 +49,12 @@ describe('analisar pelo grafico (02/12/2026)', () => {
     expect(parseChartQuery('BTCUSD 4H')).toEqual({ symbol: 'BTCUSDT', timeframe: '4h' });
     expect(parseChartQuery('btc 2h')).toEqual({ symbol: 'BTCUSDT', timeframe: null });
     expect(parseChartQuery('compra ou vende?')).toBeNull();
+    // Maiusculo e formato de corretora (02/12/2026: "BTC 15M" era recusado calado).
+    expect(parseChartQuery('BTC 15M')).toEqual({ symbol: 'BTCUSDT', timeframe: '15m' });
+    expect(parseChartQuery('btc m15')).toEqual({ symbol: 'BTCUSDT', timeframe: '15m' });
+    expect(parseChartQuery('ETH H1')).toEqual({ symbol: 'ETHUSDT', timeframe: '1h' });
+    expect(parseChartQuery('sol 5 min')).toEqual({ symbol: 'SOLUSDT', timeframe: '5m' });
+    expect(parseChartQuery('btc 4 horas')).toEqual({ symbol: 'BTCUSDT', timeframe: '4h' });
   });
 
   it('eixo de precos com passo redondo e casas pela faixa de preco', () => {

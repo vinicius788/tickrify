@@ -1664,6 +1664,7 @@ export default {
     tabChart: "Gráfico",
     inputLabel: "Ativo e tempo gráfico",
     inputPlaceholder: "BTC 15m",
+    queryInvalid: "Não entendi. Escreva o ativo e o tempo, como BTC 15m ou ETH 1h.",
     go: "Mostrar",
     timeframeLabel: "Tempo gráfico",
     loading: "Carregando candles...",

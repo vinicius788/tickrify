@@ -1646,6 +1646,7 @@ export default {
     tabChart: "チャート",
     inputLabel: "銘柄と時間足",
     inputPlaceholder: "BTC 15m",
+    queryInvalid: "読み取れませんでした。BTC 15m や ETH 1h のように銘柄と時間足を入力してください。",
     go: "表示",
     timeframeLabel: "時間足",
     loading: "ローソク足を読み込み中...",

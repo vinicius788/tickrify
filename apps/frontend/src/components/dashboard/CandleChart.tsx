@@ -95,6 +95,9 @@ function draw(
 
   // Linhas e eixo de precos (a IA le o eixo digito a digito: numeros grandes e nitidos).
   const step = niceStep(hi - lo);
+  // O numero do eixo que cairia embaixo da etiqueta do ultimo preco some: dois numeros
+  // sobrepostos confundem quem le o eixo (a IA inclusive).
+  const lastY = y(slice[slice.length - 1][4]);
   ctx.font = '12px Geist, system-ui, sans-serif';
   ctx.lineWidth = 1;
   for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
@@ -104,6 +107,7 @@ function draw(
     ctx.moveTo(0, yy);
     ctx.lineTo(plotW, yy);
     ctx.stroke();
+    if (Math.abs(yy - lastY) < 18) continue;
     ctx.fillStyle = p.muted;
     ctx.textAlign = 'left';
     ctx.fillText(v.toFixed(decimals), plotW + 8, yy);

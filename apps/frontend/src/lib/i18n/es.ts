@@ -1646,6 +1646,7 @@ export default {
     tabChart: "Gráfico",
     inputLabel: "Activo y temporalidad",
     inputPlaceholder: "BTC 15m",
+    queryInvalid: "No lo entendí. Escribe el activo y el marco temporal, como BTC 15m o ETH 1h.",
     go: "Mostrar",
     timeframeLabel: "Temporalidad",
     loading: "Cargando velas...",

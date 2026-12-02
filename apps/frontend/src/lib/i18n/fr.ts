@@ -1646,6 +1646,7 @@ export default {
     tabChart: "Graphique",
     inputLabel: "Actif et unité de temps",
     inputPlaceholder: "BTC 15m",
+    queryInvalid: "Je n'ai pas compris. Tapez l'actif et l'unité de temps, comme BTC 15m ou ETH 1h.",
     go: "Afficher",
     timeframeLabel: "Unité de temps",
     loading: "Chargement des bougies...",

@@ -21,12 +21,16 @@ const SUGGESTED = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'BNBUSDT', 'DOGEU
 
 /** "btc 15m", "ETH/USDT 1h", "sol" -> ativo e tempo; null = nao deu para entender. */
 export function parseChartQuery(text: string): { symbol: string; timeframe: ChartTimeframe | null } | null {
-  const m = String(text || '').trim().match(/^([A-Za-z0-9]{2,12}(?:[/-][A-Za-z]{3,4})?)(?:\s+(\d{1,2})\s*(m|min|h|H))?$/);
+  // Aceita "btc 15m", "BTC 15M", "btc m15", "eth 1h", "eth H1", "sol 15 min", "btc 4 horas".
+  // "M" maiusculo e minuto aqui (mes nao existe no grafico).
+  const m = String(text || '').trim().match(/^([A-Za-z0-9]{2,12}(?:[/-][A-Za-z]{3,4})?)(?:\s+(?:(\d{1,2})\s*(m|mins?|minutos?|h|hrs?|horas?)|(m|h)(\d{1,2})))?$/i);
   if (!m) return null;
   let symbol = m[1].toUpperCase().replace(/[/-]/g, '');
   if (!/(USDT|USDC|USD)$/.test(symbol)) symbol = `${symbol}USDT`;
   else if (/USD$/.test(symbol)) symbol = symbol.replace(/USD$/, 'USDT');
-  const tf = m[2] ? `${Number(m[2])}${m[3].toLowerCase().startsWith('h') ? 'h' : 'm'}` : null;
+  const num = m[2] ?? m[5];
+  const unit = (m[3] ?? m[4] ?? '').toLowerCase();
+  const tf = num ? `${Number(num)}${unit.startsWith('h') ? 'h' : 'm'}` : null;
   const timeframe = tf && (CHART_TIMEFRAMES as readonly string[]).includes(tf) ? (tf as ChartTimeframe) : null;
   return { symbol, timeframe };
 }
@@ -47,6 +51,7 @@ export default function ChartAnalysis({
   const [symbol, setSymbol] = useState('BTCUSDT');
   const [timeframe, setTimeframe] = useState<ChartTimeframe>('15m');
   const [query, setQuery] = useState('');
+  const [badQuery, setBadQuery] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const candles = useQuery({
@@ -64,6 +69,7 @@ export default function ChartAnalysis({
   };
   const submitQuery = () => {
     const parsed = parseChartQuery(query);
+    setBadQuery(!parsed);
     if (!parsed) return;
     pick(parsed.symbol, parsed.timeframe);
     setQuery('');
@@ -112,7 +118,10 @@ export default function ChartAnalysis({
           <input
             id="chart-query"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setBadQuery(false);
+            }}
             placeholder={c.inputPlaceholder}
             className="h-10 min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-base)] px-3 text-base text-[var(--text-primary)]"
           />
@@ -120,6 +129,9 @@ export default function ChartAnalysis({
             {c.go}
           </button>
         </form>
+        {badQuery ? (
+          <p data-testid="chart-query-invalid" className="text-xs text-[var(--signal-sell)]">{c.queryInvalid}</p>
+        ) : null}
         <div className="flex flex-wrap gap-1.5">
           {SUGGESTED.map((s) => (
             <button

@@ -1646,6 +1646,7 @@ export default {
     tabChart: "Chart",
     inputLabel: "Asset und Zeitrahmen",
     inputPlaceholder: "BTC 15m",
+    queryInvalid: "Nicht erkannt. Gib Asset und Zeitrahmen ein, etwa BTC 15m oder ETH 1h.",
     go: "Anzeigen",
     timeframeLabel: "Zeitrahmen",
     loading: "Kerzen werden geladen...",

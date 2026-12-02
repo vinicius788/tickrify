@@ -1646,6 +1646,7 @@ export default {
     tabChart: "Chart",
     inputLabel: "Asset and timeframe",
     inputPlaceholder: "BTC 15m",
+    queryInvalid: "Couldn't read that. Type an asset and timeframe, like BTC 15m or ETH 1h.",
     go: "Show",
     timeframeLabel: "Timeframe",
     loading: "Loading candles...",
