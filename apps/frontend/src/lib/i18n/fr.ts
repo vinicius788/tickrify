@@ -1618,6 +1618,27 @@ export default {
     ja: '日本語',
   },
   // Chat com o fundador (12/10/2026), dentro da bolha "Chat, feedback or problem".
+  // Novidades do painel (01/12/2026): o que entrou nas ultimas semanas (WhatsNew.tsx).
+  whatsNew: {
+    menu: "Nouveautés",
+    title: "Nouveautés",
+    sub: "Ce qui a changé dans Tickrify ces dernières semaines.",
+    newTag: "Nouveau",
+    open: "Ouvrir",
+    badge: "{n} nouveautés",
+    items: {
+      openTradeAlerts: { title: "Alertes pour votre trade ouvert", body: "Marquez le trade comme ouvert, ou enregistrez votre entrée sur un plan d'attente, et nous surveillons le stop et l'objectif 1 sur la crypto, le forex et les métaux. Vous recevez un message sur Telegram, sur votre téléphone ou par e-mail quand le prix y arrive, jusqu'à la clôture du trade." },
+      pasteChart: { title: "Collez votre graphique", body: "Dans Nouvelle analyse, collez la capture avec Ctrl+V ou Cmd+V. Les captures suivantes remplissent les emplacements supplémentaires dans l'ordre." },
+      clearWatching: { title: "Rangez la surveillance", body: "Retirez de la surveillance un graphique que vous ne suivez plus, ou videz une section entière d'un coup." },
+      phoneNotifications: { title: "Alertes sur votre téléphone", body: "Activez les notifications dans Paramètres pour recevoir vos alertes de prix sur votre téléphone, et un signal quand une analyse se termine pendant votre absence. Sur iPhone, ajoutez d'abord Tickrify à l'écran d'accueil." },
+      askAnalysis: { title: "Posez une question sur une analyse", body: "Sous chaque résultat, posez une question courte et obtenez la raison de la décision en mots simples. Les questions ne consomment pas vos analyses." },
+      extraCharts: { title: "Captures supplémentaires pour plus de contexte", body: "Les abonnés peuvent ajouter une capture d'une unité de temps supérieure pour la direction et une autre pour le setup, à côté de la capture principale." },
+      independentReads: { title: "Plus d'une lecture IA par analyse", body: "Chaque analyse combine désormais plus d'une lecture IA indépendante avec de vraies bougies quand elles sont disponibles. Quand les lectures ne concordent pas, le résultat l'indique." },
+      myAssets: { title: "Mes actifs", body: "Choisissez les actifs que vous tradez et voyez sur le tableau de bord les niveaux du jour d'après les vraies bougies, avec une alerte quand le prix les atteint." },
+      telegramAlerts: { title: "Alertes sur Telegram", body: "Connectez @TickrifyAlertsBot dans Paramètres et vos alertes de prix arrivent sur Telegram." },
+      watchingTab: { title: "Onglet Surveillance", body: "Chaque plan d'attente avec des données de prix reçoit une alerte automatique à son niveau et reste en surveillance, donc Mes Trades et Journal ne montrent que de vrais trades." },
+    },
+  },
   bottomNav: {
     label: 'Navigation du tableau de bord',
     home: 'Tableau',

@@ -14,14 +14,14 @@ vi.mock('@/lib/analytics', async (importOriginal) => ({
 
 const PATHS: Record<MobileNavSection, string> = {
   home: '/dashboard', new: '/dashboard/new', trades: '/dashboard/trades', journal: '/dashboard/journal', watching: '/dashboard/watching',
-  strategy: '/dashboard/strategy', plans: '/dashboard/plans', settings: '/dashboard/settings',
+  strategy: '/dashboard/strategy', plans: '/dashboard/plans', settings: '/dashboard/settings', news: '/dashboard/news',
 };
 
 function Where() {
   return <p data-testid="where">{useLocation().pathname}</p>;
 }
 
-function show(activeNav: MobileNavSection | null, counts = { alerts: 0, chat: 0 }, onNewAnalysis = vi.fn()) {
+function show(activeNav: MobileNavSection | null, counts: { alerts: number; chat: number; news?: number } = { alerts: 0, chat: 0 }, onNewAnalysis = vi.fn()) {
   return render(
     <LanguageProvider>
       <MemoryRouter initialEntries={['/dashboard']}>
@@ -29,7 +29,7 @@ function show(activeNav: MobileNavSection | null, counts = { alerts: 0, chat: 0 
         <Routes>
           <Route path="*" element={<Where />} />
         </Routes>
-        <MobileNav activeNav={activeNav} linkTo={(s) => PATHS[s]} onNewAnalysis={onNewAnalysis} counts={counts} signedIn />
+        <MobileNav activeNav={activeNav} linkTo={(s) => PATHS[s]} onNewAnalysis={onNewAnalysis} counts={{ news: 0, ...counts }} signedIn />
       </MemoryRouter>
     </LanguageProvider>,
   );
@@ -60,7 +60,7 @@ describe('ilha de navegacao do celular', () => {
     expect(current[0].getAttribute('data-nav')).toBe(section);
   });
 
-  it.each([['watching'], ['strategy'], ['plans'], ['settings']] as const)('area dentro do Mais (%s) marca o Mais, sem aria-current na ilha', (section) => {
+  it.each([['watching'], ['strategy'], ['plans'], ['settings'], ['news']] as const)('area dentro do Mais (%s) marca o Mais, sem aria-current na ilha', (section) => {
     show(section);
     expect(nav().querySelector('[aria-current="page"]')).toBeNull();
     expect(nav().querySelector('[data-nav="more"]')?.className).toContain('bg-[var(--fill-5)]');
@@ -84,6 +84,16 @@ describe('ilha de navegacao do celular', () => {
     expect(within(sheet).getByLabelText(/3/).textContent).toBe('3');
     fireEvent.click(within(sheet).getByRole('link', { name: /Watching/ }));
     expect(screen.getByTestId('where').textContent).toBe('/dashboard/watching');
+  });
+
+  it('novidades: linha no Mais com o numero de nao vistas, somada na ilha, e leva a /news', () => {
+    show('home', { alerts: 0, chat: 0, news: 4 });
+    expect(within(nav()).getByLabelText('4 new in More').textContent).toBe('4');
+    fireEvent.click(within(nav()).getByRole('button', { name: /More/ }));
+    const sheet = screen.getByTestId('bottom-nav-more');
+    expect(within(sheet).getByLabelText('4 new').textContent).toBe('4');
+    fireEvent.click(within(sheet).getByRole('link', { name: /What's new/ }));
+    expect(screen.getByTestId('where').textContent).toBe('/dashboard/news');
   });
 
   it('sem contador, nenhum circulo vermelho', () => {

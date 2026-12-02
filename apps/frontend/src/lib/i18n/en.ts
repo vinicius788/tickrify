@@ -1618,6 +1618,27 @@ export default {
     ja: '日本語',
   },
   // Chat com o fundador (12/10/2026), dentro da bolha "Chat, feedback or problem".
+  // Novidades do painel (01/12/2026): o que entrou nas ultimas semanas (WhatsNew.tsx).
+  whatsNew: {
+    menu: "What's new",
+    title: "What's new",
+    sub: "What changed in Tickrify in the last few weeks.",
+    newTag: "New",
+    open: "Open",
+    badge: "{n} new",
+    items: {
+      openTradeAlerts: { title: "Alerts for your open trades", body: "Mark a trade as open, or log your entry on a Watch, and we watch its stop and target 1 on crypto, forex and metals. You get a message on Telegram, your phone or email when price gets there, until you close the trade." },
+      pasteChart: { title: "Paste your chart", body: "On New analysis, paste a screenshot with Ctrl+V or Cmd+V. More pastes fill the extra chart slots in order." },
+      clearWatching: { title: "Clean up Watching", body: "Remove a chart you no longer follow from Watching, or clear a whole section at once." },
+      phoneNotifications: { title: "Alerts on your phone", body: "Turn on notifications in Settings to get your price alerts on your phone, plus a heads-up when an analysis finishes while you are away. On iPhone, add Tickrify to your Home Screen first." },
+      askAnalysis: { title: "Ask about an analysis", body: "Below each result, ask a short question and get the reasoning behind the decision in plain words. Questions don't use your analyses." },
+      extraCharts: { title: "Extra charts for more context", body: "Subscribers can add a higher timeframe chart for direction and another one for the setup, next to the main chart." },
+      independentReads: { title: "More than one AI read per analysis", body: "Each analysis now combines more than one independent AI read with real candle data where available. When the reads disagree, the result shows it." },
+      myAssets: { title: "My assets", body: "Pick the assets you trade and see today's key levels from real candles on your dashboard, with an alert when price reaches them." },
+      telegramAlerts: { title: "Alerts on Telegram", body: "Connect @TickrifyAlertsBot in Settings and your price alerts arrive on Telegram." },
+      watchingTab: { title: "Watching tab", body: "Every Watch with price data gets an automatic alert at its level and lives in Watching, so My Trades and Journal only show real trades." },
+    },
+  },
   bottomNav: {
     label: 'Dashboard navigation',
     home: 'Dashboard',

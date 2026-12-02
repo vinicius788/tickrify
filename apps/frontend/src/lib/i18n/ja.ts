@@ -1618,6 +1618,27 @@ export default {
     ja: '日本語',
   },
   // Chat com o fundador (12/10/2026), dentro da bolha "Chat, feedback or problem".
+  // Novidades do painel (01/12/2026): o que entrou nas ultimas semanas (WhatsNew.tsx).
+  whatsNew: {
+    menu: "新着情報",
+    title: "新着情報",
+    sub: "ここ数週間でTickrifyに加わった変更です。",
+    newTag: "新着",
+    open: "開く",
+    badge: "新着{n}件",
+    items: {
+      openTradeAlerts: { title: "保有中トレードのアラート", body: "トレードを保有中にするか、待機プランでエントリーを記録すると、暗号資産・FX・貴金属でストップとターゲット1を監視します。価格が到達すると、トレードを閉じるまでTelegram、スマホ、メールでお知らせします。" },
+      pasteChart: { title: "チャートを貼り付け", body: "新しい分析でCtrl+VまたはCmd+Vでスクリーンショットを貼り付けられます。続けて貼り付けると追加チャートの枠に順番に入ります。" },
+      clearWatching: { title: "監視中を整理", body: "もう追っていないチャートを監視中から外したり、セクションをまとめてクリアしたりできます。" },
+      phoneNotifications: { title: "スマホでアラート", body: "設定で通知をオンにすると、価格アラートをスマホで受け取れます。席を外している間に分析が終わったときもお知らせします。iPhoneでは先にTickrifyをホーム画面に追加してください。" },
+      askAnalysis: { title: "分析について質問", body: "各結果の下で短い質問をすると、判断の理由をわかりやすい言葉で確認できます。質問で分析回数は減りません。" },
+      extraCharts: { title: "追加チャートで文脈を補強", body: "サブスクライバーは、方向を見る上位足のチャートとセットアップ用のチャートをメインチャートの横に追加できます。" },
+      independentReads: { title: "1つの分析に複数のAIの読み", body: "各分析は、利用できる場合は実際のローソク足データと、複数の独立したAIの読みを組み合わせます。読みが一致しないときは結果にそう表示されます。" },
+      myAssets: { title: "マイ銘柄", body: "取引する銘柄を選ぶと、実際のローソク足から当日の重要な水準をダッシュボードに表示し、価格が到達したらアラートでお知らせします。" },
+      telegramAlerts: { title: "Telegramでアラート", body: "設定で@TickrifyAlertsBotを接続すると、価格アラートがTelegramに届きます。" },
+      watchingTab: { title: "監視中タブ", body: "価格データのある待機プランは水準に自動アラートが付き、監視中にまとまります。マイトレードとジャーナルには実際のトレードだけが表示されます。" },
+    },
+  },
   bottomNav: {
     label: 'ダッシュボードのナビゲーション',
     home: 'ホーム',

@@ -1,0 +1,121 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { useLanguage } from '@/lib/i18n/LanguageContext';
+import { LOCALES } from '@/lib/i18n';
+import type { Translations } from '@/lib/i18n';
+import { track } from '@/lib/analytics';
+
+/**
+ * Novidades do painel (01/12/2026). A gente atualiza toda semana e quem usa nao
+ * ficava sabendo. Lista fixa no codigo, do mais novo para o mais velho; o texto
+ * mora no i18n (`whatsNew.items`, 6 idiomas). Item novo = uma linha aqui e o
+ * texto nos 6 idiomas, no MESMO commit da feature. So o que a pessoa ve e usa,
+ * com texto verdadeiro e verificavel no codigo (regra da vitrine).
+ *
+ * "Visto" e por aparelho (localStorage): sem chave, conta so os ultimos 14 dias.
+ */
+type ItemId = keyof Translations['whatsNew']['items'];
+
+export const WHATS_NEW: ReadonlyArray<{ id: ItemId; date: string; to: string | null }> = [
+  { id: 'openTradeAlerts', date: '2026-12-01', to: '/trades' },
+  { id: 'pasteChart', date: '2026-12-01', to: '/new' },
+  { id: 'clearWatching', date: '2026-12-01', to: '/watching' },
+  { id: 'phoneNotifications', date: '2026-11-30', to: '/settings' },
+  { id: 'askAnalysis', date: '2026-11-25', to: null },
+  { id: 'extraCharts', date: '2026-11-24', to: '/new' },
+  { id: 'independentReads', date: '2026-11-23', to: null },
+  { id: 'myAssets', date: '2026-11-11', to: '' },
+  { id: 'telegramAlerts', date: '2026-11-10', to: '/settings' },
+  { id: 'watchingTab', date: '2026-11-10', to: '/watching' },
+];
+
+const SEEN_KEY = 'tk.whatsNewSeen';
+const SEEN_EVENT = 'tk:whats-new-seen';
+const FRESH_MS = 14 * 24 * 60 * 60 * 1000;
+
+function readSeen(): string | null {
+  try {
+    return window.localStorage.getItem(SEEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** Quantas novidades a pessoa ainda nao viu neste aparelho. */
+export function unseenCount(seen: string | null, now: number = Date.now()): number {
+  return WHATS_NEW.filter((item) => (seen ? item.date > seen : now - Date.parse(`${item.date}T12:00:00Z`) < FRESH_MS)).length;
+}
+
+export function useWhatsNewUnseen(): number {
+  const [count, setCount] = useState(() => unseenCount(readSeen()));
+  useEffect(() => {
+    const refresh = () => setCount(unseenCount(readSeen()));
+    window.addEventListener(SEEN_EVENT, refresh);
+    window.addEventListener('storage', refresh);
+    return () => {
+      window.removeEventListener(SEEN_EVENT, refresh);
+      window.removeEventListener('storage', refresh);
+    };
+  }, []);
+  return count;
+}
+
+export default function WhatsNewPage({ base, eyebrow }: { base: string; eyebrow: ReactNode }) {
+  const { t, language } = useLanguage();
+  const w = t.whatsNew;
+  // O que era novo ao abrir continua marcado nesta visita.
+  const [seenBefore] = useState(readSeen);
+
+  useEffect(() => {
+    track('whats_new_viewed', { unseen: unseenCount(seenBefore) });
+    try {
+      window.localStorage.setItem(SEEN_KEY, WHATS_NEW[0].date);
+    } catch {
+      // Sem armazenamento: o aviso volta na proxima visita, nada quebra.
+    }
+    window.dispatchEvent(new Event(SEEN_EVENT));
+  }, [seenBefore]);
+
+  const isNew = (date: string) => (seenBefore ? date > seenBefore : Date.now() - Date.parse(`${date}T12:00:00Z`) < FRESH_MS);
+  const day = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString(LOCALES[language], { month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        {eyebrow}
+        <h1 className="tk-display mt-2 text-2xl md:text-3xl">{w.title}</h1>
+        <p className="mt-2 text-sm text-[var(--text-secondary)]">{w.sub}</p>
+      </div>
+      <ol className="flex flex-col gap-3" data-testid="whats-new-list">
+        {WHATS_NEW.map((item) => {
+          const text = w.items[item.id];
+          return (
+            <li key={item.id} className="flex flex-col gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5">
+              <div className="flex items-center gap-2">
+                <span className="tk-meta tabular-nums">{day(item.date)}</span>
+                {isNew(item.date) ? (
+                  <span key="new" className="rounded-full bg-[var(--badge-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--badge-fg)]">
+                    {w.newTag}
+                  </span>
+                ) : null}
+              </div>
+              <p className="text-base font-semibold text-[var(--text-primary)]">{text.title}</p>
+              <p className="text-sm leading-relaxed text-[var(--text-secondary)]">{text.body}</p>
+              {item.to !== null ? (
+                <div>
+                  <Link
+                    to={`${base}${item.to}`}
+                    onClick={() => track('whats_new_item_clicked', { id: item.id })}
+                    className="text-sm font-medium text-[var(--text-primary)] underline underline-offset-4"
+                  >
+                    {w.open}
+                  </Link>
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}

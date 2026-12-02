@@ -1636,6 +1636,27 @@ export default {
   },
   // Botão flutuante de reportar problema (ReportProblemButton).
   // Chat com o fundador (12/10/2026), dentro da bolha "Chat, feedback or problem".
+  // Novidades do painel (01/12/2026): o que entrou nas ultimas semanas (WhatsNew.tsx).
+  whatsNew: {
+    menu: "Novidades",
+    title: "Novidades",
+    sub: "O que mudou no Tickrify nas últimas semanas.",
+    newTag: "Novo",
+    open: "Abrir",
+    badge: "{n} novidades",
+    items: {
+      openTradeAlerts: { title: "Alertas da sua operação aberta", body: "Marque a operação como aberta, ou registre sua entrada num plano de espera, e vigiamos o stop e o alvo 1 em cripto, forex e metais. Você recebe uma mensagem no Telegram, no celular ou por e-mail quando o preço chegar lá, até encerrar a operação." },
+      pasteChart: { title: "Cole seu gráfico", body: "Na nova análise, cole o print com Ctrl+V ou Cmd+V. Os próximos prints colados preenchem os espaços extras em ordem." },
+      clearWatching: { title: "Arrume o Vigiando", body: "Tire do Vigiando um gráfico que você não acompanha mais, ou limpe uma seção inteira de uma vez." },
+      phoneNotifications: { title: "Alertas no celular", body: "Ligue as notificações em Configurações para receber seus alertas de preço no celular, e um aviso quando uma análise terminar enquanto você estiver fora. No iPhone, adicione o Tickrify à Tela de Início antes." },
+      askAnalysis: { title: "Pergunte sobre uma análise", body: "Abaixo de cada resultado, faça uma pergunta curta e veja o motivo da decisão em palavras simples. Perguntas não gastam suas análises." },
+      extraCharts: { title: "Prints extras para mais contexto", body: "Assinantes podem adicionar um print de tempo maior para a direção e outro para o setup, ao lado do print principal." },
+      independentReads: { title: "Mais de uma leitura de IA por análise", body: "Cada análise agora combina mais de uma leitura independente de IA com candles reais quando disponíveis. Quando as leituras discordam, o resultado mostra isso." },
+      myAssets: { title: "Meus ativos", body: "Escolha os ativos que você opera e veja no painel os níveis do dia pelos candles reais, com um alerta quando o preço chegar neles." },
+      telegramAlerts: { title: "Alertas no Telegram", body: "Conecte o @TickrifyAlertsBot em Configurações e seus alertas de preço chegam no Telegram." },
+      watchingTab: { title: "Aba Vigiando", body: "Todo plano de espera com dados de preço ganha um alerta automático no nível e fica no Vigiando, então Meus Trades e Diário mostram só operações de verdade." },
+    },
+  },
   bottomNav: {
     label: 'Navegação do painel',
     home: 'Dashboard',

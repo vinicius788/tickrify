@@ -3,7 +3,7 @@ import { errorText } from '@/lib/i18n/messages';
 import { useState, useEffect, useMemo, useCallback, useRef, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { History, CalendarDays, Eye, PlusCircle, Crown, AlertCircle, FlaskConical, LayoutGrid, CreditCard, Upload, Sliders, Handshake, MessageCircle, Settings, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { History, CalendarDays, Eye, PlusCircle, Crown, AlertCircle, FlaskConical, LayoutGrid, CreditCard, Upload, Sliders, Handshake, MessageCircle, Settings, PanelLeftClose, PanelLeftOpen, Sparkles } from "lucide-react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import * as Sentry from "@sentry/react";
 import { UserButton, useAuth, useUser } from "@clerk/clerk-react";
@@ -47,6 +47,7 @@ import { AnalysisProcessingError, analysisFailureTelemetry } from "@/lib/analysi
 import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 import { DiscordIcon } from "@/components/ui/DiscordIcon";
 import { MobileNav } from "@/components/dashboard/MobileNav";
+import WhatsNewPage, { useWhatsNewUnseen } from "@/components/dashboard/WhatsNew";
 import { afterNextPaint, asRecord, isPageTranslated, scrollToTop } from "@/lib/utils";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
@@ -129,7 +130,7 @@ const DATE_LOCALES: Record<string, string> = {
   pt: 'pt-BR', en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', ja: 'ja-JP',
 };
 
-type View = 'dashboard' | 'new-analysis' | 'sample' | 'my-trades' | 'journal' | 'watching' | 'strategy' | 'plans' | 'settings' | 'setup' | 'analysis-result' | 'loading' | 'error' | 'locked';
+type View = 'dashboard' | 'new-analysis' | 'sample' | 'my-trades' | 'journal' | 'watching' | 'strategy' | 'plans' | 'settings' | 'news' | 'setup' | 'analysis-result' | 'loading' | 'error' | 'locked';
 
 /**
  * Rotas do painel (05/10/2026). Antes era UMA rota so e as areas eram estado
@@ -150,8 +151,8 @@ type View = 'dashboard' | 'new-analysis' | 'sample' | 'my-trades' | 'journal' | 
  *   /dashboard/setups/:id         um setup acompanhado e as versoes dele
  *   /dashboard/new?setup=:id      atualizar esse setup (o envio de sempre)
  */
-type Section = 'home' | 'new' | 'sample' | 'analysis' | 'trades' | 'journal' | 'watching' | 'strategy' | 'plans' | 'settings' | 'setups';
-type NavSection = 'home' | 'new' | 'trades' | 'journal' | 'watching' | 'strategy' | 'plans' | 'settings';
+type Section = 'home' | 'new' | 'sample' | 'analysis' | 'trades' | 'journal' | 'watching' | 'strategy' | 'plans' | 'settings' | 'news' | 'setups';
+type NavSection = 'home' | 'new' | 'trades' | 'journal' | 'watching' | 'strategy' | 'plans' | 'settings' | 'news';
 const SECTION_PATH: Record<NavSection, string> = {
   home: '',
   new: '/new',
@@ -161,6 +162,7 @@ const SECTION_PATH: Record<NavSection, string> = {
   strategy: '/strategy',
   plans: '/plans',
   settings: '/settings',
+  news: '/news',
 };
 
 function parseDashboardPath(pathname: string): { base: string; section: Section | null; param: string | null } {
@@ -172,7 +174,7 @@ function parseDashboardPath(pathname: string): { base: string; section: Section 
   if (first === 'new' && second === 'example' && third && rest.length === 3) return { base, section: 'sample', param: third };
   if (first === 'analysis' && second && rest.length === 2) return { base, section: 'analysis', param: decodeURIComponent(second) };
   if (first === 'setups' && second && rest.length === 2) return { base, section: 'setups', param: decodeURIComponent(second) };
-  if (rest.length === 1 && ['trades', 'journal', 'watching', 'strategy', 'plans', 'settings'].includes(first)) {
+  if (rest.length === 1 && ['trades', 'journal', 'watching', 'strategy', 'plans', 'settings', 'news'].includes(first)) {
     return { base, section: first as Section, param: null };
   }
   return { base, section: null, param: null };
@@ -459,6 +461,7 @@ const DashboardPage = () => {
   const watchAssetsQuery = useWatchAssets(!isDemo);
   const assetHintRef = useRef<{ symbol: string; timeframe: string } | null>(null);
   const alertsUnseen = alertsQuery.data?.unseen ?? 0;
+  const newsUnseen = useWhatsNewUnseen();
   const { seen: markAlertSeen } = useAlertActions();
   const watchedSetupIds = useMemo(
     () => new Set((alertsQuery.data?.items ?? []).filter((a) => a.status === 'active').map((a) => a.setupId)),
@@ -643,6 +646,8 @@ const DashboardPage = () => {
         return 'plans';
       case 'settings':
         return 'settings';
+      case 'news':
+        return 'news';
       case 'setups':
         return 'setup';
       default:
@@ -1598,6 +1603,8 @@ const DashboardPage = () => {
         );
       case 'settings':
         return <SettingsPage eyebrow={viewEyebrow(t.nav.settings)} />;
+      case 'news':
+        return <WhatsNewPage base={base} eyebrow={viewEyebrow(t.whatsNew.menu)} />;
       case 'plans':
         return (
           <div className="flex flex-col gap-4">
@@ -1870,6 +1877,8 @@ const DashboardPage = () => {
             ? t.nav.plans
             : activeNav === 'settings'
               ? t.nav.settings
+              : activeNav === 'news'
+              ? t.whatsNew.menu
               : activeNav === 'home'
                 ? t.nav.dashboard
                 : t.nav.newAnalysis;
@@ -2028,6 +2037,14 @@ const DashboardPage = () => {
           </Link>
           <Link to={navLink('settings')} aria-current={activeNav === 'settings' ? 'page' : undefined} className={footerItemClass(activeNav === 'settings')}>
             <SideItemBody collapsed={sidebarCollapsed} icon={<Settings className="h-3.5 w-3.5" />} label={t.nav.settings} />
+          </Link>
+          <Link to={navLink('news')} aria-current={activeNav === 'news' ? 'page' : undefined} className={footerItemClass(activeNav === 'news')}>
+            <SideItemBody
+              collapsed={sidebarCollapsed}
+              icon={<Sparkles className="h-3.5 w-3.5" />}
+              label={t.whatsNew.menu}
+              badge={newsUnseen > 0 ? { key: 'news-unseen', value: String(newsUnseen), label: t.whatsNew.badge.replace('{n}', String(newsUnseen)), tone: 'accent' } : null}
+            />
           </Link>
           <Link to="/affiliate" className={footerItemClass(false)}>
             <SideItemBody collapsed={sidebarCollapsed} icon={<Handshake className="h-3.5 w-3.5" />} label={t.nav.affiliates} />
@@ -2249,7 +2266,7 @@ const DashboardPage = () => {
         activeNav={activeNav}
         linkTo={navLink}
         onNewAnalysis={onNewAnalysisLink}
-        counts={{ alerts: alertsUnseen, chat: chatUnread }}
+        counts={{ alerts: alertsUnseen, chat: chatUnread, news: newsUnseen }}
         signedIn={Boolean(user)}
       />
 

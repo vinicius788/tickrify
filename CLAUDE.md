@@ -294,7 +294,7 @@ Detalhe completo de cada item: `_local/CLAUDE-historico-ate-2026-11-23.md`.
 
 - **Rotas por URL** (`parseDashboardPath` em `DashboardPage.tsx`): `/dashboard`,
   `/new`, `/analysis/:id`, `/trades`, `/journal`, `/watching`, `/strategy`,
-  `/plans`, `/settings`, `/setups/:id`. `noindex`, fora do sitemap.
+  `/plans`, `/settings`, `/news`, `/setups/:id`. `noindex`, fora do sitemap.
 - **Gratis esgotado** (`isFreeLocked`): servidor responde 402 em historico,
   diario, resultado, alertas, setups. Paywall unico `Paywall.tsx` (6 idiomas).
 - **Setups e alertas:** seguir (`TrackedSetup`), atualizar = analise nova com
@@ -317,6 +317,7 @@ Detalhe completo de cada item: `_local/CLAUDE-historico-ate-2026-11-23.md`.
   - Chaves: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (opcional `VAPID_SUBJECT`) no Render. Gerar: `node -e "const e=require('crypto').createECDH('prime256v1');e.generateKeys();console.log('VAPID_PUBLIC_KEY='+e.getPublicKey('base64url'));console.log('VAPID_PRIVATE_KEY='+e.getPrivateKey('base64url'))"`. Trocar o par derruba todas as inscricoes.
   - Tabelas por SQL no boot: `UserPushSubscription`, `PushAlertSend`, `AnalysisReadyPush`. Eventos: `push_subscribed`, `push_unsubscribed`, `push_test_sent`, `setup_alert_push_sent`, `analysis_ready_push_sent` (servidor); `push_*_clicked`, `push_invite_*`, `push_install_hint_viewed`, `analysis_ready_push_requested`, `shared_chart_received` (site).
   - Convite no resultado Watch (`PushInvite`, dispensa por aparelho em `tk.pushInviteDismissed`). Analise pronta: o site pede ao sair da aba e cancela ao voltar (`notifyWhenReady`); varredura a cada 5 s no `PushService` so LE o status da analise (reserva = o proprio UPDATE). Compartilhar print (Android): `share_target` no manifest, `sw.js` guarda em `tk-share` e abre `/dashboard/new?shared=1`.
+- **Novidades** (`/dashboard/news`, `WhatsNew.tsx`, 01/12): lista fixa `WHATS_NEW` (data, destino) + texto em `whatsNew.items` nos 6 idiomas; contador de nao vistas por aparelho (`tk.whatsNewSeen`) na lateral e no Mais. **Feature que a pessoa ve = item novo no MESMO commit** (texto verdadeiro, regra 4.4). Eventos `whats_new_viewed`, `whats_new_item_clicked`.
 - **Chat com o fundador** (`modules/support`, feito em casa, polling).
 - **Trial** em `common/trial.ts`; anti-abuso (e-mail descartavel, 3 por IP/24h,
   teto US$ 10/dia); e-mail repetido (normalizado) nao ganha trial nem cota gratis

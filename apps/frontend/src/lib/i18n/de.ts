@@ -1618,6 +1618,27 @@ export default {
     ja: '日本語',
   },
   // Chat com o fundador (12/10/2026), dentro da bolha "Chat, feedback or problem".
+  // Novidades do painel (01/12/2026): o que entrou nas ultimas semanas (WhatsNew.tsx).
+  whatsNew: {
+    menu: "Neuigkeiten",
+    title: "Neuigkeiten",
+    sub: "Was sich bei Tickrify in den letzten Wochen geändert hat.",
+    newTag: "Neu",
+    open: "Öffnen",
+    badge: "{n} neu",
+    items: {
+      openTradeAlerts: { title: "Alarme für deinen offenen Trade", body: "Markiere den Trade als offen oder trage deinen Einstieg in einem Warteplan ein, und wir beobachten Stop und Ziel 1 bei Krypto, Forex und Metallen. Du bekommst eine Nachricht per Telegram, aufs Handy oder per E-Mail, wenn der Preis dort ankommt, bis du den Trade schließt." },
+      pasteChart: { title: "Chart einfügen", body: "In Neue Analyse fügst du den Screenshot mit Strg+V oder Cmd+V ein. Weitere eingefügte Screenshots füllen die zusätzlichen Plätze der Reihe nach." },
+      clearWatching: { title: "Beobachtet aufräumen", body: "Entferne einen Chart, dem du nicht mehr folgst, aus Beobachtet, oder leere einen ganzen Bereich auf einmal." },
+      phoneNotifications: { title: "Alarme auf dem Handy", body: "Schalte die Benachrichtigungen in den Einstellungen ein, um deine Preisalarme aufs Handy zu bekommen, dazu einen Hinweis, wenn eine Analyse fertig ist, während du weg bist. Auf dem iPhone füge Tickrify zuerst zum Home-Bildschirm hinzu." },
+      askAnalysis: { title: "Frag zu einer Analyse", body: "Unter jedem Ergebnis stellst du eine kurze Frage und bekommst den Grund für die Entscheidung in einfachen Worten. Fragen verbrauchen keine Analysen." },
+      extraCharts: { title: "Zusätzliche Charts für mehr Kontext", body: "Abonnenten können einen Chart aus einem höheren Zeitrahmen für die Richtung und einen weiteren für das Setup neben dem Hauptchart hinzufügen." },
+      independentReads: { title: "Mehr als eine KI-Lesart pro Analyse", body: "Jede Analyse kombiniert jetzt mehr als eine unabhängige KI-Lesart mit echten Kerzendaten, wenn verfügbar. Wenn die Lesarten nicht übereinstimmen, zeigt das Ergebnis das an." },
+      myAssets: { title: "Meine Assets", body: "Wähle die Assets, die du tradest, und sieh auf dem Dashboard die Levels des Tages aus echten Kerzen, mit einem Alarm, wenn der Preis sie erreicht." },
+      telegramAlerts: { title: "Alarme auf Telegram", body: "Verbinde @TickrifyAlertsBot in den Einstellungen, und deine Preisalarme kommen auf Telegram an." },
+      watchingTab: { title: "Tab Beobachtet", body: "Jeder Warteplan mit Preisdaten bekommt einen automatischen Alarm auf seiner Marke und liegt in Beobachtet, sodass Meine Trades und Journal nur echte Trades zeigen." },
+    },
+  },
   bottomNav: {
     label: 'Dashboard-Navigation',
     home: 'Dashboard',

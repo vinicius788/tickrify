@@ -459,6 +459,9 @@ export type FunnelEvent =
   | 'watch_recheck_clicked'
   // "Esquecer" no Vigiando (01/12/2026): `count` linhas; o servidor emite `watch_dismissed`.
   | 'watch_dismiss_clicked'
+  // Novidades do painel (01/12/2026): `unseen` ao abrir e o item clicado.
+  | 'whats_new_viewed'
+  | 'whats_new_item_clicked'
   // Chat com o fundador (12/10/2026). Nunca leva o texto: so superficie,
   // nao lidas e tamanho. O envio confirmado e `chat_message_sent` (servidor).
   | 'chat_opened'

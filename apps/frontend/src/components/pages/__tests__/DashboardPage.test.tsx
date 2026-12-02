@@ -940,6 +940,8 @@ describe('DashboardPage', () => {
 
     it('celular: Mais abre a folha e navega pela URL; a ilha marca o Mais', async () => {
       const user = userEvent.setup();
+      // Novidades ja vistas: sem contador, o botao se chama so "Mais".
+      window.localStorage.setItem('tk.whatsNewSeen', '2999-01-01');
       renderDashboard('/dashboard');
       await user.click(await screen.findByRole('button', { name: 'Mais' }));
       const sheet = await screen.findByTestId('bottom-nav-more');
@@ -948,6 +950,21 @@ describe('DashboardPage', () => {
       const more = screen.getByRole('navigation', { name: 'Navegação do painel' }).querySelector('[data-nav="more"]');
       expect(more?.className).toContain('bg-[var(--fill-5)]');
     });
+  });
+
+  it('novidades: a lateral leva a /dashboard/news, a pagina lista os itens e zera o contador', async () => {
+    window.localStorage.setItem('tk.whatsNewSeen', '2000-01-01');
+    const user = userEvent.setup();
+    renderDashboard('/dashboard');
+    const sidebar = await waitFor(() => {
+      const el = document.getElementById('dashboard-sidebar');
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    await user.click(await within(sidebar).findByRole('link', { name: /Novidades/ }));
+    await waitFor(() => expect(currentPath()).toBe('/dashboard/news'));
+    expect(await screen.findByTestId('whats-new-list')).toBeTruthy();
+    await waitFor(() => expect(within(sidebar).getByRole('link', { name: /Novidades/ }).textContent).toBe('Novidades'));
   });
 
   describe('feedback de utilidade no resultado autenticado', () => {

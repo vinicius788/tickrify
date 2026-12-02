@@ -12,6 +12,7 @@ import {
   Plus,
   Settings,
   Sliders,
+  Sparkles,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -27,9 +28,9 @@ import { openChat } from '@/lib/support-chat';
  * barra lateral); nada aqui troca de area por estado. Os itens saem das duas
  * listas abaixo: area nova no "Mais" e uma linha em MORE_ITEMS.
  */
-export type MobileNavSection = 'home' | 'new' | 'trades' | 'journal' | 'watching' | 'strategy' | 'plans' | 'settings';
+export type MobileNavSection = 'home' | 'new' | 'trades' | 'journal' | 'watching' | 'strategy' | 'plans' | 'settings' | 'news';
 type Messages = ReturnType<typeof useLanguage>['t'];
-type Counter = 'alerts' | 'chat';
+type Counter = 'alerts' | 'chat' | 'news';
 type Target =
   | { kind: 'section'; section: MobileNavSection }
   | { kind: 'href'; href: string }
@@ -56,6 +57,7 @@ export const MORE_ITEMS: NavItem[] = [
   { id: 'strategy', icon: Sliders, label: (t) => t.nav.strategy, target: { kind: 'section', section: 'strategy' } },
   { id: 'plans', icon: CreditCard, label: (t) => t.nav.plans, target: { kind: 'section', section: 'plans' } },
   { id: 'settings', icon: Settings, label: (t) => t.nav.settings, target: { kind: 'section', section: 'settings' } },
+  { id: 'news', icon: Sparkles, label: (t) => t.whatsNew.menu, target: { kind: 'section', section: 'news' }, counter: 'news' },
   { id: 'affiliates', icon: Handshake, label: (t) => t.nav.affiliates, target: { kind: 'href', href: '/affiliate' } },
   { id: 'chat', icon: MessageCircle, label: (t) => t.chat.menu, target: { kind: 'chat' }, counter: 'chat' },
   { id: 'discord', icon: DiscordIcon, label: (t) => t.community.join, target: { kind: 'discord' } },
@@ -134,7 +136,11 @@ export function MobileNav({
   const moreActive = activeNav !== null && moreSections.has(activeNav);
   const moreCount = moreItems.reduce((sum, item) => sum + (item.counter ? counts[item.counter] : 0), 0);
   const counterLabel = (counter: Counter, n: number) =>
-    counter === 'alerts' ? t.alerts.menuBadge.replace('{n}', String(n)) : t.chat.unread.replace('{n}', String(n));
+    counter === 'alerts'
+      ? t.alerts.menuBadge.replace('{n}', String(n))
+      : counter === 'news'
+        ? t.whatsNew.badge.replace('{n}', String(n))
+        : t.chat.unread.replace('{n}', String(n));
 
   const barItem = (item: NavItem) => {
     if (item.target.kind !== 'section') return null;
