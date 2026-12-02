@@ -1,5 +1,5 @@
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsEmail, IsIn, IsOptional } from 'class-validator';
-import { FOUNDER_MAX_PER_SEND } from '../../mail/founder-campaign';
+import { FOUNDER_MAX_PER_SEND, FOUNDER_REMINDER_STAGES } from '../../mail/founder-campaign';
 
 /**
  * Disparo da campanha Founding Member. SEM `confirm: "SEND"` a chamada e uma
@@ -16,4 +16,14 @@ export class FounderSendDto {
   @ArrayMaxSize(FOUNDER_MAX_PER_SEND)
   @IsEmail({}, { each: true })
   emails!: string[];
+}
+
+/** Lembrete da campanha (`reminder` ou `last_call`). Sem `confirm: "SEND"` e simulacao. */
+export class FounderReminderDto {
+  @IsOptional()
+  @IsIn(['SEND'])
+  confirm?: string;
+
+  @IsIn([...FOUNDER_REMINDER_STAGES])
+  stage!: string;
 }
