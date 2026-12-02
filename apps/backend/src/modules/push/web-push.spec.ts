@@ -43,7 +43,11 @@ function browserKeys() {
 function vapidEnv() {
   const k = createECDH('prime256v1');
   k.generateKeys();
-  return { VAPID_PUBLIC_KEY: k.getPublicKey().toString('base64url'), VAPID_PRIVATE_KEY: k.getPrivateKey().toString('base64url') } as NodeJS.ProcessEnv;
+  // getPrivateKey() corta zeros a esquerda: ~0,5% das chaves saem com 31 bytes, o
+  // vapidConfig recusa e o teste do sweep falhava ao acaso com { due: 0, sent: 0 }.
+  const priv = k.getPrivateKey();
+  const d = Buffer.concat([Buffer.alloc(32 - priv.length), priv]);
+  return { VAPID_PUBLIC_KEY: k.getPublicKey().toString('base64url'), VAPID_PRIVATE_KEY: d.toString('base64url') } as NodeJS.ProcessEnv;
 }
 
 describe('Web Push: criptografia e VAPID', () => {
