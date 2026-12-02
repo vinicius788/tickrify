@@ -1,5 +1,6 @@
 import {
   FOUNDER_AUDIT_ACTION,
+  FOUNDER_XMAS_ACTION,
   FOUNDER_MAIL_FROM,
   FOUNDER_MAX_PER_SEND,
   FOUNDER_OFFER_ENDS,
@@ -44,7 +45,7 @@ function makeDeps(opts: {
       },
       adminAudit: {
         findMany: jest.fn(async ({ where }: any) =>
-          where?.action === FOUNDER_AUDIT_ACTION ? (opts.invites ?? []) : (opts.audits ?? []),
+          where?.action === FOUNDER_XMAS_ACTION ? (opts.invites ?? []) : (opts.audits ?? []),
         ),
         create: jest.fn(async ({ data }: any) => {
           order.push('audit');
@@ -123,7 +124,7 @@ describe('campanha Founding Member', () => {
       ],
       audits: [
         { action: UNSUBSCRIBE_AUDIT_ACTION, targetUserId: 'u5' },
-        { action: FOUNDER_AUDIT_ACTION, targetUserId: 'u6' },
+        { action: FOUNDER_XMAS_ACTION, targetUserId: 'u6' },
       ],
     });
     const out = await sendFounderCampaign(deps, ['a@x.com', 'b@x.com', 'c@x.com', 'd@x.com', 'e@x.com', 'f@x.com', 'ghost@x.com'], true);
@@ -145,7 +146,7 @@ describe('campanha Founding Member', () => {
     expect(out).toMatchObject({ dryRun: false, eligible: 1, sent: 1, failed: 0 });
     expect(order).toEqual(['issue', 'audit', 'mail']);
     expect(created[0]).toMatchObject({
-      action: FOUNDER_AUDIT_ACTION,
+      action: FOUNDER_XMAS_ACTION,
       targetUserId: 'u1',
       details: { promotionCodeId: 'promo_1', code: 'FND-AAAA0001' },
     });
@@ -153,6 +154,18 @@ describe('campanha Founding Member', () => {
     expect(sent[0].html).toContain('Hi Alex,');
     const expiresAt = (deps.stripe.issue as jest.Mock).mock.calls[0][1];
     expect(expiresAt).toBe(Math.floor(FOUNDER_OFFER_ENDS.getTime() / 1000));
+  });
+
+  it('leva de Natal: quem recebeu em outubro (codigo vencido) recebe de novo; quem ja recebeu no Natal nao', async () => {
+    const { deps } = makeDeps({
+      users: [{ id: 'u1', email: 'a@x.com' }, { id: 'u2', email: 'b@x.com' }],
+      audits: [
+        { action: FOUNDER_AUDIT_ACTION, targetUserId: 'u1' },
+        { action: FOUNDER_XMAS_ACTION, targetUserId: 'u2' },
+      ],
+    });
+    const out = await sendFounderCampaign(deps, ['a@x.com', 'b@x.com'], true);
+    expect(out).toMatchObject({ eligible: 1, skipped: { alreadySent: 1 } });
   });
 
   it('oferta encerrada: nada sai, nem codigo na Stripe', async () => {

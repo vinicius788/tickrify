@@ -33,6 +33,7 @@ import {
 import {
   FOUNDER_AUDIT_ACTION,
   FOUNDER_OFFER_ENDS,
+  FOUNDER_XMAS_ACTION,
   FOUNDER_REMINDER_STAGES,
   founderReminderAction,
   renderFounderEmail,
@@ -145,6 +146,7 @@ export class AdminController {
   async fundadorStatus() {
     return {
       invitesSent: await this.prisma.adminAudit.count({ where: { action: FOUNDER_AUDIT_ACTION } }),
+      xmasInvitesSent: await this.prisma.adminAudit.count({ where: { action: FOUNDER_XMAS_ACTION } }),
       remindersSent: await this.prisma.adminAudit.count({ where: { action: founderReminderAction('reminder') } }),
       lastCallsSent: await this.prisma.adminAudit.count({ where: { action: founderReminderAction('last_call') } }),
       endsAt: FOUNDER_OFFER_ENDS.toISOString(),

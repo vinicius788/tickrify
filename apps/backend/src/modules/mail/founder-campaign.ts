@@ -27,7 +27,10 @@ import { FOUNDER_CAMPAIGN, FOUNDER_MONTHLY_USD, FOUNDER_SEATS } from '../payment
 import { UNSUBSCRIBE_AUDIT_ACTION, letter, unsubscribeUrl } from './lifecycle-email';
 import { cleanFirstName } from './welcome-email';
 
+/** Leva de outubro (codigos de 7 dias, ja vencidos). So leitura: a leva de Natal tem marca propria. */
 export const FOUNDER_AUDIT_ACTION = `campaign:${FOUNDER_CAMPAIGN}`;
+/** Leva de Natal (12/2026): convite e lembretes contam so esta marca; quem recebeu em outubro pode receber de novo. */
+export const FOUNDER_XMAS_ACTION = `${FOUNDER_AUDIT_ACTION}:xmas`;
 export const FOUNDER_MAX_PER_SEND = 40;
 /** Fim da oferta de Natal: validade de TODO codigo e data citada nos e-mails. */
 export const FOUNDER_OFFER_ENDS = new Date('2026-12-31T23:59:59Z');
@@ -46,7 +49,7 @@ const MONTHS = [
 export type FounderEmail = { kind: string; subject: string; html: string; unsubscribeUrl: string; from: string };
 
 export function founderReminderAction(stage: FounderReminderStage): string {
-  return `${FOUNDER_AUDIT_ACTION}:${stage}`;
+  return `${FOUNDER_XMAS_ACTION}:${stage}`;
 }
 
 function offerUrl(appUrl: string, code: string, content: 'invite' | FounderReminderStage): string {
@@ -178,11 +181,11 @@ export async function sendFounderCampaign(deps: FounderDeps, emails: string[], d
   });
   const byEmail = new Map(users.map((u) => [String(u.email).toLowerCase(), u]));
   const audits = await deps.prisma.adminAudit.findMany({
-    where: { action: { in: [UNSUBSCRIBE_AUDIT_ACTION, FOUNDER_AUDIT_ACTION] }, targetUserId: { in: users.map((u) => u.id) } },
+    where: { action: { in: [UNSUBSCRIBE_AUDIT_ACTION, FOUNDER_XMAS_ACTION] }, targetUserId: { in: users.map((u) => u.id) } },
     select: { action: true, targetUserId: true },
   });
   const unsubscribed = new Set(audits.filter((a) => a.action === UNSUBSCRIBE_AUDIT_ACTION).map((a) => a.targetUserId));
-  const already = new Set(audits.filter((a) => a.action === FOUNDER_AUDIT_ACTION).map((a) => a.targetUserId));
+  const already = new Set(audits.filter((a) => a.action === FOUNDER_XMAS_ACTION).map((a) => a.targetUserId));
 
   const expiresAtDate = FOUNDER_OFFER_ENDS;
   if (now.getTime() >= expiresAtDate.getTime()) {
@@ -225,7 +228,7 @@ export async function sendFounderCampaign(deps: FounderDeps, emails: string[], d
 
     const audit = await deps.prisma.adminAudit.create({
       data: {
-        action: FOUNDER_AUDIT_ACTION,
+        action: FOUNDER_XMAS_ACTION,
         targetUserId: user.id,
         targetEmail: user.email,
         details: { promotionCodeId: promo.id, code: promo.code, expiresAt: expiresAtDate.toISOString() },
@@ -315,7 +318,7 @@ export async function sendFounderReminders(
   }
 
   const invites = await deps.prisma.adminAudit.findMany({
-    where: { action: FOUNDER_AUDIT_ACTION },
+    where: { action: FOUNDER_XMAS_ACTION },
     select: { targetUserId: true, createdAt: true, details: true },
   });
   result.invited = invites.length;
