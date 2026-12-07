@@ -22,7 +22,27 @@ type Report = {
   readerFailures: { label: string; seen: number; failures: number; topError: string | null }[];
   byRules: { rules: string | null; stats: Stats }[];
   noCandles: { reason: string; count: number }[];
+  /** Fila do rastreador; null = consulta falhou. */
+  tracker: { pending: number; overdue: number; oldestHours: number | null; byLane: Record<string, number>; lastReasons: Record<string, number> } | null;
 };
+
+const RAIA: Record<string, string> = { crypto: 'cripto', fx: 'forex/metal', index: 'índice', b3: 'B3', free: 'sem velas' };
+
+/** Aviso do rastreador: pendente com a janela fechada há mais de 24h. */
+function AvisoRastreador({ t }: { t: NonNullable<Report['tracker']> }) {
+  if (t.overdue === 0) return null;
+  const raias = Object.entries(t.byLane).map(([k, v]) => `${RAIA[k] ?? k} ${v}`).join(', ');
+  const motivos = Object.entries(t.lastReasons).map(([k, v]) => `${k} ${v}`).join(', ');
+  return (
+    <Painel titulo="Rastreador atrasado" nota="Análises com a janela fechada há mais de 24h e ainda sem resultado. O R por trade abaixo fica incompleto até a fila andar.">
+      <p className="flex flex-wrap items-center gap-2 text-sm text-[var(--text-soft)]">
+        <Chip tom="ruim">{`${t.overdue} atrasadas`}</Chip>
+        <span>{`${t.pending} pendentes (${raias}). Mais antiga: ${t.oldestHours ?? '-'}h.`}</span>
+        {motivos ? <span>{`Últimas recusas: ${motivos}.`}</span> : null}
+      </p>
+    </Painel>
+  );
+}
 
 const MOTIVO_SEM_VELAS: Record<string, string> = {
   symbol_timeout: 'Leitura do ativo passou do tempo',
@@ -68,6 +88,7 @@ export default function MotorPainel() {
   return (
     <section className="space-y-4">
       <Estado query={query} />
+      {data?.tracker ? <AvisoRastreador t={data.tracker} /> : null}
       {data && data.total.analyses === 0 ? <p className="text-sm text-[var(--text-faint)]">Ainda não há análise do motor novo (com votos dos leitores).</p> : null}
       {data && data.total.analyses > 0 ? (
         <>

@@ -10,6 +10,7 @@ import { Public } from '../../common/decorators/public.decorator';
 import { OpsTokenGuard } from './ops-token.guard';
 import { candleStoreStatus } from '../market/candle-store';
 import { TWELVE_DATA_BUDGET, twelveDataApiKey, twelveDataUsage } from '../market/twelve-data';
+import { trackerQueueStatus } from '../../../worker/analysis-tracker';
 
 type ReadinessItem = {
   required: boolean;
@@ -134,6 +135,7 @@ export class HealthController {
     const status = ready && queue.ready && authReady && storageReady && aiReady ? 'ok' : 'degraded';
 
     const twelveData = await twelveDataUsage().catch(() => null);
+    const tracker = ready ? await trackerQueueStatus(this.prisma).catch(() => null) : null;
 
     return {
       status,
@@ -149,6 +151,8 @@ export class HealthController {
         perMinute: TWELVE_DATA_BUDGET.perMinute,
         keyConfigured: Boolean(twelveDataApiKey()),
       },
+      // Rastreador de resultado (07/12/2026): pendente com a janela fechada ha mais de 24h = alerta.
+      tracker: tracker && { ...tracker, alert: tracker.overdue > 0 },
       queue: {
         required: queue.required,
         configured: queue.configured,

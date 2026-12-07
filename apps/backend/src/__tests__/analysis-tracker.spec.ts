@@ -2,8 +2,11 @@
  * Rastreador de resultado (28/10/2026): janela, regua do replay
  * (trackPlan) e o que fica para a volta seguinte.
  */
-import { TRACKER_RULES, TRACKER_SQL, runAnalysisTracker, startAnalysisTracker, trackAnalysis, trackProfiles } from '../../worker/analysis-tracker';
-import type { CandleFetch, StoredCandle, fetchWindow } from '../modules/market/candle-store';
+import {
+  TRACKER_RULES, TRACKER_SQL, backoffMs, directionStretched, runAnalysisTracker, trackingWindowEnd, startAnalysisTracker, trackAnalysis, trackProfiles, trackerQueueStatus,
+} from '../../worker/analysis-tracker';
+import { fetchWindow as realFetchWindow, type CandleFetch, type StoredCandle, type fetchWindow } from '../modules/market/candle-store';
+import * as twelveData from '../modules/market/twelve-data';
 import { ENGINE_RULES, stopMarginAtr } from '../common/utils/plan-engine';
 import { STOP_MARGIN_P80 } from '../common/utils/engine-calibration';
 import { calibrationPair } from '../common/utils/signal-decision';
@@ -206,19 +209,205 @@ describe('perfis de risco (AnalysisProfileTrack)', () => {
   });
 
   it('runAnalysisTracker grava as linhas por perfil com ON CONFLICT e nao mexe no AnalysisTrack ja existente', async () => {
-    const exec = jest.fn(async () => 1);
-    const prisma = {
-      $executeRawUnsafe: exec,
-      $queryRawUnsafe: jest.fn(async () => [{ ...candidate({ riskProfiles }), hasTrack: true, profileRows: 0 }]),
-    };
-    jest.spyOn(Date, 'now').mockReturnValue(after);
-    try {
-      await runAnalysisTracker(prisma as never, after);
-    } finally {
-      (Date.now as unknown as jest.Mock).mockRestore?.();
-    }
+    const c = candidate({ riskProfiles });
+    const db = fakeDb({ queue: [queueRow(c, { hasTrack: true })], candidates: { [c.id]: c } });
+    const exec = db.$executeRawUnsafe;
+    await runAnalysisTracker(db as never, after, fetchOk);
     const sqls = exec.mock.calls.map((c) => String((c as unknown[])[0]));
     expect(sqls.filter((q) => q.includes('"AnalysisProfileTrack"') && q.includes('ON CONFLICT ("analysisId", "profile") DO NOTHING'))).toHaveLength(3);
     expect(sqls.some((q) => q.includes('INSERT INTO "tickrify"."AnalysisTrack"'))).toBe(false);
+  });
+});
+
+// ── Fila (07/12/2026) ───────────────────────────────────────────────────────
+
+type Cand = ReturnType<typeof candidate>;
+
+function queueRow(c: Cand, extra: Record<string, unknown> = {}) {
+  const r = c.result as Record<string, any>;
+  return {
+    id: c.id, createdAt: c.createdAt, watchPlan: r.watchPlan ?? null, symbol: r.analysis.symbol, timeframe: r.analysis.timeframe,
+    groundingInterval: (c.groundingStats as Record<string, any>).interval, riskProfiles: r.riskProfiles ?? null,
+    hasTrack: false, profiles: [], attempts: null, nextAt: null, lastReason: null, dirStretched: null, ...extra,
+  };
+}
+
+/** Banco falso: responde pelo texto do SQL. `claimed: false` = outra instancia reservou. */
+function fakeDb(opts: { queue: unknown[]; candidates: Record<string, unknown>; store?: unknown[]; claimed?: boolean }) {
+  const exec = jest.fn(async (..._args: unknown[]) => 1);
+  const query = jest.fn(async (sql: string, ...args: unknown[]) => {
+    if (sql.includes('LEFT JOIN "tickrify"."AnalysisTrackAttempt"')) return opts.queue;
+    if (sql.includes('RETURNING "analysisId"')) return opts.claimed === false ? [] : [{ analysisId: args[0] }];
+    if (sql.includes('"MarketCandle"')) {
+      const [from, to] = [Date.parse(String(args[2])), Date.parse(String(args[3]))];
+      return ((opts.store ?? []) as { openTime: Date }[]).filter((r) => r.openTime.getTime() >= from && r.openTime.getTime() <= to);
+    }
+    if (sql.includes('WHERE a."id" = $1')) return [opts.candidates[String(args[0])]].filter(Boolean);
+    return [];
+  });
+  return { $executeRawUnsafe: exec, $queryRawUnsafe: query };
+}
+
+const sqlOf = (db: ReturnType<typeof fakeDb>) => db.$executeRawUnsafe.mock.calls.map((c) => c as unknown[]);
+const inserts = (db: ReturnType<typeof fakeDb>) => sqlOf(db).filter((c) => String(c[0]).includes('INSERT INTO "tickrify"."AnalysisTrack" ('));
+const retries = (db: ReturnType<typeof fakeDb>) => sqlOf(db).filter((c) => String(c[0]).includes('UPDATE "tickrify"."AnalysisTrackAttempt"'));
+
+const gold = (id: string, minutes = 0) =>
+  candidate({ analysis: { symbol: 'XAUUSD', timeframe: '15m' } }, { id, createdAt: new Date(t0 + minutes * M) });
+const btc = (id: string, minutes = 0) => candidate({}, { id, createdAt: new Date(t0 + minutes * M) });
+
+describe('fila do rastreador (07/12/2026)', () => {
+  it('cota negada no ouro nao trava cripto: a raia de forex para na volta, cripto e resolvida', async () => {
+    const items = [gold('g1'), gold('g2', 1), gold('g3', 2), btc('b1', 3)];
+    const db = fakeDb({ queue: items.map((c) => queueRow(c)), candidates: Object.fromEntries(items.map((c) => [c.id, c])) });
+    const source = jest.fn(async (symbol: string): Promise<CandleFetch> =>
+      symbol === 'XAUUSD' ? { candles: null, source: null, denied: 'budget' } : { candles: fine, source: 'binance', denied: null });
+    const r = await runAnalysisTracker(db as never, after, source as unknown as typeof fetchWindow);
+    expect(r).toMatchObject({ tracked: 1, denied: 1 });
+    expect(inserts(db).map((c) => c[1])).toEqual(['b1']);
+    // um pedido so ao ouro: recusa de cota para a raia inteira
+    expect(source.mock.calls.filter((c) => c[0] === 'XAUUSD')).toHaveLength(1);
+    expect(retries(db)).toHaveLength(1);
+    expect(retries(db)[0].slice(1, 2)).toEqual(['g1']);
+    expect(retries(db)[0][4]).toBe('budget');
+  });
+
+  it('espera crescente: 30 min, 1h, 2h... ate 6h; quem ainda espera nao e tentado', async () => {
+    expect([1, 2, 3, 4, 5, 6, 9].map((n) => backoffMs(n) / M)).toEqual([30, 60, 120, 240, 360, 360, 360]);
+    const c = btc('b1');
+    const db = fakeDb({ queue: [queueRow(c, { attempts: 2, nextAt: new Date(after + M) })], candidates: { b1: c } });
+    const r = await runAnalysisTracker(db as never, after, fetchOk);
+    expect(r).toMatchObject({ waiting: 1, ready: 0, tracked: 0 });
+    expect(inserts(db)).toHaveLength(0);
+  });
+
+  it('teto de tentativas ou de idade: linha skipped com no_candles, sem pedir velas', async () => {
+    const old = gold('g_old');
+    const tired = gold('g_tired');
+    const db = fakeDb({
+      queue: [queueRow(old), queueRow(tired, { attempts: TRACKER_RULES.maxAttempts, lastReason: 'budget' })],
+      candidates: { g_old: old, g_tired: tired },
+    });
+    const source = jest.fn(async (): Promise<CandleFetch> => ({ candles: fine, source: 'twelvedata', denied: null }));
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const r = await runAnalysisTracker(db as never, old.createdAt.getTime() + TRACKER_RULES.giveUpAgeMs, source as unknown as typeof fetchWindow);
+      expect(r.gaveUp).toBe(2);
+    } finally {
+      warn.mockRestore();
+    }
+    expect(source).not.toHaveBeenCalled();
+    expect(inserts(db).map((c) => [c[1], c[8], c[9]])).toEqual([['g_old', 'skipped', 'no_candles'], ['g_tired', 'skipped', 'no_candles']]);
+    expect(sqlOf(db).filter((c) => String(c[0]).startsWith('DELETE FROM "tickrify"."AnalysisTrackAttempt"'))).toHaveLength(2);
+  });
+
+  it('preenchimento: NO_TRADE sem plano grava direto (fora do teto); cada raia alterna a mais antiga e a mais nova', async () => {
+    const noTrades = Array.from({ length: 30 }, (_, i) => candidate({ signalState: 'NO_TRADE', watchPlan: null }, { id: `n${i}`, createdAt: new Date(t0 + i * M) }));
+    const btcs = Array.from({ length: 10 }, (_, i) => btc(`b${i}`, 100 + i));
+    const all = [...noTrades, ...btcs];
+    const db = fakeDb({ queue: all.map((c) => queueRow(c)), candidates: Object.fromEntries(all.map((c) => [c.id, c])) });
+    const r = await runAnalysisTracker(db as never, after, fetchOk);
+    expect(r.skipped).toBe(30);
+    expect(r.tracked).toBe(TRACKER_RULES.laneCap.crypto);
+    const tracked = inserts(db).map((c) => String(c[1])).filter((id) => id.startsWith('b'));
+    expect(tracked).toEqual(['b0', 'b9', 'b1', 'b8', 'b2', 'b7']);
+  });
+
+  it('erro numa analise fica nela: as outras seguem e a volta termina', async () => {
+    const items = [btc('b_err'), btc('b_ok', 1)];
+    const db = fakeDb({ queue: items.map((c) => queueRow(c)), candidates: Object.fromEntries(items.map((c) => [c.id, c])) });
+    let first = true;
+    const source = jest.fn(async (): Promise<CandleFetch> => {
+      if (first) { first = false; throw new Error('boom'); }
+      return { candles: fine, source: 'binance', denied: null };
+    });
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const r = await runAnalysisTracker(db as never, after, source as unknown as typeof fetchWindow);
+      expect(r).toMatchObject({ errors: 1, tracked: 1 });
+    } finally {
+      warn.mockRestore();
+    }
+    expect(retries(db)[0][4]).toBe('error');
+    expect(inserts(db).map((c) => c[1])).toEqual(['b_ok']);
+  });
+
+  it('outra instancia com a analise reservada: nada buscado nem gravado', async () => {
+    const c = btc('b1');
+    const db = fakeDb({ queue: [queueRow(c)], candidates: { b1: c }, claimed: false });
+    const source = jest.fn(fetchOk);
+    const r = await runAnalysisTracker(db as never, after, source as unknown as typeof fetchWindow);
+    expect(r.busy).toBe(1);
+    expect(source).not.toHaveBeenCalled();
+    expect(inserts(db)).toHaveLength(0);
+  });
+
+  it('prioridade da cota: todo pedido ao Twelve Data sai como sweeper, nunca como analise ou monitor', async () => {
+    const pace = TRACKER_RULES.fxPaceMs;
+    (TRACKER_RULES as { fxPaceMs: number }).fxPaceMs = 0;
+    const spy = jest.spyOn(twelveData, 'twelveDataTimeSeries').mockResolvedValue({ ok: false, reason: 'budget' });
+    try {
+      const items = [gold('g1')];
+      const db = fakeDb({ queue: items.map((c) => queueRow(c)), candidates: { g1: items[0] } });
+      await runAnalysisTracker(db as never, after, realFetchWindow);
+      expect(spy).toHaveBeenCalled();
+      expect(new Set(spy.mock.calls.map((c) => c[0].consumer))).toEqual(new Set(['sweeper']));
+    } finally {
+      spy.mockRestore();
+      (TRACKER_RULES as { fxPaceMs: number }).fxPaceMs = pace;
+    }
+  });
+
+  it('mesmas velas, mesmo resultado: a linha da fila e a do trackAnalysis direto sao identicas (fonte ou armazem)', async () => {
+    const g = gold('g1');
+    const direct = await trackAnalysis(g as never, after, fetchOk);
+    const viaSource = fakeDb({ queue: [queueRow(g)], candidates: { g1: g } });
+    await runAnalysisTracker(viaSource as never, after, fetchOk);
+    // Armazem cobrindo a janela inteira: nenhum pedido ao Twelve Data, linha igual.
+    const store = fine.map((c) => ({ openTime: new Date(c[0]), open: c[1], high: c[2], low: c[3], close: c[4], volume: c[5], fetchedAt: new Date(after) }));
+    // Do inicio da janela (criacao - 15 min) ate o fim dela.
+    const coverEnd = [{ ...store[0], openTime: new Date(t0 - 15 * M) }, ...store, { ...store[2], openTime: new Date(trackingWindowEnd(g.createdAt, plan, 'XAUUSD', '15m') as number) }];
+    const source = jest.fn(fetchOk);
+    const viaStore = fakeDb({ queue: [queueRow(g)], candidates: { g1: g }, store: coverEnd });
+    await runAnalysisTracker(viaStore as never, after, source as unknown as typeof fetchWindow);
+    const cols = (row: unknown[]) => row.slice(1, 27);
+    const expected = [
+      direct!.analysisId, direct!.promptVer, direct!.engineVersion, direct!.symbol, direct!.timeframe, direct!.signalState, direct!.dataMode,
+      direct!.status, direct!.reason, direct!.outcome, direct!.touched, direct!.touchedAt, direct!.filled, direct!.fillAt, direct!.fillPrice,
+      direct!.entry, direct!.stopLoss, direct!.takeProfit1, direct!.mfeR, direct!.maeR, direct!.missed, direct!.candleInterval,
+      direct!.direction, direct!.atr, direct!.refOutcome, direct!.refFillPrice,
+    ];
+    expect(cols(inserts(viaSource)[0])).toEqual(expected);
+    expect(direct).toMatchObject({ status: 'tracked', outcome: 'WIN' });
+    expect(source).not.toHaveBeenCalled();
+    expect(cols(inserts(viaStore)[0]).slice(0, 7)).toEqual(expected.slice(0, 7));
+    expect(cols(inserts(viaStore)[0])[9]).toBe('WIN');
+  });
+
+  it('/health e aba Motor: conta pendentes, atrasadas (janela fechada ha mais de 24h) e a ultima recusa', async () => {
+    const items = [gold('g1'), btc('b1', 1)];
+    const db = fakeDb({
+      queue: [queueRow(items[0], { attempts: 3, nextAt: new Date(after + M), lastReason: 'budget' }), queueRow(items[1])],
+      candidates: {},
+    });
+    const s = await trackerQueueStatus(db as never, after);
+    expect(s).toMatchObject({ pending: 2, overdue: 2, byLane: { fx: 1, crypto: 1 }, lastReasons: { budget: 1 } });
+    expect(s.oldestHours).toBeGreaterThan(24);
+  });
+});
+
+describe('tempo de direcao esticado (medicao do rastreador)', () => {
+  const H4 = 240 * M;
+  const bars = (f: (i: number) => number): StoredCandle[] =>
+    Array.from({ length: 130 }, (_, i) => [t0 - (130 - i) * H4, f(i), f(i) + 1, f(i) - 1, f(i) + 0.5, 0] as StoredCandle);
+
+  it('subida ate o topo da janela: compra esticada; venda no topo nao', () => {
+    const up = bars((i) => 100 + i);
+    expect(directionStretched('BTCUSDT', up, '4h', t0, 'long')).toBe(true);
+    expect(directionStretched('BTCUSDT', up, '4h', t0, 'short')).toBe(false);
+  });
+
+  it('menos velas fechadas que a analise usou: null (nunca chuta)', () => {
+    expect(directionStretched('BTCUSDT', bars((i) => 100 + i).slice(-50), '4h', t0, 'long')).toBeNull();
   });
 });

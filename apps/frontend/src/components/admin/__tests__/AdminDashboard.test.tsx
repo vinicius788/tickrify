@@ -37,6 +37,7 @@ const motor = {
   readerFailures: [{ label: 'C', seen: 12, failures: 3, topError: 'timeout' }],
   byRules: [{ rules: 'filter-2026-11-23', stats: stats() }, { rules: null, stats: stats() }],
   noCandles: [{ reason: 'provider_quota', count: 2 }],
+  tracker: { pending: 0, overdue: 0, oldestHours: null, byLane: {}, lastReasons: {} },
 };
 
 const detalhe = {
@@ -95,6 +96,16 @@ describe('paineis novos do admin', () => {
     expect(screen.getByText('Cota do Twelve Data')).toBeTruthy();
     expect(screen.queryByText(/Perfis de risco/)).toBeNull();
     expect(screen.queryByText(/variante/i)).toBeNull();
+    expect(screen.queryByText('Rastreador atrasado')).toBeNull();
+  });
+
+  it('Motor avisa quando o rastreador tem pendente com a janela fechada ha mais de 24h', async () => {
+    stubFetch({ '/api/admin/engine': { ...motor, tracker: { pending: 5, overdue: 3, oldestHours: 52.5, byLane: { fx: 4, crypto: 1 }, lastReasons: { budget: 3 } } } });
+    renderComQuery(<MotorPainel />);
+    expect(await screen.findByText('Rastreador atrasado')).toBeTruthy();
+    expect(screen.getByText('3 atrasadas')).toBeTruthy();
+    expect(screen.getByText(/forex\/metal 4, cripto 1/)).toBeTruthy();
+    expect(screen.getByText(/budget 3/)).toBeTruthy();
   });
 
   it('Inspetor busca, abre a analise e mostra leitores, falha de leitor e o texto em ingles', async () => {

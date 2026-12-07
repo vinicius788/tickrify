@@ -15,14 +15,24 @@
  * (outcome.sweeper.ts) segue sendo a fonte da /accuracy.
  *
  * Cota: forex/metal pelo medidor do Twelve Data com a prioridade mais baixa
- * (sweeper). Recusa de cota deixa a analise para a volta seguinte.
- * Best-effort absoluto: nenhuma falha aqui derruba o worker de analises.
+ * (sweeper), primeiro pelas velas do armazem (MarketCandle) e so o que falta
+ * na fonte. Best-effort absoluto: nenhuma falha aqui derruba o worker de analises.
+ *
+ * Fila (07/12/2026): ate 30/11 cada volta pegava as 20 pendentes mais antigas;
+ * ouro sem cota ficava pendente para sempre e travava cripto e ate NO_TRADE.
+ * Agora cada classe de ativo tem a propria raia, analise sem velas espera com
+ * tempo crescente ("AnalysisTrackAttempt") e, no teto de tentativas ou de
+ * idade, ganha a linha `skipped` com o motivo `no_candles`.
  */
 import { PrismaClient } from '@prisma/client';
-import { clampValidity, isValidWatchPlan, resolveTp1, stopMarginAtr, trackPlan, type WatchPlan } from '../src/common/utils/plan-engine';
+import { clampValidity, closedBars, isValidWatchPlan, moveIsLate, resolveTp1, stopMarginAtr, trackPlan, type WatchPlan } from '../src/common/utils/plan-engine';
 import { calibrationPair } from '../src/common/utils/signal-decision';
-import { TIMEFRAME_MS, candleMarketOf, fetchWindow, analysisInterval } from '../src/modules/market/candle-store';
+import { BIAS_RULES, timeframeLadder } from '../src/common/utils/entry-engine';
+import {
+  CANDLE_STORE, TIMEFRAME_MS, candleMarketOf, fetchWindow, analysisInterval, type CandleFetch, type CandleMarket, type StoredCandle,
+} from '../src/modules/market/candle-store';
 import { shiftCandles } from '../src/modules/market/candles';
+import { buildRealDataBlock } from '../src/modules/ai/ai.adapter';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -38,11 +48,35 @@ export const TRACKER_RULES = {
   fxWeekendMs: 72 * HOUR,
   /** Indice: a fonte guarda 5000 velas (1m = 3,5 dias, 5m = 17): 5m ate esta idade, depois 15m. */
   indexFineMaxAgeMs: 16 * 24 * HOUR,
-  batch: 20,
   lookbackDays: 21,
   /** DDL falhou: nova tentativa a cada 10 min, ate conseguir. */
   ddlRetryMs: 10 * MINUTE,
+  /** Fila (07/12/2026). Candidatas lidas por volta (so colunas leves). */
+  queueScan: 500,
+  /** Analises que precisam de velas, por volta, no total e por raia. Uma raia nunca espera outra. */
+  batch: 20,
+  laneCap: { crypto: 6, fx: 3, index: 3, b3: 3 } as Record<CandleMarket, number>,
+  /** Sem velas a buscar (sem plano, sem fonte): gravadas direto, ate isto por volta. */
+  freePerRound: 100,
+  /** Pedidos ao Twelve Data por volta e o intervalo entre eles (o sweeper tem 5 por minuto). */
+  fxCallsPerRound: 12,
+  fxPaceMs: 15_000,
+  /** Espera depois de uma volta sem velas: 30 min, dobrando, ate 6h. */
+  backoffBaseMs: 30 * MINUTE,
+  backoffMaxMs: 6 * HOUR,
+  /** Reserva da analise durante a volta (o Render roda 2 instancias). */
+  leaseMs: 20 * MINUTE,
+  /** Teto: depois disto, linha `skipped` com `no_candles`. A idade fica abaixo do lookbackDays. */
+  maxAttempts: 40,
+  giveUpAgeMs: 20 * 24 * HOUR,
+  /** Aviso no /health e na aba Motor: pendente com a janela fechada ha mais disto. */
+  overdueMs: 24 * HOUR,
+  /** Tempo de direcao esticado lido do armazem ate esta idade da analise (as velas que ela usou ainda estao la). */
+  earlyMeasureMs: 6 * HOUR,
 } as const;
+
+/** Velas fechadas do tempo de direcao: as fechadas das 120 que a analise buscou. */
+const DIR_BARS = CANDLE_STORE.fetchSize - 1;
 
 export const RISK_PROFILE_KEYS = ['conservative', 'balanced', 'aggressive'] as const;
 export type ProfileKey = (typeof RISK_PROFILE_KEYS)[number];
@@ -121,6 +155,18 @@ export const TRACKER_SQL: readonly string[] = [
   `ALTER TABLE "tickrify"."AnalysisTrack" ADD COLUMN IF NOT EXISTS "atr" DOUBLE PRECISION`,
   `ALTER TABLE "tickrify"."AnalysisTrack" ADD COLUMN IF NOT EXISTS "refOutcome" TEXT`,
   `ALTER TABLE "tickrify"."AnalysisTrack" ADD COLUMN IF NOT EXISTS "refFillPrice" DOUBLE PRECISION`,
+  // Fila (07/12/2026): mesmo texto da migracao 20261207120000_analysis_track_queue.
+  `ALTER TABLE "tickrify"."AnalysisTrack" ADD COLUMN IF NOT EXISTS "dirStretched" BOOLEAN`,
+  `CREATE TABLE IF NOT EXISTS "tickrify"."AnalysisTrackAttempt" (
+    "analysisId" TEXT NOT NULL,
+    "attempts" INTEGER NOT NULL DEFAULT 0,
+    "nextAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "lastReason" TEXT,
+    "dirStretched" BOOLEAN,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "AnalysisTrackAttempt_pkey" PRIMARY KEY ("analysisId"),
+    CONSTRAINT "AnalysisTrackAttempt_analysisId_fkey" FOREIGN KEY ("analysisId") REFERENCES "tickrify"."Analysis"("id") ON DELETE CASCADE ON UPDATE CASCADE
+  )`,
   // Perfis de risco (17/11/2026): uma linha por analise e perfil, mesma regua. Tabela nova; nada do AnalysisTrack muda.
   ...PROFILE_TRACK_SQL,
 ];
@@ -305,16 +351,17 @@ function storedWatchLevels(v: unknown): { entry: number; stopLoss: number; takeP
     : null;
 }
 
-async function insert(prisma: PrismaClient, r: TrackRow): Promise<void> {
+/** `dirStretched`: medicao do rastreador, fora da regua do resultado (null = sem velas do tempo de direcao). */
+async function insert(prisma: PrismaClient, r: TrackRow, dirStretched: boolean | null): Promise<void> {
   await prisma.$executeRawUnsafe(
     `INSERT INTO "tickrify"."AnalysisTrack" ("analysisId", "promptVer", "engineVersion", "symbol", "timeframe", "signalState",
        "dataMode", "status", "reason", "outcome", "touched", "touchedAt", "filled", "fillAt", "fillPrice", "entry", "stopLoss",
-       "takeProfit1", "mfeR", "maeR", "missed", "candleInterval", "direction", "atr", "refOutcome", "refFillPrice")
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26)
+       "takeProfit1", "mfeR", "maeR", "missed", "candleInterval", "direction", "atr", "refOutcome", "refFillPrice", "dirStretched")
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27)
      ON CONFLICT ("analysisId") DO NOTHING`,
     r.analysisId, r.promptVer, r.engineVersion, r.symbol, r.timeframe, r.signalState, r.dataMode, r.status, r.reason, r.outcome,
     r.touched, r.touchedAt, r.filled, r.fillAt, r.fillPrice, r.entry, r.stopLoss, r.takeProfit1, r.mfeR, r.maeR, r.missed, r.candleInterval,
-    r.direction, r.atr, r.refOutcome, r.refFillPrice,
+    r.direction, r.atr, r.refOutcome, r.refFillPrice, dirStretched,
   );
 }
 
@@ -368,16 +415,50 @@ async function insertProfile(prisma: PrismaClient, r: ProfileTrackRow): Promise<
   );
 }
 
-export async function runAnalysisTracker(prisma: PrismaClient, nowMs: number = Date.now()): Promise<{ tracked: number; skipped: number; pending: number }> {
-  // Uma consulta so: analise sem linha no AnalysisTrack OU com perfis de risco ainda sem as 3 linhas.
-  const candidates = await prisma.$queryRawUnsafe<(Candidate & { hasTrack?: boolean; profileRows?: number | string })[]>(
-    `SELECT a."id", a."createdAt", a."promptVer", a."result", a."groundingStats",
+// ── Fila (07/12/2026) ───────────────────────────────────────────────────────
+
+type TrackerDb = Pick<PrismaClient, '$queryRawUnsafe' | '$executeRawUnsafe'>;
+type Lane = CandleMarket | 'free';
+
+/** Linha leve da fila: o bastante para a raia, a janela e os perfis que faltam. */
+export type QueueItem = {
+  id: string;
+  createdAt: Date;
+  watchPlan: unknown;
+  symbol: string | null;
+  interval: string | null;
+  riskProfiles: Record<string, unknown> | null;
+  hasTrack: boolean;
+  profiles: string[];
+  attempts: number;
+  nextAt: Date | null;
+  lastReason: string | null;
+  dirStretched: boolean | null;
+};
+
+/** Recusa que vale para a raia inteira na volta: pedir de novo agora so gasta tempo. */
+const LANE_STOP = new Set(['quota_exhausted', 'budget', 'rate_limited', 'market_closed']);
+const NO_CANDLES = (async () => ({ candles: null, source: null, denied: null })) as unknown as typeof fetchWindow;
+const iso = (ms: number) => new Date(ms).toISOString();
+
+/** Analises sem linha (ou com perfis faltando) do lookback, mais antiga primeiro, sem `result` inteiro. */
+export async function loadTrackerQueue(db: Pick<TrackerDb, '$queryRawUnsafe'>): Promise<QueueItem[]> {
+  const rows = await db.$queryRawUnsafe<Array<Record<string, any>>>(
+    `SELECT a."id", a."createdAt",
+            a."result"->'watchPlan' AS "watchPlan",
+            a."result"->'analysis'->>'symbol' AS "symbol",
+            a."result"->'analysis'->>'timeframe' AS "timeframe",
+            a."groundingStats"->>'interval' AS "groundingInterval",
+            a."result"->'riskProfiles' AS "riskProfiles",
             EXISTS (SELECT 1 FROM "tickrify"."AnalysisTrack" t WHERE t."analysisId" = a."id") AS "hasTrack",
-            (SELECT COUNT(*) FROM "tickrify"."AnalysisProfileTrack" p WHERE p."analysisId" = a."id") AS "profileRows"
+            ARRAY(SELECT p."profile" FROM "tickrify"."AnalysisProfileTrack" p WHERE p."analysisId" = a."id") AS "profiles",
+            x."attempts", x."nextAt", x."lastReason", x."dirStretched"
      FROM "tickrify"."Analysis" a
+     LEFT JOIN "tickrify"."AnalysisTrackAttempt" x ON x."analysisId" = a."id"
      WHERE a."status" = 'completed'
        AND a."createdAt" > NOW() - ($1 || ' days')::interval
        AND a."result"->>'signalState' IS NOT NULL
+       AND x."lastReason" IS DISTINCT FROM 'done'
        AND (
          NOT EXISTS (SELECT 1 FROM "tickrify"."AnalysisTrack" t WHERE t."analysisId" = a."id")
          OR (a."result" ? 'riskProfiles'
@@ -385,23 +466,352 @@ export async function runAnalysisTracker(prisma: PrismaClient, nowMs: number = D
        )
      ORDER BY a."createdAt" ASC
      LIMIT $2`,
-    String(TRACKER_RULES.lookbackDays), TRACKER_RULES.batch,
+    String(TRACKER_RULES.lookbackDays), TRACKER_RULES.queueScan,
   );
-  const counts = { tracked: 0, skipped: 0, pending: 0 };
-  for (const c of candidates) {
-    if (!c.hasTrack) {
-      const row = await trackAnalysis(c, nowMs).catch(() => null);
-      if (!row) { counts.pending++; continue; }
-      await insert(prisma, row);
-      counts[row.status === 'tracked' ? 'tracked' : 'skipped']++;
+  return rows.map((r) => ({
+    id: String(r.id),
+    createdAt: new Date(r.createdAt),
+    watchPlan: r.watchPlan ?? null,
+    symbol: typeof r.symbol === 'string' ? r.symbol : null,
+    interval: analysisInterval(r.groundingInterval, r.timeframe),
+    riskProfiles: r.riskProfiles && typeof r.riskProfiles === 'object' ? r.riskProfiles : null,
+    hasTrack: r.hasTrack === true,
+    profiles: Array.isArray(r.profiles) ? r.profiles.map(String) : [],
+    attempts: Number(r.attempts ?? 0),
+    nextAt: r.nextAt ? new Date(r.nextAt) : null,
+    lastReason: typeof r.lastReason === 'string' ? r.lastReason : null,
+    dirStretched: typeof r.dirStretched === 'boolean' ? r.dirStretched : null,
+  }));
+}
+
+/** Perfis com estado gravado que ainda nao tem linha. */
+function missingProfiles(q: QueueItem): ProfileKey[] {
+  const profiles = q.riskProfiles;
+  if (!profiles) return [];
+  return Object.keys(profiles).filter(isProfileKey).filter((k) => profileOverride(profiles[k]) !== null && !q.profiles.includes(k));
+}
+
+type Slot =
+  | { kind: 'done' }
+  | { kind: 'open' }
+  | { kind: 'waiting' | 'ready'; lane: Lane; readyAt: number };
+
+/** Onde a analise esta na fila. `readyAt` = quando a janela fechou (sem plano: quando foi criada). */
+export function queueSlot(q: QueueItem, nowMs: number): Slot {
+  if (q.hasTrack && missingProfiles(q).length === 0) return { kind: 'done' };
+  const end = trackingWindowEnd(q.createdAt, q.watchPlan, q.symbol, q.interval);
+  if (end !== null && nowMs < end) return { kind: 'open' };
+  // Sem janela (sem plano, tempo grafico ou fonte): o trackAnalysis grava o motivo sem buscar velas.
+  const lane: Lane = end === null ? 'free' : (candleMarketOf(q.symbol as string)?.market ?? 'free');
+  const readyAt = end ?? q.createdAt.getTime();
+  return { kind: q.nextAt && q.nextAt.getTime() > nowMs ? 'waiting' : 'ready', lane, readyAt };
+}
+
+/**
+ * Velas fechadas do armazem dentro da janela (a vela em formacao na hora da
+ * busca fica de fora). Sem banco ou sem par: vazio.
+ */
+async function storedWindow(db: Pick<TrackerDb, '$queryRawUnsafe'>, symbol: string, interval: string, fromMs: number, toMs: number): Promise<StoredCandle[]> {
+  const key = candleMarketOf(symbol)?.key;
+  const step = TIMEFRAME_MS[interval];
+  if (!key || !step) return [];
+  const rows = await db.$queryRawUnsafe<Array<{ openTime: Date; open: number; high: number; low: number; close: number; volume: number | null; fetchedAt: Date }>>(
+    `SELECT "openTime", "open", "high", "low", "close", "volume", "fetchedAt" FROM "tickrify"."MarketCandle"
+     WHERE "symbol" = $1 AND "timeframe" = $2 AND "openTime" >= $3::timestamp(3) AND "openTime" <= $4::timestamp(3)
+     ORDER BY "openTime" ASC`,
+    key, interval, iso(fromMs), iso(toMs),
+  );
+  return (rows ?? [])
+    .filter((r) => new Date(r.openTime).getTime() + step <= new Date(r.fetchedAt).getTime())
+    .map((r): StoredCandle => [new Date(r.openTime).getTime(), Number(r.open), Number(r.high), Number(r.low), Number(r.close), Number(r.volume ?? 0)]);
+}
+
+/** Contas da volta: pedidos a fonte, ao Twelve Data e raias paradas pela cota. */
+type RoundState = { sourceCalls: number; fxCalls: number; stopped: Set<Lane> };
+
+/**
+ * Velas de uma analise: uma busca por janela (a linha principal e os 3 perfis
+ * dividem), sempre com o consumidor `sweeper`. Forex/metal primeiro pelo
+ * armazem; se ele cobre so o fim da janela, pede ao Twelve Data so o comeco.
+ */
+function itemFetch(db: TrackerDb, source: typeof fetchWindow, round: RoundState, denied: { reason: string | null }): typeof fetchWindow {
+  const memo = new Map<string, Promise<CandleFetch>>();
+  const once = async (symbol: string, interval: string, fromMs: number, toMs: number): Promise<CandleFetch> => {
+    if (candleMarketOf(symbol)?.market !== 'fx') {
+      round.sourceCalls++;
+      return source(symbol, interval, fromMs, toMs, 'sweeper');
     }
-    if (c.result?.riskProfiles && Number(c.profileRows ?? 0) < 3) {
-      const rows = await trackProfiles(c, nowMs).catch(() => null);
-      if (!rows) { if (c.hasTrack) counts.pending++; continue; }
-      for (const r of rows) await insertProfile(prisma, r).catch(() => undefined);
+    const step = TIMEFRAME_MS[interval];
+    const stored = step ? await storedWindow(db, symbol, interval, fromMs, toMs).catch(() => [] as StoredCandle[]) : [];
+    const tail = stored.length > 0 && stored[stored.length - 1][0] > toMs - step;
+    if (tail && stored[0][0] < fromMs + step) return { candles: stored, source: 'store', denied: null };
+    const headTo = tail ? stored[0][0] - 1 : toMs;
+    round.sourceCalls++;
+    round.fxCalls += Math.max(1, Math.ceil((headTo - fromMs) / (4500 * (step || 1))));
+    const head = await source(symbol, interval, fromMs, headTo, 'sweeper', TRACKER_RULES.fxPaceMs);
+    if (!tail || head.denied || !head.candles) return head;
+    const first = stored[0][0];
+    return { candles: [...head.candles.filter((c) => c[0] < first), ...stored], source: head.source, denied: null };
+  };
+  return ((symbol: string, interval: string, fromMs: number, toMs: number) => {
+    const key = `${symbol}|${interval}|${fromMs}|${toMs}`;
+    if (!memo.has(key)) {
+      memo.set(key, once(symbol, interval, fromMs, toMs).then((r) => {
+        if (r.denied) denied.reason = r.denied;
+        return r;
+      }));
     }
+    return memo.get(key) as Promise<CandleFetch>;
+  }) as typeof fetchWindow;
+}
+
+/**
+ * Tempo de direcao esticado na hora da analise (medicao, 07/12/2026): a mesma
+ * regra do `stretched` do vies (movimento atrasado ou o fechamento no extremo
+ * da janela, BIAS_RULES.stretchedRangePct), nas velas FECHADAS do tempo de
+ * direcao antes da analise (as fechadas das 120 que ela buscou). null = velas
+ * insuficientes.
+ */
+export function directionStretched(
+  symbol: string, candles: readonly StoredCandle[], dirTf: string, createdAtMs: number, direction: 'long' | 'short',
+): boolean | null {
+  const step = TIMEFRAME_MS[dirTf];
+  if (!step) return null;
+  const bars = closedBars(candles, step, createdAtMs).slice(-DIR_BARS) as number[][];
+  if (bars.length < DIR_BARS) return null;
+  const numbers = buildRealDataBlock(symbol, dirTf, bars)?.numbers;
+  const atr = numbers?.atr14;
+  if (!atr || !(atr > 0)) return null;
+  const pos = numbers?.rangePosPct ?? null;
+  const edge = direction === 'long' ? pos !== null && pos >= BIAS_RULES.stretchedRangePct : pos !== null && pos <= 100 - BIAS_RULES.stretchedRangePct;
+  return moveIsLate(bars, atr, direction) || edge;
+}
+
+/** Janela de busca do tempo de direcao: folga para fins de semana e feriados. */
+const dirWindow = (createdAtMs: number, step: number) => [createdAtMs - 4 * DIR_BARS * step, createdAtMs] as const;
+
+/** Do armazem (de graca) ou, fora de forex/metal, da fonte; forex/metal nunca gasta cota com isto. */
+async function measureDirection(db: TrackerDb, source: typeof fetchWindow, q: QueueItem, direction: 'long' | 'short', round: RoundState): Promise<boolean | null> {
+  const ladder = timeframeLadder(q.interval);
+  const step = ladder ? TIMEFRAME_MS[ladder.direction] : undefined;
+  if (!ladder || !step || !q.symbol) return null;
+  const [from, to] = dirWindow(q.createdAt.getTime(), step);
+  const stored = await storedWindow(db, q.symbol, ladder.direction, from, to).catch(() => [] as StoredCandle[]);
+  const fromStore = directionStretched(q.symbol, stored, ladder.direction, q.createdAt.getTime(), direction);
+  if (fromStore !== null || candleMarketOf(q.symbol)?.market === 'fx') return fromStore;
+  round.sourceCalls++;
+  const fetched = await source(q.symbol, ladder.direction, from, to, 'sweeper');
+  return fetched.candles ? directionStretched(q.symbol, fetched.candles, ladder.direction, q.createdAt.getTime(), direction) : null;
+}
+
+/** Reserva a analise para esta instancia ate o fim da volta; false = outra instancia esta com ela. */
+async function claim(db: TrackerDb, id: string, nowMs: number): Promise<boolean> {
+  const rows = await db.$queryRawUnsafe<unknown[]>(
+    `INSERT INTO "tickrify"."AnalysisTrackAttempt" ("analysisId", "nextAt") VALUES ($1, $2::timestamp(3))
+     ON CONFLICT ("analysisId") DO UPDATE SET "nextAt" = EXCLUDED."nextAt", "updatedAt" = CURRENT_TIMESTAMP
+       WHERE "AnalysisTrackAttempt"."nextAt" <= $3::timestamp(3)
+     RETURNING "analysisId"`,
+    id, iso(nowMs + TRACKER_RULES.leaseMs), iso(nowMs),
+  );
+  return Array.isArray(rows) && rows.length > 0;
+}
+
+/** Espera crescente: 30 min, 1h, 2h... ate 6h. */
+export function backoffMs(attempts: number): number {
+  return Math.min(TRACKER_RULES.backoffMaxMs, TRACKER_RULES.backoffBaseMs * 2 ** Math.max(0, attempts - 1));
+}
+
+async function retryLater(db: TrackerDb, q: QueueItem, nowMs: number, reason: string): Promise<void> {
+  const attempts = q.attempts + 1;
+  await db.$executeRawUnsafe(
+    `UPDATE "tickrify"."AnalysisTrackAttempt" SET "attempts" = $2, "nextAt" = $3::timestamp(3), "lastReason" = $4, "updatedAt" = CURRENT_TIMESTAMP
+     WHERE "analysisId" = $1`,
+    q.id, attempts, iso(nowMs + backoffMs(attempts)), reason,
+  );
+}
+
+async function loadCandidate(db: TrackerDb, id: string): Promise<Candidate | null> {
+  const rows = await db.$queryRawUnsafe<Candidate[]>(
+    `SELECT a."id", a."createdAt", a."promptVer", a."result", a."groundingStats" FROM "tickrify"."Analysis" a WHERE a."id" = $1`, id,
+  );
+  return rows?.[0] ?? null;
+}
+
+type ItemResult = 'tracked' | 'skipped' | 'denied' | 'error' | 'gave_up' | 'busy';
+
+async function processItem(db: TrackerDb, q: QueueItem, nowMs: number, source: typeof fetchWindow, round: RoundState, lane: Lane): Promise<ItemResult> {
+  if (!(await claim(db, q.id, nowMs))) return 'busy';
+  const giveUp = q.attempts >= TRACKER_RULES.maxAttempts || nowMs - q.createdAt.getTime() >= TRACKER_RULES.giveUpAgeMs;
+  const denied = { reason: null as string | null };
+  try {
+    const c = await loadCandidate(db, q.id);
+    if (!c) return 'busy';
+    c.createdAt = new Date(c.createdAt);
+    const fetch = giveUp ? NO_CANDLES : itemFetch(db, source, round, denied);
+    let main: TrackRow | null = null;
+    if (!q.hasTrack) {
+      main = await trackAnalysis(c, nowMs, fetch);
+      if (!main) {
+        await retryLater(db, q, nowMs, denied.reason ?? 'no_reply');
+        if (denied.reason && LANE_STOP.has(denied.reason)) round.stopped.add(lane);
+        return 'denied';
+      }
+    }
+    const dir = main && main.status === 'tracked' && main.direction
+      ? q.dirStretched ?? (await measureDirection(db, source, q, main.direction, round).catch(() => null))
+      : q.dirStretched;
+    if (main) await insert(db as PrismaClient, main, dir);
+    if (missingProfiles(q).length) {
+      const rows = await trackProfiles(c, nowMs, fetch);
+      if (!rows) {
+        await retryLater(db, q, nowMs, denied.reason ?? 'no_reply');
+        if (denied.reason && LANE_STOP.has(denied.reason)) round.stopped.add(lane);
+        return 'denied';
+      }
+      for (const r of rows) await insertProfile(db as PrismaClient, r);
+    }
+    await db.$executeRawUnsafe(`DELETE FROM "tickrify"."AnalysisTrackAttempt" WHERE "analysisId" = $1`, q.id);
+    if (giveUp) {
+      console.warn(`[tracker] Desisti de ${q.id} (${q.symbol ?? '?'}) depois de ${q.attempts} tentativas: no_candles (ultima recusa: ${q.lastReason ?? '-'})`);
+      return 'gave_up';
+    }
+    return !main || main.status === 'tracked' ? 'tracked' : 'skipped';
+  } catch (err) {
+    await retryLater(db, q, nowMs, 'error').catch(() => undefined);
+    console.warn(`[tracker] Erro em ${q.id}: ${err instanceof Error ? err.message : err}`);
+    return 'error';
   }
-  return counts;
+}
+
+/** Escolha da volta, por raia: alterna a mais antiga (preenchimento) e a mais nova (nada novo espera o atraso). */
+function pickLane(items: QueueItem[], cap: number): QueueItem[] {
+  const out: QueueItem[] = [];
+  let lo = 0;
+  let hi = items.length - 1;
+  while (out.length < cap && lo <= hi) {
+    out.push(out.length % 2 === 0 ? items[lo++] : items[hi--]);
+  }
+  return out;
+}
+
+export type TrackerRound = {
+  ready: number; waiting: number; open: number;
+  tracked: number; skipped: number; denied: number; errors: number; gaveUp: number; busy: number;
+  measured: number; sourceCalls: number; fxCalls: number; oldestReadyHours: number | null;
+};
+
+/**
+ * Uma volta. Sem plano: grava direto. Com plano e janela fechada: cada raia
+ * (cripto, forex/metal, indice, B3) anda sozinha, em paralelo, com o proprio
+ * teto; recusa de cota para so a raia dela. Erro de uma analise fica nela.
+ */
+export async function runAnalysisTracker(prisma: TrackerDb, nowMs: number = Date.now(), source: typeof fetchWindow = fetchWindow): Promise<TrackerRound> {
+  const queue = await loadTrackerQueue(prisma);
+  const round: RoundState = { sourceCalls: 0, fxCalls: 0, stopped: new Set() };
+  const out: TrackerRound = {
+    ready: 0, waiting: 0, open: 0, tracked: 0, skipped: 0, denied: 0, errors: 0, gaveUp: 0, busy: 0,
+    measured: 0, sourceCalls: 0, fxCalls: 0, oldestReadyHours: null,
+  };
+  const lanes = new Map<Lane, QueueItem[]>();
+  let oldest: number | null = null;
+  for (const q of queue) {
+    const slot = queueSlot(q, nowMs);
+    if (slot.kind === 'done') {
+      // Perfil sem estado gravado nunca ganha linha: sai da fila.
+      await prisma.$executeRawUnsafe(
+        `INSERT INTO "tickrify"."AnalysisTrackAttempt" ("analysisId", "lastReason") VALUES ($1, 'done')
+         ON CONFLICT ("analysisId") DO UPDATE SET "lastReason" = 'done', "updatedAt" = CURRENT_TIMESTAMP`, q.id,
+      ).catch(() => undefined);
+      continue;
+    }
+    if (slot.kind === 'open') {
+      out.open++;
+      if (q.dirStretched === null && !q.hasTrack && nowMs - q.createdAt.getTime() <= TRACKER_RULES.earlyMeasureMs) {
+        if (await measureEarly(prisma, q).catch(() => false)) out.measured++;
+      }
+      continue;
+    }
+    oldest = oldest === null ? slot.readyAt : Math.min(oldest, slot.readyAt);
+    if (slot.kind === 'waiting') { out.waiting++; continue; }
+    out.ready++;
+    lanes.set(slot.lane, [...(lanes.get(slot.lane) ?? []), q]);
+  }
+  out.oldestReadyHours = oldest === null ? null : Math.round(((nowMs - oldest) / HOUR) * 10) / 10;
+
+  let budget = TRACKER_RULES.batch;
+  const runLane = async (lane: Lane, items: QueueItem[]) => {
+    for (const q of items) {
+      if (round.stopped.has(lane)) break;
+      if (lane === 'fx' && round.fxCalls >= TRACKER_RULES.fxCallsPerRound) break;
+      const r = await processItem(prisma, q, nowMs, source, round, lane);
+      if (r === 'tracked') out.tracked++;
+      else if (r === 'skipped') out.skipped++;
+      else if (r === 'denied') out.denied++;
+      else if (r === 'error') out.errors++;
+      else if (r === 'gave_up') out.gaveUp++;
+      else out.busy++;
+    }
+  };
+  const jobs: Promise<void>[] = [];
+  const free = lanes.get('free');
+  if (free) jobs.push(runLane('free', free.slice(0, TRACKER_RULES.freePerRound)));
+  for (const [lane, items] of lanes) {
+    if (lane === 'free') continue;
+    const take = pickLane(items, Math.min(TRACKER_RULES.laneCap[lane] ?? 3, budget));
+    budget -= take.length;
+    if (take.length) jobs.push(runLane(lane, take));
+  }
+  await Promise.all(jobs);
+  out.sourceCalls = round.sourceCalls;
+  out.fxCalls = round.fxCalls;
+  return out;
+}
+
+/** Medicao do tempo de direcao logo depois da analise, pelas velas que ela deixou no armazem. */
+async function measureEarly(db: TrackerDb, q: QueueItem): Promise<boolean> {
+  const plan = planOf(q.watchPlan);
+  const ladder = timeframeLadder(q.interval);
+  const step = ladder ? TIMEFRAME_MS[ladder.direction] : undefined;
+  if (!plan || !ladder || !step || !q.symbol) return false;
+  const [from, to] = dirWindow(q.createdAt.getTime(), step);
+  const v = directionStretched(q.symbol, await storedWindow(db, q.symbol, ladder.direction, from, to), ladder.direction, q.createdAt.getTime(), plan.direction);
+  if (v === null) return false;
+  await db.$executeRawUnsafe(
+    `INSERT INTO "tickrify"."AnalysisTrackAttempt" ("analysisId", "dirStretched") VALUES ($1, $2)
+     ON CONFLICT ("analysisId") DO UPDATE SET "dirStretched" = EXCLUDED."dirStretched", "updatedAt" = CURRENT_TIMESTAMP`,
+    q.id, v,
+  );
+  return true;
+}
+
+export type TrackerQueueStatus = {
+  /** Janela fechada (ou sem plano) e ainda sem linha. */
+  pending: number;
+  /** Delas, quantas esperam ha mais de `overdueMs`. */
+  overdue: number;
+  oldestHours: number | null;
+  /** Por raia (cripto, fx, indice, b3, free). */
+  byLane: Record<string, number>;
+  /** Ultima recusa das que estao esperando. */
+  lastReasons: Record<string, number>;
+};
+
+/** Para o /health e a aba Motor: o rastreador nunca mais para calado. Uma consulta leve. */
+export async function trackerQueueStatus(db: Pick<TrackerDb, '$queryRawUnsafe'>, nowMs: number = Date.now()): Promise<TrackerQueueStatus> {
+  const queue = await loadTrackerQueue(db);
+  const status: TrackerQueueStatus = { pending: 0, overdue: 0, oldestHours: null, byLane: {}, lastReasons: {} };
+  let oldest: number | null = null;
+  for (const q of queue) {
+    const slot = queueSlot(q, nowMs);
+    if (slot.kind === 'done' || slot.kind === 'open') continue;
+    status.pending++;
+    status.byLane[slot.lane] = (status.byLane[slot.lane] ?? 0) + 1;
+    if (q.lastReason) status.lastReasons[q.lastReason] = (status.lastReasons[q.lastReason] ?? 0) + 1;
+    if (nowMs - slot.readyAt > TRACKER_RULES.overdueMs) status.overdue++;
+    oldest = oldest === null ? slot.readyAt : Math.min(oldest, slot.readyAt);
+  }
+  status.oldestHours = oldest === null ? null : Math.round(((nowMs - oldest) / HOUR) * 10) / 10;
+  return status;
 }
 
 /** Cada DDL na propria transacao, com lock_timeout de 5 s: nunca fica preso atras de outra trava. */
@@ -415,12 +825,22 @@ async function ensureTrackerTables(prisma: PrismaClient): Promise<void> {
 }
 
 export function startAnalysisTracker(prisma: PrismaClient): void {
+  // Uma volta por vez: com o ritmo do Twelve Data, uma volta pode passar de minutos.
+  let running = false;
   const run = async () => {
+    if (running) return;
+    running = true;
     try {
       const c = await runAnalysisTracker(prisma);
-      if (c.tracked || c.skipped) console.log(`[tracker] tracked=${c.tracked} skipped=${c.skipped} pending=${c.pending}`);
+      console.log(
+        `[tracker] volta: prontas=${c.ready} esperando=${c.waiting} janela_aberta=${c.open} resolvidas=${c.tracked} puladas=${c.skipped} ` +
+          `negadas=${c.denied} erros=${c.errors} desistidas=${c.gaveUp} ocupadas=${c.busy} medidas=${c.measured} ` +
+          `chamadas=${c.sourceCalls} twelvedata=${c.fxCalls} mais_antiga=${c.oldestReadyHours ?? '-'}h`,
+      );
     } catch (err) {
       console.warn(`[tracker] Varredura falhou: ${err instanceof Error ? err.message : err}`);
+    } finally {
+      running = false;
     }
   };
   // A varredura so e agendada depois que as colunas existem.

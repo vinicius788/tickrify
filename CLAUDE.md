@@ -258,6 +258,9 @@ Detalhe completo de cada item: `_local/CLAUDE-historico-ate-2026-11-23.md`.
   (48h, velas de 30m, regra `stop_only` desde 20/10) so do motor antigo. Revisao
   mensal: `replay-variants.ts --review` (ENTER_NOW n >= 30: R >= -0,05 mantem,
   R <= -0,15 desliga). Corte de ouro/forex: so depois de 09/11 14:09:48 UTC.
+  - **Fila do rastreador (07/12):** de 30/11 a 07/12 parou calado (20 mais antigas por volta; ouro sem cota travava cripto e NO_TRADE). Agora uma raia por classe (cripto 6, fx 3, indice 3 por volta, em paralelo), sem plano grava direto, espera crescente 30 min a 6h em `AnalysisTrackAttempt` (SQL no boot + migracao `20261207120000_analysis_track_queue`), reserva entre as 2 instancias, teto 40 tentativas ou 20 dias = `skipped` `no_candles`. Twelve Data so `sweeper`, 1 pedido a cada 15 s, ate 12 por volta, armazem primeiro; principal e perfis dividem as velas.
+  - Log `[tracker] volta:` sempre; `tracker` no /health (ops token, `alert` = pendente com janela fechada ha mais de 24h) e aviso "Rastreador atrasado" na aba Motor.
+  - `AnalysisTrack.dirStretched`: tempo de direcao esticado na hora da analise (regra do `stretched` nas 119 velas fechadas), lido do armazem nas primeiras 6h; fora disso so cripto/indice buscam, forex/metal fica null (sem gastar cota). Evento High nas 2h seguintes NAO da para medir: a analise grava so o status do calendario, nao os eventos.
 - **Confianca fora da tela desde 30/09** (descalibrada ~30 pontos). Nao voltar sem
   calibracao medida. R/R principal = TP1.
 - **`/accuracy` com tres registros** (`current` = com `engine.vote`, `v11` =
@@ -482,7 +485,7 @@ Uma linha cada. Detalhe e SQL antigos no arquivo historico (grep pela data).
 - **01/12/2026:** refazer `site:tickrify.com` no Brave e no Bing, "AI
   Performance" do Bing (zero citacoes desde 26/10) e as 10 perguntas no ChatGPT,
   Claude e Gemini.
-- **03/12/2026: revisao mensal do motor** (`replay-variants.ts --review --since
+- **05/01/2027: revisao mensal do motor** (nao rodou em 03/12: o rastreador estava parado; esperar a fila de 30/11 a 07/12 andar) (`replay-variants.ts --review --since
   2026-11-03`; ouro/forex so depois de 09/11 14:09:48 UTC; metais/forex antes de
   03/11 17:28:26 UTC receberam o bloco EUR/USD invertido). Junto: se 3+ WATCH com
   velas tiverem `watchLevels` nulo, testar offline "WATCH sem geometria = No trade".
@@ -494,6 +497,7 @@ Uma linha cada. Detalhe e SQL antigos no arquivo historico (grep pela data).
 
 | Desde | Item | Quem |
 |---|---|---|
+| 07/12 | Rastreador: conferir em 7 dias `[tracker] volta:` e o `tracker` do /health (atrasadas caindo, `twelvedata` por volta, desistidas). Estimativa: backlog de 89 forex/ouro (~254 pedidos) em ~3 semanas com ~40 pedidos/dia do sweeper; parte de 30/11 a 02/12 pode virar `no_candles` no teto de 20 dias. Acelerar = plano pago do Twelve Data (decisao do dono). Medir % de `dirStretched` null. | Claude / dono |
 | 07/12 | Indices (Hyperliquid): balanco das grandes do Nasdaq-100/S&P 500 como evento High ficou de fora (Twelve Data `/earnings` so no Grow, horario so rotulo; sem fonte gratis limpa). Decidir moeda local no calendario de GER40/UK100/JP225. Vela de 1h que abre antes do fechamento encurtado (13h ET de 24/12) leva ate 45 min do oraculo; CME pode abrir sessao curta extra (ex.: Sexta-feira Santa com payroll) que a regra nao ve. Ver `market_closed`/`price_unreadable` e `priceOffset` nas primeiras analises de indice. Termos da Hyperliquid/trade.xyz e regiao do Render: dono confere. | dono / Claude |
 | 02/12 | Card verificavel: link publico tickrify.com/r/ID com a leitura e o horario gravado antes do resultado. Dono decide se aceita link publico. | dono / Claude |
 | 02/12 | Presentear 1 mes (checkout avulso que gera codigo de presente). Prioridade baixa. | Claude |
