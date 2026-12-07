@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 import type { AnalysisEvidence } from '../../common/interfaces/ai-response.interface';
+import { canonicalIndex } from '../../common/utils/analysis-normalizer';
 
 /** Categorias de cobertura do contexto enviado ao modelo; nunca recebem texto do usuário. */
 export type CandleCoverage =
@@ -13,6 +14,10 @@ export type CandleCoverage =
   | 'provider_unconfigured'
   /** Sem candles porque a cota do Twelve Data nao deixou (orcamento, minuto ou dia). */
   | 'provider_quota'
+  /** Indice com a CME fechada (07/12/2026): o grafico da pessoa esta parado e a fonte anda sozinha. */
+  | 'market_closed'
+  /** Indice sem preco legivel no print: sem ele nao ha offset, entao nada de velas. */
+  | 'price_unreadable'
   | 'source_unavailable'
   | 'stale_withheld'
   | 'block_unavailable'
@@ -36,7 +41,7 @@ export interface AnalysisDataCoverage {
 
 const CANDLE_VALUES = new Set<CandleCoverage>([
   'disabled', 'not_attempted', 'symbol_unreadable', 'symbol_timeout', 'timeframe_unreadable',
-  'unsupported_asset', 'provider_unconfigured', 'provider_quota', 'source_unavailable',
+  'unsupported_asset', 'provider_unconfigured', 'provider_quota', 'market_closed', 'price_unreadable', 'source_unavailable',
   'stale_withheld', 'block_unavailable', 'injected', 'timeout', 'error',
 ]);
 const CONTEXT_VALUES = new Set<ContextCoverage>([
@@ -56,7 +61,10 @@ export function classifyCoverageAsset(symbol: string, isCrypto: boolean): Covera
   if (!normalized) return 'unknown';
   if (isCrypto) return 'crypto';
   if (/^(XAU|XAG)/.test(normalized)) return 'metal';
-  if (/^(NAS100|US100|NDX|US30|DJI|US500|SPX|SPX500|DAX|GER40|UK100|FTSE|JP225|NKY|WIN|IBOV)/.test(normalized)) return 'index';
+  // Nomes de indice pelo canonicalIndex (o mesmo do armazem e do calendario). WIN/IBOV
+  // pelo prefixo de antes: a B3 sai igual (IND fica 'other', como sempre foi).
+  const index = canonicalIndex(normalized)?.index;
+  if (/^(WIN|IBOV)/.test(normalized) || (index && index !== 'IBOV')) return 'index';
   if (/^(EUR|USD|GBP|JPY|AUD|NZD|CAD|CHF)/.test(normalized)) return 'forex';
   return 'other';
 }
@@ -71,6 +79,7 @@ export function toAnalysisEvidence(value: AnalysisDataCoverage, stale?: Groundin
     additionalChartsDelivered: boundedImageCount(value.htfImagesDelivered),
     candleFeedAttached: value.candles === 'injected',
     ...(value.candles === 'symbol_timeout' || value.candles === 'timeout' ? { candleFailure: 'read_timeout' as const } : {}),
+    ...(value.candles === 'market_closed' ? { candleFailure: 'market_closed' as const } : {}),
     marketContextAttached: value.marketContext === 'injected',
     // Nao buscado (quick, contexto desligado) e diferente de buscado sem confirmar
     // (fonte fora do ar, timeout, erro, simbolo ilegivel).
@@ -150,6 +159,12 @@ export interface GroundingStats {
   hinted?: 'symbol' | 'timeframe' | 'both';
   /** Print velho retido (coverage stale_withheld): preco lido da imagem e ultimo fechamento ao vivo. So apresentacao. */
   stale?: { imagePrice: number; livePrice: number };
+  /**
+   * So indice (07/12/2026): preco lido do print menos o ultimo fechamento da
+   * fonte. As velas entram no motor ja somadas a isto; alerta, rastreador e
+   * monitor usam o mesmo numero.
+   */
+  priceOffset?: number;
 }
 
 export interface AnalysisTelemetry {

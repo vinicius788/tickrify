@@ -171,6 +171,40 @@ export function canonicalFxPair(symbol: unknown): string | null {
   return m[1] + m[2];
 }
 
+export type IndexName = 'NAS100' | 'US500' | 'US30' | 'GER40' | 'UK100' | 'JP225' | 'IBOV';
+
+/**
+ * Nomes de indice que as corretoras e a CME usam (07/12/2026), num lugar so:
+ * classe do ativo, moeda do calendario e fonte de velas leem daqui.
+ * `futures` = contrato da CME (NQ, MNQ, ES, MES), cujo preco carrega a base
+ * sobre o indice a vista.
+ */
+const INDEX_ALIASES: ReadonlyArray<{ index: IndexName; cash: readonly string[]; futures: readonly string[] }> = [
+  { index: 'NAS100', cash: ['NAS100', 'US100', 'USTECH100', 'USTECH', 'USTEC', 'NDX100', 'NDX', 'NASDAQ100', 'NASDAQ', 'NQ100', 'TECH100'], futures: ['MNQ', 'NQ'] },
+  { index: 'US500', cash: ['US500', 'SPX500', 'SP500', 'USA500', 'SPX'], futures: ['MES', 'ES'] },
+  { index: 'US30', cash: ['US30', 'DJ30', 'DJIA', 'DJI', 'WS30', 'WALLST30', 'DOW30', 'DOW'], futures: ['MYM', 'YM'] },
+  { index: 'GER40', cash: ['GER40', 'GER30', 'DE40', 'DE30', 'DAX40', 'DAX'], futures: ['FDAX'] },
+  { index: 'UK100', cash: ['UK100', 'FTSE100', 'FTSE'], futures: [] },
+  { index: 'JP225', cash: ['JP225', 'JPN225', 'NIKKEI225', 'NIKKEI', 'NKY', 'NI225'], futures: [] },
+  { index: 'IBOV', cash: ['IBOV'], futures: ['WIN', 'IND'] },
+];
+/** Depois do nome: moeda, contrato (Z6, Z26, Z2026, o 1 de NQ1!) e o sufixo da corretora. */
+const INDEX_TAIL = '(?:USD)?(?:[FGHJKMNQUVXZ]\\d{1,4}|\\d)?(?:CASH|SPOT|PRO|ECN|MINI|M)?';
+const INDEX_PATTERN = new RegExp(
+  `^(${INDEX_ALIASES.flatMap((a) => [...a.cash, ...a.futures]).sort((a, b) => b.length - a.length).join('|')})${INDEX_TAIL}$`,
+);
+
+/** Indice com o nome e o sufixo que vierem (CME_MINI:NQ1!, NQ100.Z6, US500.cash, ^NDX); null = nao e indice. */
+export function canonicalIndex(symbol: unknown): { index: IndexName; futures: boolean } | null {
+  const s = String(symbol ?? '').toUpperCase().replace(/^[A-Z_]+:/, '').replace(/[^A-Z0-9]/g, '');
+  const m = s.match(INDEX_PATTERN);
+  if (!m) return null;
+  const alias = INDEX_ALIASES.find((a) => a.cash.includes(m[1]) || a.futures.includes(m[1]))!;
+  // Contrato com vencimento no nome (NQ100.Z6, US500H26) tambem e futuro.
+  const dated = /[FGHJKMNQUVXZ]\d{1,4}(?:CASH|SPOT|PRO|ECN|MINI|M)?$/.test(s.slice(m[1].length).replace(/^USD/, ''));
+  return { index: alias.index, futures: alias.futures.includes(m[1]) || dated };
+}
+
 const FOREX_CODES = new Set(['USD', 'EUR', 'GBP', 'JPY', 'AUD', 'NZD', 'CAD', 'CHF']);
 /** Par de moedas (sem metal) ja sem o sufixo da corretora, ou null. */
 const forexPairOf = (s: string): string | null => {

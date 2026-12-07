@@ -230,7 +230,7 @@ const SetupAlertBar = ({ analysisId, recommendation, base, readHasLevels = false
           <span>{a.title}</span>
         </p>
         <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-          {`${data.symbolClass === 'crypto' ? (data.emailEnabled ? a.hintEmail : a.hintScreen) : (data.emailEnabled ? a.hintEmailFx : a.hintScreenFx)}${following ? '' : ` ${a.followsToo}`}`}
+          {`${data.symbolClass === 'crypto' ? (data.emailEnabled ? a.hintEmail : a.hintScreen) : data.symbolClass === 'index' ? (data.emailEnabled ? a.hintEmailIndex : a.hintScreenIndex) : (data.emailEnabled ? a.hintEmailFx : a.hintScreenFx)}${following ? '' : ` ${a.followsToo}`}`}
         </p>
       </div>
 

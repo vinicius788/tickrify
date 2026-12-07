@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, Logger, NotFoundException, OnModuleInit, ServiceUnavailableException, UnprocessableEntityException } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { captureServer } from '../../common/analytics/posthog';
-import { recentCandles } from '../market/candle-store';
+import { candleMarketOf, recentCandles } from '../market/candle-store';
 import { WATCH_ASSET_RULES, canonicalWatchSymbol, dayLevels, type DayLevels } from './watch-assets';
 import { SetupAlertsService, type AssetAlertView } from './setup-alerts.service';
 
@@ -22,6 +22,11 @@ export type WatchAssetView = {
   levels: DayLevels | null;
   /** ok = velas frescas; stale = fonte recusou, niveis das ultimas velas guardadas; unavailable = sem velas. */
   status: 'ok' | 'stale' | 'unavailable';
+  /**
+   * Indice (07/12/2026): preco e niveis da fonte (perpetuo que segue o indice a
+   * vista), sem print para levar ao grafico da pessoa. A tela avisa que e referencia.
+   */
+  reference: boolean;
   /** Alertas do ativo: valendo, e disparados que a pessoa ainda nao viu. */
   alerts: AssetAlertView[];
 };
@@ -107,6 +112,7 @@ export class WatchAssetsService implements OnModuleInit {
       const { levels, stale } = await this.levelsOf(row, nowMs);
       return {
         symbol: row.symbol, timeframe: row.timeframe, levels, status: !levels ? 'unavailable' : stale ? 'stale' : 'ok',
+        reference: candleMarketOf(row.symbol)?.market === 'index',
         alerts: alerts.filter((alert) => alert.symbol === row.symbol),
       };
     }));

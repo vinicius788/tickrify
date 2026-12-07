@@ -117,7 +117,7 @@ export interface AnalysisEvidence {
   version: 1;
   additionalChartsDelivered: number;
   candleFeedAttached: boolean;
-  candleFailure?: 'read_timeout';
+  candleFailure?: 'read_timeout' | 'market_closed';
   marketContextAttached: boolean;
   calendar: 'events_attached' | 'no_events_returned' | 'not_attached' | 'not_confirmed';
 }

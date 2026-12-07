@@ -28,8 +28,8 @@ import { admitTradeCheck, dropStaleTradeCheckTickets, finishTradeCheck } from '.
 import type { UploadedFile } from '../../common/interfaces/multer';
 import { sanitizeWatchEntry, type WatchEntry } from './watch-entry';
 import { storedWatchPlan } from './watch-pending';
-import { syncTradeAlerts, tradeAlertsOf, type TradeAlertView } from './setup-alerts.service';
-import { priceSymbolOf } from '../market/candles';
+import { analysisPriceOffset, syncTradeAlerts, tradeAlertsOf, type TradeAlertView } from './setup-alerts.service';
+import { alertPriceOf, priceSymbolOf } from '../market/candles';
 import { computeTradeMirror, mirrorRowsQuery, type MirrorRow, type TradeMirror } from './trade-mirror';
 import { computeMonthlyRecap, recapMonth, recapRowsQuery, recapSetupsQuery, type MonthlyRecap, type RecapRow } from './monthly-recap';
 
@@ -485,6 +485,9 @@ export class TradesService implements OnModuleInit, OnModuleDestroy {
     const plan = await this.plan(userId, analysisId);
     let state = await this.readState(analysisId);
     if (state) state = await this.expireIfStale(userId, state);
+    // Indice so tem alerta com o offset que a analise gravou (setup-alerts.service.ts).
+    const alertSymbol = state?.symbol ?? plan.symbol;
+    const offset = priceSymbolOf(alertSymbol)?.source === 'index' ? await analysisPriceOffset(this.prisma, analysisId).catch(() => null) : null;
     const checks = await this.prisma.$queryRawUnsafe<Array<{ id: string; createdAt: Date; currentPrice: number | null; result: ManagementResult | null }>>(
       `SELECT "id", "createdAt", "currentPrice", "result" FROM "tickrify"."TradeCheck"
         WHERE "analysisId" = $1 AND "userId" = $2 ORDER BY "createdAt" DESC LIMIT 20`,
@@ -513,7 +516,7 @@ export class TradesService implements OnModuleInit, OnModuleDestroy {
       checksLeft: Math.max(0, TRADE_RULES.maxChecksPerTrade - checks.length),
       analysisCreatedAt: plan.createdAt.toISOString(),
       alerts: await tradeAlertsOf(this.prisma, userId, analysisId).catch(() => []),
-      alertsAvailable: priceSymbolOf(state?.symbol ?? plan.symbol) !== null,
+      alertsAvailable: alertPriceOf(alertSymbol, offset) !== null,
     };
   }
 

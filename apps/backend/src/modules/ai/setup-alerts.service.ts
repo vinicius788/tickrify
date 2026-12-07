@@ -13,7 +13,11 @@ import { Prisma, type PrismaClient } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { captureServer } from '../../common/analytics/posthog';
 import { getFreeQuota, type FreeQuotaCounter } from '../../common/free-quota';
-import { INTERVAL_MS, candleSourceFor, fetchCrypto1m, fetchFxLatest5m, priceSymbolOf, type Candle, type CandleInterval, type CandleSource } from '../market/candles';
+import {
+  INTERVAL_MS, alertPriceOf, candleSourceFor, fetchCrypto1m, fetchFxLatest5m, fetchIndex1m, fetchIndexLatest, priceSymbolOf, shiftCandles,
+  type Candle, type CandleInterval, type CandleSource,
+} from '../market/candles';
+import { cmeOpen } from '../market/hyperliquid';
 import { TwelveDataUnavailableError, fxMarketClosed, monitorFxIntervals, twelveDataUsage } from '../market/twelve-data';
 import { extractShadowPlan } from '../../../worker/outcome.sweeper';
 import { UNSUBSCRIBE_AUDIT_ACTION } from '../mail/lifecycle-email';
@@ -30,7 +34,8 @@ import { TIMEFRAME_MS, analysisInterval } from '../market/candle-store';
  * Por que existe: de quem analisa, so 16% volta em outro dia; no trial, 76
  * usaram no dia 1 e 16 no dia 2. O setup acompanhado ja guardava o caminho de
  * volta, mas nada chamava o trader quando o preco chegava no nivel. Aqui o
- * Tickrify vigia o nivel em candles reais (1m em cripto, 5m em forex e ouro) e,
+ * Tickrify vigia o nivel em candles reais (1m em cripto e indice, 5m em forex e
+ * ouro) e,
  * quando ele e tocado, marca o alerta como disparado (o e-mail sai por
  * setup-alert-email.ts, na mesma volta).
  *
@@ -47,6 +52,10 @@ import { TIMEFRAME_MS, analysisInterval } from '../market/candle-store';
  * - Conta travada (gratis esgotado, ex-assinante): os alertas ficam pausados
  *   (nada e apagado); o monitor so empurra o `watchFrom` para frente, entao
  *   voltar a assinar nao dispara pelo que aconteceu durante a pausa.
+ * - Indice (07/12/2026): a fonte nao e o grafico da pessoa. Nivel, gatilho e
+ *   preco na tela ficam no grafico dela; as velas da fonte ganham o
+ *   `groundingStats.priceOffset` da analise. Sem offset, sem alerta. Com a CME
+ *   fechada nada e checado; na reabertura a volta segue de onde parou.
  * - O motor nunca le nada daqui. Tudo por SQL (fora do schema.prisma, ver a
  *   migracao 20261027120000_setup_alert).
  */
@@ -65,9 +74,9 @@ export const ALERT_RULES = {
   maxSetupsWithAlerts: { free: 2, subscriber: 10 },
   /** A volta e de 1 min; forex/metal so buscam quando o intervalo do orcamento vence. */
   monitorIntervalMs: MINUTE,
-  candleInterval: { crypto: '1m', fx: '5m' } as Record<CandleSource, CandleInterval>,
+  candleInterval: { crypto: '1m', fx: '5m', index: '1m' } as Record<CandleSource, CandleInterval>,
   /** Cache por ativo para todas as contas (Twelve Data tem cota diaria). */
-  cacheTtlMs: { crypto: MINUTE, fx: 10 * MINUTE } as Record<CandleSource, number>,
+  cacheTtlMs: { crypto: MINUTE, fx: 10 * MINUTE, index: MINUTE } as Record<CandleSource, number>,
   /** Sem disparo novo, de quanto em quanto o e-mail tenta de novo o que a Resend recusou. */
   emailRetryMs: 10 * MINUTE,
   /** A trava da conta sao varias consultas: nao refazer a cada minuto, por pessoa. */
@@ -215,6 +224,8 @@ export type AlertView = {
 
 type AlertRow = Omit<AlertView, 'timeframe' | 'lastPrice' | 'checkedAt' | 'checkIntervalMs' | 'marketClosed' | 'near' | 'armCheck'> & {
   armCheck?: unknown;
+  /** Offset do indice gravado na analise; o ultimo preco checado e da fonte. */
+  priceOffset?: number | null;
   userId: string;
   priceSymbol: string;
   nearAt?: Date | null;
@@ -229,6 +240,7 @@ function checkCadence(priceSymbol: string, storedMs: number | null | undefined, 
   const source = candleSourceFor(priceSymbol);
   if (source === 'crypto') return { checkIntervalMs: ALERT_RULES.monitorIntervalMs, marketClosed: false };
   if (source === 'fx' && fxMarketClosed(now)) return { checkIntervalMs: null, marketClosed: true };
+  if (source === 'index') return cmeOpen(now.getTime()) ? { checkIntervalMs: ALERT_RULES.monitorIntervalMs, marketClosed: false } : { checkIntervalMs: null, marketClosed: true };
   return { checkIntervalMs: storedMs == null ? null : Number(storedMs), marketClosed: false };
 }
 
@@ -344,13 +356,27 @@ function toView(row: AlertRow): AlertView {
     seenAt: row.seenAt,
     armCheck: armCheckView(row.armCheck),
     near: row.status === 'active' && row.nearAt != null,
-    lastPrice: row.lastPrice == null ? null : Number(row.lastPrice),
+    lastPrice: row.lastPrice == null ? null : Number(row.lastPrice) + Number(row.priceOffset ?? 0),
     checkedAt: row.checkedAt ?? null,
     ...checkCadence(row.priceSymbol, row.intervalMs),
   };
 }
 
-type AnalysisRow = { createdAt: Date; groundingInterval: string | null; id: string; status: string; recommendation: string | null; result: unknown; setupId: string | null; updatedAt?: Date | null };
+type AnalysisRow = { createdAt: Date; groundingInterval: string | null; id: string; status: string; recommendation: string | null; result: unknown; setupId: string | null; updatedAt?: Date | null; priceOffset?: number | null };
+
+/** O offset do indice que a analise gravou (texto do jsonb; null fora do indice). */
+const priceOffsetSql = (alias: string) => Prisma.sql`NULLIF(${Prisma.raw(`${alias}."groundingStats"`)}->>'priceOffset', '')::float8`;
+
+/** Offset gravado numa analise; so consultado para indice. */
+export async function analysisPriceOffset(db: RawPrisma, analysisId: string): Promise<number | null> {
+  const rows = await db.$queryRaw<Array<{ priceOffset: number | null }>>`
+    SELECT ${priceOffsetSql('a')} AS "priceOffset" FROM "tickrify"."Analysis" a WHERE a."id" = ${analysisId} LIMIT 1
+  `;
+  return rows[0]?.priceOffset ?? null;
+}
+
+/** Preco da fonte levado ao grafico da pessoa (null segue null). */
+const onChart = (price: number | null, offset: number): number | null => (price == null ? null : price + offset);
 
 const levelInBand = (level: number, referencePrice: number) => level >= referencePrice * LEVEL_BAND.min && level <= referencePrice * LEVEL_BAND.max;
 
@@ -366,10 +392,11 @@ async function countSetupsWithAlerts(db: RawPrisma, userId: string, exceptSetupI
 }
 
 /**
- * Ultimo fechamento conhecido do ativo: o cache do monitor se for recente,
- * senao uma busca. Forex/metal pede os ultimos 120 candles de 5m
+ * Ultimo fechamento conhecido do ativo (preco da fonte): o cache do monitor se
+ * for recente, senao uma busca. Forex/metal pede os ultimos 120 candles de 5m
  * (o mesmo pedido do grounding, cache compartilhado; no fim de semana vale o
- * fechamento de sexta). Sem cota ou falhou = null; nunca se inventa preco.
+ * fechamento de sexta). Indice: a ultima vela de 1m com a CME aberta. Sem cota
+ * ou falhou = null; nunca se inventa preco.
  */
 async function latestAlertPrice(db: RawPrisma, priceSymbol: string, source: CandleSource): Promise<number | null> {
   try {
@@ -384,7 +411,9 @@ async function latestAlertPrice(db: RawPrisma, priceSymbol: string, source: Cand
     const candles =
       source === 'fx'
         ? await fetchFxLatest5m(priceSymbol, 'monitor', ALERT_RULES.cacheTtlMs.fx)
-        : await fetchCrypto1m(priceSymbol, now - 10 * MINUTE, now);
+        : source === 'index'
+          ? await fetchIndexLatest(priceSymbol, now)
+          : await fetchCrypto1m(priceSymbol, now - 10 * MINUTE, now);
     return candles?.length ? candles[candles.length - 1][4] : null;
   } catch {
     return null;
@@ -504,15 +533,17 @@ export async function createWatchAlert(
     const symbol = plan.symbol;
 
     const [analysis] = await prisma.$queryRaw<
-      Array<{ id: string; setupId: string | null; createdAt: Date; groundingInterval: string | null; clerkUserId: string | null }>
+      Array<{ id: string; setupId: string | null; createdAt: Date; groundingInterval: string | null; priceOffset: number | null; clerkUserId: string | null }>
     >`
-      SELECT a."id", a."setupId", a."createdAt", a."groundingStats"->>'interval' AS "groundingInterval", u."clerkUserId"
+      SELECT a."id", a."setupId", a."createdAt", a."groundingStats"->>'interval' AS "groundingInterval", ${priceOffsetSql('a')} AS "priceOffset", u."clerkUserId"
       FROM "tickrify"."Analysis" a
       JOIN "tickrify"."User" u ON u."id" = a."userId"
       WHERE a."id" = ${analysisId} AND a."userId" = ${userId} AND a."status" = 'completed'
       LIMIT 1
     `;
     if (!analysis) return 'analysis_missing';
+    const offset = alertPriceOf(symbol, analysis.priceOffset)?.offset;
+    if (offset == null) return 'no_price_source';
     const unsubscribed = await prisma.adminAudit.findFirst({
       where: { action: UNSUBSCRIBE_AUDIT_ACTION, targetUserId: userId },
       select: { id: true },
@@ -527,7 +558,7 @@ export async function createWatchAlert(
     const level = watch?.level ?? aiLevel?.price;
     const expiresAt = watch?.expiresAt ?? (aiLevel ? aiLevelExpiresAt(aiLevel, result, analysis.createdAt, analysis.groundingInterval) : null);
     if (level == null || !expiresAt || Date.parse(expiresAt) <= Date.now()) return 'no_level';
-    const referencePrice = (await latestAlertPrice(prisma, price.priceSymbol, price.source)) ?? positive(record(record(result).analysis).currentPrice);
+    const referencePrice = onChart(await latestAlertPrice(prisma, price.priceSymbol, price.source), offset) ?? positive(record(record(result).analysis).currentPrice);
     if (referencePrice == null) return 'no_price';
     const side = levelInBand(level, referencePrice) ? sideFor(level, referencePrice) : null;
     if (!side) return 'level_rejected';
@@ -606,15 +637,17 @@ export async function createEntryAlerts(
     if (levels.some((l) => l.level == null)) return 'no_level';
 
     const [analysis] = await prisma.$queryRaw<
-      Array<{ id: string; setupId: string | null; createdAt: Date; groundingInterval: string | null; clerkUserId: string | null }>
+      Array<{ id: string; setupId: string | null; createdAt: Date; groundingInterval: string | null; priceOffset: number | null; clerkUserId: string | null }>
     >`
-      SELECT a."id", a."setupId", a."createdAt", a."groundingStats"->>'interval' AS "groundingInterval", u."clerkUserId"
+      SELECT a."id", a."setupId", a."createdAt", a."groundingStats"->>'interval' AS "groundingInterval", ${priceOffsetSql('a')} AS "priceOffset", u."clerkUserId"
       FROM "tickrify"."Analysis" a
       JOIN "tickrify"."User" u ON u."id" = a."userId"
       WHERE a."id" = ${analysisId} AND a."userId" = ${userId} AND a."status" = 'completed'
       LIMIT 1
     `;
     if (!analysis) return 'analysis_missing';
+    const offset = alertPriceOf(symbol, analysis.priceOffset)?.offset;
+    if (offset == null) return 'no_price_source';
     const unsubscribed = await prisma.adminAudit.findFirst({
       where: { action: UNSUBSCRIBE_AUDIT_ACTION, targetUserId: userId },
       select: { id: true },
@@ -622,7 +655,7 @@ export async function createEntryAlerts(
     if (unsubscribed) return 'unsubscribed';
     if (await alertsPausedFor(prisma, userId)) return 'free_locked';
 
-    const referencePrice = (await latestAlertPrice(prisma, price.priceSymbol, price.source)) ?? positive(record(record(result).analysis).currentPrice);
+    const referencePrice = onChart(await latestAlertPrice(prisma, price.priceSymbol, price.source), offset) ?? positive(record(record(result).analysis).currentPrice);
     if (referencePrice == null) return 'no_price';
     const sides = levels.map(({ level }) => (levelInBand(level as number, referencePrice) ? sideFor(level as number, referencePrice) : null));
     if (sides.some((side) => !side)) return 'level_rejected';
@@ -723,11 +756,12 @@ export async function syncTradeAlerts(
   const { userId, analysisId } = input;
   const outcome = await (async (): Promise<TradeAlertOutcome> => {
     const [trade] = await prisma.$queryRaw<
-      Array<{ status: string; direction: string; symbol: string | null; entryPrice: number | null; plannedEntry: number | null; stopLoss: number | null; target: number | null; clerkUserId: string | null }>
+      Array<{ status: string; direction: string; symbol: string | null; entryPrice: number | null; plannedEntry: number | null; stopLoss: number | null; target: number | null; priceOffset: number | null; clerkUserId: string | null }>
     >`
-      SELECT t."status", t."direction", t."symbol", t."entryPrice", t."plannedEntry", t."stopLoss", t."target", u."clerkUserId"
+      SELECT t."status", t."direction", t."symbol", t."entryPrice", t."plannedEntry", t."stopLoss", t."target", ${priceOffsetSql('an')} AS "priceOffset", u."clerkUserId"
       FROM "tickrify"."TradeState" t
       JOIN "tickrify"."User" u ON u."id" = t."userId"
+      LEFT JOIN "tickrify"."Analysis" an ON an."id" = t."analysisId"
       WHERE t."analysisId" = ${analysisId} AND t."userId" = ${userId}
       LIMIT 1
     `;
@@ -738,7 +772,8 @@ export async function syncTradeAlerts(
       `;
       return Number(cancelled) > 0 ? 'cancelled' : 'unchanged';
     }
-    const price = priceSymbolOf(trade.symbol);
+    // Indice: o monitor leva a fonte ao grafico pelo offset da analise; sem ele, sem alerta.
+    const price = alertPriceOf(trade.symbol, trade.priceOffset);
     if (!price || !trade.symbol) return 'no_price_source';
     const reference = positive(trade.entryPrice) ?? positive(trade.plannedEntry);
     if (reference == null) return 'no_level';
@@ -879,7 +914,8 @@ export class SetupAlertsService implements OnModuleInit {
 
   private async loadAnalysis(userId: string, analysisId: string): Promise<AnalysisRow> {
     const rows = await this.prisma.$queryRaw<AnalysisRow[]>`
-      SELECT "id", "status", "recommendation", "result", "setupId", "createdAt", "updatedAt", "groundingStats"->>'interval' AS "groundingInterval"
+      SELECT "id", "status", "recommendation", "result", "setupId", "createdAt", "updatedAt", "groundingStats"->>'interval' AS "groundingInterval",
+        ${priceOffsetSql('"Analysis"')} AS "priceOffset"
       FROM "tickrify"."Analysis"
       WHERE "id" = ${analysisId} AND "userId" = ${userId}
       LIMIT 1
@@ -909,7 +945,7 @@ export class SetupAlertsService implements OnModuleInit {
     this.assertReady();
     const analysis = await this.loadAnalysis(userId, analysisId);
     const plan = readPlan(analysis.result, analysis.recommendation);
-    const price = priceSymbolOf(plan.symbol);
+    const price = alertPriceOf(plan.symbol, analysis.priceOffset);
     const referencePrice = positive(record(record(analysis.result).analysis).currentPrice);
     const { setup } = await this.setups.findForAnalysis(userId, analysisId);
     const following = setup?.status === 'tracking' ? setup : null;
@@ -947,7 +983,7 @@ export class SetupAlertsService implements OnModuleInit {
     this.assertReady();
     const analysis = await this.loadAnalysis(user.id, input.analysisId);
     const plan = readPlan(analysis.result, analysis.recommendation);
-    const price = priceSymbolOf(plan.symbol);
+    const price = alertPriceOf(plan.symbol, analysis.priceOffset);
     if (!price || !plan.symbol) {
       throw new UnprocessableEntityException({ code: 'alert_unavailable', message: "Price alerts aren't available for this asset yet." });
     }
@@ -961,7 +997,7 @@ export class SetupAlertsService implements OnModuleInit {
     // uma analise antiga, com o preco ja longe, dispararia na primeira volta sem
     // o preco ter ido ate o nivel. O preco da analise so vale sem preco real.
     const referencePrice =
-      (await latestAlertPrice(this.prisma, price.priceSymbol, price.source)) ?? positive(record(record(analysis.result).analysis).currentPrice);
+      onChart(await latestAlertPrice(this.prisma, price.priceSymbol, price.source), price.offset) ?? positive(record(record(analysis.result).analysis).currentPrice);
     if (referencePrice == null) {
       throw new UnprocessableEntityException({ code: 'alert_price_unavailable', message: 'We could not read the current price. Try again later.' });
     }
@@ -1007,10 +1043,11 @@ export class SetupAlertsService implements OnModuleInit {
     const since = new Date(Date.now() - (setupId ? ALERT_RULES.triggeredVisibleOnSetupMs : ALERT_RULES.triggeredVisibleMs));
     const onlySetup = setupId ? Prisma.sql`AND a."setupId" = ${setupId}` : Prisma.empty;
     const rows = await this.prisma.$queryRaw<AlertRow[]>`
-      SELECT ${alertColumns()}, a."nearAt", s."timeframe", p."lastPrice", p."checkedAt", p."intervalMs"
+      SELECT ${alertColumns()}, a."nearAt", s."timeframe", p."lastPrice", p."checkedAt", p."intervalMs", ${priceOffsetSql('an')} AS "priceOffset"
       FROM "tickrify"."SetupAlert" a
       JOIN "tickrify"."TrackedSetup" s ON s."id" = a."setupId" AND s."userId" = a."userId" AND s."status" = 'tracking'
       LEFT JOIN "tickrify"."AlertPriceCheck" p ON p."symbol" = a."priceSymbol"
+      LEFT JOIN "tickrify"."Analysis" an ON an."id" = a."analysisId"
       WHERE a."userId" = ${userId} ${onlySetup}
         AND (a."status" = 'active' OR (a."status" = 'triggered' AND a."triggeredAt" > ${since}))
       ORDER BY (a."status" = 'triggered' AND a."seenAt" IS NULL) DESC, a."triggeredAt" DESC NULLS LAST, a."createdAt" DESC, a."id" DESC
@@ -1029,8 +1066,8 @@ export class SetupAlertsService implements OnModuleInit {
   async watching(userId: string): Promise<{ items: WatchingItem[] }> {
     this.assertReady();
     const now = new Date();
-    const rows = await this.prisma.$queryRaw<Array<{ id: string; recommendation: string | null; result: unknown; createdAt: Date }>>`
-      SELECT "id", "recommendation", "result", "createdAt"
+    const rows = await this.prisma.$queryRaw<Array<{ id: string; recommendation: string | null; result: unknown; createdAt: Date; priceOffset: number | null }>>`
+      SELECT "id", "recommendation", "result", "createdAt", ${priceOffsetSql('"Analysis"')} AS "priceOffset"
       FROM "tickrify"."Analysis"
       WHERE "userId" = ${userId} AND "status" = 'completed' AND "createdAt" > ${new Date(now.getTime() - WATCHING_RULES.lookbackMs)}
         AND "result"->>'signalState' = 'WATCH'
@@ -1047,7 +1084,8 @@ export class SetupAlertsService implements OnModuleInit {
       const closedAt = watch.expiresAt ? Date.parse(watch.expiresAt) : row.createdAt.getTime();
       if (closedAt <= now.getTime() - WATCHING_RULES.closedVisibleMs) return [];
       const plan = readPlan(row.result, row.recommendation);
-      return [{ row, watch, symbol: plan.symbol, timeframe: plan.timeframe, priceSymbol: priceSymbolOf(plan.symbol)?.priceSymbol ?? null }];
+      const price = alertPriceOf(plan.symbol, row.priceOffset);
+      return [{ row, watch, symbol: plan.symbol, timeframe: plan.timeframe, priceSymbol: price?.priceSymbol ?? null, offset: price?.offset ?? 0 }];
     });
     if (entries.length === 0) return { items: [] };
 
@@ -1070,7 +1108,7 @@ export class SetupAlertsService implements OnModuleInit {
       loadWatchNext(this.prisma, userId, entries.map((e) => e.row.id)),
     ]);
 
-    const items = entries.map(({ row, watch, symbol, timeframe, priceSymbol }): WatchingItem => {
+    const items = entries.map(({ row, watch, symbol, timeframe, priceSymbol, offset }): WatchingItem => {
       const check = priceSymbol ? checks.get(priceSymbol) : undefined;
       const cadence = priceSymbol ? checkCadence(priceSymbol, check?.intervalMs, now) : { checkIntervalMs: null, marketClosed: false };
       const age = check?.checkedAt ? now.getTime() - check.checkedAt.getTime() : Infinity;
@@ -1083,7 +1121,7 @@ export class SetupAlertsService implements OnModuleInit {
         timeframe,
         createdAt: row.createdAt,
         watch,
-        lastPrice: fresh && check?.lastPrice != null ? Number(check.lastPrice) : null,
+        lastPrice: fresh && check?.lastPrice != null ? Number(check.lastPrice) + offset : null,
         checkedAt: fresh ? check?.checkedAt ?? null : null,
         ...cadence,
         alert: alert
@@ -1308,6 +1346,8 @@ type MonitorRow = {
   clerkUserId: string | null;
   nearAt?: Date | null;
   atr?: number | null;
+  /** Offset do indice gravado na analise (null fora do indice). */
+  priceOffset?: number | null;
   /** So alerta 'entry' de analise: o pedaco do resultado que a conferencia precisa. */
   armSource?: unknown;
   analysisAt?: Date | null;
@@ -1317,9 +1357,9 @@ type MonitorRow = {
 /** Conferencia de "arma sozinho": ate 8 paginas de 1m (cripto, sem cota). */
 const ARM_CHECK = { maxCryptoPages: 8, pendingWithinMs: 6 * HOUR } as const;
 
-type ArmSourceRow = Pick<MonitorRow, 'id' | 'level' | 'armSource' | 'analysisAt' | 'groundingInterval'>;
+type ArmSourceRow = Pick<MonitorRow, 'id' | 'level' | 'armSource' | 'analysisAt' | 'groundingInterval' | 'priceOffset'>;
 
-/** Velas finas desde a analise: so o que o monitor ja tem (forex) ou Binance gratis (cripto). */
+/** Velas finas desde a analise: so o que o monitor ja tem (forex), Binance gratis (cripto) ou 1m da Hyperliquid (indice). */
 async function fineSince(
   source: CandleSource,
   priceSymbol: string,
@@ -1327,8 +1367,10 @@ async function fineSince(
   nowMs: number,
   have: Candle[],
   fetchCrypto: typeof fetchCrypto1m,
+  fetchIndex: typeof fetchIndex1m,
 ): Promise<Candle[]> {
   if (source === 'fx') return have;
+  if (source === 'index') return (await fetchIndex(priceSymbol, sinceMs, nowMs)) ?? have;
   const out = new Map<number, Candle>();
   let start = sinceMs;
   for (let page = 0; page < ARM_CHECK.maxCryptoPages && start < nowMs; page++) {
@@ -1356,7 +1398,7 @@ async function armCheckFor(
   const tfStep = interval ? TIMEFRAME_MS[interval] : undefined;
   if (!plan || !tfStep) return null;
   const fineStep = INTERVAL_MS[ALERT_RULES.candleInterval[source]];
-  const candles = await fine(row.analysisAt.getTime());
+  const candles = shiftCandles(await fine(row.analysisAt.getTime()), Number(row.priceOffset ?? 0));
   const bars = closedTimeframeBars(candles as never, fineStep, tfStep, row.analysisAt.getTime(), nowMs);
   return armCheckOf({ plan, levels: conditionalPlanOf(row.armSource), alertLevel: Number(row.level), bars, nowMs });
 }
@@ -1366,6 +1408,7 @@ export type AlertMonitorDeps = {
   now?: () => Date;
   fetchCrypto?: typeof fetchCrypto1m;
   fetchFxLatest?: typeof fetchFxLatest5m;
+  fetchIndex?: typeof fetchIndex1m;
   isPaused?: (userId: string) => Promise<boolean>;
   /** Guardado entre as voltas: a trava da conta nao precisa ser refeita a cada minuto. */
   pauseCache?: Map<string, { paused: boolean; at: number }>;
@@ -1376,7 +1419,7 @@ export type AlertMonitorDeps = {
 /**
  * Uma volta do monitor. Agrupa os alertas ativos por ativo, pega o direito de
  * buscar cada ativo (uma instancia por vez, no maximo 1x por intervalo), busca
- * uma vez as velas (1m cripto, 5m forex/metal) e dispara o que cruzou. Devolve
+ * uma vez as velas (1m cripto e indice, 5m forex/metal) e dispara o que cruzou. Devolve
  * os numeros do log.
  */
 export type AlertMonitorCounts = { symbols: number; checked: number; triggered: number; paused: number };
@@ -1385,6 +1428,7 @@ export async function runAlertMonitor(deps: AlertMonitorDeps): Promise<AlertMoni
   const now = deps.now ? deps.now() : new Date();
   const fetchCrypto = deps.fetchCrypto ?? fetchCrypto1m;
   const fetchFxLatest = deps.fetchFxLatest ?? fetchFxLatest5m;
+  const fetchIndex = deps.fetchIndex ?? fetchIndex1m;
   const checkPaused = deps.isPaused ?? ((userId: string) => alertsPausedFor(deps.prisma, userId));
   const isPaused = async (userId: string) => {
     const hit = deps.pauseCache?.get(userId);
@@ -1406,7 +1450,7 @@ export async function runAlertMonitor(deps: AlertMonitorDeps): Promise<AlertMoni
   // Sem setup = alerta do My assets; com setup, so o que ainda e acompanhado.
   const rows = await deps.prisma.$queryRaw<MonitorRow[]>`
     SELECT a."id", a."userId", a."setupId", a."analysisId", a."tradeAlert", a."priceSymbol", a."level", a."label", a."side", a."createdAt", a."watchFrom",
-      u."clerkUserId", a."nearAt", NULLIF(an."groundingStats"->'numbers'->>'atr14', '')::float8 AS "atr",
+      u."clerkUserId", a."nearAt", NULLIF(an."groundingStats"->'numbers'->>'atr14', '')::float8 AS "atr", ${priceOffsetSql('an')} AS "priceOffset",
       CASE WHEN a."label" = 'entry' AND an."id" IS NOT NULL THEN jsonb_build_object(
         'signalState', an."result"->'signalState', 'watchPlan', an."result"->'watchPlan', 'watchLevels', an."result"->'watchLevels',
         'analysis', jsonb_build_object('timeframe', an."result"->'analysis'->'timeframe')) END AS "armSource",
@@ -1423,7 +1467,7 @@ export async function runAlertMonitor(deps: AlertMonitorDeps): Promise<AlertMoni
   // Rompimento que cruzou o nivel mas ainda nao fechou alem dele: dispara, mas so avisa quando a conferencia resolver.
   const pendingRows = await deps.prisma.$queryRaw<MonitorRow[]>`
     SELECT a."id", a."userId", a."setupId", a."priceSymbol", a."level", a."label", a."side", a."createdAt", a."watchFrom", a."triggeredAt",
-      u."clerkUserId",
+      u."clerkUserId", ${priceOffsetSql('an')} AS "priceOffset",
       jsonb_build_object('signalState', an."result"->'signalState', 'watchPlan', an."result"->'watchPlan', 'watchLevels', an."result"->'watchLevels',
         'analysis', jsonb_build_object('timeframe', an."result"->'analysis'->'timeframe')) AS "armSource",
       an."createdAt" AS "analysisAt", an."groundingStats"->>'interval' AS "groundingInterval"
@@ -1491,7 +1535,9 @@ export async function runAlertMonitor(deps: AlertMonitorDeps): Promise<AlertMoni
       const source = candleSourceFor(priceSymbol);
       if (!source) continue;
       if (source === 'fx' && (fxMarketClosed(now) || fxFetches >= ALERT_RULES.maxFxSymbolsPerRun)) continue;
-      const interval = source === 'fx' ? fxIntervals.get(priceSymbol) ?? ALERT_RULES.cacheTtlMs.fx : ALERT_RULES.cacheTtlMs.crypto;
+      // CME fechada: nada a checar; na reabertura a volta pega desde a ultima vela vista.
+      if (source === 'index' && !cmeOpen(now.getTime())) continue;
+      const interval = source === 'fx' ? fxIntervals.get(priceSymbol) ?? ALERT_RULES.cacheTtlMs.fx : ALERT_RULES.cacheTtlMs[source];
       const claimed = await deps.prisma.$queryRaw<Array<{ symbol: string }>>`
         INSERT INTO "tickrify"."AlertPriceCheck" ("symbol", "claimedAt") VALUES (${priceSymbol}, ${now})
         ON CONFLICT ("symbol") DO UPDATE SET "claimedAt" = EXCLUDED."claimedAt"
@@ -1514,16 +1560,18 @@ export async function runAlertMonitor(deps: AlertMonitorDeps): Promise<AlertMoni
       if (source === 'fx') {
         fxAll = (await fetchFxLatest(priceSymbol, 'monitor', interval / 2)) ?? [];
         candles = fxAll.length ? fxAll.filter((c) => c[0] >= startMs) : null;
+      } else if (source === 'index') {
+        candles = await fetchIndex(priceSymbol, startMs, now.getTime());
       } else {
         candles = await fetchCrypto(priceSymbol, startMs, now.getTime());
       }
-      // Historico fino da conferencia, uma vez por volta e ativo (cripto: Binance gratis; forex: so o que ja veio).
+      // Historico fino da conferencia, uma vez por volta e ativo (cripto: Binance gratis; forex: so o que ja veio; indice: 1m).
       let history: Promise<Candle[]> | null = null;
       let historySince = Infinity;
       const fine = (sinceMs: number) => {
         if (!history || sinceMs < historySince) {
           historySince = sinceMs;
-          history = fineSince(source, priceSymbol, sinceMs, now.getTime(), fxAll, fetchCrypto);
+          history = fineSince(source, priceSymbol, sinceMs, now.getTime(), fxAll, fetchCrypto, fetchIndex);
         }
         return history;
       };
@@ -1540,7 +1588,10 @@ export async function runAlertMonitor(deps: AlertMonitorDeps): Promise<AlertMoni
 
       for (const alert of alerts) {
         counts.checked++;
-        const hit = findTrigger({ level: Number(alert.level), side: alert.side, watchFrom: alert.watchFrom }, candles, {
+        // Indice: a fonte no grafico da pessoa. Offset 0 (cripto, forex, My assets) = as mesmas velas.
+        const onChartCandles = shiftCandles(candles, Number(alert.priceOffset ?? 0));
+        const chartLast = onChartCandles[onChartCandles.length - 1];
+        const hit = findTrigger({ level: Number(alert.level), side: alert.side, watchFrom: alert.watchFrom }, onChartCandles, {
           nowMs: now.getTime(),
           stepMs: step,
           onDiscard: (reason, candleMs) =>
@@ -1548,7 +1599,7 @@ export async function runAlertMonitor(deps: AlertMonitorDeps): Promise<AlertMoni
         });
         if (!hit) {
           const atr = alert.atr == null ? 0 : Number(alert.atr);
-          if (!alert.nearAt && atr > 0 && Math.abs(last[4] - Number(alert.level)) <= ALERT_RULES.nearAtr * atr) {
+          if (!alert.nearAt && atr > 0 && Math.abs(chartLast[4] - Number(alert.level)) <= ALERT_RULES.nearAtr * atr) {
             // Uma vez por alerta, mesmo com 2 instancias: o UPDATE condicional decide.
             const marked = await deps.prisma.$executeRaw`
               UPDATE "tickrify"."SetupAlert" SET "nearAt" = ${now}, "updatedAt" = NOW()

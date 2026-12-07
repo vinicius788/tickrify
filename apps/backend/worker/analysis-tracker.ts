@@ -22,6 +22,7 @@ import { PrismaClient } from '@prisma/client';
 import { clampValidity, isValidWatchPlan, resolveTp1, stopMarginAtr, trackPlan, type WatchPlan } from '../src/common/utils/plan-engine';
 import { calibrationPair } from '../src/common/utils/signal-decision';
 import { TIMEFRAME_MS, candleMarketOf, fetchWindow, analysisInterval } from '../src/modules/market/candle-store';
+import { shiftCandles } from '../src/modules/market/candles';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -35,6 +36,8 @@ export const TRACKER_RULES = {
   fineMaxMinutes: 5000,
   /** Forex e metal fecham no fim de semana: folga na janela. */
   fxWeekendMs: 72 * HOUR,
+  /** Indice: a fonte guarda 5000 velas (1m = 3,5 dias, 5m = 17): 5m ate esta idade, depois 15m. */
+  indexFineMaxAgeMs: 16 * 24 * HOUR,
   batch: 20,
   lookbackDays: 21,
   /** DDL falhou: nova tentativa a cada 10 min, ate conseguir. */
@@ -131,6 +134,8 @@ type Candidate = {
     interval?: string | null;
     coverage?: string;
     numbers?: { atr14?: number | null; volRegime?: 'low' | 'normal' | 'high' | null } | null;
+    /** Indice: as velas da fonte entram somadas a isto, como na analise. */
+    priceOffset?: number;
   } | null;
 };
 
@@ -226,17 +231,24 @@ export async function trackAnalysis(
   if (!symbol || !interval || !step) return { ...base, reason: 'no_timeframe' };
   const market = candleMarketOf(symbol);
   if (!market) return { ...base, reason: 'no_source' };
+  // Indice so com o offset da analise: sem ele os niveis do print nao conversam com a fonte.
+  const offset = market.market === 'index' ? c.groundingStats?.priceOffset : 0;
+  if (typeof offset !== 'number' || !Number.isFinite(offset)) return { ...base, reason: 'no_source' };
 
   const start = c.createdAt.getTime();
   const span = (plan.validForCandles + 2) * step + TRACKER_RULES.resolveMs;
   const end = trackingWindowEnd(c.createdAt, result.watchPlan, symbol, interval) as number;
   if (nowMs < end) return null;
-  const fineInterval = span / MINUTE <= TRACKER_RULES.fineMaxMinutes ? '1m' : '5m';
-  const tf = await fetch(symbol, interval, start - step, end, 'sweeper');
-  if (tf.denied) return null;
-  const fine = tf.candles ? await fetch(symbol, fineInterval, start - step, end, 'sweeper') : tf;
-  if (fine.denied) return null;
-  if (!tf.candles || !fine.candles) return { ...base, reason: 'no_candles' };
+  const fineInterval = market.market === 'index'
+    ? nowMs - start <= TRACKER_RULES.indexFineMaxAgeMs ? '5m' : '15m'
+    : span / MINUTE <= TRACKER_RULES.fineMaxMinutes ? '1m' : '5m';
+  const tfRaw = await fetch(symbol, interval, start - step, end, 'sweeper');
+  if (tfRaw.denied) return null;
+  const fineRaw = tfRaw.candles ? await fetch(symbol, fineInterval, start - step, end, 'sweeper') : tfRaw;
+  if (fineRaw.denied) return null;
+  if (!tfRaw.candles || !fineRaw.candles) return { ...base, reason: 'no_candles' };
+  const tf = { candles: shiftCandles(tfRaw.candles, offset) };
+  const fine = { candles: shiftCandles(fineRaw.candles, offset) };
 
   const signal = state === 'ARMED' || state === 'ENTER_NOW';
   const levels = override

@@ -215,6 +215,7 @@ const MyAssets = ({ base, newAccount = false }: { base: string; newAccount?: boo
         <p role="status" className="text-sm" style={{ color: 'var(--signal-sell)' }}>{a.alertFailed}</p>
       ) : null}
       {asset.status !== 'ok' ? <p className="tk-meta">{asset.status === 'stale' ? a.stale : a.unavailable}</p> : null}
+      {asset.reference && asset.levels ? <p className="tk-meta">{a.reference}</p> : null}
     </li>
     );
   };

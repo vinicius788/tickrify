@@ -90,6 +90,21 @@ describe('trackAnalysis', () => {
       .toMatchObject({ reason: 'no_timeframe' });
     expect(await trackAnalysis(candidate({ analysis: { symbol: 'NAS100', timeframe: '15m' } }), after, fetchOk)).toMatchObject({ reason: 'no_source' });
   });
+
+  it('indice (07/12/2026): velas da fonte somadas ao offset gravado; fino de 5m (a fonte so guarda 3,5 dias de 1m)', async () => {
+    const offset = 50;
+    const source = fine.map((c) => [c[0], c[1] - offset, c[2] - offset, c[3] - offset, c[4] - offset, 0] as StoredCandle);
+    const fetchIndex = jest.fn(async (): Promise<CandleFetch> => ({ candles: source, source: 'hyperliquid', denied: null })) as unknown as typeof fetchWindow;
+    const nq = candidate({ analysis: { symbol: 'NQ1!', timeframe: '15m' } }, {
+      groundingStats: { interval: '15m', coverage: 'injected', numbers: { atr14: 1 }, priceOffset: offset },
+    });
+    const row = await trackAnalysis(nq, after, fetchIndex);
+    expect(row).toMatchObject({ status: 'tracked', outcome: 'WIN', fillPrice: 99.5, entry: 99.5, candleInterval: '5m', refFillPrice: 100 });
+    expect((fetchIndex as unknown as jest.Mock).mock.calls.map((c) => c[1])).toEqual(['15m', '5m']);
+    // Velha demais para o 5m da fonte: 15m.
+    const old = await trackAnalysis(nq, t0 + TRACKER_RULES.indexFineMaxAgeMs + M, fetchIndex);
+    expect(old?.candleInterval).toBe('15m');
+  });
 });
 
 describe('margem do stop do WATCH = a do validador', () => {

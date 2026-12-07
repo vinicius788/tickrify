@@ -56,11 +56,22 @@ describe('candleMarketOf', () => {
     ['PETR4', 'b3', 'PETR4'],
     ['BMFBOVESPA:VALE3', 'b3', 'VALE3'],
     ['BOVA11', 'b3', 'BOVA11'],
+    ['WINZ25', 'b3', 'WINZ25'],
+    ['INDZ25', 'b3', 'INDZ25'],
+    // Indices com fonte (07/12/2026), inclusive futuro com cara de ticker da B3.
+    ['NAS100', 'index', 'NAS100'],
+    ['NASDAQ', 'index', 'NAS100'],
+    ['NQ1!', 'index', 'NAS100'],
+    ['MNQZ26', 'index', 'NAS100'],
+    ['NQ100.Z6', 'index', 'NAS100'],
+    ['US500', 'index', 'US500'],
+    ['ES1!', 'index', 'US500'],
+    ['MESZ26', 'index', 'US500'],
   ])('%s -> %s %s', (symbol, market, key) => {
     expect(candleMarketOf(symbol)).toEqual({ market, key });
   });
 
-  it.each(['NAS100', 'Volatility 75 Index', 'AAPL', ''])('sem fonte: %p', (symbol) => {
+  it.each(['US30', 'GER40', 'JP225', 'Volatility 75 Index', 'AAPL', ''])('sem fonte: %p', (symbol) => {
     expect(candleMarketOf(symbol)).toBeNull();
   });
 });

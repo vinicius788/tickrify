@@ -134,7 +134,7 @@ export function tradeAlertCopy(item: Pick<SetupAlertEmailItem, 'symbol' | 'timef
 
 /** Nota de rodape: de onde vem o preco (vale para setup e operacao). */
 function candleFootnote(priceSymbol: string): string {
-  return `<span style="font-size:13px;color:#5b6773;">Checked on ${candleSourceFor(priceSymbol) === 'crypto' ? 1 : 5}-minute candles from public price feeds. Your broker's price can differ by the spread.</span>`;
+  return `<span style="font-size:13px;color:#5b6773;">Checked on ${['crypto', 'index'].includes(candleSourceFor(priceSymbol) ?? '') ? 1 : 5}-minute candles from public price feeds. Your broker's price can differ by the spread.</span>`;
 }
 
 /** O plano da analise do alerta, como foi gravado. Campo ausente some do e-mail. */

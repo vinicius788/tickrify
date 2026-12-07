@@ -9,7 +9,7 @@
 > already have a thesis. Arrive with one and it is a second opinion. It is not a
 > signal service and not financial advice. The decision is always the trader's.
 
-Last updated: 2026-11-23. Canonical location: [https://tickrify.com/llms.txt](https://tickrify.com/llms.txt)
+Last updated: 2026-12-07. Canonical location: [https://tickrify.com/llms.txt](https://tickrify.com/llms.txt)
 
 ## What it actually does
 
@@ -37,16 +37,19 @@ Last updated: 2026-11-23. Canonical location: [https://tickrify.com/llms.txt](ht
 - Flags an old screenshot. On crypto, forex majors and metals, in quick and
   deep reads, the last price on the chart is compared with market candles; a gap
   of more than 3 ATR (or a different order of magnitude) withholds the market
-  data and the read is told to treat the chart as historical. Stocks and
-  indices do not get this check.
+  data and the read is told to treat the chart as historical. On the Nasdaq-100
+  and the S&P 500 the same 3 ATR rule applies after allowing for the expected
+  gap between the chart and the index feed (futures carry a premium over the
+  index). Stocks and other indices do not get this check.
 - Checks the economic calendar before a trade plan. Scheduled events come from
   the ForexFactory weekly feed (with a mirror as fallback). If a High-impact
   event for the instrument's currencies is due within 45 minutes or came out in
   the last 15, the entry is held back and the read says to wait. In deep reads, events in the next 24
   hours are also given to the model; quick reads do not receive the calendar.
   Upcoming events are listed on the result with the time until each one.
-  Forex pairs and metals are matched by their currencies; US indices, oil and
-  crypto by USD events; GER40, UK100 and JP225 by EUR, GBP and JPY. Symbols
+  Forex pairs and metals are matched by their currencies; indices (including
+  Nasdaq names such as NASDAQ, NQ and US100, and GER40, UK100 and JP225), oil
+  and crypto by USD events. Company earnings are not in the feed. Symbols
   outside that list are matched by a best-effort guess and can be missed. If
   the calendar source is down, nothing is blocked and the result says the
   calendar could not be checked.
@@ -130,8 +133,18 @@ does not pretend otherwise.
   Spot forex has no centralised volume, so volume-based context is omitted
   rather than estimated. Any tool showing you a volume profile on spot forex is
   showing you tick volume or a guess.
-- Stocks, ETFs and indices: no candle grounding. The AI reads the chart image
-  itself. There is no candle data backing the read.
+- Nasdaq-100 and S&P 500 (cash index, CFDs such as US100 and US500, and the
+  NQ, MNQ, ES and MES futures): candle grounding yes, volume no. Candles come
+  from a perpetual market that tracks the cash index, shifted by a constant so
+  the last close matches the price on the screenshot. Candles exist only while
+  the CME futures market is open (closed from Friday 5 pm to Sunday 6 pm New
+  York time, and 5 pm to 6 pm each weekday); a chart analysed outside those
+  hours, or one whose price cannot be read, gets no candles. Daily candles
+  follow the CME session (close at 5 pm New York), not the UTC day. Exchange
+  holidays are not removed.
+- Stocks, ETFs and other indices (Dow, DAX, FTSE, Nikkei and others): no
+  candle grounding. The AI reads the chart image itself. There is no candle
+  data backing the read.
 
 Chart screenshots from any instrument can still be analysed. Grounding changes
 how much external data supports the read, not whether the read happens.

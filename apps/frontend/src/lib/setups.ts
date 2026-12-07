@@ -127,7 +127,7 @@ export interface SetupAlertList {
 export interface SetupAlertOptions {
   available: boolean;
   symbol: string | null;
-  symbolClass: 'crypto' | 'forex' | 'metal' | null;
+  symbolClass: 'crypto' | 'forex' | 'metal' | 'index' | null;
   referencePrice: number | null;
   suggestions: Array<{ label: Exclude<AlertLabel, 'custom'>; level: number }>;
   setupId: string | null;
@@ -357,6 +357,8 @@ export interface WatchAsset {
   timeframe: string;
   levels: { price: number; atr: number; trend: 'uptrend' | 'downtrend' | 'range' | null; above: DayLevel | null; below: DayLevel | null; candleAt: number } | null;
   status: 'ok' | 'stale' | 'unavailable';
+  /** Indice: preco e niveis da fonte que acompanha o indice, so como referencia. */
+  reference?: boolean;
   /** Alertas nos niveis do dia: valendo, e disparados que a pessoa ainda nao viu. */
   alerts?: WatchAssetAlert[];
 }

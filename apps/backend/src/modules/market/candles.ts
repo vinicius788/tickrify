@@ -1,14 +1,16 @@
 /**
  * Candles reais por janela de tempo, compartilhados pelo outcome sweeper
- * (30m, a regua do motor) e pelo monitor de alertas de nivel (1m cripto, 5m
- * forex/metal).
+ * (30m, a regua do motor) e pelo monitor de alertas de nivel (1m cripto e
+ * indice, 5m forex/metal).
  *
  * Fontes: OKX primeiro (Binance bloqueia IPs dos EUA, onde o Render roda),
  * Binance spot de reserva; forex/metais via Twelve Data (twelve-data.ts, o
- * unico caminho para la). Sem fonte devolve null: nunca se inventa preco.
+ * unico caminho para la); Nasdaq-100 e S&P 500 pela Hyperliquid (hyperliquid.ts,
+ * so com a CME aberta, no preco da fonte: o alerta soma o offset da analise). Sem fonte devolve null: nunca se inventa preco.
  */
 import { normalizeToBinancePerp } from './market.service';
-import { canonicalFxPair } from '../../common/utils/analysis-normalizer';
+import { canonicalFxPair, canonicalIndex } from '../../common/utils/analysis-normalizer';
+import { INDEX_COINS, indexCandles } from './hyperliquid';
 import {
   TwelveDataUnavailableError,
   twelveDataApiKey,
@@ -20,7 +22,7 @@ import {
 
 export type Candle = [number, number, number, number, number]; // [ts, o, h, l, c]
 export type CandleInterval = '1m' | '5m' | '30m';
-export type CandleSource = 'crypto' | 'fx';
+export type CandleSource = 'crypto' | 'fx' | 'index';
 
 const TWELVE_INTERVAL: Record<CandleInterval, string> = { '1m': '1min', '5m': '5min', '30m': '30min' };
 export const INTERVAL_MS: Record<CandleInterval, number> = { '1m': 60 * 1000, '5m': 5 * 60 * 1000, '30m': 30 * 60 * 1000 };
@@ -183,17 +185,48 @@ export async function fetchFxLatest5m(symbol: string, consumer: TwelveDataConsum
   return candles.length ? candles : null;
 }
 
+/** Velas de 1m do indice (preco da fonte) em [startMs, endMs], so com a CME aberta. */
+export async function fetchIndex1m(priceSymbol: string, startMs: number, endMs: number): Promise<Candle[] | null> {
+  const index = indexOf(priceSymbol);
+  if (!index) return null;
+  const candles = await indexCandles(index, '1m', { startMs, endMs });
+  return candles?.length ? candles.map((c): Candle => [c[0], c[1], c[2], c[3], c[4]]) : null;
+}
+
+/**
+ * Ultimas velas do indice para o preco de agora: 1m dos ultimos 10 min; com a
+ * CME fechada (ou recem-aberta) o fechamento de antes da pausa, pelo 1h.
+ */
+export async function fetchIndexLatest(priceSymbol: string, nowMs: number): Promise<Candle[] | null> {
+  return (await fetchIndex1m(priceSymbol, nowMs - 10 * 60_000, nowMs)) ?? (await fetchIndexHourly(priceSymbol, nowMs));
+}
+
+async function fetchIndexHourly(priceSymbol: string, nowMs: number): Promise<Candle[] | null> {
+  const index = indexOf(priceSymbol);
+  const candles = index ? await indexCandles(index, '1h', { startMs: nowMs - 3 * 24 * 3_600_000, endMs: nowMs }) : null;
+  return candles?.length ? candles.map((c): Candle => [c[0], c[1], c[2], c[3], c[4]]) : null;
+}
+
+/** Indice com fonte (NAS100, US500); null para o resto. */
+function indexOf(symbol: string): keyof typeof INDEX_COINS | null {
+  const index = canonicalIndex(symbol)?.index;
+  return index && INDEX_COINS[index] ? index : null;
+}
+
 /** De onde viria o preco deste ativo. null = sem fonte (sinteticos, acoes, ETF, ou forex sem chave). */
 export function candleSourceFor(symbol: string): CandleSource | null {
   const { isCrypto, base } = normalizeToBinancePerp(symbol);
   if (isCrypto && base) return 'crypto';
-  return canonicalFxPair(symbol) && twelveDataApiKey() ? 'fx' : null;
+  if (canonicalFxPair(symbol)) return twelveDataApiKey() ? 'fx' : null;
+  return indexOf(symbol) ? 'index' : null;
 }
 
-export type SymbolClass = 'crypto' | 'forex' | 'metal';
+export type SymbolClass = 'crypto' | 'forex' | 'metal' | 'index';
 
-/** Chave do ativo para preco e cache: BTCUSDT, XAUUSD. null = sem fonte (sem alerta de nivel). */
-export function priceSymbolOf(symbol: string | null | undefined): { priceSymbol: string; source: CandleSource; symbolClass: SymbolClass } | null {
+export type PriceSymbol = { priceSymbol: string; source: CandleSource; symbolClass: SymbolClass };
+
+/** Chave do ativo para preco e cache: BTCUSDT, XAUUSD, NAS100. null = sem fonte (sem alerta de nivel). */
+export function priceSymbolOf(symbol: string | null | undefined): PriceSymbol | null {
   if (!symbol) return null;
   const source = candleSourceFor(symbol);
   if (source === 'crypto') {
@@ -205,7 +238,35 @@ export function priceSymbolOf(symbol: string | null | undefined): { priceSymbol:
     if (!pair) return null;
     return { priceSymbol: pair, source, symbolClass: /^X(AU|AG|PT|PD)/.test(pair) ? 'metal' : 'forex' };
   }
+  if (source === 'index') {
+    const index = indexOf(symbol);
+    return index ? { priceSymbol: index, source, symbolClass: 'index' } : null;
+  }
   return null;
+}
+
+/**
+ * Fonte do alerta de uma analise, com o deslocamento ate o grafico da pessoa
+ * (`groundingStats.priceOffset`): nivel e preco na tela ficam no grafico dela,
+ * a fonte soma o offset. Indice sem offset gravado (analise sem velas) nao tem
+ * alerta; os outros mercados tem offset 0.
+ */
+export function alertPriceOf(symbol: string | null | undefined, priceOffset: unknown): (PriceSymbol & { offset: number }) | null {
+  const price = priceSymbolOf(symbol);
+  if (!price) return null;
+  if (price.source !== 'index') return { ...price, offset: 0 };
+  const offset = typeof priceOffset === 'number' ? priceOffset : typeof priceOffset === 'string' && priceOffset.trim() ? Number(priceOffset) : NaN;
+  return Number.isFinite(offset) ? { ...price, offset } : null;
+}
+
+/**
+ * Velas da fonte no preco do grafico da pessoa (indice): OHLC + offset, tempo e
+ * volume iguais, arredondado em 6 casas. Offset 0 devolve as MESMAS velas.
+ */
+export function shiftCandles<T extends number[]>(candles: T[], offset: number): T[] {
+  if (!offset) return candles;
+  const at = (n: number) => Math.round((n + offset) * 1e6) / 1e6;
+  return candles.map((c) => [c[0], at(c[1]), at(c[2]), at(c[3]), at(c[4]), ...c.slice(5)] as T);
 }
 
 export function fetchWindowFor(

@@ -85,7 +85,9 @@ describe('dica de ativo: do corpo do pedido ao banco', () => {
   it('painel web com ativo valido grava a dica normalizada; sem fonte de preco, nada', () => {
     expect(buildClientContext({ hintSymbol: 'XAUUSDm', hintTimeframe: '5m' })).toEqual({ source: 'web', hintSymbol: 'XAUUSD', hintTimeframe: '5m' });
     expect(buildClientContext({ source: 'web', hintSymbol: 'btcusd' })).toEqual({ source: 'web', hintSymbol: 'BTCUSDT' });
-    expect(buildClientContext({ hintSymbol: 'NAS100', hintTimeframe: '5m' })).toBeNull();
+    expect(buildClientContext({ hintSymbol: 'US30', hintTimeframe: '5m' })).toBeNull();
+    // Indice com fonte desde 07/12/2026: a dica vira a chave do armazem.
+    expect(buildClientContext({ hintSymbol: 'US100', hintTimeframe: '5m' })).toEqual({ source: 'web', hintSymbol: 'NAS100', hintTimeframe: '5m' });
     expect(buildClientContext({ hintTimeframe: '5m' })).toBeNull();
   });
 
@@ -97,7 +99,7 @@ describe('dica de ativo: do corpo do pedido ao banco', () => {
     const prisma = (rows: unknown) => ({ $queryRaw: jest.fn(async () => rows) }) as any;
     expect(await loadAssetHint(prisma([{ symbol: 'XAUUSD', timeframe: '5m' }]), 'a1')).toEqual({ symbol: 'XAUUSD', timeframe: '5m' });
     expect(await loadAssetHint(prisma([{ symbol: 'XAUUSD', timeframe: '7m' }]), 'a1')).toEqual({ symbol: 'XAUUSD', timeframe: null });
-    expect(await loadAssetHint(prisma([{ symbol: 'NAS100', timeframe: '5m' }]), 'a1')).toBeNull();
+    expect(await loadAssetHint(prisma([{ symbol: 'US30', timeframe: '5m' }]), 'a1')).toBeNull();
     expect(await loadAssetHint(prisma([]), 'a1')).toBeNull();
     expect(await loadAssetHint({ $queryRaw: jest.fn(async () => { throw new Error('coluna'); }) } as any, 'a1')).toBeNull();
   });

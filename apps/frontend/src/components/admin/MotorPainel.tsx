@@ -35,6 +35,8 @@ const MOTIVO_SEM_VELAS: Record<string, string> = {
   provider_unconfigured: 'Fonte sem chave',
   unsupported_asset: 'Ativo sem fonte de velas',
   stale_withheld: 'Print antigo, velas retidas',
+  market_closed: 'Índice com a CME fechada',
+  price_unreadable: 'Índice sem preço legível no print',
   not_recorded: 'Motivo não registrado',
 };
 const TOM: Record<Stats['decision'], Tom> = { keep: 'ok', disable: 'ruim', wait: 'aviso' };

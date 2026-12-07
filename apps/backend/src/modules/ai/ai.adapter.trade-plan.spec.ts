@@ -1,7 +1,9 @@
 import { createHash } from 'crypto';
 import { __setTwelveDataForTests } from '../market/twelve-data';
 import { normalizeTimeframe } from '../market/candle-store';
-import { AIAdapter, buildRealDataBlock, buildEventMapLines, classifyRawCurrentPrice, logNewsGuardStatus } from './ai.adapter';
+import { AIAdapter, buildRealDataBlock, buildEventMapLines, classifyRawCurrentPrice, fitIndexPrice, logNewsGuardStatus } from './ai.adapter';
+import { shiftCandles } from '../market/candles';
+import { toAnalysisEvidence } from './analysis-data-coverage';
 import { FallbackVisionModel, OpenAiVisionModel, type VisionModel } from './vision-model';
 
 // A analise chama o modelo so pela interface do provedor; o fake fica no
@@ -943,5 +945,97 @@ describe('grounding de forex/metal sem cota do Twelve Data (27/10/2026)', () => 
     expect(out.candleBlock).toBeNull();
     expect(out.stats.coverage).toBe('provider_quota');
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('cota do Twelve Data (quota_exhausted)'));
+  });
+});
+
+describe('indice: offset do print e guarda de print velho (07/12/2026)', () => {
+  const OPEN = Date.parse('2026-12-08T15:00:00Z'); // terca 10h de NY, CME aberta
+  const SATURDAY = Date.parse('2026-12-12T15:00:00Z');
+  // 5m do perpetuo em volta de 26.800, ATR perto de 20 pontos.
+  const feed = Array.from({ length: 120 }, (_, i) => {
+    const p = 26800 + Math.sin(i / 6) * 40;
+    return [OPEN - (120 - i) * 300_000, p, p + 10, p - 10, p + 2, 0];
+  });
+  const last = feed[feed.length - 1][4];
+
+  function adapterFor(symbol: string, lastPrice: number | null, now = OPEN) {
+    const adapter = new AIAdapter() as any;
+    adapter.extractSymbol = jest.fn().mockResolvedValue({ symbol, timeframe: '5m', lastPrice });
+    adapter.fetchCandles = jest.fn().mockResolvedValue({ candles: feed, source: 'hyperliquid', denied: null });
+    adapter.nowMs = () => now;
+    return adapter;
+  }
+
+  it('CFD do Nasdaq: velas levadas ao preco do print antes do motor, offset gravado', async () => {
+    const adapter = adapterFor('US100', last + 5);
+    const g = await adapter.buildQuickGrounding('data:image/png;base64,AA==');
+    expect(g.candles).toBe('injected');
+    expect(g.stats.priceOffset).toBeCloseTo(5, 6);
+    expect(g.stats.numbers.lastClose).toBeCloseTo(last + 5, 4);
+    expect(g.stats.numbers).toMatchObject(buildRealDataBlock('US100', '5m', shiftCandles(feed, g.stats.priceOffset))!.numbers);
+    // ATR nao muda com a constante.
+    expect(g.stats.numbers.atr14).toBeCloseTo(buildRealDataBlock('US100', '5m', feed)!.numbers.atr14!, 6);
+  });
+
+  it('futuro com a base de ~300 pontos: a guarda NAO dispara por causa do offset', async () => {
+    const adapter = adapterFor('NQ1!', last + 300);
+    // Sem traduzir, a mesma guarda reteria as velas.
+    expect(adapter.detectStaleChart(feed, last + 300)).toMatch(/ATR away/);
+    const g = await adapter.buildQuickGrounding('data:image/png;base64,AA==');
+    expect(g.candles).toBe('injected');
+    expect(g.stats.priceOffset).toBeCloseTo(300, 6);
+    expect(g.stats.stale).toBeUndefined();
+    expect(adapter.detectStaleChart(shiftCandles(feed, g.stats.priceOffset), last + 300)).toBeNull();
+  });
+
+  it('print velho continua retido: CFD longe da fonte, ou futuro abaixo do indice a vista', async () => {
+    for (const [symbol, price] of [['US100', last + 300], ['NQ1!', last - 300], ['MNQZ2026', last + 900]] as const) {
+      const g = await adapterFor(symbol, price).buildQuickGrounding('data:image/png;base64,AA==');
+      expect(g.candles).toBe('stale_withheld');
+      expect(g.stats.numbers).toBeNull();
+      expect(g.stats.priceOffset).toBeUndefined();
+    }
+  });
+
+  it('virgula perdida na leitura: corrigida pela potencia de 10, sem reter', async () => {
+    const g = await adapterFor('NAS100', (last + 5) / 10).buildQuickGrounding('data:image/png;base64,AA==');
+    expect(g.candles).toBe('injected');
+    expect(g.stats.priceOffset).toBeCloseTo(5, 6);
+  });
+
+  it('CME fechada: sem velas (market_closed), nem busca; a evidencia diz mercado fechado', async () => {
+    const adapter = adapterFor('NAS100', last, SATURDAY);
+    const g = await adapter.buildQuickGrounding('data:image/png;base64,AA==');
+    expect(g.candles).toBe('market_closed');
+    expect(g.stats).toMatchObject({ coverage: 'market_closed', numbers: null });
+    expect(g.stats.priceOffset).toBeUndefined();
+    expect(adapter.fetchCandles).not.toHaveBeenCalled();
+    const evidence = toAnalysisEvidence({ analysisType: 'quick', htfImagesRequested: 0, htfImagesDelivered: 0, assetClass: 'index', candles: g.candles, marketContext: 'unavailable', calendar: 'not_attempted' });
+    expect(evidence.candleFailure).toBe('market_closed');
+    expect(evidence.stalePrint).toBeUndefined();
+  });
+
+  it('sem preco legivel no print: sem velas (price_unreadable), nunca chuta', async () => {
+    const adapter = adapterFor('US500', null);
+    const g = await adapter.buildQuickGrounding('data:image/png;base64,AA==');
+    expect(g.candles).toBe('price_unreadable');
+    expect(adapter.fetchCandles).not.toHaveBeenCalled();
+  });
+
+  it('cripto nao ganha a chave priceOffset', async () => {
+    const adapter = new AIAdapter() as any;
+    adapter.extractSymbol = jest.fn().mockResolvedValue({ symbol: 'BTCUSDT', timeframe: '5m', lastPrice: last });
+    adapter.fetchCandles = jest.fn().mockResolvedValue({ candles: feed, source: 'binance', denied: null });
+    adapter.buildCryptoEnrichment = jest.fn().mockResolvedValue(null);
+    const g = await adapter.buildQuickGrounding('data:image/png;base64,AA==');
+    expect(g.candles).toBe('injected');
+    expect('priceOffset' in g.stats).toBe(false);
+  });
+
+  it('fitIndexPrice: faixa de 0 no a vista e de 0 a 1,5% no futuro, regua de 3 ATR', () => {
+    expect(fitIndexPrice(feed, last + 30, false)).toEqual({ offset: expect.closeTo(30, 6) });
+    expect(fitIndexPrice(feed, last + 100, false)).toMatchObject({ stale: expect.stringMatching(/ATR away/) });
+    expect(fitIndexPrice(feed, last + 400, true)).toEqual({ offset: expect.closeTo(400, 6) });
+    expect(fitIndexPrice(feed, 7300, true)).toMatchObject({ stale: expect.stringMatching(/different order of magnitude/) });
   });
 });

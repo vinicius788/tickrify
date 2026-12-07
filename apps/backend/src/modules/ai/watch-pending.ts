@@ -12,7 +12,7 @@ import { clampValidity, closesBeyondInvalidation, isValidWatchPlan, nearEdge, ty
 import { storedSignalState } from '../../common/utils/signal-decision';
 import type { AiLevel } from '../../common/utils/level-map';
 import { TIMEFRAME_MS, analysisInterval } from '../market/candle-store';
-import { priceSymbolOf } from '../market/candles';
+import { alertPriceOf } from '../market/candles';
 
 /**
  * pending: sem linha no rastreador (janela aberta, ou fechada e ainda nao medida).
@@ -144,13 +144,15 @@ export function watchSummaryOf(
     afterReach: watchAfterReachOf(context?.track),
     targetR: watchTargetROf(context?.track),
     setupId: context?.setupId ?? null,
-    alertAvailable: priceSymbolOf(symbol) !== null,
+    alertAvailable: alertPriceOf(symbol, context?.priceOffset) !== null,
     plan: conditionalPlanOf(root),
   };
 }
 
 export interface WatchContext {
   groundingInterval: string | null;
+  /** Offset do indice gravado na analise: sem ele o indice nao tem alerta. */
+  priceOffset?: number | null;
   setupId: string | null;
   track: WatchTrack | null;
 }
@@ -160,8 +162,9 @@ export async function loadWatchContexts(db: Pick<PrismaClient, '$queryRaw'>, ids
   const out = new Map<string, WatchContext>();
   if (!ids.length) return out;
   try {
-    const rows = await db.$queryRaw<Array<WatchTrack & { analysisId: string; groundingInterval: string | null; setupId: string | null }>>(Prisma.sql`
-      SELECT a."id" AS "analysisId", a."groundingStats"->>'interval' AS "groundingInterval", a."setupId",
+    const rows = await db.$queryRaw<Array<WatchTrack & { analysisId: string; groundingInterval: string | null; priceOffset: number | null; setupId: string | null }>>(Prisma.sql`
+      SELECT a."id" AS "analysisId", a."groundingStats"->>'interval' AS "groundingInterval",
+        NULLIF(a."groundingStats"->>'priceOffset', '')::float8 AS "priceOffset", a."setupId",
         t."status", t."outcome", t."touched", t."fillPrice", t."stopLoss", t."takeProfit1" FROM "tickrify"."Analysis" a
       LEFT JOIN "tickrify"."AnalysisTrack" t ON t."analysisId" = a."id"
       WHERE a."id" IN (${Prisma.join([...ids])})
@@ -169,6 +172,7 @@ export async function loadWatchContexts(db: Pick<PrismaClient, '$queryRaw'>, ids
     for (const row of rows) {
       out.set(row.analysisId, {
         groundingInterval: row.groundingInterval,
+        priceOffset: row.priceOffset,
         setupId: row.setupId,
         track: row.status ? { status: row.status, outcome: row.outcome, touched: row.touched, fillPrice: row.fillPrice, stopLoss: row.stopLoss, takeProfit1: row.takeProfit1 } : null,
       });

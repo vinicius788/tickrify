@@ -224,8 +224,18 @@ Detalhe completo de cada item: `_local/CLAUDE-historico-ate-2026-11-23.md`.
     no gpt-5.6-luna (estimado pela tabela, ~1,1k tokens de entrada). Sem tick.
 - **Velas reais (REAL DATA):** armazem `modules/market/candle-store.ts`
   (`MarketCandle`). Cripto Binance -> data-api.binance.vision -> OKX (aceita
-  sufixo de corretora); forex/metal Twelve Data; B3 brapi. **Indices, acoes,
-  petroleo e futuros NAO tem fonte** (sem grounding, sem alerta).
+  sufixo de corretora); forex/metal Twelve Data; B3 brapi; Nasdaq-100 e S&P 500
+  Hyperliquid. **Outros indices, acoes, petroleo e futuros fora de NQ/ES NAO tem
+  fonte** (sem grounding, sem alerta).
+- **Indices (07/12, `modules/market/hyperliquid.ts`, unico caminho):** `xyz:XYZ100` e `xyz:SP500`
+  (seguem o indice a vista); nomes por `canonicalIndex` (analysis-normalizer). So velas com a CME aberta
+  (`cmeOpen`, NY pelo Intl; feriado NAO sai); diario pela sessao CME, 2h/4h/6h do 1h, semanal do 4h. Peso:
+  500/min por instancia (teto 1200/IP). CME fechada = `market_closed`; sem preco no print = `price_unreadable`.
+  - Offset aditivo (`fitIndexPrice` no adapter) = preco do print - ultimo fechamento, gravado em
+    `groundingStats.priceOffset`; velas somadas ANTES do motor. Faixa esperada: 0 no a vista/CFD, 0 a 1,5% no
+    futuro; fora por mais de 3 ATR = print velho. Alerta, monitor, rastreador e Vigiando somam o mesmo offset
+    (lido da analise por SQL); indice sem offset nao tem alerta. My assets usa o preco da fonte (`reference`).
+  - Calendario: todo indice em USD (GER40/UK100/JP225 tambem, decisao do dono). Balanco de empresa NAO entra.
 - **Twelve Data = cota compartilhada** (`modules/market/twelve-data.ts`, unico
   caminho): gratis 800/dia e 8/min, licenca "internal non-display". Medidor no
   Redis por prioridade (analise 550, monitor 200, resto sweeper). Toda URL pede
@@ -480,13 +490,14 @@ Uma linha cada. Detalhe e SQL antigos no arquivo historico (grep pela data).
 
 | Desde | Item | Quem |
 |---|---|---|
+| 07/12 | Indices (Hyperliquid): balanco das grandes do Nasdaq-100/S&P 500 como evento High ficou de fora (Twelve Data `/earnings` so no Grow, horario so rotulo; sem fonte gratis limpa). Decidir moeda local no calendario de GER40/UK100/JP225. Feriado da CME nao sai das velas. Ver `market_closed`/`price_unreadable` e `priceOffset` nas primeiras analises de indice. Termos da Hyperliquid/trade.xyz e regiao do Render: dono confere. | dono / Claude |
 | 02/12 | Card verificavel: link publico tickrify.com/r/ID com a leitura e o horario gravado antes do resultado. Dono decide se aceita link publico. | dono / Claude |
 | 02/12 | Presentear 1 mes (checkout avulso que gera codigo de presente). Prioridade baixa. | Claude |
 | 02/12 | Promocao de Natal: 50% nos 2 primeiros meses do mensal. Desativar EARLY35/EARLY50 antes. Deploy separado. | dono / Claude |
 | 01/12 | Alertas da operacao aberta: medir em 14 dias `setup_alert_triggered` e `setup_alert_opened` com `trade`, e se `trade_closed` acompanha o alerta de stop. Ver um disparo real chegar (Telegram/push) com o link do painel. | Claude |
 | 30/11 | Notificacao no celular: criar `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` no Render (comando na 3.5); testar no Android e no iPhone pela Tela de Inicio; linha na /privacy sobre a inscricao do aparelho (texto a aprovar). Medir em 14 dias: `push_invite_viewed` -> `push_subscribed`, `setup_alert_opened` com `source=push`, `analysis_ready_push_sent`, `shared_chart_received`. Testar o compartilhar num Android real (nao testavel na VM). | dono / Claude |
 | 23/11 | Stripe: desativar cupom EARLY35 e promotion codes EARLY35 e EARLY50 (saiu do site). | dono |
-| 23/11 | **Twelve Data:** licenca gratis nao permite mostrar preco a cliente. Recomendado Venture US$ 149/mes. Antes de pagar, perguntar ao suporte (so formulario de vendas, sem e-mail publico): display externo, XAU/XAG, WebSocket, indices e petroleo, historico de 1m. Indices/petroleo/futuros dependem dessa resposta. | dono |
+| 23/11 | **Twelve Data:** licenca gratis nao permite mostrar preco a cliente. Recomendado Venture US$ 149/mes. Antes de pagar, perguntar ao suporte (so formulario de vendas, sem e-mail publico): display externo, XAU/XAG, WebSocket, petroleo, historico de 1m. Petroleo e futuros fora de NQ/ES dependem dessa resposta (Nasdaq e S&P 500 ja tem fonte desde 07/12). | dono |
 | 23/11 | `ANTHROPIC_API_KEY` no Render confirmada? Sem ela, 2 leitores. Renomear "Strong read" para algo como "2 reads agreed". /admin: conferir no celular e tema claro. | dono / Claude |
 | 17/11 | Checkout de teste por moeda local (sem pagar). Trocar telefone de suporte da Stripe (+55 31 98672 0240 nao e do dono) quando ele mandar. | dono |
 | 17/11 | Search Console: pedir /about e /affiliates (/pricing "rastreada, nao indexada"). So 2 backlinks no Bing. | dono / Claude |

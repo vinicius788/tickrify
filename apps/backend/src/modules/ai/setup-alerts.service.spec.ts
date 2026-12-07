@@ -360,7 +360,7 @@ describe('alerta do My assets (sem analise)', () => {
 
   it('ativo sem fonte de preco nao tem alerta', async () => {
     const { service, calls } = await ready();
-    await expect(service.setAssetAlerts(user, { symbol: 'NAS100', referencePrice: 100, levels: [104] }, { isSubscriber: true }))
+    await expect(service.setAssetAlerts(user, { symbol: 'US30', referencePrice: 100, levels: [104] }, { isSubscriber: true }))
       .rejects.toMatchObject({ response: { code: 'alert_unavailable' } });
     expect(inserted(calls)).toHaveLength(0);
   });
@@ -1425,5 +1425,62 @@ describe('alertas da operacao aberta (01/12/2026)', () => {
     const sibling = calls.find((c) => c.kind === 'execute' && c.text.includes('"tradeAlert" = true AND "status" = \'active\''));
     expect(sibling?.values).toEqual(expect.arrayContaining(['analysis00009', 'u1']));
     expect(captureServer).toHaveBeenCalledWith('clerk_1', 'setup_alert_triggered', expect.objectContaining({ label: 'stop', trade: true }), expect.anything());
+  });
+});
+
+describe('runAlertMonitor: indice (07/12/2026)', () => {
+  const OPEN = new Date('2026-12-08T15:30:00Z'); // terca 10:30 de NY
+  const CLOSED = new Date('2026-12-12T15:30:00Z'); // sabado
+  const REOPEN = new Date('2026-12-13T23:05:00Z'); // domingo 18:05 de NY
+  const indexRow = (now: Date, extra: Record<string, unknown> = {}) => ({
+    id: 'alert-i', userId: 'u1', setupId: SETUP.id, analysisId: 'analysis-i', priceSymbol: 'NAS100', level: 26900, label: 'tp1', side: 'above',
+    createdAt: new Date(now.getTime() - 30 * 60_000), watchFrom: new Date(now.getTime() - 30 * 60_000), clerkUserId: 'clerk_1', priceOffset: 100, ...extra,
+  });
+
+  function monitorAt(now: Date, rows: unknown[]) {
+    const { prisma, calls } = makePrisma([
+      ['WHERE a."status" = \'active\'\n    ORDER BY', () => rows],
+      ['INSERT INTO "tickrify"."AlertPriceCheck"', () => [{ symbol: 'NAS100' }]],
+      ['SET "status" = \'triggered\'', () => 1],
+    ]);
+    // Velas da FONTE (perpetuo): maxima 26.805; no grafico da pessoa (+100) vira 26.905.
+    const t = now.getTime() - 10 * 60_000;
+    const fetchIndex = jest.fn(async (): Promise<Candle[]> => [[t, 26790, 26805, 26780, 26800]]);
+    const fetchCrypto = jest.fn();
+    const run = () => runAlertMonitor({ prisma, now: () => now, fetchCrypto, fetchIndex, isPaused: async () => false, log: jest.fn() });
+    return { run, calls, fetchIndex, fetchCrypto };
+  }
+
+  it('dispara pelo preco do grafico da pessoa (fonte + offset da analise), em velas de 1m', async () => {
+    const { run, calls, fetchIndex, fetchCrypto } = monitorAt(OPEN, [indexRow(OPEN)]);
+    await expect(run()).resolves.toMatchObject({ symbols: 1, checked: 1, triggered: 1 });
+    expect(fetchIndex).toHaveBeenCalledWith('NAS100', expect.any(Number), OPEN.getTime());
+    expect(fetchCrypto).not.toHaveBeenCalled();
+    const trigger = calls.find((c) => c.text.includes('SET "status" = \'triggered\''));
+    expect(trigger?.values).toEqual(expect.arrayContaining([26905, 'alert-i']));
+    // O cache do ativo guarda o preco da fonte (o mesmo para todas as contas).
+    expect(calls.find((c) => c.text.includes('UPDATE "tickrify"."AlertPriceCheck"'))?.values).toEqual(expect.arrayContaining([26800]));
+    expect(calls.find((c) => c.text.includes('ORDER BY a."priceSymbol"'))?.text).toContain(`->>'priceOffset'`);
+    expect(ALERT_RULES.candleInterval.index).toBe('1m');
+  });
+
+  it('sem offset (alerta do My assets): nivel no preco da fonte, nada soma', async () => {
+    const { run } = monitorAt(OPEN, [indexRow(OPEN, { setupId: null, analysisId: null, label: 'custom', priceOffset: null })]);
+    await expect(run()).resolves.toMatchObject({ checked: 1, triggered: 0 });
+  });
+
+  it('CME fechada: nao busca nem dispara; na reabertura volta a checar', async () => {
+    const closed = monitorAt(CLOSED, [indexRow(CLOSED)]);
+    await expect(closed.run()).resolves.toMatchObject({ symbols: 0, checked: 0, triggered: 0 });
+    expect(closed.fetchIndex).not.toHaveBeenCalled();
+    expect(closed.calls.some((c) => c.text.includes('INSERT INTO "tickrify"."AlertPriceCheck"'))).toBe(false);
+    const reopened = monitorAt(REOPEN, [indexRow(REOPEN)]);
+    await expect(reopened.run()).resolves.toMatchObject({ symbols: 1, triggered: 1 });
+  });
+
+  it('priceSymbolOf: nomes do Nasdaq e do S&P 500 viram a chave do indice; outros indices ficam sem alerta', () => {
+    expect(priceSymbolOf('NQ1!')).toEqual({ priceSymbol: 'NAS100', source: 'index', symbolClass: 'index' });
+    expect(priceSymbolOf('US500.cash')).toEqual({ priceSymbol: 'US500', source: 'index', symbolClass: 'index' });
+    expect(priceSymbolOf('GER40')).toBeNull();
   });
 });

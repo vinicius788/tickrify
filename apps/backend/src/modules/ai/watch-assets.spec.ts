@@ -75,7 +75,9 @@ describe('niveis do dia (so codigo)', () => {
     expect(canonicalWatchSymbol('btcusd')).toBe('BTCUSDT');
     expect(canonicalWatchSymbol('XAUUSDm')).toBe('XAUUSD');
     expect(canonicalWatchSymbol('EUR/USD')).toBe('EURUSD');
-    expect(canonicalWatchSymbol('NAS100')).toBeNull();
+    expect(canonicalWatchSymbol('NAS100')).toBe('NAS100');
+    expect(canonicalWatchSymbol('ES1!')).toBe('US500');
+    expect(canonicalWatchSymbol('US30')).toBeNull();
     expect(canonicalWatchSymbol('PETR4')).toBeNull();
     expect(canonicalWatchSymbol('')).toBeNull();
   });
@@ -109,7 +111,7 @@ describe('WatchAssetsService', () => {
   it('ativo sem fonte de preco recusa tudo e nada e gravado', async () => {
     const t = makeService();
     await t.service.onModuleInit();
-    await expect(t.service.save(user, { symbols: ['BTCUSDT', 'NAS100'], timeframe: '5m' }, true)).rejects.toMatchObject({ response: { code: 'asset_not_supported', symbol: 'NAS100' } });
+    await expect(t.service.save(user, { symbols: ['BTCUSDT', 'US30'], timeframe: '5m' }, true)).rejects.toMatchObject({ response: { code: 'asset_not_supported', symbol: 'US30' } });
     expect(t.calls.filter((c) => c.kind === 'execute')).toHaveLength(0);
   });
 

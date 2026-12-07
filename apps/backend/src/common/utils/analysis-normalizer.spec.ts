@@ -1,5 +1,6 @@
 import {
   canonicalFxPair,
+  canonicalIndex,
   normalizeSymbol,
   computeRiskReward,
   hasInvalidTradePlanLevels,
@@ -328,5 +329,25 @@ describe('checklist do v10 (PASS/FAIL, sem emoji)', () => {
 
   it('a lista do v10 decide o total e a nota de confluencia', () => {
     expect(reconcileConfluence(v10, 71.43, 6)).toEqual({ confluenceScore: 71.43, factorsPresent: 5 });
+  });
+});
+
+describe('canonicalIndex (07/12/2026)', () => {
+  it.each([
+    ['NAS100', 'NAS100', false], ['NAS100m', 'NAS100', false], ['US100', 'NAS100', false], ['USTEC', 'NAS100', false],
+    ['USTEC.cash', 'NAS100', false], ['^NDX', 'NAS100', false], ['NDX', 'NAS100', false], ['NASDAQ', 'NAS100', false],
+    ['NASDAQ:NDX', 'NAS100', false], ['NQ100', 'NAS100', false],
+    ['NQ', 'NAS100', true], ['NQ1!', 'NAS100', true], ['CME_MINI:NQ1!', 'NAS100', true], ['NQ100.Z6', 'NAS100', true],
+    ['MNQ', 'NAS100', true], ['MNQZ2026', 'NAS100', true], ['MNQZ26', 'NAS100', true],
+    ['US500', 'US500', false], ['US500.cash', 'US500', false], ['SPX', 'US500', false], ['SPX500', 'US500', false], ['SP500', 'US500', false],
+    ['ES', 'US500', true], ['ES1!', 'US500', true], ['ESZ26', 'US500', true], ['MES', 'US500', true], ['MESH2026', 'US500', true],
+    ['US30', 'US30', false], ['GER40', 'GER40', false], ['JP225', 'JP225', false],
+    ['WIN', 'IBOV', true], ['WINZ25', 'IBOV', true], ['INDZ25', 'IBOV', true],
+  ])('%s -> %s (futuro: %s)', (symbol, index, futures) => {
+    expect(canonicalIndex(symbol)).toEqual({ index, futures });
+  });
+
+  it.each(['ESPN', 'INDEX', 'SPXL', 'NASD', 'BTCUSDT', 'XAUUSD', 'EURUSD', 'PETR4', 'ESX', '', null])('nao e indice: %p', (symbol) => {
+    expect(canonicalIndex(symbol)).toBeNull();
   });
 });

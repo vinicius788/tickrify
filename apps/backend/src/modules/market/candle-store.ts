@@ -15,17 +15,20 @@
  *   EUA, onde o Render roda, cai em data-api.binance.vision; OKX por ultimo);
  *   ouro e forex pelo Twelve Data, SO pelo medidor unico (twelve-data.ts, com a
  *   prioridade e o cache dele); B3 pela brapi (BRAPI_TOKEN; sem token, so os
- *   ativos liberados da brapi). As velas sao uso interno: nunca vao a tela.
+ *   ativos liberados da brapi); Nasdaq-100 e S&P 500 pelos perpetuos da
+ *   Hyperliquid (hyperliquid.ts, so com a CME aberta). As velas sao uso
+ *   interno: nunca vao a tela.
  * - Sem banco registrado (testes, scripts) busca sem guardar.
  */
-import { canonicalFxPair } from '../../common/utils/analysis-normalizer';
+import { canonicalFxPair, canonicalIndex, type IndexName } from '../../common/utils/analysis-normalizer';
 import { normalizeToBinancePerp } from './market.service';
 import { twelveDataOpenMs, twelveDataTimeSeries, type TwelveDataConsumer, type TwelveDataDenyReason } from './twelve-data';
 import { BINANCE_HOSTS, fetchJson } from './candles';
+import { INDEX_COINS, indexCandles } from './hyperliquid';
 
 /** [openTime ms, open, high, low, close, volume]; mais antiga primeiro. */
 export type StoredCandle = [number, number, number, number, number, number];
-export type CandleMarket = 'crypto' | 'fx' | 'b3';
+export type CandleMarket = 'crypto' | 'fx' | 'b3' | 'index';
 
 export const CANDLE_STORE = {
   /** Velas guardadas por par (symbol, timeframe). */
@@ -119,6 +122,9 @@ export function candleMarketOf(symbol: string): { market: CandleMarket; key: str
   if (isCrypto && base) return { market: 'crypto', key: `${base}USDT` };
   const pair = canonicalFxPair(symbol);
   if (pair) return { market: 'fx', key: pair };
+  // Indice com fonte antes da B3: MNQZ26 tem a forma de ticker da B3.
+  const index = canonicalIndex(symbol)?.index;
+  if (index && INDEX_COINS[index]) return { market: 'index', key: index };
   const ticker = String(symbol || '').toUpperCase().replace(/^(BMFBOVESPA|BOVESPA|B3):/, '').replace(/[^A-Z0-9]/g, '');
   if (/^[A-Z]{4}\d{1,2}F?$/.test(ticker)) return { market: 'b3', key: ticker.replace(/F$/, '') };
   return null;
@@ -213,9 +219,17 @@ async function fetchB3(ticker: string, interval: string): Promise<CandleFetch> {
   return { candles: candles.length >= CANDLE_STORE.minCandles ? candles : null, source: 'brapi', denied: null };
 }
 
-function fetchFromSource(market: CandleMarket, key: string, interval: string, consumer: TwelveDataConsumer): Promise<CandleFetch> {
+async function fetchIndex(key: string, interval: string, nowMs: number): Promise<CandleFetch> {
+  const candles = await indexCandles(key as IndexName, interval, { endMs: nowMs, count: CANDLE_STORE.fetchSize });
+  return candles && candles.length >= CANDLE_STORE.minCandles
+    ? { candles, source: 'hyperliquid', denied: null }
+    : { candles: null, source: null, denied: null };
+}
+
+function fetchFromSource(market: CandleMarket, key: string, interval: string, consumer: TwelveDataConsumer, nowMs: number): Promise<CandleFetch> {
   if (market === 'crypto') return fetchCrypto(key, interval);
   if (market === 'fx') return fetchFx(key, interval, consumer);
+  if (market === 'index') return fetchIndex(key, interval, nowMs);
   return fetchB3(key, interval);
 }
 
@@ -274,6 +288,10 @@ export async function fetchWindow(
       }
     }
     return { candles: out.size ? [...out.values()].sort((a, b) => a[0] - b[0]) : null, source: 'twelvedata', denied: null };
+  }
+  if (pair.market === 'index') {
+    const candles = await indexCandles(pair.key as IndexName, interval, { startMs: fromMs, endMs: toMs });
+    return { candles: candles?.length ? candles : null, source: candles?.length ? 'hyperliquid' : null, denied: null };
   }
   const recent = await fetchB3(pair.key, interval);
   const inWindow = (recent.candles ?? []).filter((c) => c[0] >= fromMs && c[0] <= toMs);
@@ -361,7 +379,7 @@ export async function recentCandles(
       /* leitura falhou: busca direto */
     }
   }
-  const fetched = await fetchFromSource(pair.market, pair.key, interval, consumer);
+  const fetched = await fetchFromSource(pair.market, pair.key, interval, consumer, nowMs);
   if (client && fetched.candles) await store(client, pair.key, interval, fetched).catch(() => undefined);
   if (!fetched.candles && kept) return { candles: kept.candles, source: kept.source, denied: fetched.denied, stale: true };
   return fetched;

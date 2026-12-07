@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { canonicalFxPair } from '../../common/utils/analysis-normalizer';
+import { canonicalFxPair, canonicalIndex } from '../../common/utils/analysis-normalizer';
 import { normalizeToBinancePerp } from '../market/market.service';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -69,14 +69,6 @@ const SYMBOL_CURRENCIES: Record<string, string[]> = {
   USOIL:  ['USD'],
   UKOIL:  ['USD'],
   WTI:    ['USD'],
-  // Indices
-  US30:   ['USD'],
-  US500:  ['USD'],
-  NAS100: ['USD'],
-  SPX500: ['USD'],
-  GER40:  ['EUR'],
-  UK100:  ['GBP'],
-  JP225:  ['JPY'],
   // Crypto (most relevant = USD events)
   BTCUSDT: ['USD'],
   ETHUSDT: ['USD'],
@@ -94,6 +86,10 @@ function getCurrenciesForSymbol(symbol: string): string[] {
   // Cripto reage a evento de USD. Sem isto, AVAXUSDT virava "AVA"/"XUS" e o
   // news guard nunca disparava para a maioria das altcoins (13/10/2026).
   if (normalizeToBinancePerp(symbol).isCrypto || /(USDT|USDC|PERP)$/.test(upper)) return ['USD'];
+  // Indice pelo canonicalIndex (o mesmo nome do armazem de velas; 07/12/2026):
+  // NASDAQ virava "NAS"/"DAQ". Todos em USD, como ja saiam; moeda local de
+  // DAX/FTSE/Nikkei muda o news guard deles e fica para decisao do dono.
+  if (canonicalIndex(symbol)) return ['USD'];
   // Fallback: try first 3 and last 3 chars
   if (upper.length >= 6) return [upper.slice(0, 3), upper.slice(3, 6)];
   return ['USD'];

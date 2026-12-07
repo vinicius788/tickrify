@@ -22,7 +22,10 @@ import {
   correctPriceMagnitude,
   deriveMarketRegime,
   canonicalFxPair,
+  canonicalIndex,
 } from '../../common/utils/analysis-normalizer';
+import { cmeOpen } from '../market/hyperliquid';
+import { shiftCandles } from '../market/candles';
 import {
   applyDecisionToAnalysis,
   decideSignalForProfile,
@@ -1262,6 +1265,65 @@ function noCandleStats(coverage: CandleCoverage): GroundingStats {
 }
 
 /**
+ * Preco lido do print na escala da fonte. Em 'low' a leitura as vezes perde a
+ * virgula (401,25 por 4012,5; visto em 26/10/2026 num print ATUAL de ouro): so
+ * potencia de 10 que, corrigida, caia a 10% do preco real. null = ordem de
+ * grandeza diferente (ticker errado ou eixo ilegivel).
+ */
+export function priceOnFeedScale(imagePrice: number, lastClose: number): number | null {
+  const ratio = imagePrice / lastClose;
+  if (ratio >= 0.5 && ratio <= 2) return imagePrice;
+  return [10, 100, 1000, 0.1, 0.01, 0.001]
+    .map((factor) => imagePrice * factor)
+    .find((p) => p / lastClose >= 0.9 && p / lastClose <= 1.1) ?? null;
+}
+
+/** ATR14 por true range das ultimas velas (a regua da guarda de print velho). null = sem como medir. */
+function feedAtr(candles: number[][]): number | null {
+  const trs = candles
+    .slice(1)
+    .map((c, i) =>
+      Math.max(c[2] - c[3], Math.abs(c[2] - candles[i][4]), Math.abs(c[3] - candles[i][4])),
+    );
+  const atr = trs.slice(-14).reduce((a, b) => a + b, 0) / Math.min(14, trs.length);
+  return Number.isFinite(atr) && atr > 0 ? atr : null;
+}
+
+/**
+ * Indice (07/12/2026): a fonte (perpetuo que segue o indice a vista) nao e o
+ * grafico da pessoa (CFD, futuro, outra corretora). Offset aditivo = preco do
+ * print menos o ultimo fechamento da fonte; o motor recebe as velas somadas a
+ * ele (ATR, swings, EMA e faixa nao mudam com uma constante).
+ *
+ * O offset esperado e a base: perto de 0 no indice a vista e nos CFDs; de 0 a
+ * `maxBasisPct` do preco no futuro (NQ, MNQ, ES, MES, contrato com vencimento).
+ * Fora dessa faixa por mais de `staleAtr` ATR = print de outro momento, a mesma
+ * regua da guarda de print velho. O futuro continuo (NQ1!) e cotado no contrato
+ * da frente: o offset do ultimo preco ja e a base dele, e a fonte nao rola.
+ */
+export const INDEX_PRICE = { maxBasisPct: 1.5, staleAtr: 3 } as const;
+
+export function fitIndexPrice(
+  candles: number[][],
+  imagePrice: number,
+  futures: boolean,
+): { offset: number } | { stale: string } {
+  const lastClose = candles[candles.length - 1][4];
+  const price = priceOnFeedScale(imagePrice, lastClose);
+  if (price == null) {
+    return { stale: `the price read from the image (${imagePrice}) is on a different order of magnitude than the live feed (${lastClose}) (wrong ticker or unreadable axis)` };
+  }
+  const offset = Math.round((price - lastClose) * 1e6) / 1e6;
+  const atr = candles.length >= 20 ? feedAtr(candles) : null;
+  const ceiling = futures ? (lastClose * INDEX_PRICE.maxBasisPct) / 100 : 0;
+  const outside = offset < 0 ? -offset : Math.max(0, offset - ceiling);
+  if (atr && outside / atr > INDEX_PRICE.staleAtr) {
+    return { stale: `the chart shows a price ${(outside / atr).toFixed(1)} ATR away from the live price (the screenshot is not from the current moment)` };
+  }
+  return { offset };
+}
+
+/**
  * Schema da resposta da analise (ordem das chaves = ordem de geracao, CLAUDE.md
  * 4.1). Com perfil de estrategia ganha strategyFit no fim (TRAVA 1). Exportado
  * para o teste do pedido da Anthropic conferir o tamanho (23/11/2026).
@@ -1937,19 +1999,26 @@ export class AIAdapter {
     // Precos do print velho (17/11/2026, so apresentacao): a tela mostra os dois.
     let stalePrices: GroundingStats['stale'] = undefined;
     let candleCoverage: CandleCoverage = 'timeframe_unreadable';
+    let priceOffset: number | null = null;
     if (interval) {
       const market = candleMarketOf(sym)?.market ?? null;
       if (!market) {
         candleCoverage = 'unsupported_asset';
       } else if (market === 'fx' && !this.fxSourceConfigured()) {
         candleCoverage = 'provider_unconfigured';
+      } else if (market === 'index' && !cmeOpen(this.nowMs())) {
+        // Fonte anda sozinha com a CME fechada; o grafico da pessoa esta parado.
+        candleCoverage = 'market_closed';
+      } else if (market === 'index' && extracted.lastPrice == null) {
+        // Sem preco no print nao ha offset: nunca se chuta.
+        candleCoverage = 'price_unreadable';
       } else {
         // Tempo de direcao pela escada (23/11/2026; antes o 4h fixo, so abaixo de 4h).
         const ladder = timeframeLadder(interval);
         const dirTf = ladder?.direction ?? null;
         const [fx, htf4] = await Promise.all([this.fetchCandles(sym, interval), dirTf ? this.fetchCandles(sym, dirTf) : Promise.resolve(null)]);
-        const candles = fx.candles;
-        const htfCandles = htf4?.candles ?? null;
+        let candles = fx.candles;
+        let htfCandles = htf4?.candles ?? null;
         candleCoverage = 'source_unavailable';
         if (fx.denied) {
           // Cota do Twelve Data (orcamento, minuto cheio ou acabou no dia): a
@@ -1958,7 +2027,14 @@ export class AIAdapter {
           this.logger.warn(`[grounding] ${sym} ${interval} sem candles reais: cota do Twelve Data (${fx.denied})`);
         }
         if (candles) {
-          staleReason = this.detectStaleChart(candles, extracted.lastPrice);
+          // Indice: velas levadas ao preco do print antes do motor; a guarda abaixo roda nas traduzidas.
+          const fit = market === 'index' ? fitIndexPrice(candles, extracted.lastPrice as number, canonicalIndex(sym)?.futures === true) : null;
+          if (fit && 'offset' in fit) {
+            priceOffset = fit.offset;
+            candles = shiftCandles(candles, fit.offset);
+            htfCandles = htfCandles && shiftCandles(htfCandles, fit.offset);
+          }
+          staleReason = fit && 'stale' in fit ? fit.stale : this.detectStaleChart(candles, extracted.lastPrice);
           if (staleReason) {
             candleCoverage = 'stale_withheld';
             const livePrice = candles[candles.length - 1]?.[4];
@@ -2006,7 +2082,11 @@ export class AIAdapter {
     // Numeros so quando os candles ENTRARAM no prompt; com print velho retido,
     // eles descrevem o mercado de agora, nao o grafico analisado.
 
-    const stats: GroundingStats = { v: 1, symbol: sym, interval, coverage: candleCoverage, numbers, ...(stalePrices ? { stale: stalePrices } : {}) };
+    const stats: GroundingStats = {
+      v: 1, symbol: sym, interval, coverage: candleCoverage, numbers,
+      ...(stalePrices ? { stale: stalePrices } : {}),
+      ...(priceOffset != null && !staleReason ? { priceOffset } : {}),
+    };
     return { sym, interval, isCrypto, assetClass, candleBlock, staleReason, staleBlock, candleCoverage, stats };
   }
 
@@ -2095,29 +2175,15 @@ export class AIAdapter {
     if (!Number.isFinite(lastClose) || lastClose <= 0) return null;
 
     // Ordem de grandeza diferente = ou o ticker está errado, ou a leitura do eixo
-    // falhou feio. Exceção: em 'low' a leitura às vezes perde a vírgula (401,25
-    // por 4012,5; visto em produção em 26/10/2026 num print ATUAL de ouro). Só
-    // potência de 10 que, corrigida, caia a 10% do preço real; o teste de ATR
-    // abaixo continua decidindo se o print é velho.
-    let price = imagePrice;
-    const ratio = imagePrice / lastClose;
-    if (ratio < 0.5 || ratio > 2) {
-      const rescaled = [10, 100, 1000, 0.1, 0.01, 0.001]
-        .map((factor) => imagePrice * factor)
-        .find((p) => p / lastClose >= 0.9 && p / lastClose <= 1.1);
-      if (rescaled == null) {
-        return `the price read from the image (${imagePrice}) is on a different order of magnitude than the live feed (${lastClose}) (wrong ticker or unreadable axis)`;
-      }
-      price = rescaled;
+    // falhou feio (com a exceção da vírgula perdida, em priceOnFeedScale); o
+    // teste de ATR abaixo continua decidindo se o print é velho.
+    const price = priceOnFeedScale(imagePrice, lastClose);
+    if (price == null) {
+      return `the price read from the image (${imagePrice}) is on a different order of magnitude than the live feed (${lastClose}) (wrong ticker or unreadable axis)`;
     }
 
-    const trs = candles
-      .slice(1)
-      .map((c, i) =>
-        Math.max(c[2] - c[3], Math.abs(c[2] - candles[i][4]), Math.abs(c[3] - candles[i][4])),
-      );
-    const atr = trs.slice(-14).reduce((a, b) => a + b, 0) / Math.min(14, trs.length);
-    if (!Number.isFinite(atr) || atr <= 0) return null;
+    const atr = feedAtr(candles);
+    if (atr == null) return null;
 
     const gapInAtr = Math.abs(price - lastClose) / atr;
     if (gapInAtr > 3) {
