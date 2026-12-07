@@ -24,6 +24,14 @@ type Report = {
   noCandles: { reason: string; count: number }[];
   /** Fila do rastreador; null = consulta falhou. */
   tracker: { pending: number; overdue: number; oldestHours: number | null; byLane: Record<string, number>; lastReasons: Record<string, number> } | null;
+  /** Arquivo de noticias e calendario (so grava, a analise nao le); null = job ainda nao rodou. */
+  archive: Archive | null;
+};
+type Archive = {
+  latest: { assetClass: string; hourAt: string; risk: 'high' | 'normal' | 'low' | null; reason: string | null; summary: string | null; headlines: { title: string; source: string; url: string; seenAt: string }[] }[];
+  events: number;
+  lastEventSeenAt: string | null;
+  costTodayUsd: number;
 };
 
 const RAIA: Record<string, string> = { crypto: 'cripto', fx: 'forex/metal', index: 'índice', b3: 'B3', free: 'sem velas' };
@@ -40,6 +48,46 @@ function AvisoRastreador({ t }: { t: NonNullable<Report['tracker']> }) {
         <span>{`${t.pending} pendentes (${raias}). Mais antiga: ${t.oldestHours ?? '-'}h.`}</span>
         {motivos ? <span>{`Últimas recusas: ${motivos}.`}</span> : null}
       </p>
+    </Painel>
+  );
+}
+
+const CLASSE_BOLETIM: Record<string, string> = { crypto: 'Cripto', us_equities: 'Ações dos EUA', usd_gold: 'Dólar e ouro' };
+const TOM_RISCO: Record<string, Tom> = { high: 'ruim', normal: 'aviso', low: 'ok' };
+
+/** Ultimo boletim por classe e eventos do calendario arquivados. So leitura, nada disto vai para a analise. */
+function ArquivoNoticias({ a }: { a: Archive }) {
+  return (
+    <Painel
+      titulo="Arquivo de notícias e calendário"
+      nota={`Só grava, a análise não lê. ${a.events} eventos do calendário arquivados${a.lastEventSeenAt ? ` (último em ${dataHora(a.lastEventSeenAt)})` : ''}. Custo de hoje: US$ ${a.costTodayUsd.toFixed(4)}. Manchetes: GDELT Project (gdeltproject.org).`}
+    >
+      {a.latest.length === 0 ? (
+        <p className="text-sm text-[var(--text-soft)]">Nenhum boletim ainda.</p>
+      ) : (
+        <ul className="space-y-3 text-sm text-[var(--text-soft)]">
+          {a.latest.map((b) => (
+            <li key={b.assetClass}>
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="font-medium text-[var(--text-primary)]">{CLASSE_BOLETIM[b.assetClass] ?? b.assetClass}</span>
+                <span className="tk-meta">{dataHora(b.hourAt)}</span>
+                {b.risk ? <Chip tom={TOM_RISCO[b.risk]}>{b.risk}</Chip> : <Chip tom="neutro">{`sem risco: ${b.reason ?? '-'}`}</Chip>}
+              </span>
+              {b.summary ? <span className="block">{b.summary}</span> : null}
+              {b.headlines.length > 0 ? (
+                <ul className="mt-1 space-y-0.5 text-xs text-[var(--text-faint)]">
+                  {b.headlines.map((h) => (
+                    <li key={h.url} className="break-words">
+                      <a href={h.url} target="_blank" rel="noopener noreferrer nofollow" className="underline">{h.title}</a>
+                      <span>{` (${h.source}, ${dataHora(h.seenAt)})`}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
     </Painel>
   );
 }
@@ -89,6 +137,7 @@ export default function MotorPainel() {
     <section className="space-y-4">
       <Estado query={query} />
       {data?.tracker ? <AvisoRastreador t={data.tracker} /> : null}
+      {data?.archive ? <ArquivoNoticias a={data.archive} /> : null}
       {data && data.total.analyses === 0 ? <p className="text-sm text-[var(--text-faint)]">Ainda não há análise do motor novo (com votos dos leitores).</p> : null}
       {data && data.total.analyses > 0 ? (
         <>

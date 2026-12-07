@@ -72,6 +72,7 @@ import { REFERRAL_RULES, runReferralSweep, stripeReferralClient } from '../src/m
 import { canSeeRecap, loadRecapEmailCandidates, runRecapNoticeSweep } from '../src/modules/ai/monthly-recap';
 import { loadDigestEmailCandidates, runPremarketLevelsSweep, runWeeklyDigestSweep } from '../src/modules/ai/rituals';
 import { getFreeQuota } from '../src/common/free-quota';
+import { startMarketArchive } from '../src/modules/calendar/market-archive';
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({
@@ -1609,6 +1610,10 @@ startAnalysisTracker(prisma);
 
 // Consumo do Twelve Data (twelve-data.ts): `[twelvedata] day=N/800 ...` de hora em hora.
 startTwelveDataReport();
+
+// Arquivo de noticias e calendario (market-archive.ts): so grava, a analise nao le.
+// De hora em hora, uma instancia por hora, todo erro contido. Log `[briefing] volta:`.
+startMarketArchive({ db: prisma, log: (level, message) => (level === 'warn' ? console.warn(message) : console.log(message)) });
 
 // E-mails de ciclo de vida (lifecycle-email.ts): a cada 15 min, primeira volta
 // 5 min depois do boot. Com as chaves do /admin desligadas (padrao), so loga

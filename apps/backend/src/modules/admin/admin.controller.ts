@@ -11,6 +11,7 @@ import { PrismaService } from '../database/prisma.service';
 import { buildAcquisitionReport, parseDias } from './acquisition-report';
 import { loadEngineReport } from './engine-report';
 import { trackerQueueStatus } from '../../../worker/analysis-tracker';
+import { loadArchiveStatus } from '../calendar/market-archive';
 import { loadAnalysisDetail, loadHomeReport, loadUserDetail, searchAnalyses, searchUsers } from './admin-dashboard';
 import { AdminIdParamDto, AdminSearchQueryDto } from './dto/admin-lookup.dto';
 import { AiService } from '../ai/ai.service';
@@ -265,8 +266,12 @@ export class AdminController {
   @Get('engine')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   async motor() {
-    const [report, tracker] = await Promise.all([loadEngineReport(this.prisma), trackerQueueStatus(this.prisma).catch(() => null)]);
-    return { ...report, tracker };
+    const [report, tracker, archive] = await Promise.all([
+      loadEngineReport(this.prisma),
+      trackerQueueStatus(this.prisma).catch(() => null),
+      loadArchiveStatus(this.prisma),
+    ]);
+    return { ...report, tracker, archive };
   }
 
   /**
