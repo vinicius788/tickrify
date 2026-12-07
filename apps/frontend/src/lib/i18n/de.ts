@@ -1710,7 +1710,7 @@ export default {
     open: "Öffnen",
     badge: "{n} neu",
     items: {
-      indexCandles: { title: "Echte Kerzen für Nasdaq-100 und S&P 500", body: "Charts von Nasdaq-100 und S&P 500 werden jetzt mit echten Kerzen analysiert, solange der CME-Terminmarkt geöffnet ist, angepasst an den Kurs auf deinem Screenshot. Kursalarme und Meine Assets funktionieren für beide." },
+      indexCandles: { title: "Marktkerzen für Nasdaq-100 und S&P 500", body: "Charts von Nasdaq-100 und S&P 500 werden jetzt mit Marktkerzen analysiert, solange der CME-Terminmarkt geöffnet ist, angepasst an den Kurs auf deinem Screenshot. Kursalarme und Meine Assets funktionieren für beide." },
       rituals: { title: "Wochenrückblick und Levels des Tages", body: "Sonntagabend kommt der Rückblick auf deine Woche, zur Marktöffnung die Levels deiner Assets. Per Benachrichtigung oder Telegram, jedes einzeln abschaltbar in den Einstellungen." },
       recap: { title: "Dein Monat bei Tickrify", body: "In den ersten 7 Tagen jedes Monats zeigt die Startseite des Dashboards einen Rückblick auf den Vormonat: Analysen, verfolgte Setups und markierte Ergebnisse. Teile ihn als Bild oder Video, mit deinem Empfehlungslink." },
       referral: { title: "Empfehlen und verdienen", body: "Jeder Nutzer hat einen eigenen Link, in den Einstellungen und in der Fußzeile der Teilen-Karten. Wenn jemand darüber abonniert und die Bedingungen erfüllt, bekommst du 1 Gratismonat." },

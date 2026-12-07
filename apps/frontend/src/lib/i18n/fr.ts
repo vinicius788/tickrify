@@ -1710,7 +1710,7 @@ export default {
     open: "Ouvrir",
     badge: "{n} nouveautés",
     items: {
-      indexCandles: { title: "Bougies réelles pour le Nasdaq-100 et le S&P 500", body: "Les graphiques du Nasdaq-100 et du S&P 500 sont désormais analysés avec des bougies réelles tant que le marché à terme du CME est ouvert, ajustées au prix de votre capture. Les alertes de prix et Mes actifs fonctionnent pour les deux." },
+      indexCandles: { title: "Bougies de marché pour le Nasdaq-100 et le S&P 500", body: "Les graphiques du Nasdaq-100 et du S&P 500 sont désormais analysés avec des bougies de marché tant que le marché à terme du CME est ouvert, ajustées au prix de votre capture. Les alertes de prix et Mes actifs fonctionnent pour les deux." },
       rituals: { title: "Résumé hebdo et niveaux du jour", body: "Le dimanche soir, le résumé de votre semaine ; à l’ouverture du marché, les niveaux de vos actifs. Par notification ou Telegram, et chacun se désactive dans les Paramètres." },
       recap: { title: "Votre mois sur Tickrify", body: "Les 7 premiers jours de chaque mois, l’accueil du tableau de bord affiche le récap du mois précédent : analyses, setups suivis et résultats marqués. Partagez-le en image ou en vidéo, avec votre lien de parrainage." },
       referral: { title: "Parrainez et gagnez", body: "Chaque utilisateur a un lien personnel, dans les Paramètres et en pied des cartes de partage. Quand quelqu’un s’abonne par ce lien et remplit les conditions, vous gagnez 1 mois gratuit." },

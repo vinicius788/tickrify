@@ -140,8 +140,8 @@ does not pretend otherwise.
   the CME futures market is open (closed from Friday 5 pm to Sunday 6 pm New
   York time, and 5 pm to 6 pm each weekday); a chart analysed outside those
   hours, or one whose price cannot be read, gets no candles. Daily candles
-  follow the CME session (close at 5 pm New York), not the UTC day. Exchange
-  holidays are not removed.
+  follow the CME session (close at 5 pm New York), not the UTC day. CME
+  holidays and early closes count as a closed market, the same as the weekend.
 - Stocks, ETFs and other indices (Dow, DAX, FTSE, Nikkei and others): no
   candle grounding. The AI reads the chart image itself. There is no candle
   data backing the read.

@@ -36,6 +36,48 @@ describe('cmeOpen: horario da CME em Nova York', () => {
   });
 });
 
+describe('cmeOpen: feriados da CME por regra (conferido no calendario da CME de 2026 e 2027)', () => {
+  it.each([
+    // Vespera de Natal 2026 (quinta): fecha 12h15 CT = 13h15 ET; Natal sem pregao.
+    ['2026-12-24T18:14:00Z', true, '24/12 13:14 ET'],
+    ['2026-12-24T18:15:00Z', false, '24/12 13:15 ET, pregao encurtado'],
+    ['2026-12-24T23:00:00Z', false, '24/12 18h ET nao abre a sessao do Natal'],
+    ['2026-12-25T15:00:00Z', false, '25/12 fechado'],
+    ['2026-12-27T23:00:00Z', true, 'domingo 27/12 18h ET reabre'],
+    // Ano Novo 2027 (sexta): 31/12 fecha normal, 01/01 sem pregao.
+    ['2026-12-31T21:59:00Z', true, '31/12 16:59 ET'],
+    ['2026-12-31T23:00:00Z', false, '31/12 18h ET nao abre'],
+    ['2027-01-01T15:00:00Z', false, '01/01 fechado'],
+    ['2027-01-03T23:00:00Z', true, 'domingo 03/01 18h ET'],
+    // Sexta-feira Santa 2027 (26/03, horario de verao): quinta fecha normal.
+    ['2027-03-25T20:59:00Z', true, 'quinta 16:59 ET'],
+    ['2027-03-25T22:00:00Z', false, 'quinta 18h ET nao abre'],
+    ['2027-03-26T14:00:00Z', false, 'Sexta-feira Santa'],
+    ['2027-03-28T22:00:00Z', true, 'domingo de Pascoa 18h ET'],
+    // MLK 2027: abre na vespera, para as 12h CT = 13h ET, reabre 18h ET.
+    ['2027-01-18T17:59:00Z', true, 'MLK 12:59 ET'],
+    ['2027-01-18T18:00:00Z', false, 'MLK 13h ET, parada'],
+    ['2027-01-18T23:00:00Z', true, 'MLK 18h ET reabre'],
+    // Thanksgiving 2026 e a sexta seguinte (fecha 13h15 ET).
+    ['2026-11-26T17:59:00Z', true, 'Thanksgiving 12:59 ET'],
+    ['2026-11-26T18:00:00Z', false, 'Thanksgiving 13h ET'],
+    ['2026-11-27T18:14:00Z', true, 'sexta 13:14 ET'],
+    ['2026-11-27T18:15:00Z', false, 'sexta 13:15 ET'],
+    // Independencia 2026 cai no sabado: vale a sexta 03/07, com parada as 13h ET.
+    ['2026-07-03T16:59:00Z', true, '03/07 12:59 EDT'],
+    ['2026-07-03T17:00:00Z', false, '03/07 13h EDT'],
+    // Natal 2027 cai no sabado: sexta 24/12 fechada, quinta 23/12 normal.
+    ['2027-12-23T21:59:00Z', true, '23/12/2027 16:59 ET'],
+    ['2027-12-23T23:00:00Z', false, '23/12/2027 18h ET nao abre'],
+    // Ano Novo 2028 cai no sabado: 31/12/2027 normal, sem feriado na sexta.
+    ['2027-12-31T15:00:00Z', true, '31/12/2027 10h ET'],
+    // Dia comum segue igual.
+    ['2026-12-23T18:15:00Z', true, '23/12/2026 13:15 ET'],
+  ])('%s -> %s (%s)', (at, open) => {
+    expect(cmeOpen(iso(at))).toBe(open);
+  });
+});
+
 /** Fonte falsa: uma vela por passo em todo o intervalo pedido, inclusive com a CME fechada (o oraculo anda sozinho). */
 function fakeSource(stepMs: number, price: (t: number) => number = (t) => 1000 + ((t / stepMs) % 50)) {
   const calls: Array<{ coin: string; interval: string; startTime: number; endTime: number }> = [];
@@ -114,6 +156,53 @@ describe('indexCandles', () => {
     expect(weekly.calls[0].interval).toBe('4h');
     // A semana da sessao abre domingo 18h NY.
     expect(weeks!.map((w) => new Date(w[0]).toISOString())).toEqual(['2026-11-30T00:00:00.000Z', '2026-12-07T00:00:00.000Z']);
+  });
+
+  it('Natal 2026: sem velas de 24/12 13h15 ET ate 27/12 18h ET; diario sem sessao de 25/12', async () => {
+    fakeSource(H);
+    const end = iso('2026-12-29T21:00:00Z');
+    const hours = await indexCandles('NAS100', '1h', { startMs: iso('2026-12-22T00:00:00Z'), endMs: end });
+    expect(hours!.some((c) => c[0] > iso('2026-12-24T18:00:00Z') && c[0] < iso('2026-12-27T23:00:00Z'))).toBe(false);
+    // A vela das 13h ET de 24/12 (abre com a CME aberta) fica.
+    expect(hours!.some((c) => c[0] === iso('2026-12-24T18:00:00Z'))).toBe(true);
+    jest.restoreAllMocks();
+    __resetHyperliquidForTests();
+    fakeSource(H);
+    const days = await indexCandles('NAS100', '1d', { endMs: end, count: 4 });
+    expect(days!.map((d) => new Date(d[0]).toISOString())).toEqual([
+      '2026-12-22T23:00:00.000Z', // sessao de 23/12
+      '2026-12-23T23:00:00.000Z', // sessao de 24/12 (encurtada)
+      '2026-12-27T23:00:00.000Z', // sessao de 28/12
+      '2026-12-28T23:00:00.000Z', // sessao de 29/12
+    ]);
+  });
+
+  it('Ano Novo 2027 e Sexta-feira Santa 2027 sem velas', async () => {
+    fakeSource(H);
+    const ny = await indexCandles('US500', '1h', { startMs: iso('2026-12-31T00:00:00Z'), endMs: iso('2027-01-04T15:00:00Z') });
+    expect(ny!.some((c) => c[0] >= iso('2026-12-31T22:00:00Z') && c[0] < iso('2027-01-03T23:00:00Z'))).toBe(false);
+    expect(ny!.some((c) => c[0] === iso('2026-12-31T21:00:00Z'))).toBe(true);
+    jest.restoreAllMocks();
+    __resetHyperliquidForTests();
+    fakeSource(H);
+    const gf = await indexCandles('NAS100', '1h', { startMs: iso('2027-03-24T00:00:00Z'), endMs: iso('2027-03-29T15:00:00Z') });
+    expect(gf!.some((c) => c[0] >= iso('2027-03-25T21:00:00Z') && c[0] < iso('2027-03-28T22:00:00Z'))).toBe(false);
+  });
+
+  it('MLK 2027: parada das 13h as 18h ET e as velas do feriado entram no diario de terca, como na CME', async () => {
+    fakeSource(H, (t) => t / H);
+    const days = await indexCandles('NAS100', '1d', { endMs: iso('2027-01-20T22:00:00Z'), count: 3 });
+    expect(days!.map((d) => new Date(d[0]).toISOString())).toEqual([
+      '2027-01-14T23:00:00.000Z', // sexta 15/01
+      '2027-01-17T23:00:00.000Z', // terca 19/01: abre domingo 18h ET
+      '2027-01-19T23:00:00.000Z', // quarta 20/01
+    ]);
+    expect(days![1][4]).toBe(iso('2027-01-19T21:00:00Z') / H + 1);
+    jest.restoreAllMocks();
+    __resetHyperliquidForTests();
+    fakeSource(H);
+    const hours = await indexCandles('NAS100', '1h', { startMs: iso('2027-01-18T00:00:00Z'), endMs: iso('2027-01-19T00:00:00Z') });
+    expect(hours!.some((c) => c[0] >= iso('2027-01-18T18:00:00Z') && c[0] < iso('2027-01-18T23:00:00Z'))).toBe(false);
   });
 
   it('medidor de peso por instancia: passou do teto do minuto, nao chama e devolve null', async () => {

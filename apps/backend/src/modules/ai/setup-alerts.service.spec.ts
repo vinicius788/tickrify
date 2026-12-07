@@ -1478,6 +1478,16 @@ describe('runAlertMonitor: indice (07/12/2026)', () => {
     await expect(reopened.run()).resolves.toMatchObject({ symbols: 1, triggered: 1 });
   });
 
+  it.each(['2026-12-25T15:30:00Z', '2026-12-24T19:00:00Z', '2027-01-01T15:30:00Z', '2027-03-26T14:30:00Z'])(
+    'feriado da CME (%s): nao busca nem dispara',
+    async (at) => {
+      const now = new Date(at);
+      const m = monitorAt(now, [indexRow(now)]);
+      await expect(m.run()).resolves.toMatchObject({ symbols: 0, checked: 0, triggered: 0 });
+      expect(m.fetchIndex).not.toHaveBeenCalled();
+    },
+  );
+
   it('priceSymbolOf: nomes do Nasdaq e do S&P 500 viram a chave do indice; outros indices ficam sem alerta', () => {
     expect(priceSymbolOf('NQ1!')).toEqual({ priceSymbol: 'NAS100', source: 'index', symbolClass: 'index' });
     expect(priceSymbolOf('US500.cash')).toEqual({ priceSymbol: 'US500', source: 'index', symbolClass: 'index' });

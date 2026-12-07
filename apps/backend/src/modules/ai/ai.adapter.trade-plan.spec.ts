@@ -1015,6 +1015,18 @@ describe('indice: offset do print e guarda de print velho (07/12/2026)', () => {
     expect(evidence.stalePrint).toBeUndefined();
   });
 
+  it.each([
+    ['Natal 2026', '2026-12-25T15:00:00Z'],
+    ['24/12/2026 depois do fechamento encurtado', '2026-12-24T19:00:00Z'],
+    ['Ano Novo 2027', '2027-01-01T15:00:00Z'],
+    ['Sexta-feira Santa 2027', '2027-03-26T14:00:00Z'],
+  ])('feriado da CME (%s) conta como mercado fechado', async (_name, at) => {
+    const adapter = adapterFor('NAS100', last, new Date(at).getTime());
+    const g = await adapter.buildQuickGrounding('data:image/png;base64,AA==');
+    expect(g.candles).toBe('market_closed');
+    expect(adapter.fetchCandles).not.toHaveBeenCalled();
+  });
+
   it('sem preco legivel no print: sem velas (price_unreadable), nunca chuta', async () => {
     const adapter = adapterFor('US500', null);
     const g = await adapter.buildQuickGrounding('data:image/png;base64,AA==');

@@ -229,8 +229,12 @@ Detalhe completo de cada item: `_local/CLAUDE-historico-ate-2026-11-23.md`.
   fonte** (sem grounding, sem alerta).
 - **Indices (07/12, `modules/market/hyperliquid.ts`, unico caminho):** `xyz:XYZ100` e `xyz:SP500`
   (seguem o indice a vista); nomes por `canonicalIndex` (analysis-normalizer). So velas com a CME aberta
-  (`cmeOpen`, NY pelo Intl; feriado NAO sai); diario pela sessao CME, 2h/4h/6h do 1h, semanal do 4h. Peso:
+  (`cmeOpen`, NY pelo Intl); diario pela sessao CME, 2h/4h/6h do 1h, semanal do 4h. Peso:
   500/min por instancia (teto 1200/IP). CME fechada = `market_closed`; sem preco no print = `price_unreadable`.
+  - Feriados por regra (`cmeYear`, sem lista por ano; conferido no calendario da CME de 2026/2027): Ano Novo,
+    Sexta-feira Santa e Natal sem pregao; MLK, Presidents, Memorial, Juneteenth, 4 de julho, Labor Day e
+    Thanksgiving param as 13h ET e as velas vao para o proximo dia de pregao; 24/12 e a sexta do Thanksgiving
+    fecham 13h15 ET. Sabado vale na sexta, domingo na segunda (Ano Novo no sabado nao passa para a sexta).
   - Offset aditivo (`fitIndexPrice` no adapter) = preco do print - ultimo fechamento, gravado em
     `groundingStats.priceOffset`; velas somadas ANTES do motor. Faixa esperada: 0 no a vista/CFD, 0 a 1,5% no
     futuro; fora por mais de 3 ATR = print velho. Alerta, monitor, rastreador e Vigiando somam o mesmo offset
@@ -490,7 +494,7 @@ Uma linha cada. Detalhe e SQL antigos no arquivo historico (grep pela data).
 
 | Desde | Item | Quem |
 |---|---|---|
-| 07/12 | Indices (Hyperliquid): balanco das grandes do Nasdaq-100/S&P 500 como evento High ficou de fora (Twelve Data `/earnings` so no Grow, horario so rotulo; sem fonte gratis limpa). Decidir moeda local no calendario de GER40/UK100/JP225. Feriado da CME nao sai das velas. Ver `market_closed`/`price_unreadable` e `priceOffset` nas primeiras analises de indice. Termos da Hyperliquid/trade.xyz e regiao do Render: dono confere. | dono / Claude |
+| 07/12 | Indices (Hyperliquid): balanco das grandes do Nasdaq-100/S&P 500 como evento High ficou de fora (Twelve Data `/earnings` so no Grow, horario so rotulo; sem fonte gratis limpa). Decidir moeda local no calendario de GER40/UK100/JP225. Vela de 1h que abre antes do fechamento encurtado (13h ET de 24/12) leva ate 45 min do oraculo; CME pode abrir sessao curta extra (ex.: Sexta-feira Santa com payroll) que a regra nao ve. Ver `market_closed`/`price_unreadable` e `priceOffset` nas primeiras analises de indice. Termos da Hyperliquid/trade.xyz e regiao do Render: dono confere. | dono / Claude |
 | 02/12 | Card verificavel: link publico tickrify.com/r/ID com a leitura e o horario gravado antes do resultado. Dono decide se aceita link publico. | dono / Claude |
 | 02/12 | Presentear 1 mes (checkout avulso que gera codigo de presente). Prioridade baixa. | Claude |
 | 02/12 | Promocao de Natal: 50% nos 2 primeiros meses do mensal. Desativar EARLY35/EARLY50 antes. Deploy separado. | dono / Claude |

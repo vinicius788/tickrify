@@ -1728,7 +1728,7 @@ export default {
     open: "Abrir",
     badge: "{n} novidades",
     items: {
-      indexCandles: { title: "Velas reais para Nasdaq-100 e S&P 500", body: "Gráficos de Nasdaq-100 e S&P 500 agora são analisados com velas reais enquanto o mercado futuro da CME estiver aberto, ajustadas ao preço do seu print. Alertas de preço e Meus ativos funcionam para os dois." },
+      indexCandles: { title: "Velas de mercado para Nasdaq-100 e S&P 500", body: "Gráficos de Nasdaq-100 e S&P 500 agora são analisados com velas de mercado enquanto o mercado futuro da CME estiver aberto, ajustadas ao preço do seu print. Alertas de preço e Meus ativos funcionam para os dois." },
       rituals: { title: "Resumo semanal e níveis do dia", body: "Domingo à noite chega o resumo da sua semana; na abertura do mercado, os níveis dos seus ativos. Pelo celular ou Telegram, e dá para desligar cada um nas Configurações." },
       recap: { title: "Seu mês no Tickrify", body: "Nos 7 primeiros dias do mês, o início do painel mostra o recap do mês anterior: análises, setups seguidos e resultados marcados. Dá para compartilhar em imagem ou vídeo, com o seu link de indicação." },
       referral: { title: "Indique e ganhe", body: "Todo usuário tem um link próprio, nas Configurações e no rodapé dos cards de compartilhar. Quando alguém assina por ele e cumpre as condições, você ganha 1 mês grátis." },

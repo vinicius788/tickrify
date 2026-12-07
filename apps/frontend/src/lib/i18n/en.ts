@@ -1710,7 +1710,7 @@ export default {
     open: "Open",
     badge: "{n} new",
     items: {
-      indexCandles: { title: "Real candles for Nasdaq-100 and S&P 500", body: "Nasdaq-100 and S&P 500 charts are now analyzed with real candles while the CME futures market is open, matched to the price on your screenshot. Price alerts and My assets work for both." },
+      indexCandles: { title: "Market candles for Nasdaq-100 and S&P 500", body: "Nasdaq-100 and S&P 500 charts are now analyzed with market candles while the CME futures market is open, matched to the price on your screenshot. Price alerts and My assets work for both." },
       rituals: { title: "Weekly summary and daily levels", body: "Sunday evening brings a summary of your week; at market open, the levels of your assets. By phone notification or Telegram, and you can turn each one off in Settings." },
       recap: { title: "Your month on Tickrify", body: "During the first 7 days of each month, the dashboard home shows a recap of the month before: analyses, setups followed and outcomes you marked. Share it as an image or a video, with your referral link." },
       referral: { title: "Refer and earn", body: "Every user has a personal link, in Settings and in the footer of the share cards. When someone subscribes through it and meets the conditions, you get 1 free month." },

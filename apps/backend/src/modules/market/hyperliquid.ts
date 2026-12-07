@@ -12,6 +12,7 @@
  * - Fora do horario da CME (sexta 17h a domingo 18h e todo dia das 17h as 18h,
  *   hora de Nova York) o oraculo anda sozinho e o grafico da pessoa esta parado:
  *   essas velas saem. Sem elas a decisao pelas velas desaba (07/12/2026).
+ *   Feriado da CME conta igual (calculado por regra em `cmeYear`, 07/12/2026).
  * - Diario pela sessao da CME (fecha 17h de Nova York), nunca pelo dia UTC;
  *   2h, 4h e 6h montados do 1h ja filtrado, contados da abertura da sessao (18h
  *   de NY, como o grafico do futuro); semanal do 4h nativo, pela semana da sessao
@@ -40,34 +41,118 @@ const NATIVE_MS: Record<string, number> = {
 const FROM_HOURLY: Record<string, number> = { '2h': 2 * HOUR, '4h': 4 * HOUR, '6h': 6 * HOUR };
 
 const nyFormat = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'America/New_York', hourCycle: 'h23', weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit',
+  timeZone: 'America/New_York', hourCycle: 'h23', weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
 });
 const WEEKDAYS: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
 
-/** Dia da semana, hora e data em Nova York (horario de verao pelo Intl). */
-function nyParts(ms: number): { weekday: number; hour: number; date: string } {
+/** Dia da semana, hora, minuto e data em Nova York (horario de verao pelo Intl). */
+function nyParts(ms: number): { weekday: number; hour: number; minute: number; date: string } {
   const p: Record<string, string> = {};
   for (const part of nyFormat.formatToParts(new Date(ms))) p[part.type] = part.value;
-  return { weekday: WEEKDAYS[p.weekday], hour: Number(p.hour), date: `${p.year}-${p.month}-${p.day}` };
+  return { weekday: WEEKDAYS[p.weekday], hour: Number(p.hour), minute: Number(p.minute), date: `${p.year}-${p.month}-${p.day}` };
 }
 
-/** CME aberta neste instante (futuros de indice; feriado nao entra). */
+// ── Feriados da CME (futuros de indice), por regra, sem lista por ano ──────
+// closed = sem pregao (sessao da vespera nem abre as 18h); halt = abre na vespera
+// e para as 13h de NY, sem data de pregao propria (as velas vao para o proximo
+// dia de pregao, como na CME); early = fecha as 13h15 de NY.
+type CmeDay = 'closed' | 'halt' | 'early';
+const HALT_MINUTE = 13 * 60;
+const EARLY_MINUTE = 13 * 60 + 15;
+
+const isoDay = (y: number, m: number, d: number) => new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
+const weekdayOf = (iso: string) => new Date(`${iso}T00:00:00Z`).getUTCDay();
+const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 24 * HOUR).toISOString().slice(0, 10);
+
+/** n-esimo `weekday` do mes (n = -1: o ultimo). */
+function nthWeekday(y: number, m: number, weekday: number, n: number): string {
+  if (n > 0) {
+    const first = isoDay(y, m, 1);
+    return addDays(first, ((weekday - weekdayOf(first) + 7) % 7) + (n - 1) * 7);
+  }
+  const last = isoDay(y, m + 1, 0);
+  return addDays(last, -((weekdayOf(last) - weekday + 7) % 7));
+}
+
+/** Feriado no sabado vale na sexta; no domingo, na segunda. */
+function observed(iso: string): string {
+  const wd = weekdayOf(iso);
+  return wd === 6 ? addDays(iso, -1) : wd === 0 ? addDays(iso, 1) : iso;
+}
+
+/** Domingo de Pascoa (calendario gregoriano, algoritmo anonimo). */
+function easter(y: number): string {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31);
+  return isoDay(y, month, ((h + l - 7 * m + 114) % 31) + 1);
+}
+
+const yearCache = new Map<number, Map<string, CmeDay>>();
+
+function cmeYear(y: number): Map<string, CmeDay> {
+  const hit = yearCache.get(y);
+  if (hit) return hit;
+  const days = new Map<string, CmeDay>();
+  // Ano Novo no sabado nao passa para a sexta (seria outro ano).
+  const newYear = isoDay(y, 1, 1);
+  if (weekdayOf(newYear) !== 6) days.set(observed(newYear), 'closed');
+  days.set(addDays(easter(y), -2), 'closed');
+  const christmas = observed(isoDay(y, 12, 25));
+  days.set(christmas, 'closed');
+  for (const halt of [
+    nthWeekday(y, 1, 1, 3), // Martin Luther King
+    nthWeekday(y, 2, 1, 3), // Presidents Day
+    nthWeekday(y, 5, 1, -1), // Memorial Day
+    observed(isoDay(y, 6, 19)), // Juneteenth
+    observed(isoDay(y, 7, 4)), // Independencia
+    nthWeekday(y, 9, 1, 1), // Labor Day
+    nthWeekday(y, 11, 4, 4), // Thanksgiving
+  ]) days.set(halt, 'halt');
+  days.set(addDays(nthWeekday(y, 11, 4, 4), 1), 'early');
+  // Vespera de Natal em dia util que nao e o proprio feriado observado.
+  const eve = isoDay(y, 12, 24);
+  if (eve !== christmas && weekdayOf(eve) >= 1 && weekdayOf(eve) <= 5) days.set(eve, 'early');
+  yearCache.set(y, days);
+  return days;
+}
+
+/** Tipo do dia na CME (data de Nova York); null = dia normal. */
+function cmeDay(iso: string): CmeDay | null {
+  return cmeYear(Number(iso.slice(0, 4))).get(iso) ?? null;
+}
+
+/** CME aberta neste instante (futuros de indice, com feriados e pregao encurtado). */
 export function cmeOpen(ms: number): boolean {
-  const { weekday, hour } = nyParts(ms);
+  const { weekday, hour, minute, date } = nyParts(ms);
   if (weekday === 6) return false;
-  if (weekday === 5) return hour < 17;
-  if (weekday === 0) return hour >= 18;
-  return hour !== 17;
+  if (weekday === 5 && hour >= 17) return false;
+  if (weekday === 0 && hour < 18) return false;
+  if (hour === 17) return false;
+  // Das 18h em diante ja e a sessao do dia seguinte.
+  if (hour >= 18) return cmeDay(addDays(date, 1)) !== 'closed';
+  const today = cmeDay(date);
+  if (today === 'closed') return false;
+  if (today === 'halt') return hour * 60 + minute < HALT_MINUTE;
+  if (today === 'early') return hour * 60 + minute < EARLY_MINUTE;
+  return true;
 }
 
-/** Bloco de `hours` horas da sessao, contado das 18h de Nova York (18-22, 22-02, ... no 4h). */
+/** Bloco de `hours` horas, contado das 18h de Nova York (18-22, 22-02, ... no 4h), pela data do relogio. */
 function sessionBlockOf(ms: number, hours: number): string {
-  return `${sessionOf(ms)}:${Math.floor(((nyParts(ms).hour + 6) % 24) / hours)}`;
+  return `${nyParts(ms + 6 * HOUR).date}:${Math.floor(((nyParts(ms).hour + 6) % 24) / hours)}`;
 }
 
-/** Sessao da CME da vela: data de Nova York de quando a sessao fecha (abre 18h da vespera). */
+/**
+ * Sessao da CME da vela: data de Nova York de quando a sessao fecha (abre 18h
+ * da vespera). Feriado com parada (halt) nao tem data de pregao: as velas dele
+ * vao para o proximo dia de pregao, como na CME.
+ */
 function sessionOf(ms: number): string {
-  return nyParts(ms + 6 * HOUR).date;
+  let date = nyParts(ms + 6 * HOUR).date;
+  while (cmeDay(date) === 'halt' || cmeDay(date) === 'closed' || weekdayOf(date) === 0 || weekdayOf(date) === 6) date = addDays(date, 1);
+  return date;
 }
 
 /** Segunda-feira da semana da sessao. */
