@@ -120,7 +120,7 @@ const SetupPage = ({
     <div className="flex flex-col gap-4">
       <div>
         <div className="text-[13px] text-[var(--text-faint)]">{s.pageEyebrow}</div>
-        <h1 className="tk-display mt-0.5 text-2xl md:text-[30px]">
+        <h1 className="mt-0.5 text-[26px] font-bold tracking-[-0.045em] text-[var(--text-primary)] md:text-[30px]">
           {`${setup.symbol ?? 'N/A'} `}
           <span className="tabular-nums text-lg text-[var(--text-secondary)]">{setup.timeframe ?? ''}</span>
         </h1>
@@ -180,17 +180,23 @@ const SetupPage = ({
         onCancel={(id) => cancel.mutate(id, { onSuccess: () => toast({ title: t.alerts.cancelled }) })}
       />
 
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5">
-        <h2 className="tk-stat-label">{s.versionsTitle}</h2>
-        <ol className="mt-3 divide-y divide-[var(--border-subtle)]">
-          {versions.map((v) => (
-            <li key={v.analysisId} className="py-3 first:pt-0 last:pb-0">
+      <section>
+        <h2 className="text-sm font-semibold text-[var(--text-primary)]">{s.versionsTitle}</h2>
+        <ol className="relative mt-2.5 flex flex-col">
+          <span aria-hidden="true" className="absolute bottom-2.5 left-[7px] top-2.5 w-0.5 bg-[var(--border-subtle)]" />
+          {versions.map((v, i) => (
+            <li key={v.analysisId} className="relative pb-3 pl-[30px]">
+              <span
+                aria-hidden="true"
+                className={`absolute left-0 top-[18px] h-4 w-4 rounded-full border-[3px] border-[var(--bg-base)] ${i === 0 ? 'bg-[var(--text-primary)]' : 'bg-[var(--border-default)]'}`}
+              />
+              <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
               <Link
                 to={`${base}/analysis/${encodeURIComponent(v.analysisId)}`}
-                className="group flex flex-col gap-2 rounded-lg transition-colors"
+                className="group flex flex-col gap-2 transition-colors"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="text-sm text-[var(--text-primary)] group-hover:underline">
+                  <p className="text-[15px] font-bold tracking-[-0.01em] text-[var(--text-primary)] group-hover:underline">
                     {s.analysisFrom.replace('{date}', formatSetupMoment(v.createdAt, locale))}
                   </p>
                   <p className="tabular-nums text-[11px] text-[var(--text-secondary)]">
@@ -212,7 +218,7 @@ const SetupPage = ({
                       [s.tp1, v.takeProfit1],
                       [s.tp2, v.takeProfit2],
                     ] as const).map(([label, value]) => (
-                      <div key={label} className="rounded-lg border border-[var(--border-subtle)] px-3 py-2">
+                      <div key={label} className="rounded-xl bg-[var(--fill-2)] px-3 py-2">
                         <dt className="text-[var(--text-secondary)]">{label}</dt>
                         <dd className="mt-0.5 text-[var(--text-primary)]"><CopyPrice value={value} text={price(value)} /></dd>
                       </div>
@@ -226,6 +232,7 @@ const SetupPage = ({
                         waitingFor={v.entryCondition && s.waitingFor.replace('{condition}', v.entryCondition).replace('{date}', formatSetupDay(v.createdAt, locale))} />
                 </div>
               ) : null}
+              </div>
             </li>
           ))}
         </ol>
