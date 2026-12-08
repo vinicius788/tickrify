@@ -1862,7 +1862,7 @@ const DashboardPage = () => {
       case 'locked':
         return paywallFor('new_analysis');
       case 'loading':
-        return <AnalysisLoading chart={uploadedImage} />;
+        return <AnalysisLoading chart={uploadedImage} app />;
       case 'error':
         return (
           <div className="space-y-4">

@@ -101,7 +101,7 @@ const StarRatingCard = ({ analysisId }: { analysisId: string }) => {
   ];
 
   return (
-    <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5">
+    <section className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-[18px] py-4">
       {step === 'stars' ? (
         <div key="stars">
           <p className="text-sm font-semibold text-[var(--text-primary)]">{r.question}</p>
@@ -114,7 +114,7 @@ const StarRatingCard = ({ analysisId }: { analysisId: string }) => {
                 aria-label={r.star.replace('{n}', String(value))}
                 onMouseEnter={() => setHover(value)}
                 onClick={() => void rate(value)}
-                className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border-default)] transition-colors hover:border-[var(--tone-warn-2)]"
+                className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-default)] transition-colors hover:border-[var(--tone-warn-2)]"
               >
                 <Star className={`h-5 w-5 ${value <= hover ? 'fill-[var(--tone-star)] text-[var(--tone-warn-2)]' : 'text-[var(--text-secondary)]'}`} />
               </button>
@@ -158,7 +158,7 @@ const StarRatingCard = ({ analysisId }: { analysisId: string }) => {
               type="button"
               disabled={sending}
               onClick={() => void sendDetails(true)}
-              className="rounded-xl bg-[var(--signal-buy)] px-5 py-2 text-sm font-semibold text-[var(--on-accent)] disabled:opacity-60"
+              className="rounded-xl bg-[var(--inverse-bg)] px-5 py-2.5 text-sm font-semibold text-[var(--inverse-fg)] disabled:opacity-60"
             >
               {r.send}
             </button>
@@ -179,7 +179,7 @@ const StarRatingCard = ({ analysisId }: { analysisId: string }) => {
                   type="button"
                   aria-pressed={on}
                   onClick={() => setReasons((list) => (on ? list.filter((item) => item !== key) : [...list, key]))}
-                  className={`rounded-full border px-3 py-1.5 text-xs ${on ? 'border-[var(--accent-green)] text-[var(--text-primary)]' : 'border-[var(--border-default)] text-[var(--text-secondary)]'}`}
+                  className={`rounded-full border px-3 py-1.5 text-xs ${on ? 'border-[var(--text-primary)] bg-[var(--fill-2)] text-[var(--text-primary)]' : 'border-[var(--border-default)] text-[var(--text-secondary)]'}`}
                 >
                   {label}
                 </button>
@@ -198,7 +198,7 @@ const StarRatingCard = ({ analysisId }: { analysisId: string }) => {
               type="button"
               disabled={sending}
               onClick={() => void sendDetails(false)}
-              className="rounded-xl bg-[var(--signal-buy)] px-5 py-2 text-sm font-semibold text-[var(--on-accent)] disabled:opacity-60"
+              className="rounded-xl bg-[var(--inverse-bg)] px-5 py-2.5 text-sm font-semibold text-[var(--inverse-fg)] disabled:opacity-60"
             >
               {r.send}
             </button>
@@ -297,13 +297,13 @@ function UsefulnessRatingCard({ analysisId, userId }: { analysisId: string; user
     ['levels_or_asset', t.rating.reasonLevelsAsset], ['not_trusted', t.rating.reasonTrust],
     ['too_slow', t.rating.reasonSlow], ['other', t.rating.reasonOther],
   ];
-  return <section ref={card} aria-label={t.rating.usefulnessQuestion} className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5">
+  return <section ref={card} aria-label={t.rating.usefulnessQuestion} className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-[18px] py-4">
     {step === 'question' ? <div>
       <p className="text-sm font-semibold text-[var(--text-primary)]">{t.rating.usefulnessQuestion}</p>
       <p className="text-xs text-[var(--text-secondary)]">{t.rating.hint}</p>
       <div className="mt-3 flex gap-2">
         {[true, false].map(useful => <button key={String(useful)} type="button" disabled={sending} onClick={() => void answer(useful)}
-          className="rounded-lg border border-[var(--border-default)] px-4 py-2 text-sm text-[var(--text-primary)] transition-colors hover:border-[var(--accent-green)] disabled:opacity-60">{useful ? t.common.yes : t.common.no}</button>)}
+          className="rounded-xl border border-[var(--border-default)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--text-primary)] disabled:opacity-60">{useful ? t.common.yes : t.common.no}</button>)}
       </div>
       <button type="button" disabled={sending} onClick={() => setStep('hidden')} className="mt-2 text-xs text-[var(--text-secondary)] underline underline-offset-2 hover:text-[var(--text-primary)]">{t.rating.notNow}</button>
     </div> : step === 'reasons' ? <div className="flex flex-col gap-3">
@@ -311,9 +311,9 @@ function UsefulnessRatingCard({ analysisId, userId }: { analysisId: string; user
       <p className="text-xs text-[var(--text-secondary)]">{t.rating.optionalReasons}</p>
       <div className="flex flex-wrap gap-2">{labels.map(([reason, label]) => <button key={reason} type="button" aria-pressed={reasons.includes(reason)} disabled={sending}
         onClick={() => setReasons(list => list.includes(reason) ? list.filter(r => r !== reason) : [...list, reason])}
-        className={`rounded-full border px-3 py-1.5 text-xs ${reasons.includes(reason) ? 'border-[var(--accent-green)] text-[var(--text-primary)]' : 'border-[var(--border-default)] text-[var(--text-secondary)]'}`}>{label}</button>)}</div>
+        className={`rounded-full border px-3 py-1.5 text-xs ${reasons.includes(reason) ? 'border-[var(--text-primary)] bg-[var(--fill-2)] text-[var(--text-primary)]' : 'border-[var(--border-default)] text-[var(--text-secondary)]'}`}>{label}</button>)}</div>
       <div className="flex items-center gap-3">
-        <button type="button" disabled={sending} onClick={() => void sendReasons()} className="rounded-lg bg-[var(--inverse-bg)] px-4 py-2 text-sm font-semibold text-[var(--inverse-fg)] disabled:opacity-60">{t.rating.send}</button>
+        <button type="button" disabled={sending} onClick={() => void sendReasons()} className="rounded-xl bg-[var(--inverse-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--inverse-fg)] disabled:opacity-60">{t.rating.send}</button>
         <button type="button" disabled={sending} onClick={() => setStep('thanks')} className="text-xs text-[var(--text-secondary)] underline">{t.rating.skip}</button>
       </div>
     </div> : <div role="status"><p className="text-sm font-semibold text-[var(--text-primary)]">{t.rating.thanksTitle}</p><p className="text-xs text-[var(--text-secondary)]">{t.rating.thanksDesc}</p></div>}

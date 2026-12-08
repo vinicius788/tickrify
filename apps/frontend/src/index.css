@@ -1002,6 +1002,19 @@
   .tk-phase.is-now i { animation: none; }
 }
 
+/* Carregamento no painel (visual de 07/12/2026): cartao escuro e etapas em pilulas. */
+.tk-scanwrap--app { max-width: 760px; margin-top: 10px; }
+.tk-scanwrap--app .tk-scanbox { border-radius: 22px; border: 0; background: var(--media-bg); }
+.tk-scanwrap--app .tk-scan-meta { margin-top: 14px; font-size: 14px; color: var(--text-faint); }
+.tk-scanwrap--app .tk-scan-meta span:first-child { font-weight: 700; color: var(--text-primary); }
+.tk-scanwrap--app .tk-phases { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; border-top: 0; }
+.tk-scanwrap--app .tk-phase {
+  padding: 6px 11px; border: 1px solid var(--border-subtle); border-radius: 999px;
+  background: var(--bg-card); font-size: 12px; color: var(--text-faint);
+}
+.tk-scanwrap--app .tk-phase.is-done { color: var(--text-secondary); }
+.tk-scanwrap--app .tk-phase.is-now { color: var(--text-primary); border-color: var(--border-default); }
+
 /* ── My Trades: botoes de resultado (TP1 / TP2 / Stop) ──────────────────────
    Classes tk-verdict-* so existem no painel, fora do bloco .tk-site, entao nao
    disputam especificidade com o site publico. */

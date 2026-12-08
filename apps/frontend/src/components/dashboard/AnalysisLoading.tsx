@@ -4,6 +4,8 @@ import { useLanguage } from '@/lib/i18n/LanguageContext';
 interface AnalysisLoadingProps {
   /** O gráfico que está sendo lido. Sem ele, só as fases aparecem. */
   chart?: string | null;
+  /** Painel logado (visual de 07/12/2026): cartao escuro e etapas em pilulas. */
+  app?: boolean;
 }
 
 /**
@@ -19,7 +21,7 @@ interface AnalysisLoadingProps {
  * escrito: a fase em curso e a estimativa de tempo. Uma barra que finge saber a
  * porcentagem de uma chamada de IA seria invenção.
  */
-const AnalysisLoading = ({ chart = null }: AnalysisLoadingProps) => {
+const AnalysisLoading = ({ chart = null, app = false }: AnalysisLoadingProps) => {
   const { t } = useLanguage();
   const steps = [t.loading.step1, t.loading.step2, t.loading.step3, t.loading.step4, t.loading.step5];
   const [active, setActive] = useState(0);
@@ -34,7 +36,7 @@ const AnalysisLoading = ({ chart = null }: AnalysisLoadingProps) => {
   }, [steps.length]);
 
   return (
-    <div className="tk-scanwrap">
+    <div className={app ? 'tk-scanwrap tk-scanwrap--app' : 'tk-scanwrap'}>
       {chart ? (
         <div className="tk-scanbox">
           <img src={chart} alt="" />

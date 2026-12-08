@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { MessageCircle, X } from 'lucide-react';
+import { ArrowRight, MessageCircle, X } from 'lucide-react';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { track } from '@/lib/analytics';
 import { APIError, useAPIClient, type AnalysisQuestion } from '@/lib/api';
@@ -163,8 +163,8 @@ export default function AnalysisQuestions({ analysisId, signalState }: { analysi
 
   const leftText = remaining === 1 ? a.leftOne : a.left.replace('{n}', String(remaining));
   const outText = notice === 'noneDay' ? a.noneDay : a.noneAnalysis;
-  const userBubble = 'ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-[var(--inverse-bg)] px-3 py-2 text-sm text-[var(--inverse-fg)]';
-  const botBubble = 'mr-auto max-w-[90%] whitespace-pre-wrap rounded-2xl rounded-bl-md border border-[var(--border-subtle)] bg-[var(--bg-overlay)] px-3 py-2 text-sm leading-relaxed text-[var(--text-primary)]';
+  const userBubble = 'ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-[var(--inverse-bg)] px-3.5 py-2.5 text-sm text-[var(--inverse-fg)]';
+  const botBubble = 'mr-auto max-w-[90%] whitespace-pre-wrap rounded-2xl rounded-bl-md bg-[var(--fill-2)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--text-primary)]';
 
   return (
     <div translate="no">
@@ -210,23 +210,26 @@ export default function AnalysisQuestions({ analysisId, signalState }: { analysi
             role="dialog"
             aria-label={a.title}
             data-testid="analysis-questions"
-            className="fixed inset-x-0 bottom-0 z-[80] flex max-h-[85dvh] flex-col rounded-t-2xl border border-[var(--border-strong)] bg-[var(--bg-solid)] pb-[env(safe-area-inset-bottom,0px)] shadow-2xl md:inset-x-auto md:bottom-20 md:right-4 md:max-h-[min(600px,calc(100dvh-7rem))] md:w-[400px] md:rounded-2xl md:pb-0"
+            className="fixed inset-x-0 bottom-0 z-[80] flex max-h-[85dvh] flex-col overflow-hidden rounded-t-[22px] border border-[var(--border-subtle)] bg-[var(--bg-card)] pb-[env(safe-area-inset-bottom,0px)] shadow-2xl md:inset-x-auto md:bottom-20 md:right-4 md:max-h-[min(600px,calc(100dvh-7rem))] md:w-[400px] md:rounded-[22px] md:pb-0"
           >
-            <header className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4 py-3">
-              <div className="min-w-0">
-                <h3 className="tk-display truncate text-base text-[var(--text-primary)]">{a.title}</h3>
-                <p className="tk-meta tabular-nums text-xs text-[var(--text-secondary)]">
+            <header className="flex items-center gap-2.5 border-b border-[var(--border-subtle)] px-4 py-3.5">
+              <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-[var(--inverse-bg)] text-[var(--inverse-fg)]">
+                <MessageCircle className="h-4 w-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h3 className="truncate text-sm font-semibold text-[var(--text-primary)]">{a.title}</h3>
+                <p className="tk-meta tabular-nums text-[11px] text-[var(--text-faint)]">
                   <span key={out ? 'out' : `left-${remaining}`} data-testid="questions-left">{out ? '' : leftText}</span>
                 </p>
               </div>
-              <button type="button" aria-label={a.close} onClick={() => setOpen(false)} className="shrink-0 rounded-md p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
-                <X className="h-4 w-4" />
+              <button type="button" aria-label={a.close} onClick={() => setOpen(false)} className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-[var(--fill-2)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+                <X className="h-3.5 w-3.5" />
               </button>
             </header>
 
             <div ref={bodyRef} data-testid="analysis-questions-thread" className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-4 py-3">
               {items.length === 0 && !pending ? (
-                <p key="intro" className="text-sm leading-relaxed text-[var(--text-secondary)]">
+                <p key="intro" className="text-xs leading-relaxed text-[var(--text-secondary)]">
                   <span>{a.intro}</span>
                 </p>
               ) : null}
@@ -246,7 +249,7 @@ export default function AnalysisQuestions({ analysisId, signalState }: { analysi
                   <p className={userBubble}>
                     <span>{pending}</span>
                   </p>
-                  <p data-testid="analysis-questions-typing" role="status" aria-label={a.sending} className="mr-auto flex items-center gap-1 rounded-2xl rounded-bl-md border border-[var(--border-subtle)] bg-[var(--bg-overlay)] px-3 py-3">
+                  <p data-testid="analysis-questions-typing" role="status" aria-label={a.sending} className="mr-auto flex items-center gap-1 rounded-2xl rounded-bl-md bg-[var(--fill-2)] px-3.5 py-3">
                     <span className="tk-typing-dot" />
                     <span className="tk-typing-dot" />
                     <span className="tk-typing-dot" />
@@ -255,7 +258,7 @@ export default function AnalysisQuestions({ analysisId, signalState }: { analysi
               ) : null}
             </div>
 
-            <div className="border-t border-[var(--border-subtle)] px-4 py-3">
+            <div className="border-t border-[var(--border-subtle)] px-3 pb-3 pt-2.5">
               {out ? (
                 <p key="out-notice" role="status" className="text-sm text-[var(--text-secondary)]">
                   <span>{outText}</span>
@@ -270,14 +273,14 @@ export default function AnalysisQuestions({ analysisId, signalState }: { analysi
                           type="button"
                           disabled={sending}
                           onClick={() => void send(s, true)}
-                          className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-overlay)] px-3 py-1.5 text-left text-xs text-[var(--text-primary)] transition-opacity hover:opacity-80 disabled:opacity-50"
+                          className="rounded-full border border-[var(--border-default)] bg-[var(--bg-card)] px-[11px] py-[7px] text-left text-xs font-medium text-[var(--text-primary)] transition-opacity hover:opacity-80 disabled:opacity-50"
                         >
                           <span>{s}</span>
                         </button>
                       ))}
                     </div>
                   ) : null}
-                  <form onSubmit={onSubmit} className="flex gap-2">
+                  <form onSubmit={onSubmit} className="flex gap-1.5">
                     <input
                       type="text"
                       value={text}
@@ -287,14 +290,15 @@ export default function AnalysisQuestions({ analysisId, signalState }: { analysi
                       aria-label={a.placeholder}
                       disabled={sending}
                       enterKeyHint="send"
-                      className="min-w-0 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-overlay)] px-3 py-2 text-base text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] disabled:opacity-60"
+                      className="min-w-0 flex-1 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-3.5 py-3 text-base text-[var(--text-primary)] placeholder:text-[var(--text-faint)] disabled:opacity-60"
                     />
                     <button
                       type="submit"
                       disabled={sending}
-                      className="shrink-0 rounded-xl bg-[var(--inverse-bg)] px-4 py-2 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60"
+                      aria-label={sending ? a.sending : a.send}
+                      className="grid w-[46px] shrink-0 place-items-center rounded-xl bg-[var(--inverse-bg)] text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60"
                     >
-                      <span key={sending ? 'sending' : 'send'}>{sending ? a.sending : a.send}</span>
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </button>
                   </form>
                 </div>
@@ -304,7 +308,7 @@ export default function AnalysisQuestions({ analysisId, signalState }: { analysi
                   <span>{notice === 'error' ? a.error : a.tooShort}</span>
                 </p>
               ) : null}
-              <p className="tk-meta mt-2.5 text-[11px] text-[var(--text-secondary)]">{a.disclaimer}</p>
+              <p className="tk-meta mt-2 text-[11px] text-[var(--text-faint)]">{a.disclaimer}</p>
             </div>
           </section>
         </>
