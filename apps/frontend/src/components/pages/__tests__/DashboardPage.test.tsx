@@ -85,7 +85,12 @@ vi.mock('@/components/dashboard/AnalysisLoading', () => ({
 }));
 
 vi.mock('@/components/dashboard/AnalysisResult', () => ({
-  default: ({ sample }: { sample?: boolean }) => <div>{sample ? 'Analysis result (sample)' : 'Analysis result'}</div>,
+  default: ({ sample, favorite }: { sample?: boolean; favorite?: { on: boolean; toggle: () => void } | null }) => (
+    <div>
+      {sample ? 'Analysis result (sample)' : 'Analysis result'}
+      {favorite ? <button type="button" data-testid="favorite-button" aria-pressed={favorite.on} onClick={favorite.toggle}>save</button> : null}
+    </div>
+  ),
 }));
 
 // Exemplos minimos: o teste confere o fluxo, nao o texto do motor.
@@ -289,6 +294,24 @@ describe('DashboardPage', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('Save: analise antiga ja favorita abre como salva e so desfavorita com clique (08/12/2026)', async () => {
+    const user = userEvent.setup();
+    const setFavorite = vi.fn().mockResolvedValue({ id: 'old-fav', isFavorite: false });
+    mockUseAPIClient.mockReturnValue(makeApiClient({
+      // Fora da lista das 40 recentes: o estado vem so da analise aberta.
+      listAnalyses: vi.fn().mockResolvedValue([]),
+      getAnalysis: vi.fn().mockResolvedValue({ id: 'old-fav', status: 'completed', recommendation: 'BUY', isFavorite: true, createdAt: '2026-08-01T10:00:00Z' }),
+      setFavorite,
+    }));
+    renderDashboard('/dashboard/analysis/old-fav');
+    const save = await screen.findByTestId('favorite-button');
+    await waitFor(() => expect(save.getAttribute('aria-pressed')).toBe('true'));
+    expect(setFavorite).not.toHaveBeenCalled();
+    await user.click(save);
+    expect(setFavorite).toHaveBeenCalledWith('old-fav', false);
+    expect(screen.getByTestId('favorite-button').getAttribute('aria-pressed')).toBe('false');
   });
 
   it('trata erro de upload quando nenhuma imagem é enviada', async () => {

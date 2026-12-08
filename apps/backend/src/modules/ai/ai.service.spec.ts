@@ -641,13 +641,15 @@ describe('AiService access enforcement', () => {
       createdAt: new Date('2026-10-10T00:00:00Z'), updatedAt: new Date('2026-10-10T00:00:01Z'),
     };
     (service as any).getSignedImageUrl = jest.fn().mockResolvedValue(null);
-    (service as any).getOutcomeById = jest.fn().mockResolvedValue({ outcome: 'stop', pnlPercent: null, pnlAmount: null });
+    (service as any).getOutcomeById = jest.fn().mockResolvedValue({ outcome: 'stop', pnlPercent: null, pnlAmount: null, isFavorite: true });
 
     prisma.analysis.findFirst.mockResolvedValue({
       ...base, outcome: 'WIN', outcomeDetail: { entry: 4150, stopLoss: 4140, takeProfit1: 4170, tp2Hit: true },
     });
     expect(await service.getAnalysis('an_done', 'usr_1')).toMatchObject({
       outcome: 'stop', marketOutcome: 'WIN', marketTp1R: 2, marketTp2Hit: true,
+      // Favorita antiga abre como favorita (o "Save" le este campo).
+      isFavorite: true,
     });
 
     prisma.analysis.findFirst.mockResolvedValue({ ...base, outcome: 'LOSS', outcomeDetail: { tp2Hit: true } });
@@ -657,6 +659,10 @@ describe('AiService access enforcement', () => {
 
     prisma.analysis.findFirst.mockResolvedValue({ ...base, outcome: null, outcomeDetail: null });
     expect(await service.getAnalysis('an_done', 'usr_1')).toMatchObject({ marketOutcome: null, marketTp1R: null });
+
+    // Sem linha de resultado (colunas ainda nao prontas): nunca vira favorita por engano.
+    (service as any).getOutcomeById = jest.fn().mockResolvedValue(null);
+    expect(await service.getAnalysis('an_done', 'usr_1')).toMatchObject({ isFavorite: false });
   });
 
   it('track record: counts only the user own BUY/SELL plans of the last 30 days', async () => {

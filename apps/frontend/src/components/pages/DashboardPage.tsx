@@ -299,14 +299,12 @@ const DashboardPage = () => {
   });
   const { analyses: rawAnalyses, loading: loadingAnalyses, refetch: refetchAnalyses } = useAnalyses(40);
   // "Save" da analise aberta = o favorito do My Trades (mesmo endpoint, otimista, desfaz se falhar).
-  // A analise aberta nao traz isFavorite; o estado vem da lista das 40 mais recentes.
+  // O estado vem da propria analise aberta (isFavorite, 08/12/2026); a troca local vence ate recarregar.
   const [favoriteOverride, setFavoriteOverride] = useState<Record<string, boolean>>({});
-  const favoriteOf = (id: string) =>
-    Object.prototype.hasOwnProperty.call(favoriteOverride, id)
-      ? favoriteOverride[id]
-      : (rawAnalyses.find((a) => a.id === id) as unknown as { isFavorite?: unknown } | undefined)?.isFavorite === true;
-  const toggleFavorite = (id: string) => {
-    const next = !favoriteOf(id);
+  const favoriteOf = (id: string, stored: boolean | undefined) =>
+    Object.prototype.hasOwnProperty.call(favoriteOverride, id) ? favoriteOverride[id] : stored === true;
+  const toggleFavorite = (id: string, stored: boolean | undefined) => {
+    const next = !favoriteOf(id, stored);
     setFavoriteOverride((prev) => ({ ...prev, [id]: next }));
     void apiClient.setFavorite(id, next)
       .then(() => refetchAnalyses())
@@ -1750,8 +1748,8 @@ const DashboardPage = () => {
               alertsEnabled={!isDemo && !freeLocked}
               base={base}
               favorite={!isDemo && !freeLocked && analysisData?.id && analysisData.status === 'completed' ? {
-                on: favoriteOf(analysisData.id),
-                toggle: () => toggleFavorite(analysisData.id),
+                on: favoriteOf(analysisData.id, analysisData.isFavorite),
+                toggle: () => toggleFavorite(analysisData.id, analysisData.isFavorite),
               } : null}
               aside={
                 <>

@@ -419,17 +419,18 @@ export class AiService implements OnModuleInit {
   /** Resultado de uma única análise por id. Nunca lança (retorna null em falha). */
   private async getOutcomeById(
     id: string,
-  ): Promise<{ outcome: string | null; pnlPercent: number | null; pnlAmount: number | null } | null> {
+  ): Promise<{ outcome: string | null; pnlPercent: number | null; pnlAmount: number | null; isFavorite: boolean } | null> {
     if (!this.outcomeColumnsReady) {
       return null;
     }
     try {
+      // isFavorite (08/12/2026): o "Save" da analise aberta le o favorito daqui (so leitura).
       const rows = await this.prisma.$queryRaw<
-        Array<{ outcome: string | null; pnlPercent: number | null; pnlAmount: number | null }>
-      >`SELECT "userVerdict" AS "outcome", "pnlPercent", "pnlAmount" FROM "tickrify"."Analysis" WHERE "id" = ${id} LIMIT 1`;
+        Array<{ outcome: string | null; pnlPercent: number | null; pnlAmount: number | null; isFavorite: boolean | null }>
+      >`SELECT "userVerdict" AS "outcome", "pnlPercent", "pnlAmount", "isFavorite" FROM "tickrify"."Analysis" WHERE "id" = ${id} LIMIT 1`;
       const r = rows[0];
       return r
-        ? { outcome: r.outcome ?? null, pnlPercent: r.pnlPercent ?? null, pnlAmount: r.pnlAmount ?? null }
+        ? { outcome: r.outcome ?? null, pnlPercent: r.pnlPercent ?? null, pnlAmount: r.pnlAmount ?? null, isFavorite: r.isFavorite === true }
         : null;
     } catch {
       return null;
@@ -2088,6 +2089,7 @@ export class AiService implements OnModuleInit {
       outcome: outcomeData?.outcome ?? null,
       pnlPercent: outcomeData?.pnlPercent ?? null,
       pnlAmount: outcomeData?.pnlAmount ?? null,
+      isFavorite: outcomeData?.isFavorite ?? false,
       // O que o MERCADO fez 48h depois (sweeper), separado do que o trader
       // marcou (`outcome`). Quadro "48 hours later" da tela da analise.
       marketOutcome: analysis.outcome ?? null,

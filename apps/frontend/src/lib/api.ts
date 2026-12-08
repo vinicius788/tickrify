@@ -203,6 +203,8 @@ export interface AIAnalysisResponse {
   marketTp2Hit?: boolean;
   /** Anotacao do trader (nota, setup, emocao, erros); null sem anotacao. */
   tradeNote?: TradeNote | null;
+  /** Favorita (estrela do My Trades / Save da analise aberta). */
+  isFavorite?: boolean;
   /** WATCH nas listas: nivel, validade e o desfecho do rastreador; null fora do WATCH. */
   watch?: WatchSummary | null;
   /** "I entered" num WATCH: a operacao que o trader registrou a partir desta leitura. */
