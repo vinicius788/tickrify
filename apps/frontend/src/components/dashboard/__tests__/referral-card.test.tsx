@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ReferralCard from '@/components/dashboard/ReferralCard';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import { setOwnReferral, type OwnReferral } from '@/lib/referral';
-import { buildReadCard, buildReadShareText, buildTradeCard, buildTradeShareText, type ReadShareData, type TradeShareData } from '@/lib/share-card';
+import { buildComposerShareText, buildReadCard, buildReadShareText, composerView, type ComposerModel, type ReadShareData } from '@/lib/share-card';
 
 vi.mock('@/lib/api', () => ({ buildApiUrl: (p: string) => `https://api.test${p}` }));
 const track = vi.fn();
@@ -75,18 +75,22 @@ describe('cards de compartilhar com o link do usuario', () => {
     symbol: 'BTCUSDT', timeframe: '1H', scenario: 'BULLISH', action: 'BUY', state: 'ENTER_NOW',
     read: 'Buyers held the level.', readIsEnglish: true, trendStrength: 'strong', date: new Date('2026-12-02T10:00:00Z'),
   };
-  const trade: TradeShareData = { symbol: 'BTCUSDT', side: 'buy', verdict: 'TP1', pnlAmount: 120, pnlPercent: 1.2, entryPrice: null, closedAt: null };
+  const composer = (referralCode: string | null): ComposerModel => ({
+    mode: 'single',
+    trades: [{ id: 'a', symbol: 'BTCUSDT', side: 'buy', verdict: 'TP1', pnlAmount: 120, pnlPercent: 1.2, createdAt: new Date('2026-12-02T10:00:00Z') }],
+    headline: 'Trade closed', showHeadline: true, showCode: true, hideAmount: false, referralCode, background: 'mist', dim: 35,
+  });
 
   it('com codigo, o rodape e o texto levam ?ref', () => {
     expect(buildReadCard(read, 'ALICE234').footerUrl).toBe('tickrify.com/?ref=ALICE234');
     expect(buildReadShareText(read, 'ALICE234')).toContain('https://tickrify.com/accuracy?ref=ALICE234&utm_source=x');
-    expect(buildTradeCard(trade, false, 'ALICE234').footerUrl).toBe('tickrify.com/?ref=ALICE234');
-    expect(buildTradeShareText(trade, 'ALICE234')).toContain('https://tickrify.com/?ref=ALICE234&utm_source=x');
+    expect(composerView(composer('ALICE234')).code?.url).toBe('tickrify.com/?ref=alice234');
+    expect(buildComposerShareText(composer('ALICE234'))).toContain('https://tickrify.com/?ref=ALICE234&utm_source=x');
   });
 
   it('sem codigo, fica o link de antes', () => {
     expect(buildReadCard(read).footerUrl).toBe('tickrify.com/accuracy');
-    expect(buildTradeCard(trade, false, null).footerUrl).toBe('tickrify.com');
+    expect(composerView(composer(null)).code?.url).toBe('tickrify.com');
     expect(buildReadShareText(read)).not.toContain('ref=');
   });
 });

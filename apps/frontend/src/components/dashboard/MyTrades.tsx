@@ -17,13 +17,14 @@ import EmptyState from '@/components/dashboard/EmptyState';
 import { PositionSizingCalculator } from '@/components/dashboard/PositionSizingCalculator';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { TradeShareButton } from '@/components/dashboard/ShareCard';
+import { ShareComposerButton } from '@/components/dashboard/ShareCard';
 import { CopyPrice } from './CopyPrice';
 import {
   VERDICT_CFG,
   outcomeFromVerdict,
   isTradeCall,
   asLoggedTrade,
+  closedTradeOf,
   resolveVerdict,
   withoutPending,
   type Verdict,
@@ -769,16 +770,17 @@ const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
                           )}
                           {!isDemo && (
                             <div>
-                              <TradeShareButton
-                                analysisId={a.id}
-                                trade={{
-                                  symbol,
-                                  side: entrySide(asRecord(a.fullResponse).watchPlan, a.recommendation),
-                                  verdict,
-                                  pnlAmount: getPnl(a),
-                                  pnlPercent: typeof a.pnlPercent === 'number' && Number.isFinite(a.pnlPercent) ? a.pnlPercent : null,
-                                }}
-                              />
+                              {(() => {
+                                const trade = closedTradeOf(a, { verdict, pnlAmount: getPnl(a) });
+                                return trade ? (
+                                  <ShareComposerButton
+                                    source="trades"
+                                    seed={[trade]}
+                                    start={{ mode: 'single', id: trade.id }}
+                                    label={t.analysis.share.shareResult}
+                                  />
+                                ) : null;
+                              })()}
                             </div>
                           )}
                         </div>

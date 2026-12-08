@@ -21,9 +21,11 @@ import { useAPIClient, type AIAnalysisResponse } from '@/lib/api';
 import { LOCALES } from '@/lib/i18n';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { entrySide, getRecommendationMeta, resolveSignalState, signalStateLabel, signalStateTone } from '@/lib/trading-ui';
-import { VERDICT_CFG, asLoggedTrade, isTradeCall, verdictFromOutcome, type Verdict } from '@/lib/verdict';
+import { VERDICT_CFG, asLoggedTrade, closedTradeOf, isTradeCall, verdictFromOutcome, type Verdict } from '@/lib/verdict';
+import type { ClosedTrade } from '@/lib/share-card';
 import { buildMonthGrid, computeAiComparison, computeMonthStats, computeOutcomeStats, plannedRr, type AiComparison, type OutcomeStats, dayKey, monthRange, summarizeByDay, weekStartFor, type GroupRow, type MonthStats } from '@/lib/journal';
 import { WatchingLink } from './WatchingPage';
+import { ShareComposerButton } from './ShareCard';
 
 const DATE_LOCALES: Record<string, string> = {
   pt: 'pt-BR', en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', ja: 'ja-JP',
@@ -344,6 +346,10 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
   const decided = totals.wins + totals.losses;
   const todayKey = dayKey(now);
   const selectedDay = selected ? days.get(selected) : undefined;
+  const selectedClosed = useMemo(
+    () => (selectedDay?.items ?? []).map((a) => closedTradeOf(a)).filter((tr): tr is ClosedTrade => tr !== null),
+    [selectedDay],
+  );
   const verdictLabel = (v: Verdict): string =>
     v === 'TP1' ? tr.tp1Hit : v === 'TP2' ? tr.tp2Hit : v === 'SL' ? tr.slHit : v === 'OPEN' ? tr.open
       : v === 'NO_FILL' ? tr.noFill : j.noResult;
@@ -545,11 +551,23 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
                             locale,
                           )}
                         </span>
-                        {selectedDay?.pnl != null && (
-                          <span className="tabular-nums text-sm font-semibold" style={{ color: pnlColor(selectedDay.pnl) }}>
-                            {fmtPnl(selectedDay.pnl, locale)}
-                          </span>
-                        )}
+                        <span className="flex items-center gap-2">
+                          {selectedDay?.pnl != null && (
+                            <span className="tabular-nums text-sm font-semibold" style={{ color: pnlColor(selectedDay.pnl) }}>
+                              {fmtPnl(selectedDay.pnl, locale)}
+                            </span>
+                          )}
+                          {/* Resumo do dia: so com trade fechado (TP/Stop) no dia. */}
+                          {selectedClosed.length > 0 && (
+                            <ShareComposerButton
+                              key={selected}
+                              source="journal"
+                              seed={selectedClosed}
+                              start={{ mode: 'day', day: selected }}
+                              label={t.analysis.share.shareDay}
+                            />
+                          )}
+                        </span>
                       </div>
                       {!selectedDay ? (
                         <p className="px-4 py-6 text-center text-sm text-[var(--text-secondary)]">

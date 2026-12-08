@@ -19,6 +19,8 @@ import {
   VERDICT_MIN_AGE_MS,
   isVerdictPromptSnoozed,
   outcomeFromVerdict,
+  asLoggedTrade,
+  closedTradeOf,
   isTradeCall,
   resolveVerdict,
   withoutPending,
@@ -26,6 +28,7 @@ import {
   type Verdict,
 } from '@/lib/verdict';
 import ActivityHeatmap from "../dashboard/ActivityHeatmap";
+import { ShareComposerButton } from "../dashboard/ShareCard";
 import { TrackRecordCard } from "../dashboard/MarketResult";
 import MyTrades from "../dashboard/MyTrades";
 import JournalCalendar from "../dashboard/JournalCalendar";
@@ -1751,6 +1754,13 @@ const DashboardPage = () => {
                 on: favoriteOf(analysisData.id, analysisData.isFavorite),
                 toggle: () => toggleFavorite(analysisData.id, analysisData.isFavorite),
               } : null}
+              tradeShare={(() => {
+                // Trade da analise fechado (TP/Stop marcado): o mesmo composer do My Trades.
+                const trade = !isDemo && !freeLocked && analysisData?.status === 'completed' ? closedTradeOf(asLoggedTrade(analysisData), { verdict: resolveVerdict(analysisData, verdicts) }) : null;
+                return trade ? (
+                  <ShareComposerButton source="analysis" seed={[trade]} start={{ mode: 'single', id: trade.id }} label={t.analysis.share.shareResult} />
+                ) : null;
+              })()}
               aside={
                 <>
                   {tradeAnalysisId ? <TradePanel key={`trade-${tradeAnalysisId}`} analysisId={tradeAnalysisId} /> : null}

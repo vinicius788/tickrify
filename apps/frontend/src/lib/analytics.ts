@@ -380,10 +380,14 @@ export type FunnelEvent =
   | 'analysis_questions_invite_clicked'
   // Card de compartilhamento: `step` diz onde a pessoa parou
   // (opened | copied | downloaded | x_opened | native_shared | video_downloaded),
-  // `card` = read | trade, `format` = post | feed | story. O card de trade leva
-  // `result` (profit | loss | breakeven), nunca o valor. Sem isto não dá para
+  // `card` = read, `format` = post | feed | story. O trade e o dia sairam para o
+  // composer (share_card_*) em 08/12/2026. Sem isto não dá para
   // saber se o card é gerado e nunca postado, que é a falha mais provável.
   | 'analysis_shared'
+  // Composer de compartilhar (08/12/2026): source trades|journal|analysis; kind preset|photo (nunca a imagem); nunca valor.
+  | 'share_card_opened'
+  | 'share_card_background_set'
+  | 'share_card_shared'
   // Kit do afiliado (/affiliate): mesmos `step` do card acima.
   | 'affiliate_kit_shared'
   // Legenda pronta copiada no kit: `kind` = post | bio | dm.

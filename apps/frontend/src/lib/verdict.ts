@@ -12,7 +12,8 @@
  * A API expõe o userVerdict no campo `outcome` da resposta, por retrocompat.
  */
 
-import { getRecommendationMeta } from '@/lib/trading-ui';
+import type { ClosedTrade } from '@/lib/share-card';
+import { entrySide, getRecommendationMeta } from '@/lib/trading-ui';
 
 /**
  * `NO_FILL` = o preco nunca chegou na entrada proposta (28/09/2026, pedido do
@@ -102,6 +103,44 @@ export function resolveVerdict(
     return pending[analysis.id] ?? null;
   }
   return verdictFromOutcome((analysis as unknown as Record<string, unknown>).outcome);
+}
+
+/**
+ * Trade fechado para o composer de compartilhar (08/12/2026): so operacao
+ * (BUY/SELL) com TP1, TP2 ou Stop marcado. `verdict`/`pnlAmount` passados
+ * valem sobre o do servidor (a tela acabou de marcar e o refetch nao voltou).
+ */
+export function closedTradeOf(
+  a: {
+    id: string;
+    symbol?: string | null;
+    createdAt: string;
+    recommendation?: unknown;
+    signalState?: unknown;
+    outcome?: unknown;
+    pnlAmount?: unknown;
+    pnlPercent?: unknown;
+    fullResponse?: unknown;
+  },
+  override?: { verdict?: Verdict; pnlAmount?: number | null },
+): ClosedTrade | null {
+  const full = (a.fullResponse && typeof a.fullResponse === 'object' ? a.fullResponse : {}) as Record<string, unknown>;
+  if (!isTradeCall(a.recommendation, a.signalState ?? full.signalState)) return null;
+  const verdict = override && 'verdict' in override ? override.verdict : verdictFromOutcome(a.outcome);
+  if (verdict !== 'TP1' && verdict !== 'TP2' && verdict !== 'SL') return null;
+  const createdAt = new Date(a.createdAt);
+  if (Number.isNaN(createdAt.getTime())) return null;
+  const num = (v: unknown) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+  const analysis = (full.analysis && typeof full.analysis === 'object' ? full.analysis : {}) as Record<string, unknown>;
+  return {
+    id: a.id,
+    symbol: String(a.symbol || analysis.symbol || 'TRADE'),
+    side: entrySide(full.watchPlan, a.recommendation),
+    verdict,
+    pnlAmount: override && 'pnlAmount' in override ? override.pnlAmount ?? null : num(a.pnlAmount),
+    pnlPercent: num(a.pnlPercent),
+    createdAt,
+  };
 }
 
 /** Tira uma analise do mapa de marcacoes pendentes (depois de confirmada ou desfeita). */

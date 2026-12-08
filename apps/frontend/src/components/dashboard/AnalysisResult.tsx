@@ -85,6 +85,8 @@ interface AnalysisResultProps {
   aside?: ReactNode;
   /** "Save" do modelo = o favorito de sempre (mesmo endpoint da estrela do My Trades). */
   favorite?: { on: boolean; toggle: () => void } | null;
+  /** Trade da analise fechado: abre o composer de compartilhar (montado pelo DashboardPage). */
+  tradeShare?: ReactNode;
 }
 
 type MarketSession = { name: string; abbr: string; open: boolean };
@@ -530,7 +532,7 @@ export function parseStructureChecklist(text: string): StructureChecklist {
   return { items, score: scoreMismatch ? null : score, scoreMismatch };
 }
 
-const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEnabled = false, base = '/dashboard', aside = null, favorite = null }: AnalysisResultProps) => {
+const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEnabled = false, base = '/dashboard', aside = null, favorite = null, tradeShare = null }: AnalysisResultProps) => {
   // Diz ao botão de reportar problema qual análise está na tela. Sem isto o
   // relato chega sem o id e vira caça ao tesouro no histórico do usuário.
   useEffect(() => {
@@ -1434,6 +1436,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
         ) : null}
         {/* Demo anonima nao compartilha: o card leva a marca e o link da /accuracy. */}
         {!isDemo && !sample && !invalidTradePlan ? <AnalysisShareButton key="share" data={shareData} /> : null}
+        {!isDemo && !sample && tradeShare ? <span key="trade-share">{tradeShare}</span> : null}
         <span key="time" className="ml-auto whitespace-nowrap text-xs tabular-nums text-[var(--text-faint)]">{formattedTimestamp}</span>
       </div>
 

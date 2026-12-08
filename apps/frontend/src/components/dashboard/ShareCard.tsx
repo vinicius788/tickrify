@@ -1,47 +1,58 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { Copy, Download, Film, Loader2, RotateCcw, Share2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Copy, Download, Film, ImagePlus, Loader2, RotateCcw, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
+import { useAnalyses } from '@/hooks/useAnalyses';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
+import { LOCALES } from '@/lib/i18n';
 import { track } from '@/lib/analytics';
-import { tradeQueryKey, useAPIClient } from '@/lib/api';
+import { dayKey } from '@/lib/journal';
 import { useOwnReferralCode } from '@/lib/referral';
+import { asLoggedTrade, closedTradeOf } from '@/lib/verdict';
 import {
   ANIMATION_MS,
-  SHARE_FORMATS,
+  COMPOSER_BACKGROUNDS,
+  COMPOSER_FORMAT_ORDER,
+  DIM_MAX,
+  HEADLINE_MAX,
   SHARE_FORMAT_ORDER,
+  amountAvailable,
   buildAffiliateCaption,
   buildAffiliateCard,
+  buildComposerShareText,
   buildReadCard,
   buildReadShareText,
   buildRecapCard,
   buildRecapShareText,
-  buildTradeCard,
-  buildTradeShareText,
-  ensureShareFonts,
-  hideAmountState,
-  loadShareAssets,
-  recordShareVideo,
-  renderShareFrame,
-  renderSharePng,
-  tradeResult,
+  cardScene,
+  composerScene,
+  defaultHeadline,
+  paintComposerBackground,
+  recordSceneVideo,
+  renderScenePng,
   videoMimeType,
   type AffiliateShareData,
+  type ClosedTrade,
+  type ComposerBackground,
+  type ComposerMode,
+  type ComposerModel,
+  type DrawFrame,
   type ReadShareData,
   type RecapShareData,
-  type ShareAssets,
   type ShareCardModel,
   type ShareFormat,
-  type TradeShareData,
+  type ShareScene,
 } from '@/lib/share-card';
 
 /**
- * Botoes e modal de compartilhar: a leitura da analise (resultado) e o
- * resultado do trade (My Trades). O desenho mora em `lib/share-card.ts`; aqui
- * so ha interface. Imagem e video sao gerados no navegador: nada novo e
- * gravado e nenhum link publico e criado.
+ * Compartilhar. Dois jeitos, um desenho so (`lib/share-card.ts`):
+ * - card fixo (leitura da analise, kit do afiliado, recap do mes): `ShareDialog`;
+ * - composer de trade e de resumo do dia (`ShareComposerButton`, 08/12/2026):
+ *   o mesmo em My Trades, no Diario e no resultado; so muda o que vem escolhido.
+ * Imagem e video saem no navegador: nada e gravado, nenhum link publico. A foto
+ * de fundo e lida pelo FileReader e nunca sai do aparelho; valor e foto nunca
+ * vao ao PostHog.
  */
 
 function slugify(value: string): string {
@@ -71,55 +82,32 @@ function canShareFiles(): boolean {
   }
 }
 
-type AmountToggle = {
-  state: ReturnType<typeof hideAmountState>;
-  on: boolean;
-  onChange: (on: boolean) => void;
-};
+type OnTrack = (step: string, props?: Record<string, unknown>) => void;
 
-interface ShareBodyProps {
-  model: ShareCardModel | null;
-  shareText: string;
-  fileBase: string;
-  onTrack: (step: string, props?: Record<string, unknown>) => void;
-  amountToggle?: AmountToggle;
-}
+// ── Previa animada ──────────────────────────────────────────────────────────
 
-function ShareBody({ model, shareText, fileBase, onTrack, amountToggle }: ShareBodyProps) {
-  const { t } = useLanguage();
-  const { toast } = useToast();
-  const s = t.analysis.share;
-
-  const [format, setFormat] = useState<ShareFormat>('post');
-  const [assets, setAssets] = useState<{ key: string; value: ShareAssets } | null>(null);
+/**
+ * Desenha a cena num canvas que cabe na caixa. Anima ao abrir, ao trocar o
+ * tamanho do card e no "replay"; mudanca de texto ou fundo redesenha parado.
+ * O desenho anterior fica na tela ate o novo carregar (sem piscar).
+ */
+function useScenePreview(scene: ShareScene | null, maxHeight: number) {
+  const [drawer, setDrawer] = useState<{ key: string; draw: DrawFrame } | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [replay, setReplay] = useState(0);
-  const [recording, setRecording] = useState(false);
+  const [replayN, setReplayN] = useState(0);
   const [boxW, setBoxW] = useState(0);
-  const [viewH, setViewH] = useState(() => (typeof window !== 'undefined' ? window.innerHeight : 800));
-
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const modelRef = useRef(model);
-  const scaleRef = useRef(1);
   const timeRef = useRef(ANIMATION_MS);
-  const exportRef = useRef<{ key: string; promise: Promise<Blob> } | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
 
-  const videoType = useMemo(() => videoMimeType(), []);
-  const nativeShare = useMemo(() => canShareFiles(), []);
-
-  const assetKey = model ? `${model.theme}:${format}` : '';
-  const ready = assets !== null && assets.key === assetKey;
-
-  // Arte e fontes antes do primeiro quadro: sem isso o card sai sem fundo ou com a fonte de reserva.
   useEffect(() => {
-    if (!model) return;
+    if (!scene) return;
     let alive = true;
     setLoadFailed(false);
-    Promise.all([loadShareAssets(model.theme, format), ensureShareFonts()])
-      .then(([value]) => {
-        if (alive) setAssets({ key: `${model.theme}:${format}`, value });
+    scene
+      .prepare()
+      .then((draw) => {
+        if (alive) setDrawer({ key: scene.key, draw });
       })
       .catch(() => {
         if (alive) setLoadFailed(true);
@@ -127,98 +115,143 @@ function ShareBody({ model, shareText, fileBase, onTrack, amountToggle }: ShareB
     return () => {
       alive = false;
     };
-  }, [model, format]);
+    // `scene.key` resume tudo o que a cena desenha.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scene?.key]);
 
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const measure = () => {
-      setBoxW(el.clientWidth);
-      setViewH(window.innerHeight);
-    };
+    const measure = () => setBoxW(el.clientWidth);
     measure();
-    window.addEventListener('resize', measure);
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
     observer?.observe(el);
+    window.addEventListener('resize', measure);
     return () => {
-      window.removeEventListener('resize', measure);
       observer?.disconnect();
+      window.removeEventListener('resize', measure);
     };
   }, []);
 
-  const { w, h } = SHARE_FORMATS[format];
-  const maxH = Math.min(viewH * 0.55, 640);
-  const displayW = Math.max(0, Math.min(boxW, (maxH * w) / h));
+  const { w, h } = scene?.size ?? { w: 1, h: 1 };
+  const displayW = Math.max(0, Math.min(boxW, (maxHeight * w) / h));
   const displayH = (displayW * h) / w;
   // O canvas da previa segue o devicePixelRatio, nunca abaixo de 2x.
   const pixelScale = (displayW / w) * Math.max(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
+  const ready = drawer !== null;
 
-  useLayoutEffect(() => {
-    modelRef.current = model;
-    scaleRef.current = pixelScale;
-  });
-
-  const draw = useCallback(
+  const paint = useCallback(
     (time: number) => {
       const canvas = canvasRef.current;
-      const current = modelRef.current;
-      if (!canvas || !current || !assets) return;
-      const scale = scaleRef.current;
-      const pw = Math.max(1, Math.round(w * scale));
-      const ph = Math.max(1, Math.round(h * scale));
+      if (!canvas || !drawer || displayW <= 0) return;
+      const pw = Math.max(1, Math.round(w * pixelScale));
+      const ph = Math.max(1, Math.round(h * pixelScale));
       if (canvas.width !== pw || canvas.height !== ph) {
         canvas.width = pw;
         canvas.height = ph;
       }
       const ctx = canvas.getContext('2d');
-      if (ctx) renderShareFrame(ctx, current, format, assets.value, time, scale);
+      if (ctx) drawer.draw(ctx, time, pixelScale);
     },
-    [assets, format, w, h],
+    [drawer, w, h, pixelScale, displayW],
   );
 
-  // Animacao ao abrir, ao trocar o formato e no "replay". Para sozinha no fim e ao fechar.
+  const paintRef = useRef(paint);
+  useEffect(() => {
+    paintRef.current = paint;
+    paint(timeRef.current);
+  }, [paint]);
+
+  const sizeKey = `${w}x${h}`;
   const hasBox = displayW > 0;
   useEffect(() => {
     if (!ready || !hasBox) return;
     const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduce) {
       timeRef.current = ANIMATION_MS;
-      draw(ANIMATION_MS);
       return;
     }
+    timeRef.current = 0;
     let frame = 0;
     let start = 0;
     const tick = (now: number) => {
       if (!start) start = now;
       timeRef.current = Math.min(ANIMATION_MS, now - start);
-      draw(timeRef.current);
+      paintRef.current(timeRef.current);
       if (timeRef.current < ANIMATION_MS) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [ready, draw, replay, hasBox]);
+  }, [ready, hasBox, sizeKey, replayN]);
 
-  // Tamanho ou dado mudou (girar o celular, "Hide amount"): redesenha o quadro atual.
-  useEffect(() => {
-    if (ready) draw(timeRef.current);
-  }, [ready, draw, pixelScale, model]);
+  return { wrapRef, canvasRef, ready, loadFailed, displayW, displayH, replay: () => setReplayN((n) => n + 1) };
+}
 
-  const exportKey = model ? `${format}:${JSON.stringify(model)}` : '';
+function ScenePreview({
+  preview,
+  rounded = 'rounded-lg',
+}: {
+  preview: ReturnType<typeof useScenePreview>;
+  rounded?: string;
+}) {
+  const { t } = useLanguage();
+  const s = t.analysis.share;
+  return (
+    <div ref={preview.wrapRef} className="flex w-full min-w-0 justify-center">
+      <div className="relative" style={{ width: preview.displayW, height: preview.displayH }}>
+        <canvas
+          ref={preview.canvasRef}
+          role="img"
+          aria-label={s.previewAlt}
+          className={`h-full w-full ${rounded} ${preview.ready ? '' : 'invisible'}`}
+        />
+        {!preview.ready && (
+          <div className={`absolute inset-0 flex flex-col items-center justify-center gap-2 ${rounded} border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs text-[var(--text-secondary)]`}>
+            {preview.loadFailed ? (
+              <span key="failed">{s.failed}</span>
+            ) : (
+              <span key="loading" className="flex flex-col items-center gap-2">
+                <Loader2 className="h-5 w-5 animate-spin" />
+                <span>{s.preparing}</span>
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Acoes: X, copiar, baixar, video, mais ───────────────────────────────────
+
+function useShareActions(scene: ShareScene | null, ready: boolean, shareText: string, fileBase: string, onTrack: OnTrack) {
+  const { t } = useLanguage();
+  const { toast } = useToast();
+  const s = t.analysis.share;
+  const [recording, setRecording] = useState(false);
+  const exportRef = useRef<{ key: string; promise: Promise<Blob> } | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const videoType = useMemo(() => videoMimeType(), []);
+  const nativeShare = useMemo(() => canShareFiles(), []);
+
   const getPng = useCallback((): Promise<Blob> => {
-    if (!model) return Promise.reject(new Error('no card'));
-    if (exportRef.current?.key !== exportKey) {
-      const promise = renderSharePng(model, format);
+    if (!scene) return Promise.reject(new Error('no card'));
+    if (exportRef.current?.key !== scene.key) {
+      const promise = renderScenePng(scene);
       promise.catch(() => {
         if (exportRef.current?.promise === promise) exportRef.current = null;
       });
-      exportRef.current = { key: exportKey, promise };
+      exportRef.current = { key: scene.key, promise };
     }
     return exportRef.current.promise;
-  }, [model, format, exportKey]);
+  }, [scene]);
 
-  // Deixa o PNG final pronto: copiar no Safari precisa responder rapido ao clique.
+  // Deixa o PNG final pronto (copiar no Safari precisa responder rapido ao clique).
+  // Espera a pessoa parar de digitar antes de gerar o 2x de novo.
   useEffect(() => {
-    if (ready) getPng().catch(() => {});
+    if (!ready) return;
+    const timer = setTimeout(() => getPng().catch(() => {}), 400);
+    return () => clearTimeout(timer);
   }, [ready, getPng]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
@@ -239,47 +272,47 @@ function ShareBody({ model, shareText, fileBase, onTrack, amountToggle }: ShareB
     [getPng, s.copyFailed, toast],
   );
 
-  const handleCopy = async () => {
-    if (await copyImage(s.copied)) onTrack('copied', { format });
+  const onCopy = async () => {
+    if (await copyImage(s.copied)) onTrack('copied');
   };
 
-  const handleX = async () => {
+  const onX = async () => {
     // Nenhuma rede aceita imagem por URL de intent: copia a imagem, abre o
     // compositor com o texto, a pessoa cola. A copia vem ANTES do window.open:
     // depois dele a pagina perde o foco e o clipboard recusa.
     await copyImage(s.copiedPaste);
     window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`, '_blank', 'noopener,noreferrer');
-    onTrack('x_opened', { format });
+    onTrack('x_opened');
   };
 
-  const handleDownload = async () => {
+  const onDownload = async () => {
     try {
-      downloadBlob(await getPng(), `${fileBase}-${format}.png`);
-      onTrack('downloaded', { format });
+      downloadBlob(await getPng(), `${fileBase}.png`);
+      onTrack('downloaded');
     } catch {
       toast({ title: s.failed, variant: 'destructive' });
     }
   };
 
-  const handleNativeShare = async () => {
+  const onNative = async () => {
     try {
-      const file = new File([await getPng()], `${fileBase}-${format}.png`, { type: 'image/png' });
+      const file = new File([await getPng()], `${fileBase}.png`, { type: 'image/png' });
       await navigator.share({ files: [file], text: shareText });
-      onTrack('native_shared', { format });
+      onTrack('native_shared');
     } catch {
       /* Cancelar o menu do sistema rejeita a promise. Nao e erro. */
     }
   };
 
-  const handleVideo = async () => {
-    if (!model || recording) return;
+  const onVideo = async () => {
+    if (!scene || recording) return;
     const controller = new AbortController();
     abortRef.current = controller;
     setRecording(true);
     try {
-      const { blob, extension } = await recordShareVideo(model, format, controller.signal);
-      downloadBlob(blob, `${fileBase}-${format}.${extension}`);
-      onTrack('video_downloaded', { format, extension });
+      const { blob, extension } = await recordSceneVideo(scene, controller.signal);
+      downloadBlob(blob, `${fileBase}.${extension}`);
+      onTrack('video_downloaded', { extension });
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError')) {
         toast({ title: s.videoFailed, variant: 'destructive' });
@@ -290,25 +323,42 @@ function ShareBody({ model, shareText, fileBase, onTrack, amountToggle }: ShareB
     }
   };
 
-  const toggleHint =
-    amountToggle?.state === 'available' ? s.hideAmountHint : amountToggle?.state === 'no_amount' ? s.noAmount : s.noReturn;
+  return { onCopy, onX, onDownload, onNative, onVideo, recording, videoType, nativeShare };
+}
+
+// ── Card fixo: leitura, afiliado, recap ─────────────────────────────────────
+
+interface ShareBodyProps {
+  model: ShareCardModel;
+  shareText: string;
+  fileBase: string;
+  onTrack: OnTrack;
+}
+
+function ShareBody({ model, shareText, fileBase, onTrack }: ShareBodyProps) {
+  const { t } = useLanguage();
+  const s = t.analysis.share;
+  const [format, setFormat] = useState<ShareFormat>('post');
+  const [viewH] = useState(() => (typeof window !== 'undefined' ? window.innerHeight : 800));
+  const scene = useMemo(() => cardScene(model, format), [model, format]);
+  const preview = useScenePreview(scene, Math.min(viewH * 0.55, 640));
+  const actions = useShareActions(scene, preview.ready, shareText, `${fileBase}-${format}`, (step, props) =>
+    onTrack(step, { format, ...props }),
+  );
   const formatLabel: Record<ShareFormat, string> = { post: s.formatPost, feed: s.formatFeed, story: s.formatStory };
+  const ready = preview.ready;
 
   return (
     <div className="min-w-0 space-y-4">
-      <div className="grid grid-cols-3 gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-overlay)] p-1">
+      <div className="grid grid-cols-3 gap-1 rounded-xl bg-[var(--fill-2)] p-[3px]">
         {SHARE_FORMAT_ORDER.map((value) => (
           <button
             key={value}
             type="button"
             aria-pressed={format === value}
-            onClick={() => {
-              if (format !== value) setFormat(value);
-            }}
-            className={`rounded-md px-2 py-1.5 text-xs font-semibold transition-colors ${
-              format === value
-                ? 'bg-[var(--inverse-bg)] text-[var(--inverse-fg)]'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            onClick={() => setFormat(value)}
+            className={`rounded-[9px] px-2 py-1.5 text-xs font-semibold transition-colors ${
+              format === value ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-sm' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             {formatLabel[value]}
@@ -316,87 +366,33 @@ function ShareBody({ model, shareText, fileBase, onTrack, amountToggle }: ShareB
         ))}
       </div>
 
-      <div ref={wrapRef} className="flex w-full min-w-0 justify-center">
-        <div className="relative" style={{ width: displayW, height: displayH }}>
-          <canvas
-            ref={canvasRef}
-            role="img"
-            aria-label={s.previewAlt}
-            className={`h-full w-full rounded-lg border border-[var(--border-subtle)] ${ready ? '' : 'invisible'}`}
-          />
-          {!ready && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--text-secondary)]">
-              {loadFailed ? (
-                <span>{s.failed}</span>
-              ) : (
-                <>
-                  <Loader2 className="h-5 w-5 animate-spin" />
-                  <span>{s.preparing}</span>
-                </>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {amountToggle && (
-        <div className="flex items-start justify-between gap-3 rounded-lg border border-[var(--border-subtle)] px-3 py-2">
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-[var(--text-primary)]">{s.hideAmount}</p>
-            <p className="text-xs text-[var(--text-secondary)]">{toggleHint}</p>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={amountToggle.on}
-            aria-label={s.hideAmount}
-            disabled={amountToggle.state !== 'available'}
-            onClick={() => amountToggle.onChange(!amountToggle.on)}
-            className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full border border-[var(--border-subtle)] transition-colors disabled:opacity-40 ${
-              amountToggle.on ? 'bg-[var(--signal-buy)]' : 'bg-[var(--bg-overlay)]'
-            }`}
-          >
-            <span
-              className={`absolute left-0.5 top-0.5 h-[18px] w-[18px] rounded-full bg-[var(--text-primary)] transition-transform ${
-                amountToggle.on ? 'translate-x-5' : ''
-              }`}
-            />
-          </button>
-        </div>
-      )}
+      <ScenePreview preview={preview} />
 
       <div className="flex flex-wrap gap-2">
-        <Button type="button" onClick={handleX} disabled={!ready}>
+        <Button type="button" onClick={actions.onX} disabled={!ready}>
           {s.postX}
         </Button>
-        <Button type="button" variant="outline" onClick={handleCopy} disabled={!ready} className="gap-2">
+        <Button type="button" variant="outline" onClick={actions.onCopy} disabled={!ready} className="gap-2">
           <Copy className="h-4 w-4" />
           {s.copy}
         </Button>
-        <Button type="button" variant="outline" onClick={handleDownload} disabled={!ready} className="gap-2">
+        <Button type="button" variant="outline" onClick={actions.onDownload} disabled={!ready} className="gap-2">
           <Download className="h-4 w-4" />
           {s.download}
         </Button>
-        {videoType && (
-          <Button type="button" variant="outline" onClick={handleVideo} disabled={!ready || recording} className="gap-2">
-            {recording ? <Loader2 className="h-4 w-4 animate-spin" /> : <Film className="h-4 w-4" />}
-            {recording ? s.recording : s.downloadVideo}
+        {actions.videoType && (
+          <Button type="button" variant="outline" onClick={actions.onVideo} disabled={!ready || actions.recording} className="gap-2">
+            {actions.recording ? <Loader2 className="h-4 w-4 animate-spin" /> : <Film className="h-4 w-4" />}
+            {actions.recording ? <span key="rec">{s.recording}</span> : <span key="dl">{s.downloadVideo}</span>}
           </Button>
         )}
-        {nativeShare && (
-          <Button type="button" variant="outline" onClick={handleNativeShare} disabled={!ready} className="gap-2">
+        {actions.nativeShare && (
+          <Button type="button" variant="outline" onClick={actions.onNative} disabled={!ready} className="gap-2">
             <Share2 className="h-4 w-4" />
             {s.more}
           </Button>
         )}
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() => setReplay((n) => n + 1)}
-          disabled={!ready}
-          aria-label={s.replay}
-          className="gap-2 text-[var(--text-secondary)]"
-        >
+        <Button type="button" variant="ghost" onClick={preview.replay} disabled={!ready} className="gap-2 text-[var(--text-secondary)]">
           <RotateCcw className="h-4 w-4" />
           {s.replay}
         </Button>
@@ -438,8 +434,8 @@ export function AnalysisShareButton({ data }: { data: ReadShareData }) {
   const model = useMemo(() => buildReadCard(data, referralCode), [data, referralCode]);
   const verdict = data.action;
 
-  const onTrack = useCallback(
-    (step: string, props?: Record<string, unknown>) => track('analysis_shared', { step, card: 'read', verdict, ...props }),
+  const onTrack = useCallback<OnTrack>(
+    (step, props) => track('analysis_shared', { step, card: 'read', verdict, ...props }),
     [verdict],
   );
 
@@ -472,76 +468,6 @@ export function AnalysisShareButton({ data }: { data: ReadShareData }) {
   );
 }
 
-export type TradeShareInput = Omit<TradeShareData, 'entryPrice' | 'closedAt'>;
-
-/**
- * Resultado do trade. Usa so o que o trader registrou: valor e resultado do
- * My Trades e, da operacao marcada (`/api/trades/:id`), o preco de entrada
- * digitado e a data do fechamento. O valor nunca vai para o PostHog.
- */
-export function TradeShareButton({ analysisId, trade }: { analysisId: string; trade: TradeShareInput }) {
-  const { t } = useLanguage();
-  const s = t.analysis.share;
-  const { getTrade } = useAPIClient();
-  const queryClient = useQueryClient();
-  const [open, setOpen] = useState(false);
-  const [logged, setLogged] = useState<{ entryPrice: number | null; closedAt: Date | null } | null>(null);
-  const [hideAmount, setHideAmount] = useState(false);
-  const referralCode = useOwnReferralCode();
-
-  const data: TradeShareData = useMemo(
-    () => ({ ...trade, entryPrice: logged?.entryPrice ?? null, closedAt: logged?.closedAt ?? null }),
-    [trade, logged],
-  );
-  const model = useMemo(() => (logged ? buildTradeCard(data, hideAmount, referralCode) : null), [data, hideAmount, logged, referralCode]);
-  const result = tradeResult(data);
-
-  const onTrack = useCallback(
-    (step: string, props?: Record<string, unknown>) =>
-      track('analysis_shared', { step, card: 'trade', result, hideAmount, ...props }),
-    [result, hideAmount],
-  );
-
-  const handleOpen = () => {
-    setLogged(null);
-    setHideAmount(false);
-    setOpen(true);
-    onTrack('opened');
-    queryClient
-      .fetchQuery({ queryKey: tradeQueryKey(analysisId), queryFn: () => getTrade(analysisId) })
-      .then((view) => {
-        const closed = [...view.timeline].reverse().find((entry) => entry.status === 'closed');
-        const closedAt = closed ? new Date(closed.at) : null;
-        setLogged({
-          entryPrice: view.entryPrice,
-          closedAt: closedAt && !Number.isNaN(closedAt.getTime()) ? closedAt : null,
-        });
-      })
-      // Analise sem operacao marcada (WATCH, por exemplo): fica so com o que o My Trades tem.
-      .catch(() => setLogged({ entryPrice: null, closedAt: null }));
-  };
-
-  return (
-    <>
-      <Button type="button" variant="ghost" size="sm" onClick={handleOpen} className={triggerClass}>
-        <Share2 className="h-3.5 w-3.5" />
-        {s.shareResult}
-      </Button>
-      <ShareDialog
-        open={open}
-        onOpenChange={setOpen}
-        title={s.titleTrade}
-        note={s.noteTrade}
-        model={model}
-        shareText={buildTradeShareText(data, referralCode)}
-        fileBase={`tickrify-${slugify(trade.symbol)}-trade`}
-        onTrack={onTrack}
-        amountToggle={{ state: hideAmountState(data), on: hideAmount, onChange: setHideAmount }}
-      />
-    </>
-  );
-}
-
 /**
  * Kit do afiliado aprovado (/affiliate): o post com o cupom dele, em imagem ou
  * video, e a legenda pronta. Texto do modal em ingles, como o painel.
@@ -549,10 +475,7 @@ export function TradeShareButton({ analysisId, trade }: { analysisId: string; tr
 export function AffiliateShareButton({ data }: { data: AffiliateShareData }) {
   const [open, setOpen] = useState(false);
   const model = useMemo(() => buildAffiliateCard(data), [data]);
-  const onTrack = useCallback(
-    (step: string, props?: Record<string, unknown>) => track('affiliate_kit_shared', { step, ...props }),
-    [],
-  );
+  const onTrack = useCallback<OnTrack>((step, props) => track('affiliate_kit_shared', { step, ...props }), []);
 
   return (
     <>
@@ -585,8 +508,8 @@ export function RecapShareButton({ data, label, title, note }: { data: RecapShar
   const [open, setOpen] = useState(false);
   const referralCode = useOwnReferralCode();
   const model = useMemo(() => buildRecapCard(data, referralCode), [data, referralCode]);
-  const onTrack = useCallback(
-    (step: string, props?: Record<string, unknown>) => track('recap_shared', { step, month: data.month, rate: data.winRate !== null, ...props }),
+  const onTrack = useCallback<OnTrack>(
+    (step, props) => track('recap_shared', { step, month: data.month, rate: data.winRate !== null, ...props }),
     [data.month, data.winRate],
   );
 
@@ -615,6 +538,416 @@ export function RecapShareButton({ data, label, title, note }: { data: RecapShar
         fileBase={`tickrify-recap-${slugify(data.month)}`}
         onTrack={onTrack}
       />
+    </>
+  );
+}
+
+// ── Composer: um trade ou o resumo do dia ───────────────────────────────────
+
+export type ComposerSource = 'trades' | 'journal' | 'analysis';
+export type ComposerStart = { mode: 'single'; id: string } | { mode: 'day'; day: string };
+
+/** Nomes do `share_card_shared.kind`. */
+const SHARED_KIND: Record<string, string> = {
+  copied: 'copy',
+  x_opened: 'x',
+  downloaded: 'download',
+  native_shared: 'more',
+  video_downloaded: 'video',
+};
+
+function fmtMoney(value: number, locale: string): string {
+  const abs = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(value));
+  return `${value > 0 ? '+' : value < 0 ? '−' : ''}${abs}`;
+}
+
+const valueColor = (v: number | null, verdict?: ClosedTrade['verdict']) =>
+  (v !== null ? v < 0 : verdict === 'SL') ? 'var(--signal-sell)' : 'var(--signal-buy)';
+
+function Toggle({ on, onChange, label, disabled }: { on: boolean; onChange: () => void; label: string; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onChange}
+      className={`relative h-[26px] w-[42px] shrink-0 rounded-full transition-colors disabled:opacity-50 ${on ? 'bg-[var(--inverse-bg)]' : 'bg-[var(--border-default)]'}`}
+    >
+      <span className={`absolute top-[3px] h-5 w-5 rounded-full bg-[var(--bg-card)] transition-[left] ${on ? 'left-[19px]' : 'left-[3px]'}`} />
+    </button>
+  );
+}
+
+/** Amostra do fundo: o mesmo desenho do card, pequeno. */
+function Swatch({ background }: { background: ComposerBackground }) {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    const ctx = ref.current?.getContext('2d');
+    if (ctx) paintComposerBackground(ctx, background, 64, 64);
+  }, [background]);
+  return <canvas ref={ref} width={64} height={64} aria-hidden="true" className="h-full w-full rounded-[9px]" />;
+}
+
+const panel = 'rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5';
+const panelLabel = 'mb-2 text-xs font-semibold text-[var(--text-secondary)]';
+const segment = (on: boolean) =>
+  `flex-1 whitespace-nowrap rounded-[9px] px-3 py-2 text-[13px] font-semibold transition-colors ${
+    on ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-sm' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+  }`;
+
+interface ComposerProps {
+  source: ComposerSource;
+  /** Trades que a tela ja tem (valem sobre o cache: acabaram de ser marcados). */
+  seed: ClosedTrade[];
+  start: ComposerStart;
+}
+
+function ShareComposer({ source, seed, start }: ComposerProps) {
+  const { t, language } = useLanguage();
+  const s = t.analysis.share;
+  const locale = LOCALES[language] ?? 'en-US';
+  const referralCode = useOwnReferralCode();
+  const { analyses } = useAnalyses(40);
+
+  // Fechados da conta: o que a lista do painel ja tem + o que a tela mandou.
+  const closed = useMemo(() => {
+    const byId = new Map<string, ClosedTrade>();
+    for (const a of analyses) {
+      const trade = closedTradeOf(asLoggedTrade(a));
+      if (trade) byId.set(trade.id, trade);
+    }
+    for (const trade of seed) byId.set(trade.id, trade);
+    return Array.from(byId.values()).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }, [analyses, seed]);
+
+  const days = useMemo(() => {
+    const map = new Map<string, ClosedTrade[]>();
+    for (const trade of closed) {
+      const key = dayKey(trade.createdAt);
+      map.set(key, [...(map.get(key) ?? []), trade]);
+    }
+    return Array.from(map.entries()).map(([key, trades]) => ({
+      key,
+      trades: [...trades].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()),
+    }));
+  }, [closed]);
+
+  const [mode, setMode] = useState<ComposerMode>(start.mode);
+  const [tradeId, setTradeId] = useState<string | null>(start.mode === 'single' ? start.id : null);
+  const [dayId, setDayId] = useState<string | null>(start.mode === 'day' ? start.day : null);
+  const [headline, setHeadline] = useState<string | null>(null);
+  const [showHeadline, setShowHeadline] = useState(true);
+  const [showCode, setShowCode] = useState(true);
+  const [hideAmount, setHideAmount] = useState(false);
+  const [background, setBackground] = useState<ComposerModel['background']>('mist');
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [dim, setDim] = useState(35);
+  const [format, setFormat] = useState<ShareFormat>('story');
+  const [viewH] = useState(() => (typeof window !== 'undefined' ? window.innerHeight : 800));
+
+  const selectedTrade = closed.find((tr) => tr.id === tradeId) ?? closed[0] ?? null;
+  const selectedDay = days.find((d) => d.key === dayId) ?? (selectedTrade ? days.find((d) => d.key === dayKey(selectedTrade.createdAt)) : undefined) ?? days[0];
+  const trades = useMemo(
+    () => (mode === 'single' ? (selectedTrade ? [selectedTrade] : []) : selectedDay?.trades ?? []),
+    [mode, selectedTrade, selectedDay],
+  );
+  const forcedHide = !amountAvailable(trades);
+
+  const model: ComposerModel = useMemo(
+    () => ({
+      mode,
+      trades,
+      headline: headline ?? defaultHeadline(mode, trades),
+      showHeadline,
+      showCode,
+      hideAmount: hideAmount || forcedHide,
+      referralCode,
+      background: background === 'photo' && !photo ? 'mist' : background,
+      dim,
+    }),
+    [mode, trades, headline, showHeadline, showCode, hideAmount, forcedHide, referralCode, background, photo, dim],
+  );
+  const scene = useMemo(() => (trades.length ? composerScene(model, format, photo) : null), [model, format, photo, trades.length]);
+  const preview = useScenePreview(scene, Math.min(viewH * 0.72, 700));
+
+  const onTrack = useCallback<OnTrack>(
+    (step) => {
+      const kind = SHARED_KIND[step];
+      if (kind) track('share_card_shared', { kind, format, mode, source });
+    },
+    [format, mode, source],
+  );
+  const first = trades[0];
+  const fileBase = `tickrify-${mode === 'single' ? slugify(first?.symbol ?? 'trade') : `day-${selectedDay?.key ?? ''}`}-${format}`;
+  const actions = useShareActions(scene, preview.ready, buildComposerShareText(model), fileBase, onTrack);
+  const ready = preview.ready;
+
+  const pickPhoto = (file: File | undefined) => {
+    if (!file || !file.type.startsWith('image/')) return;
+    // Lida aqui no aparelho; nunca sobe para servidor nenhum.
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') return;
+      setPhoto(reader.result);
+      setBackground('photo');
+      track('share_card_background_set', { kind: 'photo', source });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const dayLabel = (key: string) =>
+    new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${key}T12:00:00`));
+  const sideLabel = (tr: ClosedTrade) => (tr.side === 'buy' ? 'LONG' : tr.side === 'sell' ? 'SHORT' : '');
+  const formatLabel: Record<ShareFormat, string> = { post: s.formatPost, feed: s.formatFeed, story: s.formatStory };
+
+  return (
+    <div className="min-w-0 space-y-4">
+      <div className="flex flex-wrap items-end gap-3">
+        <DialogHeader className="mr-auto space-y-0 text-left">
+          <DialogDescription className="text-[13px] text-[var(--text-secondary)]">{s.cta}</DialogDescription>
+          <DialogTitle className="mt-0.5 text-[26px] font-bold tracking-[-0.045em] text-[var(--text-primary)]">{s.titleTrade}</DialogTitle>
+        </DialogHeader>
+        <div role="tablist" className="inline-flex rounded-[11px] bg-[var(--fill-2)] p-[3px]">
+          {(['single', 'day'] as const).map((value) => (
+            <button key={value} type="button" role="tab" aria-selected={mode === value} onClick={() => setMode(value)} className={segment(mode === value)}>
+              {value === 'single' ? s.modeSingle : s.modeDay}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+        <div className="order-2 flex min-w-0 flex-1 flex-col items-center gap-3 rounded-[24px] bg-[var(--fill-2)] p-4 sm:p-7 lg:order-1">
+          <ScenePreview preview={preview} rounded="rounded-[22px]" />
+          <button
+            type="button"
+            onClick={preview.replay}
+            disabled={!ready}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-40"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            {s.replay}
+          </button>
+        </div>
+
+        <div className="order-1 flex w-full min-w-0 flex-col gap-2.5 lg:order-2 lg:w-[360px] lg:shrink-0">
+          {/* Trade ou dia: a lista e a da conta; trocar aqui troca o card. */}
+          <div className={panel}>
+            <p className={panelLabel}>{mode === 'single' ? s.tradeList : s.dayList}</p>
+            <div className="flex max-h-[232px] flex-col gap-1.5 overflow-y-auto">
+              {mode === 'single'
+                ? closed.map((tr) => {
+                    const on = tr.id === selectedTrade?.id;
+                    return (
+                      <button
+                        key={tr.id}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => setTradeId(tr.id)}
+                        className={`flex items-center gap-2 rounded-[10px] px-3 py-2 text-left text-[13px] text-[var(--text-primary)] ${
+                          on ? 'border-[1.5px] border-[var(--text-primary)] bg-[var(--fill-2)]' : 'border border-[var(--border-subtle)]'
+                        }`}
+                      >
+                        <span className="font-bold">{tr.symbol}</span>
+                        <span className="truncate text-[var(--text-secondary)]">{[sideLabel(tr), dayLabel(dayKey(tr.createdAt))].filter(Boolean).join(' · ')}</span>
+                        <span className="ml-auto shrink-0 tabular-nums font-semibold" style={{ color: valueColor(tr.pnlAmount, tr.verdict) }}>
+                          {tr.pnlAmount !== null ? fmtMoney(tr.pnlAmount, locale) : tr.verdict === 'SL' ? 'Stop' : tr.verdict}
+                        </span>
+                      </button>
+                    );
+                  })
+                : days.map((d) => {
+                    const on = d.key === selectedDay?.key;
+                    const total = amountAvailable(d.trades) ? d.trades.reduce((acc, tr) => acc + (tr.pnlAmount ?? 0), 0) : null;
+                    return (
+                      <button
+                        key={d.key}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => setDayId(d.key)}
+                        className={`flex items-center gap-2 rounded-[10px] px-3 py-2 text-left text-[13px] text-[var(--text-primary)] ${
+                          on ? 'border-[1.5px] border-[var(--text-primary)] bg-[var(--fill-2)]' : 'border border-[var(--border-subtle)]'
+                        }`}
+                      >
+                        <span className="font-bold">{dayLabel(d.key)}</span>
+                        <span className="text-[var(--text-secondary)]">{s.dayCount.replace('{n}', String(d.trades.length))}</span>
+                        {total !== null && (
+                          <span className="ml-auto shrink-0 tabular-nums font-semibold" style={{ color: valueColor(total) }}>
+                            {fmtMoney(total, locale)}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+            </div>
+          </div>
+
+          <div className={panel}>
+            <p className={panelLabel}>{s.background}</p>
+            <div className="grid grid-cols-6 gap-1.5">
+              {COMPOSER_BACKGROUNDS.map((bg) => (
+                <button
+                  key={bg}
+                  type="button"
+                  aria-pressed={background === bg}
+                  aria-label={s.backgrounds[bg]}
+                  title={s.backgrounds[bg]}
+                  onClick={() => {
+                    setBackground(bg);
+                    track('share_card_background_set', { kind: 'preset', background: bg, source });
+                  }}
+                  className={`aspect-square rounded-[10px] p-0 ${background === bg ? 'outline outline-2 outline-offset-2 outline-[var(--text-primary)]' : 'border border-[var(--border-subtle)]'}`}
+                >
+                  <Swatch background={bg} />
+                </button>
+              ))}
+              <label
+                title={s.photo}
+                className={`grid aspect-square cursor-pointer place-items-center rounded-[10px] text-[var(--text-secondary)] ${
+                  background === 'photo' && photo ? 'outline outline-2 outline-offset-2 outline-[var(--text-primary)]' : 'border-[1.5px] border-dashed border-[var(--border-default)]'
+                }`}
+              >
+                <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                <span className="sr-only">{s.photo}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    pickPhoto(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            </div>
+            <p className="mt-2 text-[11px] leading-relaxed text-[var(--text-faint)]">{s.photoHint}</p>
+            {background === 'photo' && photo && (
+              <label className="mt-2.5 flex flex-col gap-1.5 text-xs text-[var(--text-secondary)]">
+                {s.dim}
+                <input type="range" min={0} max={DIM_MAX} value={dim} onChange={(e) => setDim(Number(e.target.value))} />
+              </label>
+            )}
+          </div>
+
+          <div className={panel}>
+            <label htmlFor="share-headline" className={`block ${panelLabel}`}>{s.headline}</label>
+            <input
+              id="share-headline"
+              value={model.headline}
+              maxLength={HEADLINE_MAX}
+              onChange={(e) => setHeadline(e.target.value)}
+              className="w-full rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-2.5 text-base text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)]"
+            />
+            <div className="mt-3 space-y-3">
+              <div className="flex items-center justify-between gap-3 text-[13px] text-[var(--text-primary)]">
+                <span>{s.showHeadline}</span>
+                <Toggle on={showHeadline} onChange={() => setShowHeadline((v) => !v)} label={s.showHeadline} />
+              </div>
+              <div className="flex items-center justify-between gap-3 text-[13px] text-[var(--text-primary)]">
+                <span>{s.showCode}</span>
+                <Toggle on={showCode} onChange={() => setShowCode((v) => !v)} label={s.showCode} />
+              </div>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[13px] text-[var(--text-primary)]">{s.hideAmount}</p>
+                  <p className="text-[11px] text-[var(--text-secondary)]">
+                    {forcedHide ? <span key="no">{s.noAmount}</span> : <span key="hint">{s.hideAmountHint}</span>}
+                  </p>
+                </div>
+                <Toggle on={hideAmount || forcedHide} disabled={forcedHide} onChange={() => setHideAmount((v) => !v)} label={s.hideAmount} />
+              </div>
+            </div>
+          </div>
+
+          <div className={panel}>
+            <p className={panelLabel}>{s.format}</p>
+            <div className="flex rounded-[11px] bg-[var(--fill-2)] p-[3px]">
+              {COMPOSER_FORMAT_ORDER.map((value) => (
+                <button key={value} type="button" aria-pressed={format === value} onClick={() => setFormat(value)} className={segment(format === value)}>
+                  {formatLabel[value]}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={actions.onX}
+              disabled={!ready}
+              className="col-span-2 rounded-xl bg-[var(--inverse-bg)] px-4 py-3 text-sm font-semibold text-[var(--inverse-fg)] disabled:opacity-50"
+            >
+              {s.postX}
+            </button>
+            <ComposerAction onClick={actions.onCopy} disabled={!ready} icon={<Copy className="h-4 w-4" />} label={s.copy} />
+            <ComposerAction onClick={actions.onDownload} disabled={!ready} icon={<Download className="h-4 w-4" />} label={s.download} />
+            {actions.videoType && (
+              <ComposerAction
+                onClick={actions.onVideo}
+                disabled={!ready || actions.recording}
+                icon={actions.recording ? <Loader2 className="h-4 w-4 animate-spin" /> : <Film className="h-4 w-4" />}
+                label={actions.recording ? s.recording : s.downloadVideo}
+              />
+            )}
+            {actions.nativeShare && (
+              <ComposerAction onClick={actions.onNative} disabled={!ready} icon={<Share2 className="h-4 w-4" />} label={s.more} />
+            )}
+          </div>
+          <p className="text-[11px] leading-relaxed text-[var(--text-faint)]">{s.noteTrade}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ComposerAction({ onClick, disabled, icon, label }: { onClick: () => void; disabled: boolean; icon: ReactNode; label: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-2.5 text-[13px] font-semibold text-[var(--text-primary)] disabled:opacity-50"
+    >
+      {icon}
+      <span key={label}>{label}</span>
+    </button>
+  );
+}
+
+/**
+ * Abre o composer. My Trades (um trade), Diario (o dia) e resultado da analise
+ * (o trade dela) usam este mesmo botao; so mudam `start` e `seed`.
+ */
+export function ShareComposerButton({
+  source,
+  seed,
+  start,
+  label,
+}: ComposerProps & { label: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={() => {
+          setOpen(true);
+          track('share_card_opened', { source, mode: start.mode });
+        }}
+        className={triggerClass}
+      >
+        <Share2 className="h-3.5 w-3.5" />
+        {label}
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-[1100px] overflow-y-auto overflow-x-hidden p-4 sm:p-6">
+          {/* So monta aberto: fechar desmonta, para a animacao, cancela o video e esquece a foto. */}
+          {open && <ShareComposer source={source} seed={seed} start={start} />}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

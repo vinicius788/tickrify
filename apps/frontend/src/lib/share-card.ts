@@ -1,16 +1,18 @@
 import type { SignalStateCanonical } from '@/lib/trading-ui';
 
 /**
- * Renderer unico dos cards de compartilhar: a leitura da analise e o resultado
- * do trade (My Trades). Preview, PNG, area de transferencia e video saem do
- * MESMO `renderShareFrame`. Mora fora do componente porque e puro (dados +
- * Canvas 2D) e e usado pelos dois botoes.
+ * Renderer unico dos cards de compartilhar: a leitura da analise, o kit do
+ * afiliado, o recap do mes (`renderShareFrame`) e o composer de trade e de
+ * resumo do dia (`renderComposerFrame`, 08/12/2026). Preview, PNG, area de
+ * transferencia e video saem da MESMA cena (`ShareScene`). Mora fora do
+ * componente porque e puro (dados + Canvas 2D).
  *
  * Regras que nao se desfazem sem pensar:
  * 1. Card de leitura NUNCA mostra entrada, stop ou alvo: frase com preco ou
  *    nivel sai antes de desenhar (`hasPriceLevel`). Post com nivel le como sinal.
  * 2. Todo texto do card e em ingles, sem travessao e sem emoji (`cardText`).
- * 3. Card de trade so mostra o que o trader registrou. Nada estimado.
+ * 3. Card de trade so mostra o que o trader registrou. Nada estimado. A foto
+ *    de fundo e lida no aparelho (FileReader) e nunca sai dele.
  * 4. Sem `ctx.filter` (o Safari nao tem). O brilho e `shadowBlur`, que NAO
  *    segue a transformacao do contexto: por isso sempre multiplicado pela escala.
  * 5. A arte de fundo (`public/share/`) ja vem no tamanho de exportacao. Nunca
@@ -44,8 +46,10 @@ const THEMES: Record<ShareTheme, { color: string; rgb: string }> = {
 const HEAVY = "Inter, 'Geist', system-ui, sans-serif";
 const MONO = "'JetBrains Mono', 'Geist Mono', ui-monospace, monospace";
 
-export const LOGO_SRC = '/share/tickrify_logo_3d_icone_transparente.png';
-const LOGO_RATIO = 1932 / 2314;
+/** Marca nova (etapa 2, 08/12/2026): branca no fundo escuro, escura no claro. */
+export const LOGO_SRC = '/mark-white.png';
+const LOGO_DARK_SRC = '/mark.png';
+const LOGO_RATIO = 177 / 212;
 
 export function backgroundSrc(theme: ShareTheme, format: ShareFormat): string {
   return `/share/${theme}_${format}.webp`;
@@ -59,8 +63,6 @@ export interface ShareCardModel {
   /** Ao lado do ativo: timeframe (leitura) ou LONG/SHORT (trade). */
   tag: string | null;
   hero: string;
-  /** Valor que a animacao conta de 0 ate o final (card de trade); null = palavra fixa. */
-  heroCount: { value: number; percent: boolean } | null;
   status: string | null;
   secondary: string | null;
   /** Leituras candidatas em ordem; desenha a primeira que cabe inteira em 2 linhas. */
@@ -164,14 +166,9 @@ export function formatCardDate(date: Date | null): string | null {
   return `${dd} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}  ${hh}:${mm} UTC`;
 }
 
-function formatPrice(value: number): string {
-  const decimals = value < 1 ? 5 : value < 500 ? Math.min(Math.max((String(value).split('.')[1] ?? '').length, 2), 5) : 2;
-  return new Intl.NumberFormat('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(value);
-}
-
 /**
  * Valor com sinal, na moeda da conta do trader (sem simbolo: o My Trades nao
- * guarda moeda). `sign` fixa o sinal do valor final durante a contagem.
+ * guarda moeda). `sign` fixa o sinal do valor final durante a contagem do composer.
  */
 function formatSigned(value: number, percent: boolean, sign = Math.sign(value)): string {
   const abs = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(value));
@@ -270,7 +267,6 @@ export function buildReadCard(data: ReadShareData, referralCode?: string | null)
     symbol: cardText(data.symbol).toUpperCase() || 'CHART',
     tag: cardText(data.timeframe) && data.timeframe !== 'UNKNOWN' ? cardText(data.timeframe) : null,
     hero,
-    heroCount: null,
     status: data.watchSide ? `Watch for a ${data.watchSide}` : READ_STATUS[data.state] ?? READ_STATUS.NO_TRADE,
     secondary,
     read: [...sentences.slice(0, 6), readDataLine(data)],
@@ -297,92 +293,6 @@ export function buildReadShareText(data: ReadShareData, referralCode?: string | 
     '',
     'Not a signal, a second read before I commit. Its real hit rate is published:',
     withRef('https://tickrify.com/accuracy?utm_source=x&utm_medium=social&utm_campaign=share_card', referralCode),
-  ].join('\n');
-}
-
-// ── Card 2: resultado do trade ──────────────────────────────────────────────
-
-export type ClosedTradeVerdict = 'TP1' | 'TP2' | 'SL';
-
-export interface TradeShareData {
-  symbol: string;
-  side: 'buy' | 'sell' | null;
-  verdict: ClosedTradeVerdict;
-  /** Valor registrado pelo trader (moeda da conta dele); null = nao registrou. */
-  pnlAmount: number | null;
-  /** Retorno em % registrado; null = nao registrou. */
-  pnlPercent: number | null;
-  /** Preco de entrada DIGITADO pelo trader ao marcar a operacao aberta. */
-  entryPrice: number | null;
-  closedAt: Date | null;
-}
-
-export type TradeResult = 'profit' | 'loss' | 'breakeven';
-
-const VERDICT_STATUS: Record<ClosedTradeVerdict, string> = {
-  TP1: 'Closed at target 1',
-  TP2: 'Closed at target 2',
-  SL: 'Closed at stop',
-};
-const VERDICT_HERO: Record<ClosedTradeVerdict, string> = {
-  TP1: 'TARGET 1 HIT',
-  TP2: 'TARGET 2 HIT',
-  SL: 'STOP HIT',
-};
-
-const finite = (v: number | null): v is number => typeof v === 'number' && Number.isFinite(v);
-
-/** Lucro, perda ou zero pelo valor registrado; sem valor, pelo resultado marcado. */
-export function tradeResult(data: TradeShareData): TradeResult {
-  const value = finite(data.pnlAmount) ? data.pnlAmount : finite(data.pnlPercent) ? data.pnlPercent : null;
-  if (value === null) return data.verdict === 'SL' ? 'loss' : 'profit';
-  return value > 0 ? 'profit' : value < 0 ? 'loss' : 'breakeven';
-}
-
-/**
- * "Hide amount" troca o valor pelo retorno (R ou %). O My Trades nao registra
- * R; vale o % quando existir. Sem valor ou sem retorno, o botao fica desligado.
- */
-export function hideAmountState(data: TradeShareData): 'available' | 'no_amount' | 'no_return' {
-  if (!finite(data.pnlAmount)) return 'no_amount';
-  return finite(data.pnlPercent) ? 'available' : 'no_return';
-}
-
-export function buildTradeCard(data: TradeShareData, hideAmount: boolean, referralCode?: string | null): ShareCardModel {
-  const result = tradeResult(data);
-  const theme: ShareTheme = result === 'profit' ? 'bull' : result === 'loss' ? 'bear' : 'watch';
-  const hide = hideAmount && hideAmountState(data) === 'available';
-  const heroCount = finite(data.pnlAmount) && !hide
-    ? { value: data.pnlAmount, percent: false }
-    : finite(data.pnlPercent)
-      ? { value: data.pnlPercent, percent: true }
-      : null;
-  const hero = heroCount ? formatSigned(heroCount.value, heroCount.percent) : VERDICT_HERO[data.verdict];
-  const stats: ShareCardModel['stats'] = [];
-  if (finite(data.entryPrice) && data.entryPrice > 0) stats.push({ label: 'Entry', value: formatPrice(data.entryPrice) });
-  return {
-    theme,
-    date: formatCardDate(data.closedAt),
-    symbol: cardText(data.symbol).toUpperCase() || 'TRADE',
-    tag: data.side === 'buy' ? 'LONG' : data.side === 'sell' ? 'SHORT' : null,
-    hero,
-    heroCount,
-    status: VERDICT_STATUS[data.verdict],
-    secondary: null,
-    read: [],
-    stats,
-    footerUrl: withRef('tickrify.com/', referralCode).replace(/\/$/, ''),
-    footerLines: ['Past results do not guarantee future results.', 'Illustrative candles'],
-  };
-}
-
-/** Texto do post do trade: sem o valor e sem dizer que o Tickrify gerou o resultado. */
-export function buildTradeShareText(data: TradeShareData, referralCode?: string | null): string {
-  const side = data.side === 'buy' ? 'long' : data.side === 'sell' ? 'short' : 'trade';
-  return [
-    `${data.symbol} ${side} closed. Logged in my Tickrify trades.`,
-    '',
-    withRef('https://tickrify.com/?utm_source=x&utm_medium=social&utm_campaign=share_trade', referralCode),
   ].join('\n');
 }
 
@@ -415,7 +325,6 @@ export function buildAffiliateCard(data: AffiliateShareData): ShareCardModel {
     symbol: 'USE MY CODE',
     tag: null,
     hero: code,
-    heroCount: null,
     status: discount ? `${discount}% off your first payment` : AFFILIATE_PITCH,
     secondary: discount ? AFFILIATE_PITCH : AFFILIATE_HOW,
     read: [],
@@ -498,7 +407,6 @@ export function buildRecapCard(data: RecapShareData, referralCode?: string | nul
     symbol: 'MY MONTH',
     tag: null,
     hero: count(data.analyses, 'ANALYSIS', 'ANALYSES'),
-    heroCount: null,
     status:
       data.winRate !== null
         ? `Target first: ${data.wins} of ${data.closed} closed (${Math.round(data.winRate * 100)}%)`
@@ -659,16 +567,6 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const easeOut = (v: number) => 1 - Math.pow(1 - clamp01(v), 3);
 const phase = (t: number, start: number, end: number) => easeOut((t - start) / (end - start));
 
-const COUNT_START = 800;
-const COUNT_END = 1500;
-
-/** Texto da palavra/valor grande em `t`: o valor do trade sobe de 0 ate o final; o resto e fixo. */
-export function heroText(model: ShareCardModel, t: number): string {
-  const count = model.heroCount;
-  if (!count || count.value === 0 || t >= COUNT_END) return model.hero;
-  return formatSigned(count.value * phase(t, COUNT_START, COUNT_END), count.percent, Math.sign(count.value));
-}
-
 function drawTracked(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, spacing: number): void {
   let cursor = x;
   for (const char of text) {
@@ -824,8 +722,7 @@ export function renderShareFrame(
   ctx.fillStyle = theme.color;
   ctx.shadowColor = `rgba(${theme.rgb}, 0.55)`;
   ctx.shadowBlur = heroSize * 0.32 * scale;
-  // Tamanho medido no valor FINAL: a contagem nunca muda a fonte no meio.
-  ctx.fillText(heroText(model, t), x, heroY + (1 - heroP) * 28);
+  ctx.fillText(model.hero, x, heroY + (1 - heroP) * 28);
   ctx.shadowBlur = 0;
   ctx.shadowColor = 'transparent';
 
@@ -914,16 +811,44 @@ export function renderShareFrame(
   ctx.globalAlpha = 1;
 }
 
+// ── Cena: o que o preview, o PNG e o video desenham ─────────────────────────
+
+export type DrawFrame = (ctx: CanvasRenderingContext2D, t: number, scale: number) => void;
+
+/**
+ * Um card pronto para desenhar. `prepare` carrega arte e fontes e devolve o
+ * desenho; `key` muda sempre que o desenho muda (cache do PNG).
+ */
+export interface ShareScene {
+  key: string;
+  size: { w: number; h: number };
+  videoScale: number;
+  prepare: () => Promise<DrawFrame>;
+}
+
+/** Cena dos cards de leitura, afiliado e recap. */
+export function cardScene(model: ShareCardModel, format: ShareFormat): ShareScene {
+  return {
+    key: `card:${format}:${JSON.stringify(model)}`,
+    size: SHARE_FORMATS[format],
+    videoScale: VIDEO_SCALE[format],
+    prepare: async () => {
+      const [assets] = await Promise.all([loadShareAssets(model.theme, format), ensureShareFonts()]);
+      return (ctx, t, scale) => renderShareFrame(ctx, model, format, assets, t, scale);
+    },
+  };
+}
+
 /** Quadro final no tamanho de exportacao (2x), em PNG. */
-export async function renderSharePng(model: ShareCardModel, format: ShareFormat): Promise<Blob> {
-  const [assets] = await Promise.all([loadShareAssets(model.theme, format), ensureShareFonts()]);
-  const { w, h } = SHARE_FORMATS[format];
+export async function renderScenePng(scene: ShareScene): Promise<Blob> {
+  const draw = await scene.prepare();
+  const { w, h } = scene.size;
   const canvas = document.createElement('canvas');
   canvas.width = w * EXPORT_SCALE;
   canvas.height = h * EXPORT_SCALE;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('canvas 2d context unavailable');
-  renderShareFrame(ctx, model, format, assets, ANIMATION_MS, EXPORT_SCALE);
+  draw(ctx, ANIMATION_MS, EXPORT_SCALE);
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('canvas.toBlob returned null'))), 'image/png');
   });
@@ -953,18 +878,17 @@ export function videoMimeType(): string | null {
  * O canvas fica no documento (fora da tela) porque o Safari nao captura um
  * canvas solto. Tudo e liberado no fim ou no `abort`.
  */
-export async function recordShareVideo(
-  model: ShareCardModel,
-  format: ShareFormat,
+export async function recordSceneVideo(
+  scene: ShareScene,
   signal: AbortSignal,
 ): Promise<{ blob: Blob; extension: 'mp4' | 'webm' }> {
   const mimeType = videoMimeType();
   if (!mimeType) throw new Error('video recording unsupported');
-  const [assets] = await Promise.all([loadShareAssets(model.theme, format), ensureShareFonts()]);
+  const draw = await scene.prepare();
   if (signal.aborted) throw new DOMException('aborted', 'AbortError');
 
-  const scale = VIDEO_SCALE[format];
-  const { w, h } = SHARE_FORMATS[format];
+  const scale = scene.videoScale;
+  const { w, h } = scene.size;
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(w * scale);
   canvas.height = Math.round(h * scale);
@@ -976,7 +900,7 @@ export async function recordShareVideo(
     canvas.remove();
     throw new Error('canvas 2d context unavailable');
   }
-  renderShareFrame(ctx, model, format, assets, 0, scale);
+  draw(ctx, 0, scale);
 
   const stream = canvas.captureStream(VIDEO_FPS);
   const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: VIDEO_BITS });
@@ -1017,7 +941,7 @@ export async function recordShareVideo(
     const tick = (now: number) => {
       if (!start) start = now;
       const elapsed = now - start;
-      renderShareFrame(ctx, model, format, assets, elapsed, scale);
+      draw(ctx, elapsed, scale);
       if (elapsed >= VIDEO_MS) {
         if (recorder.state !== 'inactive') recorder.stop();
         return;
@@ -1027,4 +951,535 @@ export async function recordShareVideo(
     recorder.start(250);
     raf = requestAnimationFrame(tick);
   });
+}
+
+// ── Composer: um trade ou o resumo do dia (08/12/2026) ──────────────────────
+
+/**
+ * O composer do `ShareCards.dc.html`: o mesmo em My Trades, no Diario e no
+ * resultado da analise; so muda o que vem escolhido. Card em ingles, so com o
+ * que o trader marcou (resultado, valor e % registrados). Sem valor marcado, o
+ * valor fica escondido sem opcao de mostrar. Valor sem moeda (o My Trades nao
+ * guarda moeda) e nunca preco de entrada, stop ou alvo.
+ */
+export type ClosedTradeVerdict = 'TP1' | 'TP2' | 'SL';
+
+export interface ClosedTrade {
+  id: string;
+  symbol: string;
+  side: 'buy' | 'sell' | null;
+  verdict: ClosedTradeVerdict;
+  /** Valor registrado pelo trader (moeda da conta dele); null = nao registrou. */
+  pnlAmount: number | null;
+  /** Retorno em % registrado; null = nao registrou. */
+  pnlPercent: number | null;
+  /** Hora da analise: o dia do trade e o mesmo do Diario. */
+  createdAt: Date;
+}
+
+export type ComposerMode = 'single' | 'day';
+export type ComposerBackground = 'glow' | 'mist' | 'gold' | 'forest' | 'paper';
+export const COMPOSER_BACKGROUNDS: readonly ComposerBackground[] = ['glow', 'mist', 'gold', 'forest', 'paper'];
+export const HEADLINE_MAX = 28;
+export const DIM_MAX = 80;
+
+/** Story 1080x1920, Post quadrado 1080x1080, Feed 1080x1350 (o modelo). */
+export const COMPOSER_FORMATS: Record<ShareFormat, { w: number; h: number }> = {
+  story: { w: 1080, h: 1920 },
+  post: { w: 1080, h: 1080 },
+  feed: { w: 1080, h: 1350 },
+};
+export const COMPOSER_FORMAT_ORDER: readonly ShareFormat[] = ['story', 'post', 'feed'];
+
+export interface ComposerModel {
+  mode: ComposerMode;
+  /** Um trade (single) ou os fechados do dia, em ordem. */
+  trades: ClosedTrade[];
+  headline: string;
+  showHeadline: boolean;
+  showCode: boolean;
+  /** Pedido da pessoa; sem valor marcado o card esconde de qualquer jeito. */
+  hideAmount: boolean;
+  referralCode: string | null;
+  background: ComposerBackground | 'photo';
+  /** 0 a DIM_MAX: escurecimento da foto. */
+  dim: number;
+}
+
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** "DEC 2", no dia local (o mesmo do Diario). */
+export function composerDayLabel(date: Date): string {
+  return `${MONTHS[date.getMonth()]} ${date.getDate()}`;
+}
+
+/** Titulo de partida: "Trade closed" ou "Tuesday recap". A pessoa edita. */
+export function defaultHeadline(mode: ComposerMode, trades: ClosedTrade[]): string {
+  if (mode === 'single' || !trades[0]) return 'Trade closed';
+  return `${DAY_NAMES[trades[0].createdAt.getDay()]} recap`;
+}
+
+/** Todo trade da escolha tem valor marcado? Senao o valor nao aparece. */
+export function amountAvailable(trades: ClosedTrade[]): boolean {
+  return trades.length > 0 && trades.every((tr) => finite(tr.pnlAmount));
+}
+
+const finite = (v: number | null): v is number => typeof v === 'number' && Number.isFinite(v);
+const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+
+const VERDICT_HERO: Record<ClosedTradeVerdict, string> = { TP1: 'TARGET 1 HIT', TP2: 'TARGET 2 HIT', SL: 'STOP HIT' };
+const VERDICT_CHIP: Record<ClosedTradeVerdict, string> = { TP1: 'TP1 hit', TP2: 'TP2 hit', SL: 'Stop hit' };
+const VERDICT_SHORT: Record<ClosedTradeVerdict, string> = { TP1: 'TP1', TP2: 'TP2', SL: 'Stop' };
+
+export interface ComposerView {
+  headline: string | null;
+  subline: string;
+  symbol: string;
+  meta: string;
+  /** Valor ou resultado grande; `count` anima de 0 ate o final. */
+  big: string;
+  count: { value: number; percent: boolean } | null;
+  positive: boolean;
+  chips: Array<{ label: string; tone: 'good' | 'bad' | 'plain' }>;
+  /** Bloco do codigo; null desligado. */
+  code: { code: string | null; url: string } | null;
+}
+
+/** Tudo o que o card escreve, sem desenhar. Testado: nada de valor com "hide". */
+export function composerView(model: ComposerModel): ComposerView {
+  const trades = model.trades;
+  const hide = model.hideAmount || !amountAvailable(trades);
+  const percentOk = trades.length > 0 && trades.every((tr) => finite(tr.pnlPercent));
+  const wins = trades.filter((tr) => tr.verdict !== 'SL').length;
+  let count: ComposerView['count'] = null;
+  if (!hide) count = { value: sum(trades.map((tr) => tr.pnlAmount as number)), percent: false };
+  else if (percentOk) count = { value: sum(trades.map((tr) => tr.pnlPercent as number)), percent: true };
+  const first = trades[0];
+  const single = model.mode === 'single';
+  const big = count
+    ? formatSigned(count.value, count.percent)
+    : single && first
+      ? VERDICT_HERO[first.verdict]
+      : `${wins} OF ${trades.length} AT TARGET`;
+  const positive = count ? count.value >= 0 : single && first ? first.verdict !== 'SL' : wins * 2 >= trades.length;
+  const n = trades.length;
+
+  const symbols = Array.from(new Set(trades.map((tr) => cardText(tr.symbol).toUpperCase() || 'TRADE')));
+  const symbol = single ? symbols[0] ?? 'TRADE' : symbols.length > 3 ? `${symbols.slice(0, 3).join(' + ')} +${symbols.length - 3}` : symbols.join(' + ');
+  const day = first ? composerDayLabel(first.createdAt) : '';
+  const meta = single && first
+    ? [first.side === 'buy' ? 'LONG' : first.side === 'sell' ? 'SHORT' : null, day].filter(Boolean).join(' · ')
+    : `${n} ${n === 1 ? 'TRADE' : 'TRADES'} · ${day}`;
+
+  const tradeValue = (tr: ClosedTrade) =>
+    !hide && finite(tr.pnlAmount)
+      ? formatSigned(tr.pnlAmount, false)
+      : hide && percentOk && finite(tr.pnlPercent)
+        ? formatSigned(tr.pnlPercent, true)
+        : VERDICT_SHORT[tr.verdict];
+  const chips: ComposerView['chips'] = single && first
+    ? [
+        { label: VERDICT_CHIP[first.verdict], tone: first.verdict === 'SL' ? 'bad' : 'good' },
+        { label: 'Planned with Tickrify', tone: 'plain' },
+      ]
+    : trades.map((tr) => ({ label: `${cardText(tr.symbol).toUpperCase()} ${tradeValue(tr)}`, tone: 'plain' as const }));
+
+  const code = cardText(model.referralCode ?? '').toUpperCase();
+  const validCode = /^[A-Z0-9]{4,20}$/.test(code) ? code : null;
+  const headline = cardText(model.headline).slice(0, HEADLINE_MAX);
+  return {
+    headline: model.showHeadline && headline ? headline : null,
+    subline: single ? big : `${big} · ${n} ${n === 1 ? 'trade' : 'trades'}`,
+    symbol,
+    meta,
+    big,
+    count,
+    positive,
+    chips,
+    code: model.showCode ? { code: validCode, url: validCode ? `tickrify.com/?ref=${validCode.toLowerCase()}` : 'tickrify.com' } : null,
+  };
+}
+
+/** Texto do post: sem valor, sem dizer que o Tickrify gerou o resultado. */
+export function buildComposerShareText(model: ComposerModel): string {
+  const first = model.trades[0];
+  const side = first?.side === 'buy' ? 'long' : first?.side === 'sell' ? 'short' : 'trade';
+  const n = model.trades.length;
+  const line =
+    model.mode === 'single'
+      ? `${cardText(first?.symbol ?? '').toUpperCase() || 'Trade'} ${side} closed. Logged in my Tickrify trades.`
+      : `My day: ${n} closed ${n === 1 ? 'trade' : 'trades'}, logged in my Tickrify trades.`;
+  const campaign = model.mode === 'single' ? 'share_trade' : 'share_day';
+  return [line, '', withRef(`https://tickrify.com/?utm_source=x&utm_medium=social&utm_campaign=${campaign}`, model.referralCode)].join('\n');
+}
+
+// Arte de cada fundo (o modelo): elipses de cor sobre uma base. Tudo no canvas.
+interface Glow { cx: number; cy: number; rx: number; ry: number; color: string }
+const BACKGROUNDS: Record<ComposerBackground, { base: string[]; angle: number; glows: Glow[]; light: boolean; frost: boolean }> = {
+  glow: { base: ['#050508'], angle: 180, light: false, frost: false, glows: [
+    { cx: 0.3, cy: 0.75, rx: 0.6, ry: 0.45, color: '0, 102, 255, 0.55' },
+    { cx: 0.8, cy: 0.2, rx: 0.5, ry: 0.4, color: '46, 230, 107, 0.35' },
+  ] },
+  mist: { base: ['#8d96a3', '#c9ced6'], angle: 180, light: false, frost: true, glows: [
+    { cx: 0.5, cy: 0.42, rx: 0.7, ry: 0.3, color: '37, 99, 235, 0.55' },
+  ] },
+  gold: { base: ['#1b1407', '#050508'], angle: 170, light: false, frost: false, glows: [
+    { cx: 0.5, cy: 0.3, rx: 0.6, ry: 0.4, color: '231, 180, 22, 0.45' },
+  ] },
+  forest: { base: ['#04140b', '#050508'], angle: 180, light: false, frost: false, glows: [
+    { cx: 0.5, cy: 0.6, rx: 0.6, ry: 0.45, color: '46, 230, 107, 0.35' },
+  ] },
+  paper: { base: ['#f4f4f6'], angle: 180, light: true, frost: false, glows: [
+    { cx: 0.5, cy: 0.8, rx: 0.6, ry: 0.4, color: '0, 102, 255, 0.12' },
+  ] },
+};
+
+export function isLightBackground(background: ComposerModel['background']): boolean {
+  return background !== 'photo' && BACKGROUNDS[background].light;
+}
+
+/** Fundo pronto (tambem desenha as amostras do seletor). */
+export function paintComposerBackground(ctx: CanvasRenderingContext2D, background: ComposerBackground, W: number, H: number): void {
+  const art = BACKGROUNDS[background];
+  if (art.base.length === 1) {
+    ctx.fillStyle = art.base[0];
+  } else {
+    const rad = ((art.angle - 90) * Math.PI) / 180;
+    const dx = (Math.cos(rad) * W) / 2;
+    const dy = (Math.sin(rad) * H) / 2;
+    const lin = ctx.createLinearGradient(W / 2 - dx, H / 2 - dy, W / 2 + dx, H / 2 + dy);
+    lin.addColorStop(0, art.base[0]);
+    lin.addColorStop(1, art.base[1]);
+    ctx.fillStyle = lin;
+  }
+  ctx.fillRect(0, 0, W, H);
+  for (const g of art.glows) {
+    ctx.save();
+    ctx.translate(g.cx * W, g.cy * H);
+    ctx.scale(g.rx * W, g.ry * H);
+    const rg = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    rg.addColorStop(0, `rgba(${g.color})`);
+    rg.addColorStop(0.7, `rgba(${g.color.replace(/[\d.]+$/, '0')})`);
+    ctx.fillStyle = rg;
+    ctx.fillRect(-1, -1, 2, 2);
+    ctx.restore();
+  }
+}
+
+export interface ComposerAssets {
+  logo: HTMLImageElement;
+  photo: HTMLImageElement | null;
+}
+
+/** `photo` e um data URL lido pelo FileReader: nunca sai do aparelho. */
+export async function loadComposerAssets(light: boolean, photo: string | null): Promise<ComposerAssets> {
+  const [logo, image] = await Promise.all([
+    loadImage(light ? LOGO_DARK_SRC : LOGO_SRC),
+    photo ? loadImage(photo) : Promise.resolve(null),
+  ]);
+  return { logo, photo: image };
+}
+
+/** Largura do modelo em cada formato: as medidas dele multiplicam por W / isto. */
+const MODEL_W: Record<ShareFormat, number> = { story: 340, post: 460, feed: 420 };
+const FRAME: Record<ShareFormat, { padY: number; padX: number; gap: number; head: number; sub: number; code: number; big: number }> = {
+  story: { padY: 34, padX: 24, gap: 22, head: 34, sub: 30, code: 20, big: 56 },
+  post: { padY: 24, padX: 30, gap: 12, head: 24, sub: 20, code: 15, big: 50 },
+  feed: { padY: 28, padX: 28, gap: 16, head: 28, sub: 24, code: 17, big: 52 },
+};
+
+function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+  const rr = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+
+const COMPOSER_FONT = "'Geist', Inter, system-ui, sans-serif";
+const cf = (weight: number, size: number) => `${weight} ${size}px ${COMPOSER_FONT}`;
+
+/** Chips em linhas que cabem em `width`. */
+function layoutChips(ctx: CanvasRenderingContext2D, labels: string[], size: number, padX: number, gap: number, width: number) {
+  ctx.font = cf(600, size);
+  const rows: Array<Array<{ label: string; w: number }>> = [[]];
+  let rowW = 0;
+  for (const label of labels) {
+    const w = Math.min(width, ctx.measureText(label).width + padX * 2);
+    const row = rows[rows.length - 1];
+    if (row.length && rowW + gap + w > width) {
+      rows.push([{ label, w }]);
+      rowW = w;
+    } else {
+      row.push({ label, w });
+      rowW += (row.length > 1 ? gap : 0) + w;
+    }
+  }
+  return rows.filter((row) => row.length);
+}
+
+/**
+ * Um quadro do composer em `t` ms (>= ANIMATION_MS = quadro final). O canvas
+ * tem `COMPOSER_FORMATS[format] * scale` pixels. Medidas do modelo vezes `f`.
+ */
+export function renderComposerFrame(
+  ctx: CanvasRenderingContext2D,
+  model: ComposerModel,
+  format: ShareFormat,
+  assets: ComposerAssets,
+  t: number,
+  scale: number,
+): void {
+  const { w: W, h: H } = COMPOSER_FORMATS[format];
+  const f = W / MODEL_W[format];
+  const F = FRAME[format];
+  const view = composerView(model);
+  const done = t >= ANIMATION_MS;
+  const photo = model.background === 'photo' && assets.photo ? assets.photo : null;
+  const art = model.background === 'photo' ? null : BACKGROUNDS[model.background];
+  const light = !photo && Boolean(art?.light);
+  const frost = !photo && Boolean(art?.frost);
+  const ink = light ? '#0a0a0f' : '#ffffff';
+  const bigColor = light ? (view.positive ? '#16a34a' : '#dc2626') : frost ? '#ffffff' : view.positive ? '#4ade80' : '#f87171';
+
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.globalAlpha = 1;
+  ctx.shadowBlur = 0;
+  ctx.shadowColor = 'transparent';
+  ctx.textBaseline = 'alphabetic';
+
+  // 1. Fundo: arte ou foto (cobre o quadro) com o escurecimento escolhido.
+  if (photo) {
+    ctx.fillStyle = '#050508';
+    ctx.fillRect(0, 0, W, H);
+    const k = Math.max(W / photo.naturalWidth, H / photo.naturalHeight);
+    const pw = photo.naturalWidth * k;
+    const ph = photo.naturalHeight * k;
+    ctx.drawImage(photo, (W - pw) / 2, (H - ph) / 2, pw, ph);
+    ctx.fillStyle = `rgba(5, 5, 8, ${Math.min(DIM_MAX, Math.max(0, model.dim)) / 100})`;
+    ctx.fillRect(0, 0, W, H);
+  } else {
+    paintComposerBackground(ctx, model.background as ComposerBackground, W, H);
+  }
+
+  // 2. Medidas dos tres blocos, para centrar na altura.
+  const innerW = W - F.padX * 2 * f;
+  const cardPadX = 20 * f;
+  const cardPadY = 18 * f;
+  const cardInnerW = innerW - cardPadX * 2;
+  const chipSize = 12 * f;
+  const chipH = chipSize + 10 * f;
+  const chipRows = layoutChips(ctx, view.chips.map((c) => c.label), chipSize, 10 * f, 6 * f, cardInnerW);
+  const bigFont = (s: number) => cf(700, s);
+  const bigSize = fitSize(ctx, view.big, bigFont, F.big * f, F.big * f * 0.4, cardInnerW);
+  const iconH = 30 * f;
+  const cardH =
+    cardPadY + iconH + 14 * f + bigSize + 12 * f + chipRows.length * chipH + (chipRows.length - 1) * 6 * f + 16 * f + 12 * f + 17 * f + cardPadY;
+
+  const headH = view.headline ? F.head * f * 1.05 + 6 * f + F.sub * f * 1.1 : 0;
+  const pillSize = 14 * f;
+  const codeH = view.code ? F.code * f * 1.2 + (view.code.code ? 4 * f + F.code * f * 1.2 : 0) + 12 * f + pillSize + 20 * f : 0;
+  const blocks = [headH, cardH, codeH].filter((v) => v > 0);
+  const total = sum(blocks) + (blocks.length - 1) * F.gap * f;
+  let y = Math.max(F.padY * f, (H - total) / 2);
+  const x0 = F.padX * f;
+  const cx = W / 2;
+
+  const rise = (start: number) => {
+    const p = done ? 1 : phase(t, start, start + 450);
+    ctx.globalAlpha = p;
+    return (1 - p) * 18 * f;
+  };
+
+  // 3. Titulo e valor.
+  if (view.headline) {
+    const lift = rise(150);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = ink;
+    const hs = fitSize(ctx, view.headline, (s) => cf(700, s), F.head * f, F.head * f * 0.5, innerW);
+    ctx.font = cf(700, hs);
+    ctx.fillText(view.headline, cx, y + F.head * f * 0.85 + lift);
+    const subY = y + F.head * f * 1.05 + 6 * f + F.sub * f * 0.85;
+    const ss = fitSize(ctx, view.subline, (s) => cf(700, s), F.sub * f, F.sub * f * 0.5, innerW);
+    ctx.font = cf(700, ss);
+    ctx.fillStyle = bigColor;
+    if (!light) {
+      ctx.shadowColor = 'rgba(5, 5, 8, 0.35)';
+      ctx.shadowBlur = 18 * f * scale;
+    }
+    ctx.fillText(view.subline, cx, subY + lift);
+    ctx.shadowBlur = 0;
+    ctx.shadowColor = 'transparent';
+    y += headH + F.gap * f;
+  }
+
+  // 4. Cartao do trade.
+  {
+    const lift = rise(350);
+    const top = y + lift;
+    roundRectPath(ctx, x0, top, innerW, cardH, 22 * f);
+    ctx.fillStyle = light ? '#ffffff' : 'rgba(255, 255, 255, 0.1)';
+    if (light) {
+      ctx.shadowColor = 'rgba(10, 10, 15, 0.12)';
+      ctx.shadowBlur = 50 * f * scale;
+      ctx.shadowOffsetY = 20 * f * scale;
+    }
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+    ctx.shadowColor = 'transparent';
+    ctx.lineWidth = f;
+    ctx.strokeStyle = light ? 'rgba(10, 10, 15, 0.06)' : 'rgba(255, 255, 255, 0.18)';
+    ctx.stroke();
+
+    const left = x0 + cardPadX;
+    let cy = top + cardPadY;
+    // Selo com as letras do ativo, nome e meta.
+    ctx.fillStyle = light ? '#0a0a0f' : 'rgba(255, 255, 255, 0.16)';
+    ctx.beginPath();
+    ctx.arc(left + iconH / 2, cy + iconH / 2, iconH / 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = cf(700, 11 * f);
+    const initials = (view.symbol.replace(/[^A-Z0-9]/g, '') || 'T').slice(0, model.mode === 'single' ? 3 : 1);
+    ctx.fillText(initials, left + iconH / 2, cy + iconH / 2 + 4 * f);
+    ctx.textAlign = 'left';
+    const nameX = left + iconH + 10 * f;
+    ctx.font = cf(600, 11 * f);
+    const metaW = ctx.measureText(view.meta).width;
+    const symSize = fitSize(ctx, view.symbol, (s) => cf(700, s), 20 * f, 10 * f, cardInnerW - iconH - 20 * f - metaW);
+    ctx.font = cf(700, symSize);
+    ctx.fillStyle = ink;
+    ctx.fillText(view.symbol, nameX, cy + iconH / 2 + 7 * f);
+    const symW = ctx.measureText(view.symbol).width;
+    ctx.font = cf(600, 11 * f);
+    ctx.globalAlpha *= 0.55;
+    drawTracked(ctx, view.meta, nameX + symW + 10 * f, cy + iconH / 2 + 5 * f, 0.66 * f);
+    ctx.globalAlpha = done ? 1 : phase(t, 350, 800);
+    cy += iconH + 14 * f;
+
+    // Valor grande: conta de 0 ate o final.
+    const countP = done ? 1 : phase(t, 800, 1500);
+    const bigText = view.count && view.count.value !== 0 && countP < 1
+      ? formatSigned(view.count.value * countP, view.count.percent, Math.sign(view.count.value))
+      : view.big;
+    ctx.font = bigFont(bigSize);
+    ctx.fillStyle = bigColor;
+    if (!light) {
+      ctx.shadowColor = 'rgba(5, 5, 8, 0.35)';
+      ctx.shadowBlur = 18 * f * scale;
+    }
+    ctx.fillText(bigText, left, cy + bigSize * 0.8);
+    ctx.shadowBlur = 0;
+    ctx.shadowColor = 'transparent';
+    cy += bigSize + 12 * f;
+
+    // Chips.
+    const chipP = done ? 1 : phase(t, 1000, 1400);
+    let chipIndex = 0;
+    for (const row of chipRows) {
+      let cxp = left;
+      for (const chip of row) {
+        const tone = view.chips[chipIndex++]?.tone ?? 'plain';
+        ctx.globalAlpha = chipP;
+        roundRectPath(ctx, cxp, cy, chip.w, chipH, chipH / 2);
+        ctx.fillStyle =
+          tone === 'plain'
+            ? light ? '#f1f1f4' : frost ? 'rgba(5, 5, 8, 0.32)' : 'rgba(255, 255, 255, 0.1)'
+            : frost ? 'rgba(5, 5, 8, 0.32)'
+            : tone === 'good' ? (light ? '#dcfce7' : 'rgba(74, 222, 128, 0.16)') : (light ? '#fee2e2' : 'rgba(248, 113, 113, 0.16)');
+        ctx.fill();
+        ctx.fillStyle =
+          tone === 'plain'
+            ? light ? '#3f3f46' : 'rgba(255, 255, 255, 0.88)'
+            : tone === 'good' ? (light ? '#16a34a' : '#86efac') : (light ? '#dc2626' : '#fca5a5');
+        ctx.font = cf(600, chipSize);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(cxp, cy, chip.w, chipH);
+        ctx.clip();
+        ctx.fillText(chip.label, cxp + 10 * f, cy + chipH / 2 + chipSize * 0.36);
+        ctx.restore();
+        cxp += chip.w + 6 * f;
+      }
+      cy += chipH + 6 * f;
+    }
+    cy += 10 * f;
+    ctx.globalAlpha = done ? 1 : phase(t, 350, 800);
+
+    // Rodape do cartao: linha, marca e endereco.
+    ctx.fillStyle = light ? 'rgba(10, 10, 15, 0.08)' : 'rgba(255, 255, 255, 0.14)';
+    ctx.fillRect(left, cy, cardInnerW, Math.max(1, f));
+    cy += 12 * f;
+    const logoH = 17 * f;
+    ctx.drawImage(assets.logo, left, cy, logoH * LOGO_RATIO, logoH);
+    ctx.font = cf(600, 11 * f);
+    ctx.fillStyle = ink;
+    ctx.fillText('Tickrify', left + logoH * LOGO_RATIO + 8 * f, cy + logoH * 0.72);
+    ctx.textAlign = 'right';
+    ctx.font = cf(500, 11 * f);
+    ctx.globalAlpha *= 0.55;
+    ctx.fillText('tickrify.com', left + cardInnerW, cy + logoH * 0.72);
+    ctx.textAlign = 'left';
+    y += cardH + F.gap * f;
+  }
+
+  // 5. Bloco do codigo de indicacao.
+  if (view.code) {
+    const lift = rise(1200);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = ink;
+    ctx.font = cf(700, F.code * f);
+    let cy = y + F.code * f * 0.95 + lift;
+    ctx.fillText('Analyze with me on Tickrify', cx, cy);
+    if (view.code.code) {
+      cy += 4 * f + F.code * f * 1.2;
+      const label = 'Code ';
+      const lw = ctx.measureText(label).width;
+      const vw = ctx.measureText(view.code.code).width;
+      ctx.textAlign = 'left';
+      ctx.fillText(label, cx - (lw + vw) / 2, cy);
+      ctx.fillStyle = '#3b82f6';
+      ctx.fillText(view.code.code, cx - (lw + vw) / 2 + lw, cy);
+      ctx.textAlign = 'center';
+    }
+    cy += 12 * f + F.code * f * 0.25;
+    ctx.font = cf(600, pillSize);
+    const pw = ctx.measureText(view.code.url).width + 36 * f;
+    const ph = pillSize + 20 * f;
+    roundRectPath(ctx, cx - pw / 2, cy, pw, ph, ph / 2);
+    ctx.fillStyle = '#0066ff';
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(view.code.url, cx, cy + ph / 2 + pillSize * 0.36);
+  }
+
+  // 6. Aviso pequeno no pe, fora do que o app cobre no story.
+  ctx.globalAlpha = done ? 1 : phase(t, 1400, 1800);
+  ctx.textAlign = 'center';
+  ctx.font = cf(500, 9 * f);
+  ctx.fillStyle = light ? 'rgba(10, 10, 15, 0.45)' : 'rgba(255, 255, 255, 0.5)';
+  ctx.fillText('Past results do not guarantee future results.', cx, H - (format === 'story' ? 260 : F.padY * f * 0.6));
+  ctx.textAlign = 'left';
+  ctx.globalAlpha = 1;
+}
+
+/** Cena do composer (preview, PNG e video). A foto entra na chave pelo tamanho, nunca o conteudo. */
+export function composerScene(model: ComposerModel, format: ShareFormat, photo: string | null): ShareScene {
+  const light = isLightBackground(model.background);
+  return {
+    key: `composer:${format}:${JSON.stringify(model)}:${photo ? `${photo.length}:${photo.slice(-32)}` : ''}`,
+    size: COMPOSER_FORMATS[format],
+    videoScale: 1,
+    prepare: async () => {
+      const [assets] = await Promise.all([loadComposerAssets(light, model.background === 'photo' ? photo : null), ensureShareFonts()]);
+      return (ctx, t, scale) => renderComposerFrame(ctx, model, format, assets, t, scale);
+    },
+  };
 }
