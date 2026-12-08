@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Sliders } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import EmptyState from '@/components/dashboard/EmptyState';
 import { APIError, useAPIClient, type RiskProfile, type StrategyProfileDto } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
@@ -64,9 +62,9 @@ interface ChipGroupProps {
 }
 
 const ChipGroup = ({ label, values, selected, labelFor, onToggle }: ChipGroupProps) => (
-  <div>
-    <div className="tk-stat-label mb-2">{label}</div>
-    <div className="flex flex-wrap gap-2">
+  <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
+    <div className="text-sm font-semibold text-[var(--text-primary)]">{label}</div>
+    <div className="mt-2.5 flex flex-wrap gap-1.5">
       {values.map((value) => {
         const active = selected.includes(value);
         return (
@@ -75,10 +73,10 @@ const ChipGroup = ({ label, values, selected, labelFor, onToggle }: ChipGroupPro
             type="button"
             aria-pressed={active}
             onClick={() => onToggle(value)}
-            className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+            className={`rounded-full border px-3.5 py-2 text-[13px] font-medium transition-colors ${
               active
                 ? 'border-transparent bg-[var(--inverse-bg)] text-[var(--inverse-fg)]'
-                : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)]'
+                : 'border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--fill-2)]'
             }`}
           >
             {labelFor(value)}
@@ -190,58 +188,51 @@ const StrategyProfile = () => {
     }
   };
 
+  const header = (
+    <div className="min-w-0">
+      <p className="text-[13px] text-[var(--text-secondary)]">{t.nav.strategy}</p>
+      <h1 className="mt-0.5 text-[26px] font-bold tracking-[-0.045em] text-[var(--text-primary)] md:text-[30px]">{st.title}</h1>
+    </div>
+  );
+
   if (loading) {
     return (
-      <Card className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)]">
-        <CardContent className="py-14 text-center text-sm text-[var(--text-secondary)]">
+      <div className="flex flex-col gap-4">
+        {header}
+        <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] py-14 text-center text-sm text-[var(--text-secondary)]">
           {st.loading}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     );
   }
 
   if (!paid) {
     return (
-      <Card className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)]">
-        <EmptyState
-          icon={Sliders}
-          title={st.emptyTitle}
-          description={st.emptyDesc}
-          ctaLabel={st.emptyCta}
-          onCta={() => navigate('/dashboard/plans')}
-        />
-      </Card>
+      <div className="flex flex-col gap-4">
+        {header}
+        <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)]">
+          <EmptyState
+            icon={Sliders}
+            title={st.emptyTitle}
+            description={st.emptyDesc}
+            ctaLabel={st.emptyCta}
+            onCta={() => navigate('/dashboard/plans')}
+          />
+        </div>
+      </div>
     );
   }
 
   return (
-    <Card className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)]">
-      <CardHeader className="pb-3">
-        <CardTitle className="tk-display text-lg">{st.title}</CardTitle>
-        <CardDescription className="mt-0.5 text-xs leading-relaxed">{st.subtitle}</CardDescription>
-      </CardHeader>
+    <div className="flex flex-col">
+      {header}
+      <p className="mt-2.5 max-w-[720px] text-sm leading-relaxed text-[var(--text-secondary)]">{st.subtitle}</p>
 
-      <CardContent className="flex flex-col gap-6 pb-6">
-        {loadError && (
-          <p className="text-xs text-[var(--tone-warn-3)]">{st.loadError}</p>
-        )}
+      {loadError && (
+        <p className="mt-3 text-xs text-[var(--tone-warn-3)]">{st.loadError}</p>
+      )}
 
-        <ChipGroup
-          label={st.timeframesLabel}
-          values={TIMEFRAMES}
-          selected={profile.timeframes}
-          labelFor={(v) => v}
-          onToggle={(v) => setProfile((p) => ({ ...p, timeframes: toggle(p.timeframes, v) }))}
-        />
-
-        <ChipGroup
-          label={st.sessionsLabel}
-          values={SESSIONS}
-          selected={profile.sessions}
-          labelFor={sessionLabel}
-          onToggle={(v) => setProfile((p) => ({ ...p, sessions: toggle(p.sessions, v) }))}
-        />
-
+      <div className="mt-4 grid gap-2.5 md:grid-cols-2">
         <ChipGroup
           label={st.instrumentsLabel}
           values={INSTRUMENTS}
@@ -249,7 +240,20 @@ const StrategyProfile = () => {
           labelFor={instrumentLabel}
           onToggle={(v) => setProfile((p) => ({ ...p, instruments: toggle(p.instruments, v) }))}
         />
-
+        <ChipGroup
+          label={st.timeframesLabel}
+          values={TIMEFRAMES}
+          selected={profile.timeframes}
+          labelFor={(v) => v}
+          onToggle={(v) => setProfile((p) => ({ ...p, timeframes: toggle(p.timeframes, v) }))}
+        />
+        <ChipGroup
+          label={st.sessionsLabel}
+          values={SESSIONS}
+          selected={profile.sessions}
+          labelFor={sessionLabel}
+          onToggle={(v) => setProfile((p) => ({ ...p, sessions: toggle(p.sessions, v) }))}
+        />
         <ChipGroup
           label={st.setupsLabel}
           values={SETUPS}
@@ -257,10 +261,12 @@ const StrategyProfile = () => {
           labelFor={setupLabel}
           onToggle={(v) => setProfile((p) => ({ ...p, setups: toggle(p.setups, v) }))}
         />
+      </div>
 
-        <div>
-          <div className="tk-stat-label mb-2">{st.directionLabel}</div>
-          <div className="flex flex-wrap gap-2">
+      <div className="mt-2.5 grid gap-2.5 md:grid-cols-2">
+        <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
+          <div className="text-sm font-semibold text-[var(--text-primary)]">{st.directionLabel}</div>
+          <div className="mt-2.5 flex rounded-xl bg-[var(--fill-2)] p-[3px]">
             {DIRECTIONS.map((value) => {
               const active = profile.direction === value;
               return (
@@ -269,10 +275,10 @@ const StrategyProfile = () => {
                   type="button"
                   aria-pressed={active}
                   onClick={() => setProfile((p) => ({ ...p, direction: value }))}
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                  className={`flex-1 rounded-[10px] px-3 py-2 text-[13px] font-medium transition-colors ${
                     active
-                      ? 'border-transparent bg-[var(--inverse-bg)] text-[var(--inverse-fg)]'
-                      : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)]'
+                      ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-sm'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   {directionLabel(value)}
@@ -282,10 +288,11 @@ const StrategyProfile = () => {
           </div>
         </div>
 
-        <div>
-          <div className="tk-stat-label mb-2">{st.minRiskRewardLabel}</div>
-          <div className="flex items-center gap-3">
+        <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
+          <label htmlFor="strategy-min-rr" className="text-sm font-semibold text-[var(--text-primary)]">{st.minRiskRewardLabel}</label>
+          <div className="mt-2.5 flex items-center gap-3">
             <input
+              id="strategy-min-rr"
               type="number"
               min={MIN_RR}
               max={MAX_RR}
@@ -296,47 +303,52 @@ const StrategyProfile = () => {
                 const clamped = Number.isFinite(raw) ? Math.min(MAX_RR, Math.max(MIN_RR, raw)) : MIN_RR;
                 setProfile((p) => ({ ...p, minRiskReward: clamped }));
               }}
-              className="w-24 rounded border border-[var(--border-subtle)] bg-[var(--bg-overlay)] px-2 py-1.5 tabular-nums text-sm text-[var(--text-primary)] outline-none"
+              className="w-28 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-2.5 tabular-nums text-base text-[var(--text-primary)] outline-none"
             />
             <span className="tabular-nums text-sm text-[var(--text-secondary)]">:1</span>
           </div>
           <p className="mt-1.5 text-xs text-[var(--text-secondary)]">{st.minRrHint}</p>
         </div>
+      </div>
 
-        <div>
-          <div className="tk-stat-label mb-2">{st.riskLabel}</div>
-          <div className="flex flex-wrap gap-2">
-            {RISK_PROFILES.map((value) => {
-              const active = riskProfile === value;
-              return (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setRiskProfile(value)}
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                    active
-                      ? 'border-transparent bg-[var(--inverse-bg)] text-[var(--inverse-fg)]'
-                      : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {riskLabel(value)}
-                </button>
-              );
-            })}
-          </div>
-          <p className="mt-1.5 text-xs text-[var(--text-secondary)]">{riskHint(riskProfile)}</p>
+      <div className="mt-2.5 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
+        <div className="text-sm font-semibold text-[var(--text-primary)]">{st.riskLabel}</div>
+        <div className="mt-2.5 grid gap-2 sm:grid-cols-3">
+          {RISK_PROFILES.map((value) => {
+            const active = riskProfile === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setRiskProfile(value)}
+                className={`rounded-[14px] border p-3.5 text-left transition-colors ${
+                  active
+                    ? 'border-transparent bg-[var(--inverse-bg)] text-[var(--inverse-fg)]'
+                    : 'border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--fill-2)]'
+                }`}
+              >
+                <span className="block text-[15px] font-semibold">{riskLabel(value)}</span>
+                <span className="mt-1 block text-xs leading-snug opacity-75">{riskHint(value)}</span>
+              </button>
+            );
+          })}
         </div>
+      </div>
 
-        <div className="flex flex-wrap items-center gap-3 border-t border-[var(--border-subtle)] pt-4">
-          <Button type="button" onClick={handleSave} disabled={saving} size="sm">
-            {saving ? st.saving : st.save}
-          </Button>
-          {saveMessage && <span className="text-xs text-[var(--accent-green)]">{saveMessage}</span>}
-          {saveErrorMessage && <span className="text-xs text-[var(--tone-down-3)]">{saveErrorMessage}</span>}
-        </div>
-      </CardContent>
-    </Card>
+      <div className="mt-3.5 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={saving}
+          className="rounded-[14px] bg-[var(--inverse-bg)] px-6 py-3.5 text-[15px] font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60"
+        >
+          <span key={saving ? 'saving' : 'save'}>{saving ? st.saving : st.save}</span>
+        </button>
+        {saveMessage && <span className="text-sm font-semibold text-[var(--accent-green)]">{saveMessage}</span>}
+        {saveErrorMessage && <span className="text-sm text-[var(--tone-down-3)]">{saveErrorMessage}</span>}
+      </div>
+    </div>
   );
 };
 
