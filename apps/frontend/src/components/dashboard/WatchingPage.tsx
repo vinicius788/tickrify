@@ -120,12 +120,13 @@ function WatchRow({ item, now, base }: { item: WatchingItem; now: number; base: 
   };
 
   return (
-    <li data-testid="watching-item" data-state={closed ? 'closed' : review ? 'reached' : 'open'} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between">
+    <li data-testid="watching-item" data-state={closed ? 'closed' : review ? 'reached' : 'open'} className="flex flex-col justify-between gap-3 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
       <div className="min-w-0">
-        <Link to={`${base}/analysis/${encodeURIComponent(item.analysisId)}`} className="text-sm font-medium text-[var(--text-primary)] hover:underline">
-          {`${displayAsset(item.symbol)}${item.timeframe ? ` ${item.timeframe}` : ''}`}
+        <Link to={`${base}/analysis/${encodeURIComponent(item.analysisId)}`} className="text-[17px] font-bold tracking-[-0.03em] text-[var(--text-primary)] hover:underline">
+          <span>{displayAsset(item.symbol)}</span>
+          {item.timeframe ? <span key="tf" className="text-sm font-medium text-[var(--text-faint)]">{` ${item.timeframe}`}</span> : null}
         </Link>
-        <p className="mt-0.5 text-xs tabular-nums text-[var(--text-primary)]">
+        <p className="mt-1.5 text-[13px] tabular-nums text-[var(--text-primary)]">
           <PriceTemplate template={levelTemplate} prices={{ price: { value: watch.level, text: price(watch.level) } }} />
           {distance ? <span key="distance">{` · ${distance}`}</span> : null}
         </p>
@@ -141,11 +142,11 @@ function WatchRow({ item, now, base }: { item: WatchingItem; now: number; base: 
         {open ? <NearNote key="near" near={item.alert?.near} /> : null}
         <Journey item={item} base={base} />
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
+      <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border-subtle)] pt-3">
         {closed ? (
           <WatchVerdict key="verdict" watch={watch} tone={tone} caption={false} alignEnd />
         ) : (
-          <span key="pill" className={`w-fit rounded-lg border px-2.5 py-1 text-xs ${WATCH_TONE_CLASSES.watching}`}>
+          <span key="pill" className={`mr-auto w-fit rounded-full border px-2.5 py-1 text-xs font-semibold ${WATCH_TONE_CLASSES.watching}`}>
             {review ? w.journey.reached : w.journey.watching}
           </span>
         )}
@@ -155,7 +156,7 @@ function WatchRow({ item, now, base }: { item: WatchingItem; now: number; base: 
             type="button"
             onClick={recheck}
             disabled={follow.isPending}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--inverse-bg)] px-3 py-2 text-xs font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--inverse-bg)] px-3.5 py-2.5 text-[13px] font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             <span>{w.recheck}</span>
@@ -172,7 +173,7 @@ function WatchRow({ item, now, base }: { item: WatchingItem; now: number; base: 
             track('watch_dismiss_clicked', { count: 1, surface: closed ? 'closed' : review ? 'reached' : 'open' });
             dismiss.mutate([item.analysisId], { onError: () => toast({ title: t.setups.actionFailed, variant: 'destructive' }) });
           }}
-          className="rounded-lg border border-[var(--border-default)] p-2 text-[var(--text-secondary)] transition-colors hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)] disabled:opacity-60"
+          className="grid h-10 w-10 place-items-center rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)] disabled:opacity-60"
         >
           <X className="h-3.5 w-3.5" />
         </button>
@@ -191,9 +192,9 @@ function Group({ id, title, note, items, now, base, clearAll = false }: { id: st
     dismiss.mutate(items.map((item) => item.analysisId), { onError: () => toast({ title: t.setups.actionFailed, variant: 'destructive' }) });
   };
   return (
-    <section data-testid={`watching-${id}`} aria-label={title} className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5">
+    <section data-testid={`watching-${id}`} aria-label={title}>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="tk-stat-label">{`${title} (${items.length})`}</h2>
+        <h2 className="text-sm font-semibold text-[var(--text-primary)]">{`${title} (${items.length})`}</h2>
         {clearAll && items.length > 1 ? (
           <button
             key="clear"
@@ -208,7 +209,7 @@ function Group({ id, title, note, items, now, base, clearAll = false }: { id: st
         ) : null}
       </div>
       {note ? <p className="mt-1 text-xs text-[var(--text-secondary)]">{note}</p> : null}
-      <ul className="mt-4 divide-y divide-[var(--border-subtle)]">
+      <ul className="mt-2.5 grid gap-2.5 md:grid-cols-2 xl:grid-cols-3">
         {items.map((item) => <WatchRow key={item.analysisId} item={item} now={now} base={base} />)}
       </ul>
     </section>
@@ -238,17 +239,17 @@ const WatchingPage = ({ base, eyebrow, onStartAnalysis }: { base: string; eyebro
     <div className="flex flex-col gap-4">
       <div>
         {eyebrow}
-        <h1 className="tk-display mt-0.5 text-2xl md:text-[30px]">{w.title}</h1>
-        <p className="mt-2 max-w-2xl text-sm text-[var(--text-secondary)]">{w.subtitle}</p>
+        <h1 className="mt-0.5 text-[26px] font-bold tracking-[-0.045em] text-[var(--text-primary)] md:text-[30px]">{w.title}</h1>
+        <p className="mt-1.5 max-w-2xl text-[13px] text-[var(--text-secondary)]">{w.subtitle}</p>
       </div>
       {!query.isLoading && items.length === 0 ? (
-        <div key="empty" data-testid="watching-empty" className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-6 text-center">
+        <div key="empty" data-testid="watching-empty" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-6 text-center">
           <Eye className="mx-auto h-5 w-5 text-[var(--text-secondary)]" />
           <p className="mt-2 text-sm text-[var(--text-secondary)]">{w.empty}</p>
           <button
             type="button"
             onClick={onStartAnalysis}
-            className="mt-4 rounded-lg bg-[var(--inverse-bg)] px-4 py-2 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90"
+            className="mt-4 rounded-xl bg-[var(--inverse-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90"
           >
             {t.nav.newAnalysis}
           </button>
@@ -272,7 +273,8 @@ export function WatchingLink() {
   const n = items.filter((item) => watchNeedsReview(item) || isWatchOpen(item.watch, now)).length;
   if (n === 0) return null;
   return (
-    <p data-testid="watching-link" className="border-b border-[var(--border-subtle)] px-5 py-2.5 text-xs text-[var(--text-secondary)]">
+    <p data-testid="watching-link" className="flex items-center gap-2 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3 text-[13px] text-[var(--text-secondary)]">
+      <span aria-hidden="true" className="h-[7px] w-[7px] shrink-0 rounded-full bg-[var(--signal-hold)]" />
       <Link to="/dashboard/watching" className="underline underline-offset-2 hover:text-[var(--text-primary)]">
         {n === 1 ? t.watching.lineOne : t.watching.line.replace('{n}', String(n))}
       </Link>
