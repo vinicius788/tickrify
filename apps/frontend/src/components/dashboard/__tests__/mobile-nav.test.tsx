@@ -63,7 +63,7 @@ describe('ilha de navegacao do celular', () => {
   it.each([['watching'], ['strategy'], ['plans'], ['settings'], ['news']] as const)('area dentro do Mais (%s) marca o Mais, sem aria-current na ilha', (section) => {
     show(section);
     expect(nav().querySelector('[aria-current="page"]')).toBeNull();
-    expect(nav().querySelector('[data-nav="more"]')?.className).toContain('bg-[var(--fill-5)]');
+    expect(nav().querySelector('[data-nav="more"]')?.className).toContain('text-[var(--island-fg-active)]');
   });
 
   it('cada item tem no minimo 44 px de toque e foco visivel', () => {

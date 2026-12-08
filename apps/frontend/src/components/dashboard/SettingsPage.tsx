@@ -152,7 +152,7 @@ const SettingsPage = ({ eyebrow }: { eyebrow: ReactNode }) => {
     <div className="flex max-w-3xl flex-col gap-6">
       <div>
         {eyebrow}
-        <h1 className="tk-display mt-2 text-2xl md:text-3xl">{s.title}</h1>
+        <h1 className="tk-display mt-0.5 text-2xl md:text-[30px]">{s.title}</h1>
         <p className="mt-2 text-sm text-[var(--text-secondary)]">{s.sub}</p>
       </div>
 

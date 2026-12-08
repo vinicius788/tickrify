@@ -13,7 +13,7 @@ import { track } from "@/lib/analytics";
 import { PlanUnavailableNotice } from './PlanUnavailableNotice';
 import TrialDetails from './TrialDetails';
 
-const PLAN_LABELS: Record<UserPlan, string> = {
+export const PLAN_LABELS: Record<UserPlan, string> = {
   free: 'Free',
   starter: 'Starter',
   pro: 'Pro',
@@ -21,7 +21,7 @@ const PLAN_LABELS: Record<UserPlan, string> = {
   weekly: 'Weekly',
 };
 
-const PLAN_TICKS: Record<UserPlan, number> = {
+export const PLAN_TICKS: Record<UserPlan, number> = {
   free: 0,
   starter: 200,
   pro: 150,

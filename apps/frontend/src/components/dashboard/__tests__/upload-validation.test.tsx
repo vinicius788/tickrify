@@ -37,17 +37,17 @@ describe('chart upload validation', () => {
     expect(start).not.toHaveBeenCalled();
     drop(file('image/png'));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-    expect(screen.getByText('Your entry chart')).toBeTruthy();
+    expect(screen.getByAltText('Your entry chart')).toBeTruthy();
   });
 
   it('timeframe maior rejeitado informa limite e preserva o grafico principal', async () => {
     render(<LanguageProvider><NewAnalysis onStartAnalysis={start} /></LanguageProvider>);
     drop(file('image/png'));
-    await screen.findByText('Your entry chart');
+    await screen.findByAltText('Your entry chart');
     fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file('image/png', MAX_CHART_BYTES + 1)] } });
     expect(screen.getByRole('alert').textContent).toContain('10 MB');
     expect(start).not.toHaveBeenCalled();
-    expect(screen.getByText('Your entry chart')).toBeTruthy();
+    expect(screen.getByAltText('Your entry chart')).toBeTruthy();
   });
 
   describe('qual ativo e este (lista do My assets)', () => {
@@ -56,13 +56,13 @@ describe('chart upload validation', () => {
     const open = async (props: Record<string, unknown> = {}) => {
       render(<LanguageProvider><NewAnalysis onStartAnalysis={start} assetChoices={choices} onAssetHintChange={onHint} {...props} /></LanguageProvider>);
       drop(file('image/png'));
-      await screen.findByText('Your entry chart');
+      await screen.findByAltText('Your entry chart');
     };
 
     it('sem lista, a pergunta nao aparece', async () => {
       render(<LanguageProvider><NewAnalysis onStartAnalysis={start} /></LanguageProvider>);
       drop(file('image/png'));
-      await screen.findByText('Your entry chart');
+      await screen.findByAltText('Your entry chart');
       expect(screen.queryByText('Which asset is this? (optional)')).toBeNull();
     });
 
@@ -90,7 +90,7 @@ describe('chart upload validation', () => {
     const open = async () => {
       render(<LanguageProvider><NewAnalysis onStartAnalysis={start} /></LanguageProvider>);
       drop(file('image/png'));
-      await screen.findByText('Your entry chart');
+      await screen.findByAltText('Your entry chart');
     };
 
     it('os 3 espacos tem rotulo e dica', async () => {
@@ -132,7 +132,7 @@ describe('chart upload validation', () => {
       const openWithHint = async (withHint: boolean) => {
         render(<LanguageProvider><NewAnalysis onStartAnalysis={start} assetChoices={choices} /></LanguageProvider>);
         drop(file('image/png'));
-        await screen.findByText('Your entry chart');
+        await screen.findByAltText('Your entry chart');
         if (withHint) fireEvent.click(screen.getByRole('button', { name: 'XAUUSD' }));
         fireEvent.change(screen.getByLabelText('Higher timeframe: direction'), { target: { files: [file('image/png')] } });
         return within(screen.getByRole('group', { name: 'Timeframe of this chart: Higher timeframe: direction' }));
@@ -166,7 +166,7 @@ describe('chart upload validation', () => {
     it('sem acesso a prints extras, nada disso aparece', async () => {
       render(<LanguageProvider><NewAnalysis onStartAnalysis={start} allowHigherTimeframes={false} /></LanguageProvider>);
       drop(file('image/png'));
-      await screen.findByText('Your entry chart');
+      await screen.findByAltText('Your entry chart');
       expect(screen.queryByText('Higher timeframe: direction')).toBeNull();
       expect(screen.queryByRole('button', { name: 'How to choose your charts' })).toBeNull();
     });

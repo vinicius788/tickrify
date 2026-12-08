@@ -223,7 +223,7 @@ export const SampleAnalysisView = ({
           <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--accent-green)]" />
           {c.eyebrow}
         </div>
-        <h1 className="tk-display mt-2 text-2xl md:text-3xl">{c.title[sample.kind]}</h1>
+        <h1 className="tk-display mt-0.5 text-2xl md:text-[30px]">{c.title[sample.kind]}</h1>
         <p className="mt-2 text-sm text-[var(--text-secondary)]">{c.banner.replace('{date}', date)}</p>
       </div>
 

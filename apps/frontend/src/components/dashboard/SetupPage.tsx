@@ -119,11 +119,8 @@ const SetupPage = ({
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <div className="tk-eyebrow">
-          <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--accent-green)]" />
-          {`${t.nav.workspace} / ${s.pageEyebrow}`}
-        </div>
-        <h1 className="tk-display mt-2 text-2xl md:text-3xl">
+        <div className="text-[13px] text-[var(--text-faint)]">{s.pageEyebrow}</div>
+        <h1 className="tk-display mt-0.5 text-2xl md:text-[30px]">
           {`${setup.symbol ?? 'N/A'} `}
           <span className="tabular-nums text-lg text-[var(--text-secondary)]">{setup.timeframe ?? ''}</span>
         </h1>

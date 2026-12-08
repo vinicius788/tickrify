@@ -1,9 +1,9 @@
-import { formatNumber, interpolate } from '@/lib/i18n';
+import { LANGUAGES, formatNumber, interpolate, type Language } from '@/lib/i18n';
 import { errorText } from '@/lib/i18n/messages';
 import { useState, useEffect, useMemo, useCallback, useRef, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { History, CalendarDays, Eye, PlusCircle, Crown, AlertCircle, FlaskConical, LayoutGrid, CreditCard, Upload, Sliders, Handshake, MessageCircle, Settings, PanelLeftClose, PanelLeftOpen, Sparkles } from "lucide-react";
+import { History, CalendarDays, Eye, PlusCircle, Crown, AlertCircle, FlaskConical, LayoutGrid, CreditCard, Upload, Sliders, Handshake, MessageCircle, Settings, PanelLeftClose, PanelLeftOpen, Sparkles, Sun, Moon, Globe } from "lucide-react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import * as Sentry from "@sentry/react";
 import { UserButton, useAuth, useUser } from "@clerk/clerk-react";
@@ -36,7 +36,7 @@ import AnalysisLoading from "../dashboard/AnalysisLoading";
 import AnalysisCounter from "../dashboard/AnalysisCounter";
 import CheckoutConfirmation from "../dashboard/CheckoutConfirmation";
 import PaymentFailedBanner from "../dashboard/PaymentFailedBanner";
-import { TicksBadge } from "@/components/dashboard/TicksBadge";
+import { PlanMeter } from "@/components/dashboard/PlanMeter";
 import { PlanUnavailableNotice } from '@/components/dashboard/PlanUnavailableNotice';
 import RatingCard from '@/components/dashboard/RatingCard';
 import AnalysisQuestions from '@/components/dashboard/AnalysisQuestions';
@@ -45,7 +45,6 @@ import { APIError, isFreeQuotaExhausted, useAPIClient, type AIAnalysisResponse }
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { loadOwnReferral } from "@/lib/referral";
 import { AnalysisProcessingError, analysisFailureTelemetry } from "@/lib/analysis-failure";
-import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 import { DiscordIcon } from "@/components/ui/DiscordIcon";
 import { MobileNav } from "@/components/dashboard/MobileNav";
 import WhatsNewPage, { useWhatsNewUnseen } from "@/components/dashboard/WhatsNew";
@@ -58,7 +57,7 @@ import { useTicks } from "@/hooks/useTicks";
 import { COMMUNITY_URL, track, trackCommunityClick } from "@/lib/analytics";
 import { notifyWhenReady } from '@/lib/push';
 import { CheckoutError, createCheckoutSession, openBillingPortal } from "@/lib/stripe";
-import { clerkDarkAppearance, clerkLightAppearance, useTheme } from "@/lib/theme";
+import { clerkDarkAppearance, clerkLightAppearance, saveThemeToServer, useTheme } from "@/lib/theme";
 import SettingsPage from "../dashboard/SettingsPage";
 import { checkoutReturnPath, loadCheckoutIntent } from "@/lib/checkoutIntent";
 import { useLocalPrices } from "@/hooks/useFoundingOffer";
@@ -72,6 +71,7 @@ import SetupAlertBar from "../dashboard/SetupAlertBar";
 import { isWatchPlan } from "../dashboard/WatchPlanCard";
 import TodaySection from "../dashboard/TodaySection";
 import MirrorSection from "../dashboard/MirrorSection";
+import { HomeKpis, HomePerformance, HomeRecent, HomeWeek, useHomeStats } from "../dashboard/HomeOverview";
 import RecapSection from "../dashboard/RecapSection";
 import MyAssets from "../dashboard/MyAssets";
 import SetupsSection from "../dashboard/SetupsSection";
@@ -96,14 +96,14 @@ function SideTooltip({ label }: { label: string }) {
   );
 }
 
-type SideBadge = { key: string; value: string; label: string; tone: 'accent' | 'inverse' };
+type SideBadge = { key: string; value: string; label: string };
 
 /**
  * Icone, nome e contador de um item da barra lateral. Recolhida: o nome fica
  * so para leitor de tela e no tooltip, e o contador vira badge no icone.
  */
 function SideItemBody({ collapsed, icon, label, badge = null }: { collapsed: boolean; icon: ReactNode; label: string; badge?: SideBadge | null }) {
-  const tone = badge?.tone === 'accent' ? 'bg-[var(--accent-green)] text-[var(--on-accent)]' : 'bg-[var(--inverse-bg)] text-[var(--inverse-fg)]';
+  const tone = 'bg-[var(--inverse-bg)] text-[var(--inverse-fg)]';
   return (
     <>
       <span className="relative flex shrink-0 items-center">
@@ -126,7 +126,6 @@ function SideItemBody({ collapsed, icon, label, badge = null }: { collapsed: boo
 }
 
 
-import officialIcon from "@/assets/tickrify-icon-official.png";
 import BrandLoader from "../ui/BrandLoader";
 
 /** Analise do mesmo ativo ha ate isto: a tela oferece atualizar (mesma janela do servidor, trades.service.ts). */
@@ -224,7 +223,7 @@ function sameAssetName(a: string | null | undefined, b: string | null | undefine
 
 const DashboardPage = () => {
   const navigate = useNavigate();
-  const { t, language } = useLanguage();
+  const { t, language, setLanguage } = useLanguage();
   const dc = t.dashboardCopy;
   // Moeda da pessoa (13/11/2026): o modal mostra e o checkout cobra nela.
   const local = useLocalPrices(language);
@@ -267,7 +266,14 @@ const DashboardPage = () => {
   };
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const { plan, total, used, isUnlimited, remaining, analysesAllTime, totalUsed, totalLimit, freeLocked, formerSubscriber, billingManageable, trial, trialBlocked, feedbackRewardAvailable, isLoading: isPlanLoading, isUnavailable: isUsageUnavailable, retry: retryUsage } = useAnalysisLimit();
-  const [theme] = useTheme();
+  const [theme, setTheme] = useTheme();
+  // Tema na lateral (visual novo): troca na hora e grava na conta, como em Configuracoes.
+  const toggleTheme = async () => {
+    const next = theme === 'light' ? 'dark' : 'light';
+    setTheme(next);
+    const token = await getToken().catch(() => null);
+    if (token) void saveThemeToServer(token, next);
+  };
   // Trial de 3 dias: qual paywall mostrar (volte amanha ou trial encerrado).
   const trialVariant: 'daily_limit' | 'trial_ended' | undefined = trial
     ? trial.status === 'ended'
@@ -437,29 +443,9 @@ const DashboardPage = () => {
       .sort((a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime());
   }, [rawAnalyses, verdicts, isDemo]);
 
-  // Estatística só aparece com amostra mínima, e SEMPRE com o n visível.
-  const verdictStats = useMemo(() => {
-    let wins = 0, losses = 0, rrSum = 0, rrCount = 0;
-    for (const a of rawAnalyses) {
-      if (a.status !== 'completed') continue;
-      const v = resolveVerdict(a, verdicts);
-      if (v === 'TP1' || v === 'TP2') wins += 1;
-      else if (v === 'SL') losses += 1;
-      const raw = a as unknown as Record<string, unknown>;
-      const rr = Number(raw.riskRewardTp2 ?? raw.riskRewardTp1);
-      if (Number.isFinite(rr) && rr > 0) { rrSum += rr; rrCount += 1; }
-    }
-    const decided = wins + losses;
-    return {
-      decided,
-      winRate: decided > 0 ? Math.round((wins / decided) * 1000) / 10 : null,
-      avgRr: rrCount > 0 ? Math.round((rrSum / rrCount) * 100) / 100 : null,
-    };
-  }, [rawAnalyses, verdicts]);
+  // Numeros do inicio (visual novo): taxa so com 5 fechadas e sempre com o n.
+  const homeStats = useHomeStats(rawAnalyses, verdicts);
   const [showAcquisitionSurvey, setShowAcquisitionSurvey] = useState(false);
-  const [isOnline, setIsOnline] = useState(
-    typeof navigator !== 'undefined' ? navigator.onLine : true,
-  );
 
   // Contagem REAL do banco quando chega (o /usage); antes disso, o que der para
   // contar da lista carregada (useAnalyses(40) nunca passaria de 40).
@@ -507,18 +493,6 @@ const DashboardPage = () => {
       .catch(() => undefined);
   }, [isDemo, apiClient]);
 
-  useEffect(() => {
-    const goOnline = () => setIsOnline(true);
-    const goOffline = () => setIsOnline(false);
-
-    window.addEventListener('online', goOnline);
-    window.addEventListener('offline', goOffline);
-
-    return () => {
-      window.removeEventListener('online', goOnline);
-      window.removeEventListener('offline', goOffline);
-    };
-  }, []);
 
   // Ativação do funil: usuário entrou no modo demo (sem login).
   useEffect(() => {
@@ -1216,12 +1190,8 @@ const DashboardPage = () => {
     resetNewAnalysisView();
   };
 
-  const viewEyebrow = (label: string) => (
-    <div className="tk-eyebrow">
-      <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--accent-green)]" />
-      {t.nav.workspace} / {label}
-    </div>
-  );
+  // Linha acima do titulo da area (visual novo): so "Workspace", como no modelo.
+  const viewEyebrow = () => <div className="text-[13px] text-[var(--text-faint)]">{t.nav.workspace}</div>;
 
   // A mesma pergunta em dois lugares: inicio do painel e logo abaixo do
   // resultado de uma analise (05/10/2026: 208 de 226 cadastros nao respondiam,
@@ -1242,66 +1212,68 @@ const DashboardPage = () => {
 
   const renderDashboardHome = () => {
     const firstName = user?.firstName || 'Trader';
-    const ticksNum = Math.floor(Number(ticksBalance) || 0);
+    const dateLine = new Date().toLocaleDateString(DATE_LOCALES[language] ?? 'en-US', { weekday: 'long', month: 'short', day: 'numeric' });
     return (
-      <div className="flex flex-col gap-4">
-        {/* Cockpit hero: o titulo da pagina e o UNICO "New Analysis" do inicio. */}
-        <div
-          className="relative overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-6 md:p-8"
-          style={{ backgroundImage: 'radial-gradient(ellipse 720px 320px at 100% 0%, rgba(0,232,122,0.06), transparent 60%)' }}
-        >
-          <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-            <div className="min-w-0">
-              <div className="tk-eyebrow">
-                <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--accent-green)]" />
-                {t.nav.greeting}, {firstName}
-              </div>
-              <h1 className="tk-display mt-2 text-[28px] md:text-4xl">{t.nav.centralTitle}</h1>
-              <p className="mt-2 tk-meta tabular-nums">
-                {ticksNum} ticks · {analysesTotal} {t.nav.analysesWord}
-              </p>
-            </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => goTo('journal')}
-                className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-default)] px-4 py-2.5 text-sm text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)]"
-              >
-                <CalendarDays className="h-4 w-4" /> {t.nav.journal}
-              </button>
-              <button
-                type="button"
-                onClick={resetNewAnalysisView}
-                className="inline-flex items-center gap-2 rounded-xl bg-[var(--inverse-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90"
-              >
-                <PlusCircle className="h-4 w-4" /> {t.nav.newAnalysis}
-              </button>
-            </div>
+      <div className="flex flex-col gap-2.5">
+        {/* Visual novo (07/12/2026): data, saudacao e o "New analysis" do inicio. */}
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="mr-auto min-w-0">
+            <div className="text-[13px] text-[var(--text-faint)]">{dateLine}</div>
+            <h1 className="mt-0.5 text-2xl font-bold tracking-[-0.045em] md:text-[30px]">{`${t.nav.greeting}, ${firstName}`}</h1>
           </div>
+          <button
+            type="button"
+            onClick={resetNewAnalysisView}
+            className="hidden items-center gap-2 rounded-xl bg-[var(--inverse-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 md:inline-flex"
+          >
+            <PlusCircle className="h-4 w-4" /> {t.nav.newAnalysis}
+          </button>
         </div>
 
-        {/* Today: alertas disparados, niveis vigiados e operacoes abertas. Conta
-            travada: os alertas ficam pausados e o paywall cita o ativo real. */}
+        {!isDemo && <div className="mt-1.5"><HomeKpis stats={homeStats} /></div>}
+
         {/* My assets: niveis do dia dos ativos da pessoa, so codigo e velas reais. */}
         {!isDemo && !freeLocked && <MyAssets base={base} newAccount={!loadingAnalyses && rawAnalyses.length === 0} />}
 
-        {!isDemo && !freeLocked && (
-          <TodaySection base={base} alerts={alertsQuery.data} openTrades={openTradesQuery.data?.trades ?? []} analyses={rawAnalyses} />
-        )}
-        {!isDemo && freeLocked && alertsQuery.data?.paused && alertsQuery.data.pausedSymbol
-          ? paywallFor('alerts', undefined, alertsQuery.data.pausedSymbol)
-          : null}
+        <div className="flex flex-wrap items-start gap-2.5">
+          <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-2.5">
+            {!isDemo && <HomePerformance stats={homeStats} />}
+            {!isDemo && !freeLocked ? (
+              <div className="grid gap-2.5 lg:grid-cols-2">
+                <HomeWeek stats={homeStats} />
+                {/* Seu espelho: melhor contexto e habito mais caro, so dos resultados marcados. */}
+                <MirrorSection base={base} />
+              </div>
+            ) : null}
+            {!isDemo && <HomeRecent stats={homeStats} base={base} verdicts={verdicts} seeAllTo={navLink('trades')} />}
+          </div>
+          <div className="order-first flex min-w-0 flex-[1_1_100%] flex-col gap-2.5 md:order-none md:max-w-[350px] md:flex-[1_1_300px]">
+            <Link
+              to={navLink('new')}
+              onClick={onNewAnalysisLink}
+              className="relative block overflow-hidden rounded-[18px] bg-[var(--panel-bg)] p-4 text-[var(--panel-fg)] shadow-[inset_0_0_0_1px_var(--panel-ring)]"
+            >
+              <img src="/mark-white.png" alt="" aria-hidden="true" className="absolute -right-[18px] -top-3.5 w-24 rotate-12 opacity-90" />
+              <div className="relative text-[15px] font-semibold">{t.nav.dropTitle}</div>
+              <div className="relative mt-0.5 text-xs text-[var(--panel-muted)]">{t.nav.dropSub}</div>
+              <div className="relative mt-3 rounded-xl border border-dashed border-[rgba(255,255,255,0.28)] p-3.5 text-center text-[13px] text-[var(--panel-muted)]">{t.nav.dropHint}</div>
+            </Link>
+            {/* Today: alertas disparados, niveis vigiados e operacoes abertas. Conta
+                travada: os alertas ficam pausados e o paywall cita o ativo real. */}
+            {!isDemo && !freeLocked && (
+              <TodaySection base={base} alerts={alertsQuery.data} openTrades={openTradesQuery.data?.trades ?? []} analyses={rawAnalyses} />
+            )}
+            {!isDemo && freeLocked && alertsQuery.data?.paused && alertsQuery.data.pausedSymbol
+              ? paywallFor('alerts', undefined, alertsQuery.data.pausedSymbol)
+              : null}
+            {/* Setups seguidos (tambem na aba Watching). */}
+            {!isDemo && !freeLocked && <SetupsSection base={base} part="list" />}
+            {/* Seu mes no Tickrify: recap do mes anterior, so nos 7 primeiros dias do mes. */}
+            {!isDemo && !freeLocked && <RecapSection />}
+          </div>
+        </div>
 
-        {/* Ordem fixa (02/12): Hoje, espelho, recap. Os dois chegam depois e ficam
-            ABAIXO do Hoje, com esqueleto no lugar enquanto carregam: nada empurra
-            o que esta acima. */}
-        {/* Seu espelho: melhor contexto e habito mais caro, so dos resultados marcados. */}
-        {!isDemo && !freeLocked && <MirrorSection base={base} />}
-
-        {/* Seu mes no Tickrify: recap do mes anterior, so nos 7 primeiros dias do mes. */}
-        {!isDemo && !freeLocked && <RecapSection />}
-
-        {/* Perfil de estrategia salvo. Os setups seguidos moram na aba Watching. */}
+        {/* Perfil de estrategia salvo. */}
         {!isDemo && !freeLocked && <SetupsSection base={base} part="strategy" />}
 
         {/* De onde a pessoa veio, perguntado a ela. A atribuicao tecnica
@@ -1371,24 +1343,6 @@ const DashboardPage = () => {
           </div>
         )}
 
-        {/* Onda 2.4 — o dado devolvido pro usuário. Amostra SEMPRE visível;
-            abaixo de 5 decididos não mostramos nada, porque taxa de acerto com
-            2 trades não é informação, é ruído com cara de estatística. */}
-        {!isDemo && verdictStats.decided >= 5 && verdictStats.winRate !== null && (
-          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-5 py-4">
-            <span className="text-sm text-[var(--text-secondary)]">{t.verdict.statsLabel}</span>
-            <span className="tabular-nums text-xl font-semibold text-[var(--text-primary)]">{verdictStats.winRate}%</span>
-            {verdictStats.avgRr !== null && (
-              <span className="tabular-nums text-xs text-[var(--text-secondary)]">
-                {t.verdict.statsRr} {formatNumber(verdictStats.avgRr, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })}:1
-              </span>
-            )}
-            <span className="tabular-nums text-xs text-[var(--text-tertiary)]">
-              {t.verdict.statsBasedOn} {verdictStats.decided} {t.verdict.statsSample}
-            </span>
-          </div>
-        )}
-
         {/* Usuário sem nenhuma análise: um estado que explica o que a tela vira
             e oferece UMA ação. Também é aqui que a promessa do "valor no
             minuto 1" se repete dentro do painel (Onda 1.2). */}
@@ -1431,10 +1385,13 @@ const DashboardPage = () => {
         return renderDashboardHome();
       case 'new-analysis':
         return (
-          <div className="flex flex-col gap-4">
+          <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-4">
             <div>
-              {viewEyebrow(t.nav.newAnalysis)}
-              <h1 className="tk-display mt-2 text-2xl md:text-3xl">{t.nav.newAnalysis}</h1>
+              <div className="flex items-center gap-2 text-[13px] text-[var(--text-faint)]">
+                <span className="h-[7px] w-[7px] rounded-full bg-[var(--signal-buy)]" />
+                <span>{`${t.nav.workspace} / ${t.nav.newAnalysis}`}</span>
+              </div>
+              <h1 className="tk-display mt-1.5 text-[30px] tracking-[-0.05em] md:text-[40px]">{t.nav.newAnalysis}</h1>
             </div>
             {/* Primeira experiencia: em poucos segundos, o que a Tickrify faz,
                 o que a pessoa envia e o que recebe. Some depois da 1a analise. */}
@@ -1596,8 +1553,8 @@ const DashboardPage = () => {
           return (
             <div className="flex flex-col gap-4">
               <div>
-                {viewEyebrow(t.nav.myTrades)}
-                <h1 className="tk-display mt-2 text-2xl md:text-3xl">{t.nav.myTrades}</h1>
+                {viewEyebrow()}
+                <h1 className="tk-display mt-0.5 text-2xl md:text-[30px]">{t.nav.myTrades}</h1>
               </div>
               {paywallFor(
                 'trades',
@@ -1634,8 +1591,8 @@ const DashboardPage = () => {
           return (
             <div className="flex flex-col gap-4">
               <div>
-                {viewEyebrow(t.nav.journal)}
-                <h1 className="tk-display mt-2 text-2xl md:text-3xl">{t.nav.journal}</h1>
+                {viewEyebrow()}
+                <h1 className="tk-display mt-0.5 text-2xl md:text-[30px]">{t.nav.journal}</h1>
               </div>
               {paywallFor('journal')}
             </div>
@@ -1648,14 +1605,14 @@ const DashboardPage = () => {
           return (
             <div className="flex flex-col gap-4">
               <div>
-                {viewEyebrow(t.nav.watching)}
-                <h1 className="tk-display mt-2 text-2xl md:text-3xl">{t.nav.watching}</h1>
+                {viewEyebrow()}
+                <h1 className="tk-display mt-0.5 text-2xl md:text-[30px]">{t.nav.watching}</h1>
               </div>
               {isDemo ? null : paywallFor('watching')}
             </div>
           );
         }
-        return <WatchingPage base={base} eyebrow={viewEyebrow(t.nav.watching)} onStartAnalysis={resetNewAnalysisView} />;
+        return <WatchingPage base={base} eyebrow={viewEyebrow()} onStartAnalysis={resetNewAnalysisView} />;
       case 'strategy':
         return <StrategyProfile />;
       case 'setup':
@@ -1671,15 +1628,15 @@ const DashboardPage = () => {
           />
         );
       case 'settings':
-        return <SettingsPage eyebrow={viewEyebrow(t.nav.settings)} />;
+        return <SettingsPage eyebrow={viewEyebrow()} />;
       case 'news':
-        return <WhatsNewPage base={base} eyebrow={viewEyebrow(t.whatsNew.menu)} />;
+        return <WhatsNewPage base={base} eyebrow={viewEyebrow()} />;
       case 'plans':
         return (
           <div className="flex flex-col gap-4">
             <div>
-              {viewEyebrow(dc.plansTitle)}
-              <h1 className="tk-display mt-2 text-2xl md:text-3xl">{dc.plansTitle}</h1>
+              {viewEyebrow()}
+              <h1 className="tk-display mt-0.5 text-2xl md:text-[30px]">{dc.plansTitle}</h1>
               <p className="mt-2 text-sm text-[var(--text-secondary)]">{dc.plansSub}</p>
             </div>
             {/* Os MESMOS cards da /pricing (checkout, ciclos, codigo de
@@ -1903,22 +1860,6 @@ const DashboardPage = () => {
     }
   };
 
-  const safeTotal = Number.isFinite(total) ? Math.max(0, Number(total)) : null;
-  const safeUsed = Number.isFinite(used) ? Math.max(0, Number(used)) : 0;
-  const navbarUnlimited =
-    !isPlanLoading && (isUnlimited ||
-    total === null ||
-    total === undefined ||
-    total === -1 ||
-    !Number.isFinite(total));
-  // Plano gratis: o chip mostra quantas RESTAM ("2 free left"). Antes era
-  // "1/3" e, no celular, sem a palavra ao lado: nao dava para saber se era
-  // usadas ou restantes. O contador detalhado so existe na barra lateral, que
-  // nao aparece no celular.
-  // `remaining` ja considera o teto de 10 no total; `total - used` nao.
-  const freeRemainingChip = safeTotal === null ? null : Number.isFinite(remaining) ? Math.max(0, remaining) : Math.max(0, safeTotal - safeUsed);
-  const quotaText =
-    freeRemainingChip === null ? `${safeUsed}/-` : `${freeRemainingChip} ${t.nav.freeLeft}`;
   // Item ativo do menu: sai da URL. Resultado e exemplos pertencem a "Nova analise".
   const activeNav: NavSection | null =
     route.section === 'sample' || route.section === 'analysis'
@@ -1951,7 +1892,6 @@ const DashboardPage = () => {
               : activeNav === 'home'
                 ? t.nav.dashboard
                 : t.nav.newAnalysis;
-  const sidebarSectionTitleClass = 'text-xs font-medium text-[var(--text-secondary)]';
 
   // Painel e area logada: titulo por area (aba do navegador e $title do
   // PostHog) e nunca indexavel. Fora do seo-routes.json de proposito.
@@ -1964,11 +1904,10 @@ const DashboardPage = () => {
   useAlertTabTitle(alertsUnseen, `${currentViewLabel}|${location.pathname}`);
 
   const sideState = (active: boolean) =>
-    active ? 'bg-[var(--inverse-bg)] text-[var(--inverse-fg)]' : 'text-[var(--text-secondary)] hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)]';
-  const navItemClass = (section: NavSection) =>
-    `tk-side-item relative flex w-full items-center gap-2.5 rounded-lg py-2 text-sm transition-colors ${sidebarCollapsed ? 'justify-center px-0' : 'px-2.5'} ${sideState(activeNav === section)}`;
-  const footerItemClass = (active: boolean, size: 'xs' | 'sm' = 'xs') =>
-    `tk-side-item relative flex w-full items-center gap-2.5 rounded-lg transition-colors ${size === 'sm' ? 'py-2 text-sm' : 'py-1.5 text-xs'} ${sidebarCollapsed ? 'justify-center px-0' : 'px-2.5'} ${sideState(active)}`;
+    active ? 'bg-[var(--fill-3)] font-semibold text-[var(--text-primary)]' : 'text-[var(--text-dim)] hover:bg-[var(--fill-3)] hover:text-[var(--text-primary)]';
+  const navItemClass = (section: NavSection) => footerItemClass(activeNav === section);
+  const footerItemClass = (active: boolean) =>
+    `tk-side-item relative flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-[9px] text-sm transition-colors ${sidebarCollapsed ? 'justify-center' : ''} ${sideState(active)}`;
   const navLink = (section: NavSection) => `${base}${SECTION_PATH[section]}`;
   // "Nova analise" sempre abre o envio limpo, mesmo vindo de um erro ou resultado.
   const onNewAnalysisLink = (event: ReactMouseEvent) => {
@@ -2014,50 +1953,44 @@ const DashboardPage = () => {
 
   return (
     <div className="relative z-10 flex min-h-screen w-full overflow-x-hidden bg-[var(--bg-base)]">
-      {/* SIDEBAR (desktop): recolhe para so os icones, com o nome em tooltip e os contadores como badge. */}
+      {/* Barra lateral (computador), visual novo de 07/12/2026: recolhe para so
+          os icones, com o nome em tooltip e os contadores como badge. */}
       <aside
         id="dashboard-sidebar"
-        className={`relative z-[45] hidden shrink-0 flex-col border-r border-[var(--border-subtle)] transition-[width] duration-200 motion-reduce:transition-none md:flex ${sidebarCollapsed ? 'w-[64px]' : 'w-[248px]'}`}
+        className={`sticky top-0 z-[45] hidden h-screen shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-card)] py-4 transition-[width] duration-200 motion-reduce:transition-none md:flex ${sidebarCollapsed ? 'w-[68px] px-2.5' : 'w-[240px] px-3'}`}
       >
-        <div className={`flex items-center gap-2.5 pb-4 pt-4 ${sidebarCollapsed ? 'flex-col px-2' : 'px-4'}`}>
-          <img src={officialIcon} alt="Tickrify" className="h-8 w-auto shrink-0 object-contain" />
-          {!sidebarCollapsed && (
-            <div className="min-w-0 flex-1 leading-none">
-              <div className="text-sm font-bold tracking-wide text-[var(--text-primary)]">TICKRIFY</div>
-              <div className="mt-1 tabular-nums text-[11px] text-[var(--text-secondary)]">{t.landing.hero.terminal}</div>
-            </div>
-          )}
+        <div className={`flex items-center gap-2.5 px-1 pb-3.5 pt-0.5 ${sidebarCollapsed ? 'flex-col' : ''}`}>
+          <Link to={user ? base : '/'} className="flex items-center gap-2.5 text-[var(--text-primary)]">
+            <img src={theme === 'light' ? '/mark.png' : '/mark-white.png'} alt="Tickrify" className="h-[27px] w-[22px] object-contain" />
+            {!sidebarCollapsed && <span className="text-[17px] font-bold tracking-[-0.03em]">Tickrify</span>}
+          </Link>
           <button
             type="button"
             onClick={toggleSidebar}
             aria-label={sidebarCollapsed ? t.nav.expandSidebar : t.nav.collapseSidebar}
             aria-expanded={!sidebarCollapsed}
             aria-controls="dashboard-sidebar"
-            className="tk-side-item relative flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--border-accent)]"
+            className={`tk-side-item relative grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-[var(--text-faint)] transition-colors hover:bg-[var(--fill-3)] hover:text-[var(--text-primary)] ${sidebarCollapsed ? '' : 'ml-auto'}`}
           >
             {sidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
             {sidebarCollapsed && <SideTooltip label={t.nav.expandSidebar} />}
           </button>
         </div>
 
-        <div className={`flex flex-1 flex-col px-3 ${sidebarCollapsed ? 'overflow-visible px-2' : 'overflow-y-auto'}`}>
-          {!sidebarCollapsed && <div className={`${sidebarSectionTitleClass} px-2 pb-1 pt-2`}>{t.nav.workArea}</div>}
+        <div className={`flex min-h-0 flex-1 flex-col ${sidebarCollapsed ? 'overflow-visible' : 'overflow-y-auto'}`}>
+          {!sidebarCollapsed && <div className="px-2.5 pb-1.5 pt-1 text-[11px] font-semibold text-[var(--text-ghost)]">{t.nav.workArea}</div>}
           <nav className="flex flex-col gap-0.5">
             <Link to={navLink('home')} aria-current={activeNav === 'home' ? 'page' : undefined} className={navItemClass('home')}>
-              <SideItemBody
-                collapsed={sidebarCollapsed}
-                icon={<LayoutGrid className="h-4 w-4" />}
-                label={t.nav.dashboard}
-              />
+              <SideItemBody collapsed={sidebarCollapsed} icon={<LayoutGrid className="h-4 w-4" />} label={t.nav.dashboard} />
             </Link>
             <Link to={navLink('new')} onClick={onNewAnalysisLink} aria-current={activeNav === 'new' ? 'page' : undefined} className={navItemClass('new')}>
               <SideItemBody
                 collapsed={sidebarCollapsed}
                 icon={<PlusCircle className="h-4 w-4" />}
                 label={t.nav.newAnalysis}
-                // Recolhida, o contador das gratis (cartao abaixo) vira badge aqui.
+                // Recolhida, o saldo das gratis (cartao abaixo) vira badge aqui.
                 badge={sidebarCollapsed && user && plan === 'free' && !isPlanLoading && Number.isFinite(remaining)
-                  ? { key: 'free-left', value: String(Math.max(0, remaining)), label: `${Math.max(0, remaining)} ${t.nav.freeLeft}`, tone: 'inverse' }
+                  ? { key: 'free-left', value: String(Math.max(0, remaining)), label: `${Math.max(0, remaining)} ${t.nav.freeLeft}` }
                   : null}
               />
             </Link>
@@ -2072,7 +2005,7 @@ const DashboardPage = () => {
                 collapsed={sidebarCollapsed}
                 icon={<Eye className="h-4 w-4" />}
                 label={t.nav.watching}
-                badge={alertsUnseen > 0 ? { key: 'alerts-unseen', value: String(alertsUnseen), label: t.alerts.menuBadge.replace('{n}', String(alertsUnseen)), tone: 'accent' } : null}
+                badge={alertsUnseen > 0 ? { key: 'alerts-unseen', value: String(alertsUnseen), label: t.alerts.menuBadge.replace('{n}', String(alertsUnseen)) } : null}
               />
             </Link>
             <Link to={navLink('strategy')} aria-current={activeNav === 'strategy' ? 'page' : undefined} className={navItemClass('strategy')}>
@@ -2080,138 +2013,115 @@ const DashboardPage = () => {
             </Link>
           </nav>
 
+          {/* Saldo: o cartao pequeno do modelo; clicar abre o cartao do plano
+              (renovacao, "Manage subscription", assinar). */}
+          {user && !sidebarCollapsed ? <PlanMeter variant="side" /> : null}
 
-          {/* Gratis: contador das gratis na lateral (o empurrao para assinar).
-              Assinante: o cartao do plano (saldo, renovacao e "Manage
-              subscription", onde se cancela) abre ao clicar no saldo ou no
-              plano no topo (TicksBadge); fixo aqui ele poluia a lateral. */}
-          {user && plan === 'free' && !isPlanLoading && !sidebarCollapsed && (
-            <div className="mt-4">
-              <AnalysisCounter />
-            </div>
-          )}
-        </div>
-
-        {/* Plano e assinatura ficam no rodape, junto da conta. "Plans" abre os
-            planos DENTRO do painel (/dashboard/plans): antes ia para a /pricing
-            publica e o voltar do navegador tirava a pessoa do app. */}
-        <div className={`flex flex-col gap-0.5 border-t border-[var(--border-subtle)] py-2 ${sidebarCollapsed ? 'px-2' : 'px-3'}`}>
-          {user && plan === 'free' && (
-            <button type="button" onClick={() => openUpgradeModal('sidebar')} className={footerItemClass(false, 'sm')}>
-              <SideItemBody collapsed={sidebarCollapsed} icon={<Crown className="h-4 w-4 text-[var(--accent-green)]" />} label={dc.subscribeCta} />
-            </button>
-          )}
-          <Link to={navLink('plans')} aria-current={activeNav === 'plans' ? 'page' : undefined} className={footerItemClass(activeNav === 'plans')}>
-            <SideItemBody collapsed={sidebarCollapsed} icon={<CreditCard className="h-3.5 w-3.5" />} label={t.nav.plans} />
-          </Link>
-          <Link to={navLink('settings')} aria-current={activeNav === 'settings' ? 'page' : undefined} className={footerItemClass(activeNav === 'settings')}>
-            <SideItemBody collapsed={sidebarCollapsed} icon={<Settings className="h-3.5 w-3.5" />} label={t.nav.settings} />
-          </Link>
-          <Link to={navLink('news')} aria-current={activeNav === 'news' ? 'page' : undefined} className={footerItemClass(activeNav === 'news')}>
-            <SideItemBody
-              collapsed={sidebarCollapsed}
-              icon={<Sparkles className="h-3.5 w-3.5" />}
-              label={t.whatsNew.menu}
-              badge={newsUnseen > 0 ? { key: 'news-unseen', value: String(newsUnseen), label: t.whatsNew.badge.replace('{n}', String(newsUnseen)), tone: 'accent' } : null}
-            />
-          </Link>
-          <Link to="/affiliate" className={footerItemClass(false)}>
-            <SideItemBody collapsed={sidebarCollapsed} icon={<Handshake className="h-3.5 w-3.5" />} label={t.nav.affiliates} />
-          </Link>
-          {/* Chat com o fundador: abre a bolha ja na conversa. */}
-          {user && (
-            <button
-              type="button"
-              onClick={() => openChat('dashboard_menu')}
-              aria-label={chatUnread > 0 ? `${t.chat.menu} (${t.chat.unread.replace('{n}', String(chatUnread))})` : t.chat.menu}
-              className={footerItemClass(false)}
-            >
+          <div className="mt-auto flex flex-col gap-0.5 border-t border-[var(--border-subtle)] pt-3">
+            {user && plan === 'free' && (
+              <button type="button" onClick={() => openUpgradeModal('sidebar')} className={footerItemClass(false)}>
+                <SideItemBody collapsed={sidebarCollapsed} icon={<Crown className="h-4 w-4" />} label={dc.subscribeCta} />
+              </button>
+            )}
+            <Link to={navLink('plans')} aria-current={activeNav === 'plans' ? 'page' : undefined} className={footerItemClass(activeNav === 'plans')}>
+              <SideItemBody collapsed={sidebarCollapsed} icon={<CreditCard className="h-4 w-4" />} label={t.nav.plans} />
+            </Link>
+            <Link to={navLink('settings')} aria-current={activeNav === 'settings' ? 'page' : undefined} className={footerItemClass(activeNav === 'settings')}>
+              <SideItemBody collapsed={sidebarCollapsed} icon={<Settings className="h-4 w-4" />} label={t.nav.settings} />
+            </Link>
+            <Link to={navLink('news')} aria-current={activeNav === 'news' ? 'page' : undefined} className={footerItemClass(activeNav === 'news')}>
               <SideItemBody
                 collapsed={sidebarCollapsed}
-                icon={<MessageCircle className="h-3.5 w-3.5" />}
-                label={t.chat.menu}
-                badge={chatUnread > 0 ? { key: 'chat-unread', value: String(chatUnread), label: t.chat.unread.replace('{n}', String(chatUnread)), tone: 'inverse' } : null}
+                icon={<Sparkles className="h-4 w-4" />}
+                label={t.whatsNew.menu}
+                badge={newsUnseen > 0 ? { key: 'news-unseen', value: String(newsUnseen), label: t.whatsNew.badge.replace('{n}', String(newsUnseen)) } : null}
+              />
+            </Link>
+            <Link to="/affiliate" className={footerItemClass(false)}>
+              <SideItemBody collapsed={sidebarCollapsed} icon={<Handshake className="h-4 w-4" />} label={t.nav.affiliates} />
+            </Link>
+            {/* Chat com o fundador: abre a bolha ja na conversa. */}
+            {user && (
+              <button
+                type="button"
+                onClick={() => openChat('dashboard_menu')}
+                aria-label={chatUnread > 0 ? `${t.chat.menu} (${t.chat.unread.replace('{n}', String(chatUnread))})` : t.chat.menu}
+                className={footerItemClass(false)}
+              >
+                <SideItemBody
+                  collapsed={sidebarCollapsed}
+                  icon={<MessageCircle className="h-4 w-4" />}
+                  label={t.chat.menu}
+                  badge={chatUnread > 0 ? { key: 'chat-unread', value: String(chatUnread), label: t.chat.unread.replace('{n}', String(chatUnread)) } : null}
+                />
+              </button>
+            )}
+            <button type="button" onClick={() => void toggleTheme()} className={footerItemClass(false)}>
+              <SideItemBody
+                collapsed={sidebarCollapsed}
+                icon={theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+                label={theme === 'light' ? t.settings.themeDark : t.settings.themeLight}
               />
             </button>
-          )}
-        </div>
-
-        {user && (
-          <div className={`flex items-center gap-2.5 border-t border-[var(--border-subtle)] p-3 ${sidebarCollapsed ? 'justify-center' : ''}`}>
-            {accountMenu}
-            {!sidebarCollapsed && (
-              <div className="min-w-0 leading-tight">
-                <div className="truncate text-xs text-[var(--text-primary)]">{user.firstName || user.fullName || 'Trader'}</div>
-                <div className="tabular-nums text-[11px] text-[var(--text-secondary)]">{isPlanLoading ? t.counter.loadingPlan : plan?.toUpperCase()}{navbarUnlimited ? ` · ${t.nav.statusActive}` : ''}</div>
+            <label className={`flex items-center gap-2 px-2.5 py-2 text-[13px] text-[var(--text-faint)] ${sidebarCollapsed ? 'justify-center' : ''}`} title={t.language.select}>
+              <Globe className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <select
+                aria-label={t.language.select}
+                value={language}
+                onChange={(event) => {
+                  const next = event.target.value as Language;
+                  setLanguage(next);
+                  track('language_changed', { language: next, from: language, surface: 'app' });
+                }}
+                className={sidebarCollapsed ? 'sr-only' : 'min-w-0 flex-1 cursor-pointer border-0 bg-transparent text-[13px] font-medium text-[var(--text-soft)] outline-none'}
+              >
+                {LANGUAGES.map((lang) => (
+                  <option key={lang.code} value={lang.code}>{lang.label}</option>
+                ))}
+              </select>
+            </label>
+            {user && (
+              <div className={`mt-1 flex items-center gap-2.5 px-1.5 pt-1 ${sidebarCollapsed ? 'justify-center' : ''}`}>
+                {accountMenu}
+                {!sidebarCollapsed && (
+                  <span className="min-w-0 truncate text-xs text-[var(--text-secondary)]">{user.firstName || user.fullName || 'Trader'}</span>
+                )}
               </div>
             )}
           </div>
-        )}
+        </div>
       </aside>
 
-      {/* MAIN COLUMN */}
+      {/* Coluna principal */}
       <div className="flex min-w-0 flex-1 flex-col">
       {/* Banner de Demo */}
       {isDemo && (
-        <div className="bg-primary/10 border-b border-primary/20 px-4 py-3 text-center font-medium sticky top-0 z-50 backdrop-blur-sm">
-          <div className="flex items-center justify-center gap-2 flex-wrap">
-            <span className="inline-flex items-center justify-center rounded-full bg-primary/15 p-1.5">
-              <FlaskConical className="h-4 w-4 text-primary" />
-            </span>
-            <span className="text-foreground">{dc.demoMode}</span>
-            <Link to="/" className="text-primary underline underline-offset-2 hover:no-underline font-semibold">
+        <div className="sticky top-0 z-50 border-b border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3 text-center text-sm font-medium">
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <FlaskConical className="h-4 w-4 text-[var(--text-secondary)]" />
+            <span className="text-[var(--text-primary)]">{dc.demoMode}</span>
+            <Link to="/" className="font-semibold text-[var(--text-primary)] underline underline-offset-2 hover:no-underline">
               {dc.demoLogin}
             </Link>
           </div>
         </div>
       )}
-      
-      <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-header)] px-4 backdrop-blur md:px-6">
-        <div className="flex min-w-0 items-center gap-2">
-          <Link to={user ? "/dashboard" : "/"} className="md:hidden">
-            <img src={officialIcon} alt="Tickrify" className="h-7 w-auto shrink-0 object-contain" />
-          </Link>
-          <span className="hidden items-center gap-2 tabular-nums text-[11px] md:flex">
-            <span className="text-[var(--text-secondary)]">{t.nav.workspace}</span>
-            <span className="text-[var(--text-tertiary)]">/</span>
-            <span className="text-[var(--text-primary)]">{currentViewLabel}</span>
-          </span>
-        </div>
 
-        <div className="flex min-w-0 items-center gap-1.5 overflow-visible text-sm md:gap-3">
-          <div className="hidden shrink-0 items-center gap-1.5 sm:flex">
-            <span className={`inline-block h-1.5 w-1.5 rounded-full ${isOnline ? 'bg-[var(--accent-green)]' : 'bg-[var(--accent-red)]'}`} />
-            <span className={`tabular-nums text-[11px] ${isOnline ? 'text-[var(--accent-green)]' : 'text-[var(--tone-down-3)]'}`}>
-              {isOnline ? t.common.online : t.common.offline}
-            </span>
-          </div>
-
-          {user ? (
-            <TicksBadge
-              showBalance={!isPlanLoading}
-              subscriber={navbarUnlimited}
-              planText={isPlanLoading ? t.counter.loadingPlan : navbarUnlimited ? (plan ?? '').toUpperCase() : quotaText}
-              planSub={navbarUnlimited ? `· ${t.nav.statusActive}` : ''}
-            />
-          ) : (
-            <div className="flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-subtle)] px-2.5 py-1.5 text-sm font-medium">
-              <span className="whitespace-nowrap">{navbarUnlimited ? (plan ?? '').toUpperCase() : quotaText}</span>
-            </div>
-          )}
-
-          <LanguageSwitcher />
-
-          {user && (
-            <div className="shrink-0 md:hidden">
-              {accountMenu}
-            </div>
-          )}
-        </div>
+      {/* Celular: logo, nome da area e o saldo em pilula (no computador, a lateral). */}
+      <header className="flex items-center gap-2.5 px-4 pb-0.5 pt-3.5 md:hidden">
+        <Link to={user ? base : '/'} className="shrink-0">
+          <img src={theme === 'light' ? '/mark.png' : '/mark-white.png'} alt="Tickrify" className="h-6 w-5 object-contain" />
+        </Link>
+        <span className="min-w-0 truncate text-base font-bold tracking-[-0.03em] text-[var(--text-primary)]">{currentViewLabel}</span>
+        <span className="ml-auto flex items-center gap-2">
+          {user ? <PlanMeter variant="pill" /> : null}
+          {user ? accountMenu : null}
+        </span>
       </header>
 
       <div className="flex flex-1 flex-col overflow-hidden">
         {user && plan === 'free' && (
-          <div className="border-b border-border p-3 md:hidden">
+          <div className="px-3.5 pt-3 md:hidden">
             <Button
               className="w-full"
               variant="outline"
@@ -2224,7 +2134,7 @@ const DashboardPage = () => {
         )}
 
         <div className="flex flex-1 overflow-hidden">
-          <main className="min-w-0 flex-1 overflow-y-auto p-3 pb-[calc(env(safe-area-inset-bottom,0px)+6.75rem)] md:p-6 md:pb-16">
+          <main className="min-w-0 flex-1 overflow-y-auto px-3.5 pb-[calc(env(safe-area-inset-bottom,0px)+6.75rem)] pt-3 md:px-[26px] md:pb-9 md:pt-5">
             <div className="flex flex-col gap-6 md:gap-8">
               {!isDemo && <CheckoutConfirmation hasPaidAccess={!isPlanLoading && isUnlimited} />}
               {user && !isDemo && !isPlanLoading && !isUsageUnavailable && plan === 'free' && (trial || trialBlocked) && (

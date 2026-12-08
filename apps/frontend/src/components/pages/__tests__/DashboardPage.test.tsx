@@ -114,7 +114,8 @@ vi.mock('@/components/dashboard/JournalCalendar', () => ({
   default: () => <div>Journal</div>,
 }));
 
-vi.mock('@/components/dashboard/AnalysisCounter', () => ({
+vi.mock('@/components/dashboard/AnalysisCounter', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/components/dashboard/AnalysisCounter')>()),
   default: () => <div>Analysis counter</div>,
 }));
 
@@ -257,7 +258,7 @@ describe('DashboardPage', () => {
     expect(listAnalyses).toHaveBeenCalledWith(40, null);
   });
 
-  it('inicio: ordem fixa Hoje, espelho, recap; esqueleto no lugar e nada acima se move quando chegam (02/12/2026)', async () => {
+  it('inicio: espelho na coluna da esquerda, Hoje e recap na da direita; esqueleto no lugar e nada acima se move quando chegam (07/12/2026)', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-03T12:00:00Z')); // dentro dos 7 dias do recap
     try {
@@ -270,20 +271,21 @@ describe('DashboardPage', () => {
         getMonthlyRecap: vi.fn(() => new Promise(resolve => { recap = resolve; })),
       }));
       renderDashboard();
-      // Ordem dos blocos no documento: Hoje, espelho (ou esqueleto), recap (ou esqueleto).
+      // Duas colunas (visual de 07/12/2026): esquerda tem o espelho (ou esqueleto),
+      // direita tem Hoje e depois o recap (ou esqueleto). No celular a direita vem primeiro (order-first).
       const order = () => [...document.querySelectorAll('section[aria-label="Hoje"], [data-testid^="mirror"], [data-testid^="recap"]')]
         .map(el => (el.getAttribute('aria-label') === 'Hoje' ? 'today' : el.getAttribute('data-testid')!))
         .filter(id => ['today', 'mirror', 'mirror-skeleton', 'recap', 'recap-skeleton'].includes(id));
-      await waitFor(() => expect(order()).toEqual(['today', 'mirror-skeleton', 'recap-skeleton']), { timeout: 3000 });
+      await waitFor(() => expect(order()).toEqual(['mirror-skeleton', 'today', 'recap-skeleton']), { timeout: 3000 });
 
       await act(async () => {
         mirror({ closed: 2, minSample: 5, bestContext: null, contextMissing: 3, costlyHabit: null, habitMissing: 8 });
         recap({ recap: null });
       });
-      // Recap sem nada some; o espelho ocupa o lugar do esqueleto, abaixo do Hoje.
-      await waitFor(() => expect(order()).toEqual(['today', 'mirror']));
+      // Recap sem nada some; o espelho ocupa o lugar do esqueleto, na mesma coluna.
+      await waitFor(() => expect(order()).toEqual(['mirror', 'today']));
       const today = screen.getByRole('region', { name: 'Hoje' });
-      expect(Boolean(today.compareDocumentPosition(screen.getByTestId('mirror')) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+      expect(today.closest('.order-first')).toBeTruthy();
     } finally {
       vi.useRealTimers();
     }
@@ -932,7 +934,7 @@ describe('DashboardPage', () => {
       const expand = screen.getByRole('button', { name: 'Expandir barra lateral' });
       expect(expand.getAttribute('aria-expanded')).toBe('false');
       expect(window.localStorage.getItem('tickrify_sidebar_collapsed')).toBe('1');
-      expect(document.getElementById('dashboard-sidebar')!.className).toContain('w-[64px]');
+      expect(document.getElementById('dashboard-sidebar')!.className).toContain('w-[68px]');
       // Nome so uma vez (o tooltip nao entra no nome) e o item ativo segue marcado.
       const trades = screen.getAllByRole('link', { name: 'Meus Trades' });
       expect(trades.some((link) => link.getAttribute('aria-current') === 'page')).toBe(true);
@@ -941,7 +943,7 @@ describe('DashboardPage', () => {
 
       await user.click(expand);
       expect(window.localStorage.getItem('tickrify_sidebar_collapsed')).toBe('0');
-      expect(document.getElementById('dashboard-sidebar')!.className).toContain('w-[248px]');
+      expect(document.getElementById('dashboard-sidebar')!.className).toContain('w-[240px]');
     });
 
     it('abre recolhida quando o aparelho guardou; sem storage, abre expandida', async () => {
@@ -1060,7 +1062,7 @@ describe('DashboardPage', () => {
       await user.click(within(sheet).getByRole('link', { name: 'Estratégia' }));
       await waitFor(() => expect(currentPath()).toBe('/dashboard/strategy'));
       const more = screen.getByRole('navigation', { name: 'Navegação do painel' }).querySelector('[data-nav="more"]');
-      expect(more?.className).toContain('bg-[var(--fill-5)]');
+      expect(more?.className).toContain('text-[var(--island-fg-active)]');
     });
   });
 
@@ -1364,13 +1366,14 @@ describe('DashboardPage', () => {
     }));
     renderDashboard('/dashboard');
 
-    const plano = await screen.findByRole('button', { name: /WEEKLY/ });
+    // Lateral: medidor "Plano Weekly 21 / 25"; topo do celular: pilula "21 restantes".
+    const plano = await screen.findByRole('button', { name: /Plano Weekly\s*21\s*\/ 25/ });
     expect(screen.queryByText('Analysis counter')).toBeNull();
     await user.click(plano);
     expect(screen.getByText('Analysis counter')).toBeTruthy();
     await user.keyboard('{Escape}');
     expect(screen.queryByText('Analysis counter')).toBeNull();
-    await user.click(screen.getByRole('button', { name: '21 Ticks' }));
+    await user.click(screen.getByRole('button', { name: '21 restantes' }));
     expect(screen.getByText('Analysis counter')).toBeTruthy();
   });
 
@@ -1392,7 +1395,11 @@ describe('DashboardPage', () => {
   it('gratis continua vendo o contador na lateral', async () => {
     mockUseAnalysisLimit.mockReturnValue({ plan: 'free', total: 3, used: 1, remaining: 2, isUnlimited: false, isLoading: false });
     renderDashboard('/dashboard');
-    expect(await screen.findByText('Analysis counter')).toBeTruthy();
+    // O medidor da lateral mostra restantes/total; o cartao completo abre no clique.
+    const user = userEvent.setup();
+    const meter = await screen.findByRole('button', { name: /Análises Grátis\s*2\s*\/ 3/ });
+    await user.click(meter);
+    expect(screen.getByText('Analysis counter')).toBeTruthy();
   });
 
   it('pergunta de origem tambem aparece logo abaixo do resultado da analise', async () => {
@@ -1455,7 +1462,7 @@ describe('DashboardPage', () => {
     it('assinante com plano ativo e visitante da demo nao consultam a assinatura', async () => {
       mockUseAnalysisLimit.mockReturnValue({ plan: 'weekly', isUnlimited: true, isLoading: false, total: Infinity, remaining: Infinity, used: 0 });
       const ativo = renderDashboard('/dashboard');
-      await screen.findByRole('button', { name: /WEEKLY/ });
+      await screen.findByRole('button', { name: /Plano Weekly/ });
       ativo.unmount();
 
       mockUseUser.mockReturnValue({ user: null });

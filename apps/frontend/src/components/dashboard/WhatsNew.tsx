@@ -90,7 +90,7 @@ export default function WhatsNewPage({ base, eyebrow }: { base: string; eyebrow:
     <div className="flex flex-col gap-6">
       <div>
         {eyebrow}
-        <h1 className="tk-display mt-2 text-2xl md:text-3xl">{w.title}</h1>
+        <h1 className="tk-display mt-0.5 text-2xl md:text-[30px]">{w.title}</h1>
         <p className="mt-2 text-sm text-[var(--text-secondary)]">{w.sub}</p>
       </div>
       <ol className="flex flex-col gap-3" data-testid="whats-new-list">

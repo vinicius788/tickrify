@@ -407,3 +407,9 @@ export function computeOutcomeStats<T extends { createdAt: string }>(
   };
 }
 
+/** R:R planejado do alvo atingido, lido do item da lista (numero ou "1:2.5"). Diario e inicio. */
+export function plannedRr(a: object, verdict: 'TP1' | 'TP2'): number | null {
+  const raw = (a as Record<string, unknown>)[verdict === 'TP1' ? 'riskRewardTp1' : 'riskRewardTp2'];
+  const n = typeof raw === 'number' ? raw : Number(String(raw ?? '').replace(/^1:/, ''));
+  return raw === null || raw === undefined || raw === '' || !Number.isFinite(n) || n <= 0 ? null : n;
+}

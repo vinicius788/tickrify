@@ -1,6 +1,6 @@
 import { useDropzone } from 'react-dropzone';
 import { Card } from '@/components/ui/card';
-import { UploadCloud, X, Plus, Layers, Info, ChevronDown } from 'lucide-react';
+import { UploadCloud, X, Plus, Layers, Info, ChevronDown, Check, ArrowRight } from 'lucide-react';
 import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { track } from '@/lib/analytics';
@@ -264,46 +264,30 @@ const NewAnalysis = ({ onStartAnalysis, allowHigherTimeframes = true, setupUpdat
     }
   };
 
-  // ── Stepper editorial: Upload → Contexto (apenas visual; o avanço segue automático ao escolher o arquivo) ──
+  // ── Passos Upload → Contexto (so visual; o avanco segue automatico ao escolher o arquivo). Visual novo de 07/12/2026. ──
   const Stepper = ({ active }: { active: 1 | 2 }) => (
-    <div className="flex items-center gap-4 sm:gap-7">
-      <div className="flex items-center gap-3">
-        <span
-          className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-medium tabular-nums ${
-            active === 1
-              ? 'bg-[var(--inverse-bg)] text-[var(--inverse-fg)]'
-              : 'border border-[var(--border-default)] text-[var(--text-secondary)]'
-          }`}
-        >
-          1
-        </span>
+    <div className="flex items-center gap-3.5">
+      <div className="flex items-center gap-2.5">
+        <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full bg-[var(--inverse-bg)] text-sm font-bold text-[var(--inverse-fg)]">1</span>
         <div>
-          <div className={`tk-display text-[15px] ${active === 1 ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'}`}>
-            {u.stepUpload}
-          </div>
-          <div className="tabular-nums text-xs text-[var(--text-secondary)]">
-            {u.stepUploadSub}
-          </div>
+          <div className="text-sm font-bold text-[var(--text-primary)]">{u.stepUpload}</div>
+          <div className="text-xs text-[var(--text-faint)]">{u.stepUploadSub}</div>
         </div>
       </div>
-      <div className="h-px flex-1 bg-[var(--border-subtle)]" />
-      <div className="flex items-center gap-3">
+      <span className="h-0.5 flex-1 overflow-hidden rounded-full bg-[var(--border-default)]">
+        <span className="block h-full bg-[var(--text-primary)] transition-[width] duration-500" style={{ width: active === 2 ? '100%' : '0%' }} />
+      </span>
+      <div className="flex items-center gap-2.5">
         <span
-          className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-medium tabular-nums ${
-            active === 2
-              ? 'bg-[var(--inverse-bg)] text-[var(--inverse-fg)]'
-              : 'border border-[var(--border-default)] text-[var(--text-secondary)]'
+          className={`grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full text-sm font-bold ${
+            active === 2 ? 'bg-[var(--inverse-bg)] text-[var(--inverse-fg)]' : 'border-2 border-[var(--border-default)] text-[var(--text-ghost)]'
           }`}
         >
           2
         </span>
         <div>
-          <div className={`tk-display text-[15px] ${active === 2 ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'}`}>
-            {u.stepContext}
-          </div>
-          <div className="tabular-nums text-xs text-[var(--text-secondary)]">
-            {u.stepContextSub}
-          </div>
+          <div className={`text-sm font-bold ${active === 2 ? 'text-[var(--text-primary)]' : 'text-[var(--text-ghost)]'}`}>{u.stepContext}</div>
+          <div className="text-xs text-[var(--text-ghost)]">{u.stepContextSub}</div>
         </div>
       </div>
     </div>
@@ -315,60 +299,51 @@ const NewAnalysis = ({ onStartAnalysis, allowHigherTimeframes = true, setupUpdat
       <div className="flex flex-col gap-4">
         {setupUpdate ? <SetupUpdateBanner context={setupUpdate} deep={false} /> : null}
 
-        <p className="max-w-[480px] text-[13.5px] leading-relaxed text-[var(--text-secondary)]">{u.subtitle}</p>
+        <p className="-mt-2 max-w-[620px] text-[15px] leading-[1.55] text-[var(--text-dim)]">{u.subtitle}</p>
 
-        <Stepper active={1} />
+        <div className="mt-1"><Stepper active={1} /></div>
 
-        <Card
+        <div
           {...getRootProps()}
-          className={`border border-[var(--border-subtle)] bg-[var(--bg-card)] cursor-pointer border border-[var(--border-subtle)] p-2 transition-all duration-300 hover:border-[var(--border-emphasis)] ${
-            isDragActive ? 'border-[var(--signal-buy)] bg-[var(--signal-buy-bg)]' : ''
+          className={`tk-drop relative flex min-h-[360px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-[28px] border-2 border-dashed px-6 py-9 text-center transition-colors md:min-h-[480px] ${
+            isDragActive ? 'border-[var(--signal-buy)] bg-[var(--signal-buy-bg)]' : 'border-[var(--border-heavy)] bg-[var(--bg-card)] hover:border-[var(--text-ghost)]'
           }`}
         >
           <input {...getInputProps()} />
-          <div
-            className={`flex min-h-[320px] flex-col items-center justify-center rounded-[14px] border-[1.5px] border-dashed px-6 py-12 text-center transition-all duration-300 md:min-h-[360px] ${
-              isDragActive ? 'border-[var(--signal-buy-border)]' : 'border-[var(--border-default)]'
-            }`}
-          >
-            <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-[var(--bg-overlay)] text-[var(--text-secondary)]">
-              <UploadCloud className="h-7 w-7" />
-            </span>
-            <h3 className="tk-display mt-5 text-balance text-2xl text-[var(--text-primary)] md:text-3xl">
-              {/* Cada estado num <span> proprio: com a pagina traduzida pelo
-                  navegador, trocar NOS DE TEXTO soltos derrubava o painel ao
-                  arrastar o grafico (removeChild). Trocar elemento e seguro. */}
-              {isDragActive ? (
-                <span key="drop-active">{u.dropActive}</span>
-              ) : (
-                <span key="drop-idle">
-                  {`${u.dropHere}, `}
-                  <span className="text-[var(--text-secondary)]">{u.orClick}</span>
-                </span>
-              )}
-            </h3>
-            <p className="mt-2 max-w-[420px] text-pretty text-sm text-[var(--text-secondary)]">{u.dropSources}</p>
-
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-              {['PNG', 'JPG', 'WEBP'].map((fmt) => (
-                <span
-                  key={fmt}
-                  className="rounded-[5px] border border-[var(--border-default)] px-2 py-0.5 tabular-nums text-[10px] text-[var(--text-secondary)]"
-                >
-                  {fmt}
-                </span>
-              ))}
-              <span className="rounded-[5px] border border-[var(--border-default)] px-2 py-0.5 tabular-nums text-[10px] text-[var(--text-secondary)] opacity-60">
-                {u.maxSize}
+          <span aria-hidden="true" className="tk-drop-scan" />
+          <span className="tk-drop-icon relative grid h-[88px] w-[88px] place-items-center rounded-[26px] bg-[var(--panel-bg)] text-[var(--panel-fg)] shadow-[0_20px_40px_var(--island-shadow)]">
+            <UploadCloud className="h-9 w-9" strokeWidth={1.8} />
+          </span>
+          <h3 className="relative mt-[22px] max-w-[720px] text-balance text-[26px] font-bold leading-[1.1] tracking-[-0.05em] text-[var(--text-primary)] md:text-[34px]">
+            {/* Cada estado num <span> proprio: com a pagina traduzida pelo
+                navegador, trocar NOS DE TEXTO soltos derrubava o painel ao
+                arrastar o grafico (removeChild). Trocar elemento e seguro. */}
+            {isDragActive ? (
+              <span key="drop-active">{u.dropActive}</span>
+            ) : (
+              <span key="drop-idle">
+                {u.dropHere}
+                <span className="text-[var(--text-ghost)]">{`, ${u.orClick}`}</span>
               </span>
-            </div>
+            )}
+          </h3>
+          <p className="relative mt-2.5 max-w-[460px] text-pretty text-[15px] leading-normal text-[var(--text-dim)]">{u.dropSources}</p>
 
-            <p className="mt-4 tabular-nums text-xs text-[var(--text-secondary)]">
-              {u.pasteHint.replace('⌘V', PASTE_KEY)}
-            </p>
-            <p className="mt-3 text-xs text-[var(--text-secondary)]">{u.mobileCamera}</p>
+          <div className="relative mt-4 flex flex-wrap items-center justify-center gap-1.5">
+            {['PNG', 'JPG', 'WEBP', u.maxSize].map((fmt) => (
+              <span key={fmt} className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-card)] px-[11px] py-[5px] text-xs font-semibold text-[var(--text-soft)]">
+                {fmt}
+              </span>
+            ))}
           </div>
-        </Card>
+
+          <span className="relative mt-5 inline-flex items-center gap-2 rounded-[14px] bg-[var(--inverse-bg)] px-[26px] py-[15px] text-[15px] font-semibold text-[var(--inverse-fg)]">
+            <UploadCloud className="h-4 w-4" /> {u.chooseFile}
+          </span>
+          <p className="relative mt-3.5 text-[13px] text-[var(--text-faint)]">
+            {`${u.pasteHint.replace('⌘V', PASTE_KEY)} · ${u.mobileCamera}`}
+          </p>
+        </div>
 
         {readError && (
           <p role="alert" className="text-sm leading-relaxed text-[var(--signal-sell)]">
@@ -377,36 +352,36 @@ const NewAnalysis = ({ onStartAnalysis, allowHigherTimeframes = true, setupUpdat
         )}
         {fileError && <p role="alert" className="text-sm leading-relaxed text-[var(--signal-sell)]">{t.commercial[fileError]}</p>}
 
-        {/* O WAIT e o resultado mais comum. Quem nao sabe disso antes le o
-            primeiro WAIT como "nao funcionou" e vai embora (medido 21 a 27/09:
-            40% fazem uma 2a analise depois de um WAIT, 75% depois de um SELL). */}
-        <Card className="border border-[var(--border-subtle)] bg-[var(--bg-card)] flex items-start gap-3 px-4 py-3.5">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--signal-buy)]" />
-          <div>
-            <p className="text-[13px] font-semibold text-[var(--text-primary)]">{u.outcomesTitle}</p>
-            <p className="mt-0.5 text-[13px] leading-relaxed text-[var(--text-secondary)]">{u.outcomesText}</p>
+        <div className="grid gap-2.5 md:grid-cols-2">
+          {/* O WAIT e o resultado mais comum. Quem nao sabe disso antes le o
+              primeiro WAIT como "nao funcionou" e vai embora (medido 21 a 27/09:
+              40% fazem uma 2a analise depois de um WAIT, 75% depois de um SELL). */}
+          <div className="flex gap-2.5 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-[18px]">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-faint)]" />
+            <div>
+              <p className="text-sm font-bold leading-snug text-[var(--text-primary)]">{u.outcomesTitle}</p>
+              <p className="mt-1.5 text-[13px] leading-[1.55] text-[var(--text-dim)]">{u.outcomesText}</p>
+              <div className="mt-2.5 flex flex-wrap gap-1.5 text-xs font-semibold">
+                {([
+                  ['var(--signal-buy)', t.analysis.states.ENTER_NOW],
+                  ['var(--signal-hold)', t.analysis.states.WATCH],
+                  ['var(--text-ghost)', t.analysis.states.NO_TRADE],
+                ] as const).map(([color, label]) => (
+                  <span key={label} className="inline-flex items-center gap-1.5 rounded-full bg-[var(--fill-2)] px-2.5 py-[5px]">
+                    <span className="h-1.5 w-1.5 rounded-full" style={{ background: color }} />
+                    {label}
+                  </span>
+                ))}
+              </div>
+            </div>
           </div>
-        </Card>
-
-        {/* Callout: o símbolo é lido automaticamente */}
-        <Card className="border border-[var(--border-subtle)] bg-[var(--bg-card)] flex items-start gap-3 border border-[var(--border-subtle)] px-4 py-3.5">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--signal-buy)]" />
-          <div>
-            <p className="text-[13px] font-semibold text-[var(--text-primary)]">{u.symbolAutoTitle}</p>
-            <p className="mt-0.5 text-[13px] leading-relaxed text-[var(--text-secondary)]">{u.symbolAutoText}</p>
-          </div>
-        </Card>
-
-        <div className="flex flex-col items-center gap-2 pt-1">
-          <p className="tabular-nums text-[11px] text-[var(--text-secondary)] opacity-50">
-            {u.compatible}
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 opacity-40">
-            <span className="text-[11px] font-medium text-[var(--text-secondary)]">TradingView</span>
-            <span className="text-[11px] font-medium text-[var(--text-secondary)]">MetaTrader 4</span>
-            <span className="text-[11px] font-medium text-[var(--text-secondary)]">MetaTrader 5</span>
-            <span className="text-[11px] font-medium text-[var(--text-secondary)]">Binance</span>
-            <span className="text-[11px] font-medium text-[var(--text-secondary)]">Bybit</span>
+          {/* O simbolo e lido automaticamente */}
+          <div className="flex gap-2.5 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-[18px]">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-faint)]" />
+            <div>
+              <p className="text-sm font-bold text-[var(--text-primary)]">{u.symbolAutoTitle}</p>
+              <p className="mt-1.5 text-[13px] leading-[1.55] text-[var(--text-dim)]">{u.symbolAutoText}</p>
+            </div>
           </div>
         </div>
       </div>
@@ -419,30 +394,27 @@ const NewAnalysis = ({ onStartAnalysis, allowHigherTimeframes = true, setupUpdat
       {setupUpdate ? <SetupUpdateBanner context={setupUpdate} deep={null} /> : null}
       <Stepper active={2} />
       {fileError && <p role="alert" className="text-sm leading-relaxed text-[var(--signal-sell)]">{t.commercial[fileError]}</p>}
-      <Card className="border border-[var(--border-subtle)] bg-[var(--bg-card)] flex min-h-[480px] flex-1 flex-col px-4 py-6 md:px-8">
-        <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col">
-          {/* Gráfico principal */}
-          <div className="mb-2 flex items-center justify-between">
-            <span className="flex flex-col">
-              <span className="tk-display text-base text-[var(--text-primary)]">{u.mainChart}</span>
-              <span className="text-xs text-[var(--text-secondary)]">{u.mainChartHint}</span>
-            </span>
-            <button
-              type="button"
-              onClick={reset}
-              className="text-xs text-[var(--text-secondary)] underline-offset-2 hover:underline"
-            >
-              {u.change}
-            </button>
-          </div>
-          <div className="overflow-hidden rounded-md border border-[var(--border-subtle)] bg-[var(--bg-base)]">
-            {mainPreview && <img src={mainPreview} alt={u.mainChart} className="max-h-[300px] w-full object-contain" />}
-          </div>
-
+      <div className="flex flex-wrap items-start gap-2.5">
+        {/* Grafico principal: fundo escuro, selo "Chart ready" e trocar. */}
+        <div className="relative aspect-[16/10] min-w-0 flex-[999_1_520px] overflow-hidden rounded-[24px] bg-[var(--media-bg)]">
+          {mainPreview && <img src={mainPreview} alt={u.mainChart} className="h-full w-full object-contain" />}
+          <span className="absolute left-3.5 top-3.5 inline-flex items-center gap-1.5 rounded-full bg-[var(--island-btn-bg)] px-[11px] py-1.5 text-xs font-semibold text-[var(--island-btn-fg)]">
+            <Check className="h-3.5 w-3.5" /> {u.chartReady}
+          </span>
+          <button
+            type="button"
+            onClick={reset}
+            className="absolute right-3 top-3 h-9 rounded-[11px] bg-[rgba(255,255,255,0.14)] px-3 text-xs font-semibold text-[var(--on-scrim)] backdrop-blur hover:bg-[rgba(255,255,255,0.22)]"
+          >
+            {u.change}
+          </button>
+        </div>
+        <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-2.5 md:max-w-[380px]">
+        <div className="flex flex-col rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
           {/* Qual ativo e este: so para quem tem lista no My assets, e fora da atualizacao de setup. */}
           {assetChoices && assetChoices.symbols.length > 0 && !setupUpdate ? (
-            <div className="mt-5">
-              <p className="text-sm font-semibold text-[var(--text-primary)]">{u.assetHintLabel}</p>
+            <div className="mb-3.5">
+              <p className="text-[13px] font-semibold text-[var(--text-primary)]">{u.assetHintLabel}</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {[null, ...assetChoices.symbols].map((symbol) => (
                   <button
@@ -488,18 +460,19 @@ const NewAnalysis = ({ onStartAnalysis, allowHigherTimeframes = true, setupUpdat
 
           {/* Timeframes maiores (top-down) — somente assinante */}
           {allowHigherTimeframes && (
-            <div className="mt-5">
-              <p className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
-                <Layers className="h-4 w-4 text-[var(--signal-buy)]" />
+            <div className="mb-3.5">
+              <p className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--text-primary)]">
+                <Layers className="h-4 w-4 text-[var(--text-faint)]" />
                 {u.higherTfs} <span className="font-normal text-[var(--text-secondary)]">({u.higherTfsTag})</span>
               </p>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{u.mainChartHint}</p>
 
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div className="mt-2.5 grid gap-2">
                 {EXTRA_SLOTS.map((role, i) => {
                   const h = htf[i];
                   const label = role === 'direction' ? u.directionChart : u.setupChart;
                   return (
-                    <div key={role} className="flex gap-3 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
+                    <div key={role} className="flex gap-3 rounded-xl border border-[var(--border-subtle)] p-2.5">
                       {h ? (
                         <div className="relative h-20 w-28 shrink-0 overflow-hidden rounded-md border border-[var(--border-subtle)] bg-[var(--bg-base)]">
                           <img src={h.url} alt={label} className="h-full w-full object-contain" />
@@ -591,21 +564,24 @@ const NewAnalysis = ({ onStartAnalysis, allowHigherTimeframes = true, setupUpdat
           )}
 
           {/* Ação */}
-          <div className="mt-auto pt-6">
+          <div className="pt-1">
             {/* Deep é recurso de assinante (backend também valida) — mesma regra do multi-timeframe */}
             {allowHigherTimeframes && (
-              <label className="mb-3 flex cursor-pointer items-start gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2.5">
-                <input
-                  type="checkbox"
-                  checked={deep}
-                  onChange={(e) => setDeep(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-[var(--signal-buy)]"
-                />
-                <span className="flex flex-col">
-                  <span className="text-sm font-medium text-[var(--text-primary)]">{u.deepToggle}</span>
-                  <span className="text-[11px] text-[var(--text-secondary)]">{u.deepHint}</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={deep}
+                onClick={() => setDeep((v) => !v)}
+                className="mb-3.5 flex w-full items-center gap-3 rounded-xl border border-[var(--border-default)] p-3 text-left"
+              >
+                <span className="flex flex-1 flex-col">
+                  <span className="text-[13px] font-semibold text-[var(--text-primary)]">{u.deepToggle}</span>
+                  <span className="text-[11px] text-[var(--text-faint)]">{u.deepHint}</span>
                 </span>
-              </label>
+                <span className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${deep ? 'bg-[var(--inverse-bg)]' : 'bg-[var(--fill-strong)]'}`}>
+                  <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-[var(--bg-card)] shadow transition-[left] ${deep ? 'left-[18px]' : 'left-0.5'}`} />
+                </span>
+              </button>
             )}
             {setupUpdate ? (
               <p className="mb-2 text-center tabular-nums text-[11px] text-[var(--text-primary)]">{setupUpdate.costLine(deep)}</p>
@@ -614,18 +590,20 @@ const NewAnalysis = ({ onStartAnalysis, allowHigherTimeframes = true, setupUpdat
               type="button"
               onClick={() => void analyze()}
               disabled={submitting}
-              className="w-full rounded-md bg-[var(--signal-buy)] px-4 py-3 text-sm font-semibold text-[var(--on-accent)] transition-opacity hover:opacity-90 disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2.5 rounded-[14px] bg-[var(--panel-bg)] p-4 text-[15px] font-semibold text-[var(--panel-fg)] shadow-[inset_0_0_0_1px_var(--panel-ring)] transition-opacity hover:opacity-90 disabled:opacity-60"
             >
-              {submitting ? u.analyzing : u.analyze}
+              {submitting ? <span key="busy">{u.analyzing}</span> : <span key="idle">{u.analyze}</span>}
+              <ArrowRight className="h-4 w-4" />
             </button>
             {allowHigherTimeframes && (
-              <p className="mt-2 text-center text-[11px] text-[var(--text-secondary)]">
+              <p className="mt-2 text-center text-[11px] text-[var(--text-ghost)]">
                 {extraCharts.length > 0 ? `${u.topDownPrefix} ${extraCharts.length + 1} ${u.charts}` : u.singleHint}
               </p>
             )}
           </div>
         </div>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 };

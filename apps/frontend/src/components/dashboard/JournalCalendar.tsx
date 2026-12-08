@@ -23,7 +23,7 @@ import { LOCALES } from '@/lib/i18n';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { entrySide, getRecommendationMeta, resolveSignalState, signalStateLabel, signalStateTone } from '@/lib/trading-ui';
 import { VERDICT_CFG, asLoggedTrade, isTradeCall, verdictFromOutcome, type Verdict } from '@/lib/verdict';
-import { buildMonthGrid, computeAiComparison, computeMonthStats, computeOutcomeStats, type AiComparison, type OutcomeStats, dayKey, monthRange, summarizeByDay, weekStartFor, type GroupRow, type MonthStats } from '@/lib/journal';
+import { buildMonthGrid, computeAiComparison, computeMonthStats, computeOutcomeStats, plannedRr, type AiComparison, type OutcomeStats, dayKey, monthRange, summarizeByDay, weekStartFor, type GroupRow, type MonthStats } from '@/lib/journal';
 import { WatchingLink } from './WatchingPage';
 
 const DATE_LOCALES: Record<string, string> = {
@@ -48,13 +48,6 @@ const pnlColor = (n: number | null) =>
   n === null || n === 0 ? 'var(--text-secondary)' : n > 0 ? 'var(--signal-buy)' : 'var(--signal-sell)';
 
 type JournalCopy = ReturnType<typeof useLanguage>['t']['journal'];
-
-/** R:R planejado do alvo atingido, lido do item da lista (numero ou "1:2.5"). */
-function plannedRr(a: AIAnalysisResponse, verdict: 'TP1' | 'TP2'): number | null {
-  const raw = (a as unknown as Record<string, unknown>)[verdict === 'TP1' ? 'riskRewardTp1' : 'riskRewardTp2'];
-  const n = typeof raw === 'number' ? raw : Number(String(raw ?? '').replace(/^1:/, ''));
-  return raw === null || raw === undefined || raw === '' || !Number.isFinite(n) || n <= 0 ? null : n;
-}
 
 function sideOf(a: AIAnalysisResponse): 'BUY' | 'SELL' | null {
   if (!isTradeCall(a.recommendation, a.signalState)) return null;

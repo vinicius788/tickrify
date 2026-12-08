@@ -217,9 +217,9 @@
 /* Titulo de pagina e de cartao. O tamanho vem da classe text-* de quem usa. */
 .tk-display {
   font-family: var(--font-sans);
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.2;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.04em;
 }
 
 /* Rotulo de secao e linha de saudacao: sentence case, peso 500, cor secundaria. */
@@ -1079,3 +1079,7 @@
   .tk-typing-dot { animation: none; }
 }
 
+
+/* Area logada, visual novo (07/12/2026): hover de linha e cartao clicavel. */
+.tk-hov { transition: background-color 0.15s ease; }
+.tk-hov:hover { background: var(--fill-3); }

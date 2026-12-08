@@ -100,6 +100,9 @@ function CounterDot({ value, label }: { value: number; label: string }) {
   );
 }
 
+const islandFocus =
+  'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--island-fg-active)]';
+
 const focusRing =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text-primary)]';
 
@@ -150,32 +153,33 @@ export function MobileNav({
     const Icon = item.icon;
     const n = item.counter ? counts[item.counter] : 0;
     return (
-      <li key={item.id} className="min-w-0">
+      <li key={item.id} className={primary ? 'flex-none' : 'min-w-0 flex-1'}>
         <Link
           to={linkTo(section)}
           onClick={primary ? onNewAnalysis : undefined}
           aria-current={active ? 'page' : undefined}
           data-nav={item.id}
-          className={`flex min-h-[52px] w-full flex-col items-center justify-center gap-1 rounded-[22px] px-0.5 py-1.5 text-[11px] font-medium leading-none transition-colors ${focusRing} ${
-            active && !primary ? 'bg-[var(--fill-5)] text-[var(--text-primary)] shadow-[inset_0_1px_0_var(--fill-4)]' : primary ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'
-          }`}
+          aria-label={primary ? item.label(t) : undefined}
+          className={
+            primary
+              ? `mx-1 grid h-[52px] min-h-[52px] w-[52px] place-items-center rounded-full bg-[var(--island-btn-bg)] text-[var(--island-btn-fg)] ${islandFocus}`
+              : `flex min-h-[52px] w-full flex-col items-center justify-center gap-[3px] py-1.5 text-[10px] font-medium leading-none transition-colors ${islandFocus} ${
+                  active ? 'text-[var(--island-fg-active)]' : 'text-[var(--island-fg)]'
+                }`
+          }
         >
-          <span
-            className={`relative flex items-center justify-center ${
-              primary ? `h-8 w-8 rounded-full ${active ? 'bg-[var(--accent-green)] text-[var(--on-accent)]' : 'bg-[var(--inverse-bg)] text-[var(--inverse-fg)]'}` : 'h-8 w-8'
-            }`}
-          >
-            <Icon className={primary ? 'h-[18px] w-[18px]' : 'h-[22px] w-[22px]'} strokeWidth={primary ? 2.5 : 1.75} />
+          <span className="relative flex items-center justify-center">
+            <Icon className={primary ? 'h-[22px] w-[22px]' : 'h-5 w-5'} strokeWidth={primary ? 2.6 : 2} />
             {item.counter ? <CounterDot value={n} label={counterLabel(item.counter, n)} /> : null}
           </span>
-          <span key="label" className="max-w-full whitespace-nowrap">{item.label(t)}</span>
+          {primary ? null : <span key="label" className="max-w-full whitespace-nowrap">{item.label(t)}</span>}
         </Link>
       </li>
     );
   };
 
   const close = () => setMoreOpen(false);
-  const sheetRow = 'flex min-h-[48px] w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)]';
+  const sheetRow = 'flex min-h-[48px] w-full items-center gap-3 rounded-xl px-2.5 text-left text-[15px] text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)]';
 
   return (
     <>
@@ -183,23 +187,23 @@ export function MobileNav({
         aria-label={b.label}
         data-testid="bottom-nav"
         hidden={!visible}
-        className="tk-bottom-nav fixed inset-x-0 bottom-0 z-40 px-2 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] md:hidden"
+        className="tk-bottom-nav fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] md:hidden"
       >
-        <ul className="mx-auto grid max-w-md grid-cols-5 gap-0.5 rounded-[28px] border border-[var(--border-default)] bg-[var(--bg-island)] p-1 shadow-[0_12px_32px_var(--scrim-soft)] backdrop-blur-md">
+        <ul className="mx-auto flex max-w-md items-center rounded-[24px] bg-[var(--bg-island)] p-1.5 shadow-[0_16px_36px_var(--island-shadow)] backdrop-blur-[16px]">
           {BAR_ITEMS.map(barItem)}
-          <li className="min-w-0">
+          <li className="min-w-0 flex-1">
             <button
               type="button"
               onClick={() => setMoreOpen(true)}
               aria-haspopup="dialog"
               aria-expanded={moreOpen}
               data-nav="more"
-              className={`flex min-h-[52px] w-full flex-col items-center justify-center gap-1 rounded-[22px] px-0.5 py-1.5 text-[11px] font-medium leading-none transition-colors ${focusRing} ${
-                moreActive ? 'bg-[var(--fill-5)] text-[var(--text-primary)] shadow-[inset_0_1px_0_var(--fill-4)]' : 'text-[var(--text-secondary)]'
+              className={`flex min-h-[52px] w-full flex-col items-center justify-center gap-[3px] py-1.5 text-[10px] font-medium leading-none transition-colors ${islandFocus} ${
+                moreActive ? 'text-[var(--island-fg-active)]' : 'text-[var(--island-fg)]'
               }`}
             >
-              <span className="relative flex h-8 w-8 items-center justify-center">
-                <MoreHorizontal className="h-[22px] w-[22px]" strokeWidth={1.75} />
+              <span className="relative flex items-center justify-center">
+                <MoreHorizontal className="h-5 w-5" strokeWidth={2} />
                 <CounterDot value={moreCount} label={b.moreBadge.replace('{n}', String(moreCount))} />
               </span>
               <span key="label" className="max-w-full whitespace-nowrap">{b.more}</span>
@@ -211,7 +215,7 @@ export function MobileNav({
       <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
         <SheetContent
           side="bottom"
-          className="rounded-t-[24px] border-[var(--border-default)] bg-[var(--bg-solid)] px-4 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] pt-5 md:hidden"
+          className="rounded-t-[24px] border-[var(--border-default)] bg-[var(--bg-card)] px-3.5 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] pt-5 md:hidden"
         >
           <SheetHeader className="text-left">
             <SheetTitle className="text-base font-semibold text-[var(--text-primary)]">{b.moreTitle}</SheetTitle>
