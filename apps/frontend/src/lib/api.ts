@@ -224,6 +224,8 @@ export interface AIAnalysisResponse {
     watchPlan?: WatchPlan | null;
     /** Perfil de risco da conta nesta analise; ausente em analise antiga. */
     riskProfile?: RiskProfile;
+    /** O que cada perfil decidiu (motor, 17/11/2026): abas de perfil dos niveis. */
+    riskProfiles?: unknown;
     /** De onde sairam os niveis: velas reais ou estimados do print. Analise antiga: null. */
     dataMode?: 'real_data' | 'print' | null;
     /** Onde o preco esta, calculado pelo codigo do REAL DATA (modo leitura); null sem ele. */

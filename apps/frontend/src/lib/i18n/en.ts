@@ -562,6 +562,9 @@ export default {
       outcomesText: "An entry to wait for and Wait are real answers, not errors. They mean there is no entry at the current price: the read says what to wait for and, when market candles are available, the price that would turn Wait into a buy or a sell.",
     },
     result: {
+      readersAgreed: "{agree} of {total} agreed",
+      readerN: "Read {n}",
+      readersTitle: "Independent reads",
       saved: "Saved",
       save: "Save",
       watchLevel: "Level to wait for",
@@ -615,7 +618,7 @@ export default {
       continuationSell: 'Earlier plan: Sell at {level}. Now: {status}',
       continuationStatus: { CONFIRMED: 'Confirmed', STILL_WAITING: 'Still waiting', CHANGED: 'Changed', INVALIDATED: 'Invalidated' },
       planTitle: 'No entry yet. Here is the plan:',
-      riskProfile: { label: 'Risk profile: {profile}', conservative: 'Conservative', aggressive: 'Aggressive', breakEven: 'R/R {rr}: needs a win rate above {pct}%' },
+      riskProfile: { label: 'Risk profile: {profile}', balanced: 'Balanced', conservative: 'Conservative', aggressive: 'Aggressive', breakEven: 'R/R {rr}: needs a win rate above {pct}%' },
       watch: {
         entryButton: 'I entered this plan',
         entryFormTitle: 'Log this trade',

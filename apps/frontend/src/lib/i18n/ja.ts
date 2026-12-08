@@ -562,6 +562,9 @@ export default {
       outcomesText: "待つエントリーと待機はエラーではなく、本物の回答です。現在の価格ではエントリーがないという意味で、分析は何を待つか、そして市場のローソク足が利用できる場合は、待機が買いまたは売りに変わる価格を示します。",
     },
     result: {
+      readersAgreed: "{total}件中{agree}件が一致",
+      readerN: "読み取り{n}",
+      readersTitle: "独立した読み取り",
       saved: "保存済み",
       save: "保存",
       watchLevel: "待つべき水準",
@@ -615,7 +618,7 @@ export default {
       continuationSell: '前回のプラン: {level}で売り。現在: {status}',
       continuationStatus: { CONFIRMED: '確定', STILL_WAITING: '引き続き待機', CHANGED: '変更あり', INVALIDATED: '無効' },
       planTitle: 'まだエントリーはありません。プランはこちら:',
-      riskProfile: { label: 'リスクプロファイル：{profile}', conservative: '保守的', aggressive: '積極的', breakEven: 'R/R {rr}：勝率{pct}%超が必要' },
+      riskProfile: { label: 'リスクプロファイル：{profile}', balanced: 'バランス', conservative: '保守的', aggressive: '積極的', breakEven: 'R/R {rr}：勝率{pct}%超が必要' },
       watch: {
         entryButton: 'このプランでエントリーした',
         entryFormTitle: 'この取引を記録',

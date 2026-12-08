@@ -61,6 +61,13 @@ import { asRecord } from '@/lib/utils';
 import { computeDirectionalRiskReward } from '@/lib/trade-plan';
 import { useExpiryClock, watchTone } from '@/lib/setups';
 
+type EngineProfileName = 'conservative' | 'balanced' | 'aggressive';
+const ENGINE_PROFILES: EngineProfileName[] = ['conservative', 'balanced', 'aggressive'];
+const CANONICAL_STATES = ['NO_TRADE', 'WATCH', 'ARMED', 'ENTER_NOW'] as const;
+const canonicalState = (value: unknown): (typeof CANONICAL_STATES)[number] | null =>
+  (CANONICAL_STATES as readonly unknown[]).includes(value) ? (value as (typeof CANONICAL_STATES)[number]) : null;
+const sideOf = (direction: unknown): 'buy' | 'sell' | null => (direction === 'long' ? 'buy' : direction === 'short' ? 'sell' : null);
+
 interface AnalysisResultProps {
   analysisData: AIAnalysisResponse | null;
   uploadedImage: string | null;
@@ -582,6 +589,8 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
   const now = useExpiryClock(watchExpires);
   // Exemplos e testes montam a tela fora do roteador: ali a trilha e so texto.
   const inRouter = useInRouterContext();
+  // Aba de perfil nos niveis (visual de 07/12/2026); null = o perfil da propria conta.
+  const [profileTab, setProfileTab] = useState<EngineProfileName | null>(null);
 
   if (!analysisData) {
     return (
@@ -1216,6 +1225,28 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
     </div>
   );
 
+  // Leituras independentes: so as que votaram (motor pelas velas, result.engine.readers).
+  const engineRecord = asRecord(fullResponse.engine);
+  const readerRows = (Array.isArray(engineRecord.readers) ? engineRecord.readers : [])
+    .map((row) => asRecord(row))
+    .filter((row) => row.status === 'used');
+  const agreementMatch = /^(\d+)\/(\d+)$/.exec(String(asRecord(engineRecord.vote).agreement ?? ''));
+  const vetoText = (veto: unknown) => {
+    if (typeof veto === 'string') return veto.trim() || null;
+    const reason = asRecord(veto).reason;
+    return typeof reason === 'string' && reason.trim() ? reason.trim() : null;
+  };
+  const stateDotColor = (state: string | null, side: 'buy' | 'sell' | null) =>
+    state === 'ENTER_NOW' || state === 'ARMED'
+      ? side === 'sell' ? 'var(--signal-sell)' : 'var(--signal-buy)'
+      : state === 'WATCH' ? 'var(--signal-hold)' : 'var(--text-faint)';
+  // Os tres perfis gravados pelo motor (result.riskProfiles); sem os tres, sem abas.
+  const profileRecords = asRecord(fullResponse.riskProfiles);
+  const profilesAvailable = !isWaitVerdict && !invalidTradePlan && ENGINE_PROFILES.every((key) => canonicalState(asRecord(profileRecords[key]).state) !== null);
+  const ownProfile: EngineProfileName = riskProfile === 'conservative' || riskProfile === 'aggressive' ? riskProfile : 'balanced';
+  const activeProfile = profileTab ?? ownProfile;
+  const profileName = (key: EngineProfileName) => r.riskProfile[key];
+
   // Rodape escuro do grafico: so o que ja esta gravado; sem plano, sem rodape.
   const rr1 = rrTp1 !== null && rrTp1 > 0 ? rrTp1 : null;
   const stripEnter = stateActive && !historicalPrint && !invalidTradePlan && !isWaitVerdict && entry !== null && stopLoss !== null && takeProfit1 !== null;
@@ -1506,6 +1537,39 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
           )}
             </CardContent>
           </Card>
+          {readerRows.length > 1 ? (
+            <Card key="readers" data-testid="readers-card" className="surface-terminal-elevated rounded-[18px]">
+              <CardContent className="p-5 md:p-6">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">{r.readersTitle}</h3>
+                  {agreementMatch ? (
+                    <span key="agreed" className="text-xs tabular-nums text-[var(--text-faint)]">
+                      {r.readersAgreed.replace('{agree}', agreementMatch[1]).replace('{total}', agreementMatch[2])}
+                    </span>
+                  ) : null}
+                </div>
+                <ul className="mt-3 space-y-2">
+                  {readerRows.map((row, index) => {
+                    const state = canonicalState(row.state);
+                    const side = sideOf(row.direction);
+                    const veto = vetoText(row.veto);
+                    return (
+                      <li key={index} className="flex items-start gap-3 rounded-xl bg-[var(--fill-2)] px-3 py-2.5">
+                        <span aria-hidden="true" className="mt-1.5 h-2 w-2 flex-none rounded-full" style={{ background: stateDotColor(state, side) }} />
+                        <div className="min-w-0">
+                          <div className="text-[13px] font-semibold text-[var(--text-primary)]">
+                            {r.readerN.replace('{n}', String(index + 1))}
+                            {state ? <span key="state" className="font-normal text-[var(--text-secondary)]">{` · ${signalStateLabel(t.analysis, state, side)}`}</span> : null}
+                          </div>
+                          {veto ? <p key="veto" className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">{veto}</p> : null}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </CardContent>
+            </Card>
+          ) : null}
       {!watchLayout && <ReadModePanel data={readMode} formatPrice={formatPrice} />}
 
           {watchLayout && watchPlan && watchText ? (
@@ -2019,16 +2083,6 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
                 )}
               </Accordion>
 
-              {/* No WAIT a calculadora sairia com a entrada e o stop de um trade
-                  que o veredito manda NAO fazer; e a leitura ja subiu para o topo. */}
-              {!isWaitVerdict && (
-                <>
-                  <div className="mt-4">
-                    {!invalidTradePlan && tradeTone !== 'hold' && <PositionSizingCalculator entry={entry} stopLoss={stopLoss} />}
-                  </div>
-
-                </>
-              )}
             </AccordionContent>
           </AccordionItem>
         </Accordion>
@@ -2057,6 +2111,47 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
             ))}
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
+          {profilesAvailable ? (
+            <div key="profile-tabs" role="tablist" aria-label={t.analysis.levels} className="flex rounded-[10px] bg-[var(--fill-2)] p-[3px]">
+              {ENGINE_PROFILES.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeProfile === key}
+                  onClick={() => setProfileTab(key)}
+                  className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${activeProfile === key ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-sm' : 'text-[var(--text-faint)] hover:text-[var(--text-primary)]'}`}
+                >
+                  {profileName(key)}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {profilesAvailable && activeProfile !== ownProfile ? (() => {
+            // Outro perfil: o que o motor decidiu para ele na mesma leitura (so leitura, a decisao da conta nao muda).
+            const other = asRecord(profileRecords[activeProfile]);
+            const state = canonicalState(other.state);
+            const side = sideOf(other.direction);
+            const rows: Array<[string, unknown]> = [[t.analysis.entry, other.entry], [t.analysis.stopLoss, other.stopLoss], ['TP1', other.takeProfit1], ['TP2', other.takeProfit2]];
+            return (
+              <div key="other-profile" data-testid="profile-levels" className="space-y-1.5 rounded-xl border border-[var(--border-subtle)] p-3">
+                <p className="flex items-center gap-2 text-[13px] font-semibold text-[var(--text-primary)]">
+                  <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: stateDotColor(state, side) }} />
+                  {state ? signalStateLabel(t.analysis, state, side) : null}
+                </p>
+                {rows.map(([label, value]) => {
+                  const price = positivePriceOrNull(toNumber(value));
+                  return price === null ? null : (
+                    <div key={label} className="flex items-center justify-between gap-3 border-t border-[var(--border-subtle)] px-1 pt-1.5">
+                      <span className="text-[var(--text-secondary)]">{label}</span>
+                      <span className="tabular-nums font-semibold text-[var(--text-primary)]">{formatPrice(price)}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })() : (
+            <>
             {signalState === 'ARMED' && entry !== null && !invalidTradePlan && (
               <div data-testid="pending-order" className="rounded-md border border-[var(--border-accent)] bg-[var(--bg-overlay)] p-3 text-xs">
                 <p className="tabular-nums text-xs font-medium text-[var(--text-secondary)]">
@@ -2181,9 +2276,18 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
                 </p>
               )}
             </div>
-          </CardContent>
+                      </>
+          )}
+</CardContent>
         </Card>
         )}
+          {!isWaitVerdict && !invalidTradePlan && tradeTone !== 'hold' ? (
+            <Card key="sizing" className="surface-terminal-elevated rounded-[18px]">
+              <CardContent className="p-4">
+                <PositionSizingCalculator entry={entry} stopLoss={stopLoss} />
+              </CardContent>
+            </Card>
+          ) : null}
       {/* NO_TRADE com velas reais: os dois lados do preco, calculados pelo codigo. Analise antiga ou print: nada. */}
       {signalState === 'NO_TRADE' && (analysisData.fullResponse?.aiLevel || (analysisData.fullResponse?.dataMode === 'real_data' && analysisData.fullResponse.levelMap)) ? (
         <LevelMapCard

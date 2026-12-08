@@ -562,6 +562,9 @@ export default {
       outcomesText: "Una entrada a esperar y Esperar son respuestas reales, no errores. Significan que no hay entrada al precio actual: la lectura dice qué esperar y, cuando hay velas de mercado, el precio que convertiría Esperar en una compra o una venta.",
     },
     result: {
+      readersAgreed: "{agree} de {total} coincidieron",
+      readerN: "Lectura {n}",
+      readersTitle: "Lecturas independientes",
       saved: "Guardado",
       save: "Guardar",
       watchLevel: "Nivel a esperar",
@@ -615,7 +618,7 @@ export default {
       continuationSell: 'Plan anterior: vender en {level}. Ahora: {status}',
       continuationStatus: { CONFIRMED: 'Confirmado', STILL_WAITING: 'Sigue en espera', CHANGED: 'Cambió', INVALIDATED: 'Invalidado' },
       planTitle: 'Aún no hay entrada. Este es el plan:',
-      riskProfile: { label: 'Perfil de riesgo: {profile}', conservative: 'Conservador', aggressive: 'Agresivo', breakEven: 'R/R {rr}: necesita una tasa de acierto superior al {pct}%' },
+      riskProfile: { label: 'Perfil de riesgo: {profile}', balanced: 'Equilibrado', conservative: 'Conservador', aggressive: 'Agresivo', breakEven: 'R/R {rr}: necesita una tasa de acierto superior al {pct}%' },
       watch: {
         entryButton: 'Entré en este plan',
         entryFormTitle: 'Registrar esta operación',

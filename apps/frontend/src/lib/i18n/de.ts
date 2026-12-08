@@ -562,6 +562,9 @@ export default {
       outcomesText: "Ein Einstieg, auf den du wartest, und Abwarten sind echte Antworten, keine Fehler. Sie heißen, dass es zum aktuellen Preis keinen Einstieg gibt: Die Analyse sagt, worauf du wartest, und, wenn Marktkerzen verfügbar sind, bei welchem Preis aus Abwarten ein Kauf oder Verkauf würde.",
     },
     result: {
+      readersAgreed: "{agree} von {total} einig",
+      readerN: "Lesung {n}",
+      readersTitle: "Unabhängige Lesungen",
       saved: "Gespeichert",
       save: "Speichern",
       watchLevel: "Abzuwartendes Level",
@@ -615,7 +618,7 @@ export default {
       continuationSell: 'Früherer Plan: Verkauf bei {level}. Jetzt: {status}',
       continuationStatus: { CONFIRMED: 'Bestätigt', STILL_WAITING: 'Wartet weiter', CHANGED: 'Geändert', INVALIDATED: 'Ungültig' },
       planTitle: 'Noch kein Einstieg. Das ist der Plan:',
-      riskProfile: { label: 'Risikoprofil: {profile}', conservative: 'Konservativ', aggressive: 'Aggressiv', breakEven: 'R/R {rr}: erfordert eine Trefferquote über {pct} %' },
+      riskProfile: { label: 'Risikoprofil: {profile}', balanced: 'Ausgewogen', conservative: 'Konservativ', aggressive: 'Aggressiv', breakEven: 'R/R {rr}: erfordert eine Trefferquote über {pct} %' },
       watch: {
         entryButton: 'Ich bin in diesen Plan eingestiegen',
         entryFormTitle: 'Diesen Trade erfassen',

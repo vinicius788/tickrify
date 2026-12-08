@@ -562,6 +562,9 @@ export default {
       outcomesText: "Une entrée à attendre et Attendre sont de vraies réponses, pas des erreurs. Elles signifient qu'il n'y a pas d'entrée au prix actuel : la lecture dit quoi attendre et, quand des bougies de marché sont disponibles, le prix qui transformerait Attendre en achat ou en vente.",
     },
     result: {
+      readersAgreed: "{agree} sur {total} d'accord",
+      readerN: "Lecture {n}",
+      readersTitle: "Lectures indépendantes",
       saved: "Enregistré",
       save: "Enregistrer",
       watchLevel: "Niveau à attendre",
@@ -615,7 +618,7 @@ export default {
       continuationSell: 'Plan précédent : vendre à {level}. Maintenant : {status}',
       continuationStatus: { CONFIRMED: 'Confirmé', STILL_WAITING: 'Toujours en attente', CHANGED: 'Modifié', INVALIDATED: 'Invalidé' },
       planTitle: 'Pas encore d\'entrée. Voici le plan :',
-      riskProfile: { label: 'Profil de risque : {profile}', conservative: 'Prudent', aggressive: 'Offensif', breakEven: 'R/R {rr} : nécessite un taux de réussite supérieur à {pct} %' },
+      riskProfile: { label: 'Profil de risque : {profile}', balanced: 'Équilibré', conservative: 'Prudent', aggressive: 'Offensif', breakEven: 'R/R {rr} : nécessite un taux de réussite supérieur à {pct} %' },
       watch: {
         entryButton: 'Je suis entré sur ce plan',
         entryFormTitle: 'Enregistrer ce trade',
