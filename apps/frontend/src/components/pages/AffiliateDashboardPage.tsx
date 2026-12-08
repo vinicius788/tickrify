@@ -219,10 +219,10 @@ function CopyField({ label, value }: { label: string; value: string }) {
     }
   };
   return (
-    <div className="site-kpi">
-      <div className="site-kpi-label">{label}</div>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <code className="break-all font-mono text-sm text-[var(--s-ink)]">{value}</code>
+    <div className="rounded-[18px] border border-[var(--s-hair)] bg-white p-4">
+      <div className="text-xs text-[var(--s-mute)]">{label}</div>
+      <div className="mt-1.5 flex items-center gap-1.5">
+        <code className="min-w-0 flex-1 truncate rounded-[10px] bg-[var(--s-soft)] px-3 py-2.5 font-mono text-[13px] text-[var(--s-ink)]">{value}</code>
         <button type="button" onClick={copy} className="site-btn site-btn-sm site-btn-glass">
           Copy
         </button>
@@ -254,32 +254,39 @@ function PostKit({ data }: { data: AffiliateShareData }) {
     }
   };
   return (
-    <div className="mb-12">
-      <span className="site-eyebrow">Your post kit</span>
-      <div className="site-callout">
-        <h3>Your code, ready to post</h3>
-        <p>
+    <div className="flex flex-col gap-2.5 lg:flex-row">
+      <div className="min-w-0 rounded-[18px] border border-[var(--s-hair)] bg-white p-[18px] lg:flex-[1_1_360px] lg:self-start">
+        <span className="site-eyebrow">Your post kit</span>
+        <h3 className="mt-1 text-[15px] font-semibold text-[var(--s-ink)]">Your code, ready to post</h3>
+        <p className="mt-1 text-[13px] leading-relaxed text-[var(--s-mute)]">
           An image with your coupon code and your link, in the sizes of a post, a feed and a story, plus a short video
           version. Pair it with one of the captions below.
         </p>
-        <AffiliateShareButton data={data} />
+        <div className="mt-4">
+          <AffiliateShareButton data={data} />
+        </div>
       </div>
-      <div className="mt-6 grid gap-4 md:grid-cols-3">
-        {CAPTIONS.map((c) => (
-          <div key={c.kind} className="site-kpi flex flex-col">
-            <div className="site-kpi-label">{c.label}</div>
-            <p className="mt-1 text-xs text-[var(--s-mute)]">{c.hint}</p>
-            <p className="mt-3 flex-1 whitespace-pre-line text-sm text-[var(--s-ink)]">{buildAffiliateCaption(data, c.kind)}</p>
-            <button
-              type="button"
-              onClick={() => copy(c.kind, c.label)}
-              aria-label={`Copy ${c.label.toLowerCase()}`}
-              className="site-btn site-btn-sm site-btn-glass mt-4 self-start"
-            >
-              Copy
-            </button>
-          </div>
-        ))}
+      <div className="min-w-0 rounded-[18px] border border-[var(--s-hair)] bg-white p-4 lg:flex-[1_1_320px]">
+        <div className="text-sm font-semibold text-[var(--s-ink)]">Captions</div>
+        <div className="mt-2.5 flex flex-col gap-2">
+          {CAPTIONS.map((c) => (
+            <div key={c.kind} className="flex flex-col rounded-[14px] bg-[var(--s-soft)] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-[13px] font-semibold text-[var(--s-ink)]">{c.label}</div>
+                <button
+                  type="button"
+                  onClick={() => copy(c.kind, c.label)}
+                  aria-label={`Copy ${c.label.toLowerCase()}`}
+                  className="site-btn site-btn-sm site-btn-glass"
+                >
+                  Copy
+                </button>
+              </div>
+              <p className="mt-0.5 text-xs text-[var(--s-mute)]">{c.hint}</p>
+              <p className="mt-2 whitespace-pre-line text-[13px] text-[var(--s-ink)]">{buildAffiliateCaption(data, c.kind)}</p>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -313,6 +320,7 @@ const AffiliateDashboardPage = () => {
 
   return (
     <SiteLayout>
+      {data?.affiliate && data.balances && data.stats ? null : (
       <section className="site-phead">
         <div className="site-wrap">
           <span className="site-eyebrow">Affiliate dashboard</span>
@@ -321,6 +329,7 @@ const AffiliateDashboardPage = () => {
           {query.isError ? <p className="site-lead">Your dashboard is not loading right now. Refresh in a moment.</p> : null}
         </div>
       </section>
+      )}
 
       {data && !data.affiliate ? (
         <section className="site-aff-body">
@@ -370,6 +379,18 @@ const AffiliateDashboardPage = () => {
       {data?.affiliate && data.balances && data.stats ? (
         <section className="site-aff-body">
           <div className="site-wrap">
+            <div className="relative flex flex-wrap items-center gap-5 overflow-hidden rounded-[22px] bg-[var(--s-ink)] p-6 text-white md:p-[26px]">
+              <span aria-hidden="true" className="pointer-events-none absolute -right-20 -top-[120px] h-[360px] w-[360px] rounded-full bg-[radial-gradient(circle,rgba(46,230,107,.25),rgba(0,102,255,.1)_45%,transparent_70%)]" />
+              <div className="relative min-w-0 flex-[1_1_320px]">
+                <span className="text-xs text-[var(--s-night-mute)]">Affiliate dashboard</span>
+                <h1 className="mt-1 text-[28px] font-bold tracking-[-0.045em] md:text-[30px]">Your referrals and earnings</h1>
+                <p className="mt-1.5 text-sm leading-relaxed text-[var(--s-night-mute)]">
+                  Your commission: {data.affiliate.commissionPercent}% of what each referred customer pays for{' '}
+                  {program?.commissionMonths ?? 12} months.
+                </p>
+              </div>
+            </div>
+
             {data.affiliate.status === 'SUSPENDED' ? (
               <div className="site-callout">
                 <h3>Your affiliate account is suspended</h3>
@@ -377,77 +398,61 @@ const AffiliateDashboardPage = () => {
               </div>
             ) : null}
 
-            <div className="mb-12">
-              <span className="site-eyebrow">Share</span>
-              <div className="site-kpis site-kpis-inline">
-                <CopyField label="Referral link" value={`${window.location.origin}/?ref=${data.affiliate.referralCode}`} />
-                <CopyField label="Coupon code" value={data.affiliate.couponCode ?? ""} />
-              </div>
-              <p className="site-note">
-                Your commission: {data.affiliate.commissionPercent}% of what each referred customer pays for{' '}
-                {program?.commissionMonths ?? 12} months.
-              </p>
+            <div className="mt-2.5 grid gap-2.5 md:grid-cols-2">
+              <CopyField label="Coupon code" value={data.affiliate.couponCode ?? ""} />
+              <CopyField label="Referral link" value={`${window.location.origin}/?ref=${data.affiliate.referralCode}`} />
+            </div>
+
+            <div className="mt-2.5 grid grid-cols-2 gap-2.5 md:grid-cols-4">
+                <div className="rounded-[18px] border border-[var(--s-hair)] bg-white px-4 py-3.5">
+                  <div className="text-xs text-[var(--s-mute)]">Link clicks</div>
+                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--s-ink)]">{data.stats.clicks}</div>
+                </div>
+                <div className="rounded-[18px] border border-[var(--s-hair)] bg-white px-4 py-3.5">
+                  <div className="text-xs text-[var(--s-mute)]">Signups</div>
+                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--s-ink)]">{data.stats.signups}</div>
+                </div>
+                <div className="rounded-[18px] border border-[var(--s-hair)] bg-white px-4 py-3.5">
+                  <div className="text-xs text-[var(--s-mute)]">Paying customers</div>
+                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--s-ink)]">{data.stats.paidCustomers}</div>
+                </div>
+                <div className="rounded-[18px] border border-[var(--s-hair)] bg-white px-4 py-3.5">
+                  <div className="text-xs text-[var(--s-mute)]">Revenue generated</div>
+                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--s-ink)]">{formatUsd(data.stats.revenueCents)}</div>
+                </div>
+                <div className="rounded-[18px] border border-[var(--s-hair)] bg-white px-4 py-3.5">
+                  <div className="text-xs text-[var(--s-mute)]">Total earned</div>
+                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--s-ink)]">{formatUsd(data.balances.totalEarnedCents)}</div>
+                </div>
+                <div className="rounded-[18px] border border-[var(--s-hair)] bg-white px-4 py-3.5">
+                  <div className="text-xs text-[var(--s-mute)]">Pending</div>
+                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--s-ink)]">{formatUsd(data.balances.pendingCents)}</div>
+                  <div className="mt-1 text-[11px] text-[var(--s-mute)]">Clears {program?.holdDays ?? 30} days after payment</div>
+                </div>
+                <div className="rounded-[18px] border border-[var(--s-hair)] bg-white px-4 py-3.5">
+                  <div className="text-xs text-[var(--s-mute)]">Available</div>
+                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--s-ink)]">{formatUsd(data.balances.availableCents)}</div>
+                  {data.balances.inPayoutCents > 0 ? (<div className="mt-1 text-[11px] text-[var(--s-mute)]">{formatUsd(data.balances.inPayoutCents)} in a payout request</div>) : null}
+                </div>
+                <div className="rounded-[18px] border border-[var(--s-hair)] bg-white px-4 py-3.5">
+                  <div className="text-xs text-[var(--s-mute)]">Paid out</div>
+                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--s-ink)]">{formatUsd(data.balances.paidCents)}</div>
+                </div>
             </div>
 
             {data.affiliate.status === 'ACTIVE' && data.affiliate.couponCode && data.affiliate.referralCode ? (
-              <PostKit
-                data={{
-                  couponCode: data.affiliate.couponCode,
-                  referralCode: data.affiliate.referralCode,
-                  discountPercent: program?.customerDiscountPercent ?? null,
-                }}
-              />
+              <div className="mt-2.5">
+                <PostKit
+                  data={{
+                    couponCode: data.affiliate.couponCode,
+                    referralCode: data.affiliate.referralCode,
+                    discountPercent: program?.customerDiscountPercent ?? null,
+                  }}
+                />
+              </div>
             ) : null}
 
-            <div className="mb-12">
-              <span className="site-eyebrow">Earnings</span>
-              <div className="site-kpis">
-                <div className="site-kpi">
-                  <b>{formatUsd(data.balances.totalEarnedCents)}</b>
-                  <div className="site-kpi-label">Total earned</div>
-                </div>
-                <div className="site-kpi">
-                  <b>{formatUsd(data.balances.pendingCents)}</b>
-                  <div className="site-kpi-label">Pending</div>
-                  <div className="site-kpi-note">Clears {program?.holdDays ?? 30} days after payment</div>
-                </div>
-                <div className="site-kpi">
-                  <b>{formatUsd(data.balances.availableCents)}</b>
-                  <div className="site-kpi-label">Available</div>
-                  {data.balances.inPayoutCents > 0 ? (
-                    <div className="site-kpi-note">{formatUsd(data.balances.inPayoutCents)} in a payout request</div>
-                  ) : null}
-                </div>
-                <div className="site-kpi">
-                  <b>{formatUsd(data.balances.paidCents)}</b>
-                  <div className="site-kpi-label">Paid out</div>
-                </div>
-              </div>
-            </div>
-
-            <div className="mb-12">
-              <span className="site-eyebrow">Referrals</span>
-              <div className="site-kpis">
-                <div className="site-kpi">
-                  <b>{data.stats.clicks}</b>
-                  <div className="site-kpi-label">Link clicks</div>
-                </div>
-                <div className="site-kpi">
-                  <b>{data.stats.signups}</b>
-                  <div className="site-kpi-label">Signups</div>
-                </div>
-                <div className="site-kpi">
-                  <b>{data.stats.paidCustomers}</b>
-                  <div className="site-kpi-label">Paying customers</div>
-                </div>
-                <div className="site-kpi">
-                  <b>{formatUsd(data.stats.revenueCents)}</b>
-                  <div className="site-kpi-label">Revenue generated</div>
-                </div>
-              </div>
-            </div>
-
-            <div className="mb-12">
+            <div className="mb-12 mt-10">
               <span className="site-eyebrow">Payout</span>
               {data.canRequestPayout ? (
                 <div className="flex flex-wrap items-center gap-2">
