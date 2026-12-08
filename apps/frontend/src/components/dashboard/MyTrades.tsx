@@ -2,8 +2,7 @@ import { formatNumber } from '@/lib/i18n';
 import { LOCALES, type Language } from '@/lib/i18n';
 import { useMemo, useState } from 'react';
 import { useUser } from '@clerk/clerk-react';
-import { Calculator, Check, ExternalLink, Filter, ImageOff, Maximize2, Star, TrendingUp } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Calculator, Check, ExternalLink, ImageOff, Maximize2, Plus, Star, TrendingUp } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Link } from 'react-router-dom';
 import { WatchingLink } from './WatchingPage';
@@ -401,92 +400,121 @@ const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
       });
   };
 
+  const verdictFilters: Array<{ value: TradesFilter; label: string }> = [
+    { value: 'all', label: tr.allResults },
+    { value: 'pending', label: tr.pending },
+    { value: 'favorites', label: tr.favorites },
+    { value: 'TP1', label: tr.tp1Hit },
+    { value: 'TP2', label: tr.tp2Hit },
+    { value: 'SL', label: tr.slHit },
+    { value: 'OPEN', label: tr.open },
+    { value: 'NO_FILL', label: tr.noFill },
+  ];
+  const tile = 'rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5';
+  const tileValue = 'mt-1 tabular-nums text-[28px] font-bold leading-none tracking-[-0.05em]';
+
   return (
-    <Card className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)]">
-      <CardHeader className="pb-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <CardTitle className="tk-display text-lg">{tr.title}</CardTitle>
-            <CardDescription className="mt-0.5 text-xs">
-              {isDemo ? tr.demoData : `${filtered.length} ${tr.found}`}
-            </CardDescription>
-            <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[var(--text-secondary)]">{t.productClarity.personalMetrics}</p>
-          </div>
-
-          {/* Filters */}
-          <div className="flex flex-wrap items-center gap-2">
-            <Filter className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
-            <select
-              value={filterSymbol}
-              onChange={(e) => setFilterSymbol(e.target.value)}
-              className="rounded border border-[var(--border-subtle)] bg-[var(--bg-overlay)] px-2 py-1 tabular-nums text-base text-[var(--text-primary)] outline-none sm:text-xs"
-            >
-              <option value="">{tr.allAssets}</option>
-              {symbols.map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
-            <select
-              value={filterVerdict ?? 'all'}
-              onChange={(e) => setFilterVerdict(e.target.value as typeof filterVerdict)}
-              className="rounded border border-[var(--border-subtle)] bg-[var(--bg-overlay)] px-2 py-1 tabular-nums text-base text-[var(--text-primary)] outline-none sm:text-xs"
-            >
-              <option value="all">{tr.allResults}</option>
-              <option value="favorites">{tr.favorites}</option>
-              <option value="pending">{tr.pending}</option>
-              <option value="TP1">{tr.tp1Hit}</option>
-              <option value="TP2">{tr.tp2Hit}</option>
-              <option value="SL">{tr.slHit}</option>
-              <option value="OPEN">{tr.open}</option>
-              <option value="NO_FILL">{tr.noFill}</option>
-            </select>
-          </div>
+    <div className="flex flex-col">
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="mr-auto min-w-0">
+          <p className="text-[13px] text-[var(--text-secondary)]">
+            <span key={isDemo ? 'demo' : `n-${filtered.length}`}>{isDemo ? tr.demoData : `${filtered.length} ${tr.found}`}</span>
+          </p>
+          <h1 className="mt-0.5 text-[26px] font-bold tracking-[-0.045em] text-[var(--text-primary)] md:text-[30px]">{tr.title}</h1>
         </div>
-      </CardHeader>
+        {onStartAnalysis ? (
+          <button
+            type="button"
+            onClick={() => onStartAnalysis()}
+            className="hidden items-center gap-2 rounded-xl bg-[var(--inverse-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 md:inline-flex"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>{t.nav.newAnalysis}</span>
+          </button>
+        ) : null}
+      </div>
 
-      <CardContent className="p-0">
-        {!isDemo && <WatchingLink />}
-        {/* ── Resumo de performance ─────────────────────────────── */}
-        {rows.length > 0 && (
-          <div className="grid grid-cols-2 gap-2 border-y border-[var(--border-subtle)] px-5 py-4 sm:grid-cols-5">
-            <div className="rounded-lg bg-[var(--bg-base)] px-3 py-2">
+      {!isDemo && <div className="mt-3"><WatchingLink /></div>}
+
+      {/* ── Resumo de performance ─────────────────────────────── */}
+      {rows.length > 0 && (
+        <div className="mt-4 flex flex-col gap-2.5 lg:flex-row">
+          <div className="relative min-w-0 overflow-hidden rounded-[20px] bg-[var(--panel-bg)] p-5 text-[var(--panel-fg)] shadow-[inset_0_0_0_1px_var(--panel-ring)] lg:flex-[2_1_420px]">
+            <p className="text-xs text-[var(--panel-muted)]">{tr.loggedPnl}</p>
+            <p
+              className="mt-1 tabular-nums text-[40px] font-bold leading-none tracking-[-0.05em] md:text-[44px]"
+              style={{
+                color: perf.pnlTotal === null
+                  ? 'var(--panel-muted)'
+                  : perf.pnlTotal < 0 ? 'var(--on-panel-sell)' : 'var(--panel-fg)',
+              }}
+            >
+              {perf.pnlTotal !== null ? fmtPnl(perf.pnlTotal, language) : '-'}
+            </p>
+            <p className="mt-1.5 tabular-nums text-[13px] text-[var(--panel-muted)]">
+              {perf.pnlTotal !== null ? tr.loggedPnlSub.replace('{n}', String(perf.pnlCount)) : tr.noPnlSub}
+            </p>
+            <p className="mt-4 max-w-xl text-[11px] leading-relaxed text-[var(--panel-muted)]">{t.productClarity.personalMetrics}</p>
+          </div>
+          <div className="grid min-w-0 grid-cols-2 gap-2.5 lg:flex-[1_1_300px]">
+            <div className={tile}>
               <p className="text-xs text-[var(--text-secondary)]">{tr.winRate}</p>
-              <p className="tabular-nums text-lg font-semibold text-[var(--signal-buy)]">
+              <p className={`${tileValue} text-[var(--text-primary)]`}>
                 {perf.winRate !== null ? `${perf.winRate}%` : '-'}
               </p>
-              <p className="tabular-nums text-[10px] text-[var(--text-secondary)]">{perf.wins}{tr.winShort} / {perf.losses}{tr.lossShort}</p>
+              <p className="mt-1 tabular-nums text-[11px] text-[var(--text-faint)]">{perf.wins}{tr.winShort} / {perf.losses}{tr.lossShort}</p>
             </div>
-            <div className="rounded-lg bg-[var(--bg-base)] px-3 py-2">
+            <div className={tile}>
               <p className="text-xs text-[var(--text-secondary)]">{tr.avgRr}</p>
-              <p className="tabular-nums text-lg font-semibold text-[var(--text-primary)]">
+              <p className={`${tileValue} text-[var(--text-primary)]`}>
                 {perf.avgRr !== null ? `${formatNumber(perf.avgRr, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })}:1` : '-'}
               </p>
             </div>
-            <div className="rounded-lg bg-[var(--bg-base)] px-3 py-2">
+            <div className={tile}>
               <p className="text-xs text-[var(--text-secondary)]">{tr.open}</p>
-              <p className="tabular-nums text-lg font-semibold text-[var(--signal-hold)]">{perf.open}</p>
+              <p className={`${tileValue} text-[var(--text-primary)]`}>{perf.open}</p>
             </div>
-            <div className="rounded-lg bg-[var(--bg-base)] px-3 py-2">
+            <div className={tile}>
               <p className="text-xs text-[var(--text-secondary)]">{tr.pendingCount}</p>
-              <p className="tabular-nums text-lg font-semibold text-[var(--text-secondary)]">{perf.pending}</p>
-            </div>
-            <div className="col-span-2 rounded-lg bg-[var(--bg-base)] px-3 py-2 sm:col-span-1">
-              <p className="text-xs text-[var(--text-secondary)]">{tr.loggedPnl}</p>
-              <p
-                className="tabular-nums text-lg font-semibold"
-                style={{
-                  color: perf.pnlTotal === null
-                    ? 'var(--text-secondary)'
-                    : perf.pnlTotal < 0 ? 'var(--signal-sell)' : 'var(--signal-buy)',
-                }}
-              >
-                {perf.pnlTotal !== null ? fmtPnl(perf.pnlTotal, language) : '-'}
-              </p>
-              <p className="tabular-nums text-[10px] text-[var(--text-secondary)]">
-                {perf.pnlTotal !== null ? tr.loggedPnlSub.replace('{n}', String(perf.pnlCount)) : tr.noPnlSub}
-              </p>
+              <p className={`${tileValue} text-[var(--text-secondary)]`}>{perf.pending}</p>
             </div>
           </div>
-        )}
+        </div>
+      )}
 
+      {/* Filtros: resultado em pilulas, ativo na caixa de escolha */}
+      <div className="mt-3 flex flex-wrap items-center gap-2.5">
+        <div role="tablist" aria-label={tr.title} className="flex max-w-full gap-0.5 overflow-x-auto rounded-xl bg-[var(--fill-2)] p-[3px]">
+          {verdictFilters.map((f) => {
+            const on = (filterVerdict ?? 'all') === f.value;
+            return (
+              <button
+                key={String(f.value)}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                onClick={() => setFilterVerdict(f.value)}
+                className={`shrink-0 whitespace-nowrap rounded-[10px] px-3 py-2 text-[13px] font-medium transition-colors ${on ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-sm' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
+              >
+                {f.label}
+              </button>
+            );
+          })}
+        </div>
+        <label className="ml-auto min-w-[160px] flex-[1_1_180px] md:max-w-[260px]">
+          <span className="sr-only">{tr.allAssets}</span>
+          <select
+            value={filterSymbol}
+            onChange={(e) => setFilterSymbol(e.target.value)}
+            className="w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-3.5 py-2.5 tabular-nums text-base text-[var(--text-primary)] outline-none"
+          >
+            <option value="">{tr.allAssets}</option>
+            {symbols.map((sym) => <option key={sym} value={sym}>{sym}</option>)}
+          </select>
+        </label>
+      </div>
+
+      <div className="mt-2.5 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-1.5">
         {loading ? (
           <p className="py-12 text-center text-sm text-[var(--text-secondary)]">{tr.loadingAnalyses}</p>
         ) : rows.length === 0 ? (
@@ -502,7 +530,7 @@ const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
             {tr.emptyFilter}
           </p>
         ) : (
-          <div className="divide-y divide-[var(--border-subtle)]">
+          <div className="flex flex-col">
             {filtered.map((a) => {
               const { symbol, timeframe, entry, stopLoss, takeProfit1, takeProfit2, confluence, factorsPresent } = extractLevels(a);
               const scenario = getScenarioMeta(a.bias ?? asRecord(a.fullResponse).bias, a.recommendation);
@@ -524,7 +552,7 @@ const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
                   : 'bg-[var(--signal-hold-bg)] border-[var(--signal-hold-border)] text-[var(--signal-hold)]';
 
               return (
-                <div key={a.id} className="px-5 py-4">
+                <div key={a.id} className="rounded-[14px] border-t border-[var(--border-subtle)] p-2.5 first:border-t-0">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
 
                     {/* Print do grafico enviado. Clique abre em tamanho grande. */}
@@ -534,7 +562,7 @@ const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
                       disabled={!imageUrl || imageBroken}
                       aria-label={`${tr.viewChart}: ${chartTitle}`}
                       title={imageUrl && !imageBroken ? tr.viewChart : undefined}
-                      className="group relative h-20 w-full shrink-0 overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-overlay)] transition-colors enabled:hover:border-[var(--text-secondary)] sm:h-[72px] sm:w-28"
+                      className="group relative h-20 w-full shrink-0 overflow-hidden rounded-[10px] bg-[var(--media-bg)] transition-opacity enabled:hover:opacity-90 sm:h-[50px] sm:w-[72px]"
                     >
                       {imageUrl && !imageBroken ? (
                         <>
@@ -542,8 +570,8 @@ const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
                             src={imageUrl}
                             alt={chartTitle}
                             loading="lazy"
-                            width={112}
-                            height={72}
+                            width={72}
+                            height={50}
                             onError={() => setBrokenImages((prev) => ({ ...prev, [a.id]: true }))}
                             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-110"
                           />
@@ -575,13 +603,13 @@ const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
                             />
                           </button>
                         )}
-                        <span className="tabular-nums font-bold text-[var(--text-primary)]">{symbol}</span>
+                        <span className="tabular-nums text-[15px] font-semibold text-[var(--text-primary)]">{symbol}</span>
                         {timeframe && timeframe !== '-' && (
-                          <span className="rounded border border-[var(--border-subtle)] bg-[var(--bg-overlay)] px-1.5 py-0.5 tabular-nums text-xs text-[var(--text-secondary)]">
+                          <span className="tabular-nums text-[13px] font-medium text-[var(--text-faint)]">
                             {timeframe}
                           </span>
                         )}
-                        <Badge variant="outline" className={`border text-xs font-medium ${signalBg}`}>
+                        <Badge variant="outline" className={`rounded-full border text-xs font-medium ${signalBg}`}>
                           {signalStateLabel(t.analysis, state, entrySide(asRecord(a.fullResponse).watchPlan, a.recommendation))}
                         </Badge>
                         <span className="text-xs text-[var(--text-secondary)]">
@@ -672,7 +700,7 @@ const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
                               aria-label={b.label}
                               title={b.label}
                               onClick={() => handleVerdict(a, active ? null : b.value)}
-                              className="tk-verdict-btn inline-flex flex-1 items-center justify-center gap-1 rounded-lg border px-3 py-1.5 tabular-nums text-xs font-semibold sm:flex-none"
+                              className="tk-verdict-btn inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-[10px] border px-3 tabular-nums text-xs font-semibold sm:flex-none"
                               style={
                                 active
                                   ? { background: c.bg, borderColor: c.border, color: c.text, boxShadow: `0 0 16px ${c.border}` }
@@ -719,7 +747,7 @@ const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
 
                   {/* Painel: valor da operacao + calculadora de posicao */}
                   {(closed || showCalc) && (
-                    <div className={`tk-verdict-panel mt-3 grid gap-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 ${closed && showCalc ? 'md:grid-cols-2' : ''}`}>
+                    <div className={`tk-verdict-panel mt-3 grid gap-4 rounded-[14px] bg-[var(--fill-2)] p-3 ${closed && showCalc ? 'md:grid-cols-2' : ''}`}>
                       {closed && (
                         <div className="space-y-2">
                           <PnlField
@@ -769,19 +797,20 @@ const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
         {/* Historico paginado. Sem isto o usuario so alcancava a primeira pagina:
             uma conta com centenas de analises exibia 40 e o resto era invisivel.
             O botao some sozinho quando a ultima pagina chega incompleta. */}
+      </div>
+
         {hasMore && (
           <div className="mt-4 flex justify-center">
             <button
               type="button"
               onClick={loadMore}
               disabled={loadingMore}
-              className="rounded-lg border border-[var(--border-subtle)] px-4 py-2 text-sm text-[var(--text-secondary)] transition-colors hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)] disabled:opacity-50"
+              className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-50"
             >
               {loadingMore ? tr.loadingMore : tr.loadMore}
             </button>
           </div>
         )}
-      </CardContent>
 
       {/* Visualizador da print. A URL e assinada (vale 1h); se expirar, o onError
           da miniatura ja marca como indisponivel e o refetch traz uma nova. */}
@@ -809,7 +838,7 @@ const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
           )}
         </DialogContent>
       </Dialog>
-    </Card>
+    </div>
   );
 };
 
