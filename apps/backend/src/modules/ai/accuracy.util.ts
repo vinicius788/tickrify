@@ -26,13 +26,6 @@ export const AUTOMATIC_OUTCOMES = [
   'TIMEOUT',
 ] as const;
 
-/**
- * Outcomes que a vitrine "48 hours later" mostra: todo plano de trade que o
- * sweeper conseguiu avaliar, inclusive os que não preencheram ou não
- * resolveram em 48h. Fora: ABSTAIN (WAIT), UNTRACKABLE e INCOMPLETE.
- */
-export const PUBLIC_SCORED_OUTCOMES = ['WIN', 'LOSS', 'NO_FILL', 'TIMEOUT'] as const;
-
 /** Data em que o grounding com candles ao vivo entrou em produção. */
 export const GROUNDING_LIVE_SINCE = new Date('2026-07-17T00:00:00.000Z');
 

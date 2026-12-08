@@ -42,7 +42,6 @@ import {
   FILL_CANDLE_RULE,
   GROUNDING_LIVE_SINCE,
   MIN_N_TO_PUBLISH,
-  PUBLIC_SCORED_OUTCOMES,
   averageResult,
   breakdownOf,
   confidenceBand,
@@ -54,7 +53,6 @@ import {
   type ConfidenceBand,
   type OutcomeRow,
 } from './accuracy.util';
-import { normalizeSymbol } from '../../common/utils/analysis-normalizer';
 import { analysisInterval } from '../market/candle-store';
 import { trackingWindowEnd } from '../../../worker/analysis-tracker';
 
@@ -278,101 +276,6 @@ export class AiController {
       throw new ForbiddenException({ code: 'paid_feature', message: 'Strategy profile requires a subscription.' });
     }
     return this.aiService.setStrategy(dbUserId, body);
-  }
-
-  /**
-   * Endpoint PÚBLICO — vitrine das últimas análises completadas, anonimizadas.
-   * Aberto porque a landing precisa dele para visitante deslogado. Não expõe
-   * usuário nem imagem, e filtra isDemo:false.
-   */
-  @Public()
-  @Get('public-analyses')
-  @Throttle({ default: { limit: 30, ttl: 60_000 } })
-  async getPublicAnalyses() {
-    const rows = await this.prisma.analysis.findMany({
-      // isDemo: false → análises da demo anônima nunca vazam para a vitrine.
-      // strategyHash: null — a seção da landing se chama "The latest reads,
-      // unfiltered" e promete que nada é escolhido a dedo. Uma leitura moldada
-      // pelo perfil de um usuário não é uma leitura crua do motor. Entra aqui
-      // pelo mesmo motivo que o isDemo: false já está.
-      where: { status: 'completed', recommendation: { not: null }, isDemo: false, strategyHash: null },
-      orderBy: { createdAt: 'desc' },
-      take: 6,
-      select: {
-        id: true,
-        recommendation: true,
-        confidence: true,
-        createdAt: true,
-        result: true,
-      },
-    });
-
-    return rows.map((r) => {
-      const result = r.result as Record<string, unknown> | null;
-      const analysis = result?.analysis as Record<string, unknown> | undefined;
-      const marketStructure = analysis?.marketStructure as Record<string, unknown> | undefined;
-      const rawBias = result?.bias ?? marketStructure?.bias;
-      const bias = typeof rawBias === 'string' && ['bullish', 'bearish', 'neutral'].includes(rawBias.toLowerCase())
-        ? rawBias.toLowerCase()
-        : null;
-      return {
-        id: r.id,
-        recommendation: r.recommendation,
-        bias,
-        confidence: r.confidence,
-        createdAt: r.createdAt,
-        symbol: normalizeSymbol(analysis?.symbol),
-        timeframe: String(analysis?.timeframe || '').trim(),
-        entry: analysis?.entry ?? null,
-        stopLoss: analysis?.stopLoss ?? null,
-        takeProfit1: analysis?.takeProfit1 ?? null,
-        takeProfit2: analysis?.takeProfit2 ?? null,
-      };
-    });
-  }
-
-  /**
-   * Endpoint PÚBLICO — os últimos planos de trade que o sweeper já pontuou
-   * (30/09/2026). É o recibo da vitrine: a lista "latest reads" só mostra
-   * leituras com menos de 48h, que ainda não têm resultado; esta mostra o que o
-   * mercado fez depois, na ordem em que foram pontuadas, ganhos e perdas juntos.
-   *
-   * Mesmas regras da vitrine e da /accuracy: só o outcome automático (nunca o
-   * veredito do usuário), isDemo:false, strategyHash:null, sem usuário e sem
-   * imagem. WAIT/ABSTAIN, UNTRACKABLE e INCOMPLETE ficam de fora porque não são
-   * trade pontuável; NO_FILL e TIMEOUT entram, porque esconder isso seria
-   * escolher a dedo.
-   */
-  @Public()
-  @Get('public-analyses/scored')
-  @Throttle({ default: { limit: 30, ttl: 60_000 } })
-  async getScoredPublicAnalyses() {
-    const rows = await this.prisma.analysis.findMany({
-      where: { outcome: { in: [...PUBLIC_SCORED_OUTCOMES] }, isDemo: false, strategyHash: null },
-      orderBy: [{ outcomeAt: 'desc' }, { id: 'desc' }],
-      take: 6,
-      select: { id: true, recommendation: true, createdAt: true, outcome: true, outcomeAt: true, outcomeDetail: true, result: true },
-    });
-
-    return rows.map((r) => {
-      const detail = (r.outcomeDetail ?? {}) as Record<string, unknown>;
-      const result = r.result as Record<string, unknown> | null;
-      const analysis = result?.analysis as Record<string, unknown> | undefined;
-      const level = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
-      return {
-        id: r.id,
-        recommendation: r.recommendation,
-        createdAt: r.createdAt,
-        outcome: r.outcome,
-        outcomeAt: r.outcomeAt,
-        symbol: normalizeSymbol(detail.symbol ?? analysis?.symbol),
-        timeframe: String(analysis?.timeframe || '').trim(),
-        // Os níveis vêm do outcomeDetail: são exatamente os que o sweeper usou.
-        entry: level(detail.entry),
-        stopLoss: level(detail.stopLoss),
-        takeProfit1: level(detail.takeProfit1),
-      };
-    });
   }
 
   /**
