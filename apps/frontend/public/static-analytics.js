@@ -12,7 +12,9 @@
  * isso nao pede aceite. Sem biblioteca: um POST por evento na API de captura.
  *
  * Eventos: $pageview; static_cta_clicked { href } em link para o app;
- * static_video_played { video } no primeiro play de cada video.
+ * static_video_played { video } no primeiro play de cada video;
+ * calculator_used { tool } no primeiro campo editado de uma calculadora
+ * (nunca os numeros digitados); blog_toc_clicked { section } no indice do post.
  */
 (function () {
   var KEY = 'phc_r4Afv4BvNLhivvuhu72UkNjVTxtNAKjXmZoC3vAcfPAo';
@@ -94,6 +96,26 @@
       if (seen[src]) return;
       seen[src] = 1;
       send('static_video_played', { video: src });
+    },
+    true,
+  );
+
+  var calcSent = false;
+  document.addEventListener(
+    'input',
+    function (ev) {
+      if (calcSent || !ev.target || !ev.target.closest || !ev.target.closest('.calc')) return;
+      calcSent = true;
+      send('calculator_used', { tool: location.pathname.split('/').filter(Boolean).pop() || 'tools' });
+    },
+    true,
+  );
+
+  document.addEventListener(
+    'click',
+    function (ev) {
+      var a = ev.target && ev.target.closest ? ev.target.closest('.toc a[href^="#"]') : null;
+      if (a) send('blog_toc_clicked', { section: a.getAttribute('href').slice(1) });
     },
     true,
   );

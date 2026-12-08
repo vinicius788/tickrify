@@ -186,6 +186,7 @@ how much external data supports the read, not whether the read happens.
 - [Bitcoin and crypto](https://tickrify.com/for/bitcoin/): the full grounding case.
 - [Gold, XAUUSD](https://tickrify.com/for/gold/): candles yes, volume no.
 - [Forex](https://tickrify.com/for/forex/): why volume profile on spot forex is fiction.
+- [Nasdaq-100 and S&P 500](https://tickrify.com/for/indices/): candles while the CME is open, shifted to your chart.
 
 ## Writing
 
