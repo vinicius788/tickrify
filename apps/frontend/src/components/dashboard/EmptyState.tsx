@@ -1,4 +1,3 @@
-import { Button } from '@/components/ui/button';
 
 /**
  * Estado vazio que ENSINA em vez de se desculpar.
@@ -20,18 +19,22 @@ interface EmptyStateProps {
 
 const EmptyState = ({ icon: Icon, title, description, ctaLabel, onCta }: EmptyStateProps) => (
   <div className="flex flex-col items-center gap-4 px-6 py-14 text-center">
-    <div className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)]">
-      <Icon className="h-5 w-5 text-[var(--accent-green)]" />
+    <div className="inline-flex h-12 w-12 items-center justify-center rounded-[14px] bg-[var(--inverse-bg)] text-[var(--inverse-fg)]">
+      <Icon className="h-5 w-5" />
     </div>
 
     <div className="max-w-md space-y-2">
-      <p className="text-base font-semibold text-[var(--text-primary)]">{title}</p>
+      <p className="text-lg font-bold tracking-[-0.03em] text-[var(--text-primary)]">{title}</p>
       <p className="text-sm leading-relaxed text-[var(--text-secondary)]">{description}</p>
     </div>
 
-    <Button type="button" onClick={onCta} size="sm" className="mt-1">
+    <button
+      type="button"
+      onClick={onCta}
+      className="mt-1 rounded-xl bg-[var(--inverse-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90"
+    >
       {ctaLabel}
-    </Button>
+    </button>
   </div>
 );
 

@@ -120,7 +120,7 @@ const OnboardingQuiz = ({ data, onDone }: { data: WatchAssets; onDone: () => voi
   ];
 
   return (
-    <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5" aria-labelledby="onboarding-quiz-title">
+    <section className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5" aria-labelledby="onboarding-quiz-title">
       <div className="mb-4 h-[3px] overflow-hidden rounded-full bg-[var(--fill-3)]" aria-hidden="true">
         <div className="h-full bg-[var(--text-primary)] transition-[width] motion-reduce:transition-none" style={{ width: `${(step * 100) / 3}%` }} />
       </div>

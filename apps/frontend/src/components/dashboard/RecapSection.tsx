@@ -74,17 +74,17 @@ const RecapSection = ({ now = new Date() }: { now?: Date }) => {
   }
 
   return (
-    <section aria-label={r.title.replace('{month}', monthName)} data-testid="recap" className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5">
+    <section aria-label={r.title.replace('{month}', monthName)} data-testid="recap" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="tk-stat-label">{r.title.replace('{month}', monthName)}</h2>
+          <h2 className="text-base font-bold tracking-[-0.02em] text-[var(--text-primary)]">{r.title.replace('{month}', monthName)}</h2>
           <p className="mt-1 text-xs text-[var(--text-tertiary)]">{r.subtitle}</p>
         </div>
         <RecapShareButton data={share} label={r.share} title={r.shareTitle} note={r.shareNote} />
       </div>
       <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
         {stats.map((s) => (
-          <div key={s.key} data-testid={`recap-${s.key}`} className="rounded-xl border border-[var(--border-subtle)] p-3">
+          <div key={s.key} data-testid={`recap-${s.key}`} className="rounded-xl bg-[var(--fill-2)] p-3">
             <dt className="tk-eyebrow text-[var(--text-secondary)]">{s.label}</dt>
             <dd className="mt-1 tabular-nums text-base font-semibold text-[var(--text-primary)]">{s.value}</dd>
           </div>

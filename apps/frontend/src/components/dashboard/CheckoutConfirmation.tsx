@@ -82,7 +82,7 @@ export default function CheckoutConfirmation({ hasPaidAccess = false }: { hasPai
 
   if (!checkout || (state === 'paid' && hasPaidAccess)) return null;
   return (
-    <div role="status" className="space-y-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
+    <div role="status" className="space-y-2 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
       <p className="text-sm font-semibold text-[var(--text-primary)]">
         {state === 'paid' ? c.paymentConfirmed : state === 'checking' ? c.paymentChecking : c.paymentPending}
       </p>

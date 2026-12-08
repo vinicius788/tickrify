@@ -73,12 +73,12 @@ const PaymentFailedBanner = () => {
   return (
     <div
       role="alert"
-      className="flex flex-col gap-3 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] p-4 sm:flex-row sm:items-center sm:justify-between"
+      className="flex flex-col gap-3 rounded-2xl border border-[var(--signal-sell-border)] bg-[var(--signal-sell-bg)] px-[18px] py-3.5 sm:flex-row sm:items-center sm:justify-between"
     >
       <div className="flex items-start gap-2.5">
-        <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--signal-hold)' }} aria-hidden="true" />
+        <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--signal-sell)' }} aria-hidden="true" />
         <div>
-          <p className="text-sm font-medium text-[var(--text-primary)]">{s.statusPastDue}</p>
+          <p className="text-sm font-bold text-[var(--signal-sell)]">{s.statusPastDue}</p>
           {failed ? <p className="mt-1 text-xs text-[var(--text-secondary)]">{s.actionFailed}</p> : null}
         </div>
       </div>
@@ -86,7 +86,7 @@ const PaymentFailedBanner = () => {
         type="button"
         onClick={() => void openPortal()}
         disabled={busy}
-        className="shrink-0 rounded-lg bg-[var(--inverse-bg)] px-4 py-2 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60"
+        className="shrink-0 rounded-xl bg-[var(--inverse-bg)] px-4 py-2.5 text-[13px] font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60"
       >
         {busy ? '…' : s.updateCard}
       </button>

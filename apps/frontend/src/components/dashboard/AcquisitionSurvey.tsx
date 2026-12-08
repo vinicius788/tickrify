@@ -72,14 +72,14 @@ const AcquisitionSurvey = ({ onAnswer, onDismiss }: AcquisitionSurveyProps) => {
 
   if (respondido) {
     return (
-      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--fill-1)] px-4 py-3">
+      <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
         <p className="text-sm text-[var(--text-secondary)]">{u.thanks}</p>
       </div>
     );
   }
 
   return (
-    <div className="relative rounded-xl border border-[var(--border-subtle)] bg-[var(--fill-1)] px-4 py-4">
+    <div className="relative rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-5 py-[18px]">
       <button
         type="button"
         onClick={onDismiss}
@@ -105,7 +105,7 @@ const AcquisitionSurvey = ({ onAnswer, onDismiss }: AcquisitionSurveyProps) => {
               }
               void responder(opcao.id);
             }}
-            className="rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-primary)] transition-colors hover:border-[var(--accent-green)] disabled:opacity-50"
+            className="rounded-full border border-[var(--border-default)] bg-[var(--bg-card)] px-3.5 py-2 text-[13px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-50"
           >
             {u[opcao.chave]}
           </button>
@@ -127,12 +127,12 @@ const AcquisitionSurvey = ({ onAnswer, onDismiss }: AcquisitionSurveyProps) => {
             autoFocus
             onChange={(evento) => setDetalhe(evento.target.value)}
             placeholder={u.otherPlaceholder}
-            className="flex-1 rounded-lg border border-[var(--border-subtle)] bg-transparent px-3 py-1.5 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-green)]"
+            className="flex-1 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-2 text-base text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)]"
           />
           <button
             type="submit"
             disabled={enviando}
-            className="rounded-lg border border-[var(--accent-green)] px-3 py-1.5 text-xs text-[var(--accent-green)] disabled:opacity-50"
+            className="rounded-xl bg-[var(--inverse-bg)] px-3.5 py-2 text-[13px] font-semibold text-[var(--inverse-fg)] disabled:opacity-50"
           >
             {u.send}
           </button>

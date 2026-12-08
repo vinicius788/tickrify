@@ -47,8 +47,8 @@ const MirrorSection = ({ base }: { base: string }) => {
     m.stats.replace('{wins}', String(wins)).replace('{trades}', String(trades)).replace('{rate}', pct(rate));
 
   return (
-    <section aria-label={m.title} data-testid="mirror" className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5">
-      <h2 className="tk-stat-label">{m.title}</h2>
+    <section aria-label={m.title} data-testid="mirror" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5">
+      <h2 className="text-base font-bold tracking-[-0.02em] text-[var(--text-primary)]">{m.title}</h2>
       <p className="mt-1 text-xs text-[var(--text-tertiary)]">{m.subtitle}</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <MirrorCard
