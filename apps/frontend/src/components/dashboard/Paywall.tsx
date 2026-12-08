@@ -108,51 +108,27 @@ const Paywall = ({ surface, onWeekly, onMonthly, unlockPending = false, plansHre
   ];
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="relative overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)]">
-        {/* Camada borrada (preview estático) */}
-        <div className="pointer-events-none select-none p-6 md:p-8" aria-hidden="true">
-          <div className="mb-4 flex items-center justify-between">
-            <span className="tabular-nums text-xs text-[var(--text-secondary)]">
-              {p.yourChart}
-            </span>
-            <span className="tabular-nums text-xs text-[var(--text-secondary)]">{p.includesTitle}</span>
+    <div className="flex flex-col gap-3.5 lg:flex-row lg:items-start">
+      {/* Coluna da compra: primeiro no celular, a direita no computador. */}
+      <div className="flex min-w-0 flex-col gap-3 lg:order-2 lg:w-[380px] lg:shrink-0">
+        <div className="flex flex-col gap-3.5 rounded-[22px] bg-[var(--panel-bg)] p-6 text-[var(--panel-fg)] shadow-[inset_0_0_0_1px_var(--panel-ring)]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-base font-bold">Tickrify</span>
+            <Lock className="h-4 w-4 text-[var(--panel-muted)]" aria-hidden="true" />
           </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            {preview.map((r) => (
-              <div
-                key={r.label}
-                className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-base)] px-4 py-3"
-              >
-                <p className="tabular-nums text-xs text-[var(--text-secondary)]">
-                  {r.label}
-                </p>
-                <p className="mt-1 text-lg font-semibold text-[var(--text-primary)]" style={{ filter: 'blur(7px)' }}>
-                  {r.value}
-                </p>
-              </div>
+          <ul className="flex flex-col gap-2.5 text-sm leading-snug">
+            {[p.benefit1, t.commercial.tickCosts, p.benefit2, p.benefit3, p.benefit4].map((benefit) => (
+              <li key={benefit} className="flex items-start gap-2.5">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-[var(--on-panel-buy)]" />
+                <span>{benefit}</span>
+              </li>
             ))}
-          </div>
-
-          <div
-            className="mt-3 h-16 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-base)]"
-            style={{ filter: 'blur(7px)' }}
-          />
-        </div>
-
-        {/* Overlay com cadeado + CTA */}
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-y-auto bg-[var(--paywall-veil)] px-6 py-6 text-center backdrop-blur-[2px]">
-          <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-primary)]">
-            <Lock className="h-5 w-5" />
-          </span>
-          <h2 className="tk-display text-2xl text-[var(--text-primary)] md:text-3xl">{title}</h2>
-          <p className="max-w-[440px] text-sm text-[var(--text-secondary)]">{description}</p>
+          </ul>
           <button
             type="button"
             onClick={onWeekly}
             disabled={unlockPending}
-            className="mt-1 inline-flex items-center gap-2 rounded-xl bg-[var(--signal-buy)] px-6 py-3 text-sm font-semibold text-[var(--on-accent)] transition-opacity hover:opacity-90 disabled:opacity-60"
+            className="mt-1 inline-flex items-center justify-center gap-2 rounded-[14px] bg-[var(--panel-fg)] px-5 py-3.5 text-[15px] font-semibold text-[var(--panel-bg)] transition-opacity hover:opacity-90 disabled:opacity-60"
           >
             {unlockPending ? (
               <>
@@ -167,39 +143,62 @@ const Paywall = ({ surface, onWeekly, onMonthly, unlockPending = false, plansHre
             type="button"
             onClick={onMonthly}
             disabled={unlockPending}
-            className="inline-flex items-center rounded-xl border border-[var(--border-default)] px-5 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-60"
+            className="inline-flex items-center justify-center rounded-[14px] border border-[var(--panel-ring)] px-5 py-3 text-sm font-semibold text-[var(--panel-fg)] shadow-[inset_0_0_0_1px_var(--panel-muted)] transition-opacity hover:opacity-90 disabled:opacity-60"
           >
             {interpolate(p.orMonthly, local.params)}
           </button>
-          <p className="max-w-[440px] text-xs text-[var(--text-secondary)]">{interpolate(t.commercial.weeklyRenewal, local.params)}</p>
           <Link
             to={plansHref}
             onClick={() => track('upgrade_cta_clicked', { source: 'paywall', surface, destination: 'plans' })}
-            className="text-xs text-[var(--text-secondary)] underline underline-offset-2 hover:text-[var(--text-primary)]"
+            className="text-center text-[13px] text-[var(--panel-muted)] underline-offset-2 hover:text-[var(--panel-fg)] hover:underline"
           >
             {interpolate(p.allPlans, local.params)}
           </Link>
-          {quote ? (
-            <p className="max-w-[440px] text-xs text-[var(--text-secondary)]">
-              &ldquo;{quote.comment}&rdquo; · {[quote.displayName, quote.country].filter(Boolean).join(', ') || t.rating.subscriber}
-            </p>
-          ) : null}
+          <p className="text-[11px] leading-relaxed text-[var(--panel-muted)]">{interpolate(t.commercial.weeklyRenewal, local.params)}</p>
         </div>
+        {quote ? (
+          <p className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+            &ldquo;{quote.comment}&rdquo; · {[quote.displayName, quote.country].filter(Boolean).join(', ') || t.rating.subscriber}
+          </p>
+        ) : null}
       </div>
 
-      <ul className="grid gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 text-sm text-[var(--text-primary)] sm:grid-cols-2 md:p-5">
-        {[p.benefit1, t.commercial.tickCosts, p.benefit2, p.benefit3, p.benefit4].map((benefit) => (
-          <li key={benefit} className="flex items-start gap-2">
-            <Check className="mt-0.5 h-4 w-4 shrink-0 text-[var(--signal-buy)]" />
-            <span>{benefit}</span>
-          </li>
-        ))}
-      </ul>
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-6 md:p-[26px]">
+          <span className="inline-flex items-center gap-2 rounded-full bg-[var(--fill-2)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)]">
+            <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+            Tickrify
+          </span>
+          <h2 className="mt-3.5 max-w-[560px] text-[28px] font-bold leading-[1.05] tracking-[-0.05em] text-[var(--text-primary)] md:text-4xl">{title}</h2>
+          <p className="mt-3 max-w-[600px] text-[15px] leading-relaxed text-[var(--text-secondary)]">{description}</p>
+        </div>
 
-      {children}
+        {/* Previa borrada (estatica): o que a analise traz. */}
+        <div className="flex flex-wrap gap-[18px] rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-[18px]" aria-hidden="true">
+          <div className="relative grid min-h-[200px] flex-[1_1_240px] place-items-center overflow-hidden rounded-2xl bg-[var(--media-bg)]">
+            <span className="absolute left-3 top-3 rounded-[10px] bg-[var(--panel-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--panel-fg)]">{p.yourChart}</span>
+            <span className="grid h-12 w-12 place-items-center rounded-full bg-[var(--panel-bg)] text-[var(--panel-fg)] shadow-[inset_0_0_0_1px_var(--panel-ring)]">
+              <Lock className="h-5 w-5" />
+            </span>
+          </div>
+          <div className="pointer-events-none min-w-0 flex-[1_1_240px] select-none">
+            <p className="text-sm font-bold text-[var(--text-primary)]">{p.includesTitle}</p>
+            <div className="mt-1.5">
+              {preview.map((r) => (
+                <div key={r.label} className="flex justify-between gap-2.5 border-b border-[var(--border-subtle)] py-2 text-[13px]">
+                  <span className="text-[var(--text-secondary)]">{r.label}</span>
+                  <span className="font-semibold tabular-nums text-[var(--text-primary)]" style={{ filter: 'blur(5px)' }}>{r.value}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
 
-      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5">
-        <UpgradeVideo surface="locked" caption={p.videoCaption} />
+        {children}
+
+        <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5">
+          <UpgradeVideo surface="locked" caption={p.videoCaption} />
+        </div>
       </div>
     </div>
   );

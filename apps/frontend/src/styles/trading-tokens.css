@@ -98,7 +98,6 @@
   --badge-bg: #ef4444;
   --badge-fg: #ffffff;
   --bg-header: rgba(9, 9, 11, 0.95);
-  --paywall-veil: rgba(9, 9, 11, 0.7);
   --verdict-tp1: #4ade80;
   --verdict-tp1-bg: rgba(74, 222, 128, 0.1);
   --verdict-tp1-border: rgba(74, 222, 128, 0.3);
@@ -202,7 +201,6 @@
   --badge-bg: #d32f2f;
   --badge-fg: #ffffff;
   --bg-header: rgba(246, 246, 247, 0.95);
-  --paywall-veil: rgba(246, 246, 247, 0.8);
   --verdict-tp1: #15803d;
   --verdict-tp1-bg: #ecfdf3;
   --verdict-tp1-border: #bbf7d0;

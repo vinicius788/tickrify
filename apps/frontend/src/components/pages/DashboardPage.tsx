@@ -1571,7 +1571,7 @@ const DashboardPage = () => {
               {paywallFor(
                 'trades',
                 readable.length > 0 ? (
-                  <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-5 py-4">
+                  <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-[18px] py-4">
                     <p className="tk-stat-label mb-2">{trial ? t.paywall.recentTitleTrial : t.paywall.recentTitle}</p>
                     {readable.map((a) => {
                       const actionLabel = signalStateLabel(t.analysis, resolveSignalState(a.signalState ?? a.fullResponse?.signalState, a.recommendation), entrySide(a.fullResponse?.watchPlan, a.recommendation));
