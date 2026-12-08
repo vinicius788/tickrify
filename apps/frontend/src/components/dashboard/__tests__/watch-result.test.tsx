@@ -224,8 +224,10 @@ describe('resultado do WATCH', () => {
       expect(screen.getByTestId('closed-verdict').querySelector('[data-testid="watch-outcome"]')!.lastElementChild!.className).toContain(token);
       expect(text('watch-plan-closed')).toContain(`What the market did${label}`);
       expect(text('signal-state')).toBe('Watch closed');
-      expect(screen.getByTestId('signal-state').className).toContain('--border-subtle');
-      expect(screen.getByTestId('signal-state').className).not.toContain('--signal-hold');
+      // Selo cinza: ponto neutro no cartao escuro, nunca a cor de espera.
+      const dot = screen.getByTestId('signal-state').querySelector('span[aria-hidden="true"]') as HTMLElement;
+      expect(screen.getByTestId('signal-state').getAttribute('data-closed')).toBe('true');
+      expect(dot.style.background).toBe('var(--panel-muted)');
     });
 
     it('rastreador ja fechou antes do relogio: tambem encerra', () => {

@@ -562,6 +562,13 @@ export default {
       outcomesText: "Une entrée à attendre et Attendre sont de vraies réponses, pas des erreurs. Elles signifient qu'il n'y a pas d'entrée au prix actuel : la lecture dit quoi attendre et, quand des bougies de marché sont disponibles, le prix qui transformerait Attendre en achat ou en vente.",
     },
     result: {
+      saved: "Enregistré",
+      save: "Enregistrer",
+      watchLevel: "Niveau à attendre",
+      breakEvenAt: "Seuil à",
+      rrTp1: "R/R au TP1",
+      realCandles: "Bougies réelles",
+      crumb: "Analyses",
       rrBelowIdeal: 'R/R en dessous de l\'idéal',
       breakeven: "À {r}R, il faut gagner {p} % des trades pour être à l'équilibre, avant frais.",
       askChart: "Poser une question sur ce graphique",

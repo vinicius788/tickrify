@@ -562,6 +562,13 @@ export default {
       outcomesText: "Ein Einstieg, auf den du wartest, und Abwarten sind echte Antworten, keine Fehler. Sie heißen, dass es zum aktuellen Preis keinen Einstieg gibt: Die Analyse sagt, worauf du wartest, und, wenn Marktkerzen verfügbar sind, bei welchem Preis aus Abwarten ein Kauf oder Verkauf würde.",
     },
     result: {
+      saved: "Gespeichert",
+      save: "Speichern",
+      watchLevel: "Abzuwartendes Level",
+      breakEvenAt: "Break-even bei",
+      rrTp1: "R/R bis TP1",
+      realCandles: "Echte Kerzen",
+      crumb: "Analysen",
       rrBelowIdeal: 'R/R unter dem Ideal',
       breakeven: "Bei {r}R musst du {p} % der Trades gewinnen, um vor Kosten auf null zu kommen.",
       askChart: "Frage zu diesem Chart",

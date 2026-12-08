@@ -362,7 +362,7 @@ Detalhe completo de cada item: `_local/CLAUDE-historico-ate-2026-11-23.md`.
   e, se ninguem da familia ja pagou, e travada no Clerk no cadastro (`lockClerkUser`;
   painel do Clerk em "Until unlocked" desde 01/12).
 - **Configuracoes** com assinatura e portal; tema claro so na area logada (tokens
-  em `styles/trading-tokens.css`).
+  em `styles/trading-tokens.css`). Tema padrao escuro; claro so por escolha (nao seguir o sistema, decisao do dono 08/12).
 - **/admin** (PR #67): Inicio, Inspetor de analise, Usuario, Motor, Origem,
   Opinioes, Chat, Cancelamentos. Chaves em "Configuracoes avancadas".
 - **Extensao** (`extension/`): PAUSADA pelo dono, so no Chrome dele, nao publicada.

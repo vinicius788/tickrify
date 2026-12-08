@@ -71,7 +71,7 @@ export function MarketResultCard(props: {
       weekday: 'short', hour: '2-digit', minute: '2-digit',
     });
     return (
-      <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5" data-testid="market-result">
+      <section className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-[18px] py-4" data-testid="market-result">
         <p className="tk-stat-label">{m.title}</p>
         <div className="mt-2 flex items-start gap-3">
           <Clock className="mt-0.5 h-5 w-5 shrink-0 text-[var(--text-secondary)]" aria-hidden />
@@ -102,7 +102,7 @@ export function MarketResultCard(props: {
   }[result];
 
   return (
-    <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5" data-testid="market-result">
+    <section className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-[18px] py-4" data-testid="market-result">
       <p className="tk-stat-label">{m.title}</p>
       <div className={`mt-2 flex items-start gap-3 rounded-lg border px-4 py-3 ${tone.box}`}>
         <tone.Icon className={`mt-0.5 h-5 w-5 shrink-0 ${tone.text}`} aria-hidden />
@@ -170,19 +170,19 @@ export function TrackRecordCard() {
   ];
 
   return (
-    <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-5 py-4" data-testid="track-record">
+    <section className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-[18px] py-4" data-testid="track-record">
       <div className="flex items-baseline justify-between gap-3">
-        <p className="tk-stat-label">{r.title}</p>
-        <p className="tabular-nums text-[12px] text-[var(--text-secondary)]">
+        <p className="text-sm font-semibold text-[var(--text-primary)]">{r.title}</p>
+        <p className="tabular-nums text-xs text-[var(--text-faint)]">
           <span className="font-semibold text-[var(--text-primary)]">{data.plans}</span> <span>{r.plans}</span>
         </p>
       </div>
-      <p className="mt-1 text-sm text-[var(--text-secondary)]">{r.sub}</p>
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+      <p className="mt-0.5 text-xs text-[var(--text-faint)]">{r.sub}</p>
+      <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-5">
         {rows.map(([label, value, color]) => (
-          <div key={label} className="rounded-lg bg-[var(--bg-base)] px-3 py-2">
-            <p className={`tabular-nums text-lg font-semibold ${color}`}>{value}</p>
-            <p className="text-xs text-[var(--text-secondary)]">{label}</p>
+          <div key={label} className="rounded-xl bg-[var(--fill-2)] px-3 py-2.5">
+            <p className={`tabular-nums text-[19px] font-bold leading-tight tracking-[-0.04em] ${color}`}>{value}</p>
+            <p className="mt-0.5 text-[11px] text-[var(--text-faint)]">{label}</p>
           </div>
         ))}
       </div>

@@ -562,6 +562,13 @@ export default {
       outcomesText: "待つエントリーと待機はエラーではなく、本物の回答です。現在の価格ではエントリーがないという意味で、分析は何を待つか、そして市場のローソク足が利用できる場合は、待機が買いまたは売りに変わる価格を示します。",
     },
     result: {
+      saved: "保存済み",
+      save: "保存",
+      watchLevel: "待つべき水準",
+      breakEvenAt: "損益分岐",
+      rrTp1: "TP1までのR/R",
+      realCandles: "実データ",
+      crumb: "分析",
       rrBelowIdeal: 'R/R が理想以下',
       breakeven: "{r}Rなら、コスト前で損益ゼロにするには勝率{p}%が必要です。",
       askChart: "このチャートについて質問",

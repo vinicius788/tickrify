@@ -562,6 +562,13 @@ export default {
       outcomesText: "An entry to wait for and Wait are real answers, not errors. They mean there is no entry at the current price: the read says what to wait for and, when market candles are available, the price that would turn Wait into a buy or a sell.",
     },
     result: {
+      saved: "Saved",
+      save: "Save",
+      watchLevel: "Level to wait for",
+      breakEvenAt: "Break even at",
+      rrTp1: "R/R to TP1",
+      realCandles: "Real candles",
+      crumb: "Analyses",
       rrBelowIdeal: 'R/R below ideal',
       breakeven: "At {r}R, you need to win {p}% of trades to break even, before costs.",
       askChart: "Ask about this chart",

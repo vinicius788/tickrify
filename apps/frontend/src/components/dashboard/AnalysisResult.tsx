@@ -1,18 +1,17 @@
 import { messageText, translatedAnnotation } from '@/lib/i18n/messages';
 import { LOCALES, formatNumber, type Language } from '@/lib/i18n';
 import { definirAnaliseAtual } from '@/lib/breadcrumbs';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type ReactNode } from 'react';
+import { Link, useInRouterContext } from 'react-router-dom';
 import {
+  Bookmark,
   Activity,
   AlertCircle,
   AlertTriangle,
-  ArrowDown,
-  ArrowUp,
   CalendarClock,
   CheckCircle2,
   ChevronDown,
   CircleHelp,
-  Eye,
   Lightbulb,
   MessageCircle,
   Minus,
@@ -60,7 +59,7 @@ import {
 } from '@/lib/trading-ui';
 import { asRecord } from '@/lib/utils';
 import { computeDirectionalRiskReward } from '@/lib/trade-plan';
-import { useExpiryClock, watchTone, WATCH_TONE_CLASSES } from '@/lib/setups';
+import { useExpiryClock, watchTone } from '@/lib/setups';
 
 interface AnalysisResultProps {
   analysisData: AIAnalysisResponse | null;
@@ -75,6 +74,10 @@ interface AnalysisResultProps {
   alertsEnabled?: boolean;
   /** Raiz do painel (`/dashboard` ou `/demo`) para o link do setup. */
   base?: string;
+  /** Coluna da direita (visual de 07/12/2026): operacao e alertas, montados pelo DashboardPage. */
+  aside?: ReactNode;
+  /** "Save" do modelo = o favorito de sempre (mesmo endpoint da estrela do My Trades). */
+  favorite?: { on: boolean; toggle: () => void } | null;
 }
 
 type MarketSession = { name: string; abbr: string; open: boolean };
@@ -520,7 +523,7 @@ export function parseStructureChecklist(text: string): StructureChecklist {
   return { items, score: scoreMismatch ? null : score, scoreMismatch };
 }
 
-const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEnabled = false, base = '/dashboard' }: AnalysisResultProps) => {
+const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEnabled = false, base = '/dashboard', aside = null, favorite = null }: AnalysisResultProps) => {
   // Diz ao botão de reportar problema qual análise está na tela. Sem isto o
   // relato chega sem o id e vira caça ao tesouro no histórico do usuário.
   useEffect(() => {
@@ -577,10 +580,12 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
   const { data: liveMarket } = useMarketContext(simboloParaContexto);
   const watchExpires = Date.parse(analysisData?.watch?.expiresAt ?? '');
   const now = useExpiryClock(watchExpires);
+  // Exemplos e testes montam a tela fora do roteador: ali a trilha e so texto.
+  const inRouter = useInRouterContext();
 
   if (!analysisData) {
     return (
-      <Card className="surface-terminal-elevated rounded-xl">
+      <Card className="surface-terminal-elevated rounded-[18px]">
         <CardContent className="space-y-4 p-6">
           <Alert className="border-[var(--signal-hold-border)] bg-[var(--signal-hold-bg)]">
             <AlertCircle className="h-4 w-4" />
@@ -1116,22 +1121,6 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
   const eventInPlan = (minutesUntil: number | null | undefined) =>
     !watchLayout || (!watchClosed && (!Number.isFinite(watchExpires) || (minutesUntil ?? 0) * 60_000 <= watchExpires - now));
 
-  const HeaderIcon = stateTone === 'buy' ? ArrowUp : stateTone === 'sell' ? ArrowDown : signalState === 'WATCH' ? Eye : Minus;
-
-  const signalToneClasses =
-    stateTone === 'buy'
-      ? 'bg-[var(--signal-buy-bg)] border-[var(--signal-buy-border)] text-[var(--signal-buy)]'
-      : stateTone === 'sell'
-        ? 'bg-[var(--signal-sell-bg)] border-[var(--signal-sell-border)] text-[var(--signal-sell)]'
-        : 'bg-[var(--signal-hold-bg)] border-[var(--signal-hold-border)] text-[var(--signal-hold)]';
-  // Cenario em cor so junto de ordem/entrada; no WATCH e no NO_TRADE fica neutro.
-  const scenarioToneClasses = !stateActive
-    ? 'border-[var(--border-subtle)] text-[var(--text-secondary)]'
-    : scenarioMeta.tone === 'buy'
-      ? 'border-[var(--signal-buy-border)] text-[var(--signal-buy)]'
-      : scenarioMeta.tone === 'sell'
-        ? 'border-[var(--signal-sell-border)] text-[var(--signal-sell)]'
-        : 'border-[var(--border-subtle)] text-[var(--text-secondary)]';
   // Ordem pendente: o preco da limit e o que a cancela (mesma regra do runLimitOrder).
   const pendingInvalidation = watchPlan?.invalidation ?? (invalidationLevel !== null && invalidationLevel > 0 ? invalidationLevel : null);
   const pendingTarget = watchPlan?.target1 ?? takeProfit1;
@@ -1183,15 +1172,15 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
           .replace('{level}', formatPrice(watchPlan.direction === 'long' ? watchPlan.zoneLow : watchPlan.zoneHigh))}
       </p>
     ) : null}
-    <div className="rounded-md border border-[var(--border-emphasis)] bg-[var(--bg-overlay)] p-3">
+    <div>
       {finalDecision && <p data-testid="final-decision" className="mb-2 text-sm font-semibold leading-relaxed text-[var(--text-primary)]">{finalDecision}</p>}
-      <h4 className="tk-display mb-2 text-base text-[var(--text-primary)]">{t.analysis.executiveSummary}</h4>
+      <h4 className="mb-1.5 text-[13px] font-semibold text-[var(--text-faint)]">{t.analysis.executiveSummary}</h4>
       {(() => {
         const { blocks, footer } = parseSummaryBlocks(executiveSummary);
         if (blocks.length < 2) {
           // Texto corrido (análise quick ou formato antigo) — render original.
           return (
-            <p className="whitespace-pre-wrap text-sm leading-relaxed text-[var(--text-primary)]">
+            <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-[var(--text-primary)]">
               {executiveSummary || r.noSummary}
             </p>
           );
@@ -1227,8 +1216,20 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
     </div>
   );
 
+  // Rodape escuro do grafico: so o que ja esta gravado; sem plano, sem rodape.
+  const rr1 = rrTp1 !== null && rrTp1 > 0 ? rrTp1 : null;
+  const stripEnter = stateActive && !historicalPrint && !invalidTradePlan && !isWaitVerdict && entry !== null && stopLoss !== null && takeProfit1 !== null;
+  const stripWatch = watchLayout && !watchClosed && !historicalPrint && isWatchLevels(watchLevels) ? watchLevels : null;
+  const fmt1 = (n: number) => formatNumber(n, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false });
+  const verdictDot = watchClosed || historicalPrint
+    ? 'var(--panel-muted)'
+    : stateTone === 'buy' ? 'var(--on-panel-buy)' : stateTone === 'sell' ? 'var(--on-panel-sell)' : signalState === 'WATCH' ? 'var(--on-panel-warn)' : 'var(--panel-muted)';
+  const realCandles = fullResponse.dataMode === 'real_data';
+  const showAsk = !sample && alertsEnabled && Boolean(analysisData.id) && analysisData.status === 'completed';
+  const actionBtn = 'inline-flex items-center gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-4 py-2.5 text-[13px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)]';
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-3.5">
       {/* ── Demo notice (subtle) ────────────────────────────────────── */}
       {isDemo && (
         <div className="flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-overlay)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
@@ -1249,104 +1250,161 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
         </div>
       ) : null}
 
-      <Card className="surface-terminal-elevated rounded-xl fade-in-stagger" style={{ animationDelay: '0ms' }}>
-        <CardContent className="p-5 md:p-6">
-          <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-secondary)] md:gap-4">
-            <span className="whitespace-nowrap tabular-nums font-semibold text-[var(--text-primary)]">{symbol}</span>
-            <span className="whitespace-nowrap tabular-nums">{timeframe}</span>
-            <div
-              data-testid="signal-state"
-              data-closed={watchClosed ? 'true' : undefined}
-              className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium ${watchClosed || historicalPrint ? WATCH_TONE_CLASSES.neutral : signalToneClasses}`}
-            >
-              <HeaderIcon className="h-3.5 w-3.5" strokeWidth={2.5} />
-              <span>{historicalPrint ? t.analysis.historicalPrintChip : watchClosed ? r.watch.chipClosed : codeSummary ? r.codeSummary.label[codeSummary.action] : watchLayout && breakoutPlan ? (watchPlan?.direction === 'long' ? r.codeSummary.breakoutBuy : r.codeSummary.breakoutSell) : watchLayout ? (watchPlan?.direction === 'long' ? (pendingEntry ? r.watch.pendingBuy : r.watch.chipBuy) : (pendingEntry ? r.watch.pendingSell : r.watch.chipSell)) : signalStateLabel(t.analysis, signalState, entrySide(watchPlan, analysisData.recommendation))}</span>
-            </div>
-            {strongRead ? <span data-testid="strong-read" title={r.codeSummary.strongReadNote} className="whitespace-nowrap rounded-sm border border-[var(--border-accent)] px-2 py-0.5 text-xs font-medium text-[var(--text-primary)]">{r.codeSummary.strongRead}</span> : null}
-            {riskProfileLabel ? <span data-testid="risk-profile-label" className="whitespace-nowrap text-xs text-[var(--text-secondary)]">{riskProfileLabel}</span> : null}
-            {breakEvenText ? <span data-testid="risk-breakeven" className="text-xs tabular-nums text-[var(--text-secondary)]">{breakEvenText}</span> : null}
-            {/* Janela encerrada: o selo fica cinza e o desfecho (o que o mercado fez) vem ao lado, pela regra unica. */}
+      <header className="flex flex-wrap items-end gap-2.5">
+        <div className="mr-auto min-w-0">
+          <div className="text-[13px] text-[var(--text-faint)]">
+            {inRouter ? (
+              <Link key="crumb" to={`${base}/trades`} className="hover:text-[var(--text-primary)]">{r.crumb}</Link>
+            ) : (
+              <span key="crumb">{r.crumb}</span>
+            )}
+          </div>
+          <h1 className="tk-display mt-0.5 text-[28px] leading-tight">
+            <span key="sym">{symbol}</span> <span key="tf" className="font-medium text-[var(--text-faint)]">{timeframe}</span>
+          </h1>
+        </div>
+        {realCandles ? (
+          <span key="real" className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 py-2 text-[13px] text-[var(--text-primary)]">
+            <span className="h-[7px] w-[7px] rounded-full bg-[var(--signal-buy)]" />
+            {r.realCandles}
+          </span>
+        ) : null}
+      </header>
+
+      {/* Grafico em cartao escuro nos dois temas. Computador (acima de 760px): veredito no canto
+          superior esquerdo e faixa do plano embaixo, em vidro escuro por cima do print, sem
+          cobrir o centro. Celular: veredito acima e plano abaixo do print. Sem linhas do plano
+          no print: nao se sabe onde ficam os precos na imagem da pessoa. */}
+      <section data-testid="result-hero" className="relative rounded-[24px] bg-[var(--media-bg)] p-2.5 text-[var(--panel-fg)] shadow-[0_30px_70px_rgba(10,10,15,0.22)] min-[761px]:h-[620px] min-[761px]:overflow-hidden min-[761px]:p-0">
+        <div className="rounded-[18px] border border-white/10 bg-[rgba(12,12,16,0.78)] px-[18px] py-4 backdrop-blur-[14px] min-[761px]:absolute min-[761px]:left-3.5 min-[761px]:top-3.5 min-[761px]:z-[3] min-[761px]:max-w-[360px]">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--panel-muted)]">
+            <span key="sym" className="tabular-nums">{symbol} {timeframe}</span>
+            {strongRead ? <span key="strong" data-testid="strong-read" title={r.codeSummary.strongReadNote} className="rounded-full bg-white/10 px-2 py-0.5 text-[var(--panel-fg)]">{r.codeSummary.strongRead}</span> : null}
+          </div>
+          <div
+            data-testid="signal-state"
+            data-closed={watchClosed ? 'true' : undefined}
+            className="mt-2 flex items-center gap-2.5"
+          >
+            <span aria-hidden="true" className="h-3 w-3 flex-none rounded-full" style={{ background: verdictDot }} />
+            <span className="text-[28px] font-bold leading-none tracking-[-0.05em] md:text-[32px]">{historicalPrint ? t.analysis.historicalPrintChip : watchClosed ? r.watch.chipClosed : codeSummary ? r.codeSummary.label[codeSummary.action] : watchLayout && breakoutPlan ? (watchPlan?.direction === 'long' ? r.codeSummary.breakoutBuy : r.codeSummary.breakoutSell) : watchLayout ? (watchPlan?.direction === 'long' ? (pendingEntry ? r.watch.pendingBuy : r.watch.chipBuy) : (pendingEntry ? r.watch.pendingSell : r.watch.chipSell)) : signalStateLabel(t.analysis, signalState, entrySide(watchPlan, analysisData.recommendation))}</span>
+          </div>
+          {watchText && !watchClosed ? <p key="watch" data-testid="watch-headline" className="mt-2 text-[13px] leading-relaxed text-[var(--panel-fg)]">{watchText.headline}</p> : null}
+          {isWaitVerdict && !watchLayout ? (
+            // Explica o WAIT onde ele aparece: sem isto a pessoa le so a palavra e entende que a ferramenta nao respondeu.
+            <p key="wait" className="mt-2 text-[13px] leading-relaxed text-[var(--panel-muted)]">
+              {signalState === 'WATCH' ? r.watchExplain : r.noTradeExplain}
+              {waitFlipItems.length > 0 && <span>{` ${r.waitExplainPlan}`}</span>}
+            </p>
+          ) : null}
+          {stateActive && !invalidTradePlan ? (
+            <p key="active" className="mt-2 text-[13px] leading-relaxed text-[var(--panel-muted)]">
+              {signalState === 'ARMED' ? clarity.pendingEntry : clarity.entryNow}
+            </p>
+          ) : null}
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--panel-fg)]">
+            {!watchLayout ? (
+              <span key="bias" className="rounded-full bg-white/10 px-2 py-[3px]">
+                {t.analysis.bias}: <strong className="font-semibold">{t.scenarioLabels[scenarioMeta.label]}</strong>
+              </span>
+            ) : null}
+            {strategyFit ? (
+              <span key="fit" title={r.strategyFitNote} className="rounded-full bg-white/10 px-2 py-[3px]">
+                {r.strategyFitTitle}: {STRATEGY_FIT_LABEL[strategyFit]}
+              </span>
+            ) : null}
+            {riskProfileLabel ? <span key="profile" data-testid="risk-profile-label" className="rounded-full bg-white/10 px-2 py-[3px]">{riskProfileLabel}</span> : null}
+            {breakEvenText ? <span key="be" data-testid="risk-breakeven" className="rounded-full bg-white/10 px-2 py-[3px] tabular-nums">{breakEvenText}</span> : null}
+            {detectedSession ? <span key="session" className="rounded-full bg-white/10 px-2 py-[3px] tabular-nums">{detectedSession.replace('_', ' ')}</span> : null}
+            {/* Janela encerrada: o desfecho (o que o mercado fez) vem ao lado, pela regra unica. */}
             {watchClosed && analysisData.watch ? (
               <span key="closed-verdict" data-testid="closed-verdict" className="contents">
                 <WatchVerdict watch={analysisData.watch} tone={watchTone(analysisData.watch, now)} caption={false} />
               </span>
             ) : null}
-            {strategyFit && (
-              <span
-                title={r.strategyFitNote}
-                className={`whitespace-nowrap rounded-sm border px-2 py-0.5 tabular-nums text-xs font-medium ${STRATEGY_FIT_TONE[strategyFit]}`}
-              >
-                {r.strategyFitTitle}: {STRATEGY_FIT_LABEL[strategyFit]}
-              </span>
-            )}
-            {!watchLayout && (
-              <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-sm border px-2 py-1 ${scenarioToneClasses}`}>
-                {t.analysis.bias}:{' '}
-                <strong className="font-semibold">{t.scenarioLabels[scenarioMeta.label]}</strong>
-              </span>
-            )}
-            <span className="whitespace-nowrap tabular-nums md:ml-auto">{formattedTimestamp}</span>
-            {/* Demo anônima não compartilha: o card leva a marca e o link da
-                /accuracy, e um print gerado a partir de dado de demonstração
-                circulando como leitura real é a mesma classe de problema que a
-                auditoria de 27/07 removeu da vitrine. */}
-            {!isDemo && !sample && !invalidTradePlan && <AnalysisShareButton data={shareData} />}
-            {detectedSession && (
-              <span className="whitespace-nowrap rounded-sm border border-[var(--border-subtle)] px-2 py-0.5 tabular-nums text-xs text-[var(--text-secondary)]">
-                {detectedSession.replace('_', ' ')}
-              </span>
-            )}
           </div>
-          {continuationLine && (
-            <p data-testid="setup-continuation" className="mt-3 text-sm leading-relaxed text-[var(--text-primary)]">
-              {continuationLine}
-              {typeof continuation?.reason === 'string' && continuation.reason.trim() ? ` · ${continuation.reason.trim().slice(0, 180)}` : ''}
-            </p>
-          )}
-          {watchText && !watchClosed && <p data-testid="watch-headline" className="mt-3 text-sm leading-relaxed text-[var(--text-primary)]">{watchText.headline}</p>}
-          {isWaitVerdict && !watchLayout && (
-            // Explica o WAIT onde ele aparece: sem isto a pessoa le so a
-            // palavra e entende que a ferramenta nao respondeu.
-            <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
-              {signalState === 'WATCH' ? r.watchExplain : r.noTradeExplain}
-              {waitFlipItems.length > 0 && <span>{` ${r.waitExplainPlan}`}</span>}
-            </p>
-          )}
-          {stateActive && !invalidTradePlan && (
-            <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
-              {signalState === 'ARMED' ? clarity.pendingEntry : clarity.entryNow}
-            </p>
-          )}
-          {!isWaitVerdict && readingGuide}
-          {strategyFit && (
-            // Bloco visível (não só tooltip): a nota anti-claim precisa ser
-            // lida, não descoberta em hover. Nunca reescreve nem substitui o
-            // veredito acima — só complementa.
-            <div className="mt-3 flex flex-wrap items-start gap-x-2 gap-y-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-overlay)] px-3 py-2 text-xs">
-              <span
-                className={`whitespace-nowrap rounded-sm border px-2 py-0.5 tabular-nums text-xs font-medium ${STRATEGY_FIT_TONE[strategyFit]}`}
-              >
-                {r.strategyFitTitle}: {STRATEGY_FIT_LABEL[strategyFit]}
-              </span>
-              {strategyFitReason && <span className="text-[var(--text-secondary)]">{strategyFitReason}</span>}
-              <span className="w-full text-xs text-[var(--text-tertiary)]">{r.strategyFitNote}</span>
+        </div>
+
+        <div className="relative mt-2.5 overflow-hidden rounded-[18px] bg-black/30 min-[761px]:absolute min-[761px]:inset-0 min-[761px]:mt-0 min-[761px]:rounded-none min-[761px]:bg-transparent">
+          {imageUrl ? (
+            <img
+              key="img"
+              src={String(imageUrl)}
+              alt={t.analysis.chartAnalyzed}
+              className="block h-auto max-h-[70vh] w-full object-contain min-[761px]:h-full min-[761px]:max-h-none"
+            />
+          ) : (
+            <div key="noimg" className="flex h-40 items-center justify-center text-sm text-[var(--panel-muted)] min-[761px]:h-full">
+              {t.analysis.imageUnavailable}
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
 
-      {!watchLayout && <ReadModePanel data={readMode} formatPrice={formatPrice} />}
+        {/* Embaixo: a faixa do robo (abre o "Ask about this analysis") e, abaixo dela, a faixa do
+            plano. O robo anda so na propria faixa: nunca passa por cima do plano nem do veredito. */}
+        <div className="relative min-[761px]:absolute min-[761px]:inset-x-3 min-[761px]:bottom-3 min-[761px]:z-[3]">
+          {showAsk ? (
+            <div key="robot-lane" className="pointer-events-none relative -mt-[92px] h-[92px] overflow-x-clip min-[761px]:mt-0">
+              <button
+                type="button"
+                data-testid="ask-chart-button"
+                aria-label={r.askChart}
+                onClick={() => window.dispatchEvent(new Event(ASK_ANALYSIS_EVENT))}
+                className="tk-robot pointer-events-auto absolute bottom-0 left-0 h-[92px] w-[46px] cursor-pointer border-0 bg-transparent p-0"
+              >
+                <span className="tk-robot-bubble absolute bottom-[52px] left-1/2 whitespace-nowrap rounded-xl border border-white/15 bg-[rgba(18,18,24,0.92)] px-3 py-[7px] text-xs font-semibold text-[var(--panel-fg)]">
+                  {r.askChart}
+                </span>
+                <span className="tk-robot-body absolute bottom-0 left-0 h-[50px] w-[46px]">
+                  <svg width="46" height="50" viewBox="0 0 46 50" className="tk-robot-bob block" aria-hidden="true">
+                    <line x1="23" y1="3" x2="23" y2="9" stroke="var(--robot-limb)" strokeWidth="2" />
+                    <circle cx="23" cy="3" r="3" fill="var(--robot-eye)" />
+                    <rect x="9" y="9" width="28" height="18" rx="6" fill="var(--robot-shell)" stroke="rgba(255,255,255,.18)" />
+                    <rect className="tk-robot-eye" x="16" y="14" width="4" height="8" rx="2" fill="var(--robot-eye)" />
+                    <rect className="tk-robot-eye" x="27" y="14" width="4" height="8" rx="2" fill="var(--robot-eye)" />
+                    <rect x="13" y="28" width="20" height="13" rx="4" fill="var(--robot-shell)" stroke="rgba(255,255,255,.18)" />
+                    <rect x="20" y="32" width="6" height="2" rx="1" fill="var(--robot-eye)" />
+                    <rect className="tk-robot-leg" x="15" y="40" width="5" height="9" rx="2" fill="var(--robot-limb)" />
+                    <rect className="tk-robot-leg tk-robot-leg2" x="26" y="40" width="5" height="9" rx="2" fill="var(--robot-limb)" />
+                  </svg>
+                </span>
+              </button>
+            </div>
+          ) : null}
+          {stripEnter ? (
+            <div key="strip-enter" data-testid="plan-strip" className="mt-2.5 grid grid-cols-[repeat(auto-fit,minmax(96px,1fr))] gap-2.5 rounded-2xl border border-white/10 bg-[rgba(12,12,16,0.82)] backdrop-blur-[14px] min-[761px]:mt-0 px-3.5 py-3 tabular-nums">
+              <div key="entry"><div className="text-[11px] font-medium text-[var(--panel-muted)]">{t.analysis.entry}</div><div className="text-base font-semibold">{formatPrice(entry)}</div></div>
+              <div key="stop"><div className="text-[11px] font-medium text-[var(--on-panel-sell)]">{t.analysis.stopLoss}</div><div className="text-base font-semibold">{formatPrice(stopLoss)}</div></div>
+              <div key="tp1"><div className="text-[11px] font-medium text-[var(--on-panel-buy)]">TP1</div><div className="text-base font-semibold">{formatPrice(takeProfit1)}</div></div>
+              {takeProfit2 !== null ? <div key="tp2"><div className="text-[11px] font-medium text-[var(--on-panel-buy)]">TP2</div><div className="text-base font-semibold">{formatPrice(takeProfit2)}</div></div> : null}
+              {rr1 !== null ? <div key="rr"><div className="text-[11px] font-medium text-[var(--panel-muted)]">{r.rrTp1}</div><div className="text-base font-semibold">{fmt1(rr1)}</div></div> : null}
+              {rr1 !== null ? <div key="be"><div className="text-[11px] font-medium text-[var(--panel-muted)]">{r.breakEvenAt}</div><div className="text-base font-semibold">{`${Math.ceil(100 / (1 + rr1))}%`}</div></div> : null}
+            </div>
+          ) : stripWatch ? (
+            <div key="strip-watch" data-testid="plan-strip" className="mt-2.5 flex flex-wrap items-center gap-[18px] rounded-2xl border border-white/10 bg-[rgba(12,12,16,0.82)] backdrop-blur-[14px] min-[761px]:mt-0 px-3.5 py-3 tabular-nums">
+              <div><div className="text-[11px] text-[var(--panel-muted)]">{r.watchLevel}</div><div className="text-lg font-semibold">{formatPrice(stripWatch.entry)}</div></div>
+            </div>
+          ) : null}
+        </div>
+      </section>
 
-      {/* NO_TRADE com velas reais: os dois lados do preco, calculados pelo codigo. Analise antiga ou print: nada. */}
-      {signalState === 'NO_TRADE' && (analysisData.fullResponse?.aiLevel || (analysisData.fullResponse?.dataMode === 'real_data' && analysisData.fullResponse.levelMap)) ? (
-        <LevelMapCard
-          levelMap={analysisData.fullResponse?.dataMode === 'real_data' ? analysisData.fullResponse.levelMap ?? null : null}
-          aiLevel={analysisData.fullResponse?.aiLevel ?? null}
-          analysisId={analysisData.id ?? null}
-          alerts={alertsEnabled && !sample}
-          formatPrice={formatPrice}
-        />
-      ) : null}
+      <div className="flex flex-wrap items-center gap-2">
+        {showAsk ? (
+          <button key="ask" type="button" onClick={() => window.dispatchEvent(new Event(ASK_ANALYSIS_EVENT))} className={actionBtn}>
+            <MessageCircle className="h-3.5 w-3.5" />
+            <span>{r.askChart}</span>
+          </button>
+        ) : null}
+        {favorite ? (
+          <button key="save" type="button" data-testid="favorite-button" aria-pressed={favorite.on} title={favorite.on ? t.trades.unfavorite : t.trades.favorite} onClick={favorite.toggle} className={actionBtn}>
+            <Bookmark className={`h-3.5 w-3.5 ${favorite.on ? 'fill-current' : ''}`} />
+            {favorite.on ? <span key="on">{r.saved}</span> : <span key="off">{r.save}</span>}
+          </button>
+        ) : null}
+        {/* Demo anonima nao compartilha: o card leva a marca e o link da /accuracy. */}
+        {!isDemo && !sample && !invalidTradePlan ? <AnalysisShareButton key="share" data={shareData} /> : null}
+        <span key="time" className="ml-auto whitespace-nowrap text-xs tabular-nums text-[var(--text-faint)]">{formattedTimestamp}</span>
+      </div>
 
       {invalidTradePlan && (
         <Alert className="border-[var(--signal-sell)] bg-[var(--signal-sell-bg)]" role="alert">
@@ -1366,13 +1424,41 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
         </Alert>
       )}
 
+      <div className="flex flex-col gap-3.5 lg:flex-row lg:items-start">
+        <div className="flex min-w-0 flex-1 flex-col gap-3.5">
+          {/* WATCH: o plano do nivel vem logo abaixo do veredito, na largura toda da coluna. */}
+          {watchLayout && watchPlan && watchText ? (
+            <span key="watch-plan" className="contents">
+          <WatchPlanCard
+            plan={watchPlan}
+            levels={watchLevels}
+            currentPrice={currentPrice}
+            symbol={symbol}
+            formatPrice={formatPrice}
+            estimated={levelsEstimated}
+            pending={pendingEntry}
+            targetMoved={fullResponse.targetMoved === true && isWatchLevels(fullResponse.watchLevels)}
+            watch={analysisData.watch}
+            reach={analysisData.fullResponse?.watchReach ?? null}
+            condition={watchText.condition}
+            actionsFor={alertsEnabled && !sample && !isDemo && !historicalPrint && analysisData.id ? analysisData.id : null}
+            base={base}
+            closed={watchClosed}
+            now={now}
+            footer={entryLogFor && isWatchLevels(watchLevels) ? (
+              <WatchEntryLog analysisId={entryLogFor} plan="level" levels={watchLevels} entry={watchEntry} onChange={setWatchEntry} formatPrice={formatPrice} base={base} closed={watchClosed} />
+            ) : null}
+          />
+            </span>
+          ) : null}
+          {/* WAIT: o que mudaria vem logo abaixo do veredito (set/26: quem via so o WAIT nao voltava). */}
       {isWaitVerdict && !watchLayout && waitFlipItems.length > 0 && (
         // O bloco usava borda + fundo ambar. Problema: o badge HOLD ja e ambar
         // (--signal-hold), entao a tela tinha duas coisas ambar significando
         // coisas diferentes, e em UI de trading ambar le como ALERTA. Isto aqui
         // nao e alerta, e o raciocinio. Superficie neutra, igual aos outros cards.
         <Card
-          className={`surface-terminal rounded-xl fade-in-stagger ${waitHasPlan ? 'border border-[var(--border-accent)]' : ''}`}
+          className={`surface-terminal rounded-[18px] fade-in-stagger ${waitHasPlan ? 'border border-[var(--border-accent)]' : ''}`}
           style={{ animationDelay: '40ms' }}
         >
           <CardContent className="p-5 md:p-6">
@@ -1394,29 +1480,37 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
         </Card>
       )}
 
-      {watchLayout && watchPlan && watchText && (
-        <>
-          <WatchPlanCard
-            plan={watchPlan}
-            levels={watchLevels}
-            currentPrice={currentPrice}
-            symbol={symbol}
-            formatPrice={formatPrice}
-            estimated={levelsEstimated}
-            pending={pendingEntry}
-            targetMoved={fullResponse.targetMoved === true && isWatchLevels(fullResponse.watchLevels)}
-            watch={analysisData.watch}
-            reach={analysisData.fullResponse?.watchReach ?? null}
-            condition={watchText.condition}
-            actionsFor={alertsEnabled && !sample && !isDemo && !historicalPrint && analysisData.id ? analysisData.id : null}
-            base={base}
-            closed={watchClosed}
-            now={now}
-            footer={entryLogFor && isWatchLevels(watchLevels) ? (
-              <WatchEntryLog analysisId={entryLogFor} plan="level" levels={watchLevels} entry={watchEntry} onChange={setWatchEntry} formatPrice={formatPrice} base={base} closed={watchClosed} />
-            ) : null}
-          />
-          {!watchClosed && <Card data-testid="watch-why-changes" className="surface-terminal rounded-xl fade-in-stagger" style={{ animationDelay: '50ms' }}>
+          <Card className="surface-terminal-elevated rounded-[18px]">
+            <CardContent className="p-5 md:p-6">
+              {summaryBlock}
+          {continuationLine && (
+            <p data-testid="setup-continuation" className="mt-3 text-sm leading-relaxed text-[var(--text-primary)]">
+              {continuationLine}
+              {typeof continuation?.reason === 'string' && continuation.reason.trim() ? ` · ${continuation.reason.trim().slice(0, 180)}` : ''}
+            </p>
+          )}
+          {readingGuide}
+          {strategyFit && (
+            // Bloco visível (não só tooltip): a nota anti-claim precisa ser
+            // lida, não descoberta em hover. Nunca reescreve nem substitui o
+            // veredito acima — só complementa.
+            <div className="mt-3 flex flex-wrap items-start gap-x-2 gap-y-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-overlay)] px-3 py-2 text-xs">
+              <span
+                className={`whitespace-nowrap rounded-sm border px-2 py-0.5 tabular-nums text-xs font-medium ${STRATEGY_FIT_TONE[strategyFit]}`}
+              >
+                {r.strategyFitTitle}: {STRATEGY_FIT_LABEL[strategyFit]}
+              </span>
+              {strategyFitReason && <span className="text-[var(--text-secondary)]">{strategyFitReason}</span>}
+              <span className="w-full text-xs text-[var(--text-tertiary)]">{r.strategyFitNote}</span>
+            </div>
+          )}
+            </CardContent>
+          </Card>
+      {!watchLayout && <ReadModePanel data={readMode} formatPrice={formatPrice} />}
+
+          {watchLayout && watchPlan && watchText ? (
+            <span key="why" className="contents">
+          {!watchClosed && <Card data-testid="watch-why-changes" className="surface-terminal rounded-[18px] fade-in-stagger" style={{ animationDelay: '50ms' }}>
             <CardContent className="grid gap-5 p-5 md:grid-cols-2 md:gap-8 md:p-6">
               {watchText.whyWait.length > 0 ? (
                 <section key="why" data-testid="watch-why">
@@ -1448,205 +1542,9 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
               </section>
             </CardContent>
           </Card>}
-        </>
-      )}
 
-      {isWaitVerdict && (
-        <Card className="surface-terminal rounded-xl fade-in-stagger" style={{ animationDelay: '60ms' }}>
-          <CardContent className="p-5 md:p-6">
-            {summaryBlock}
-            {readingGuide}
-          </CardContent>
-        </Card>
-      )}
-
-      <div className="flex flex-col gap-5 md:flex-row md:items-start md:gap-6">
-        <div className="min-w-0 flex-1">
-          <Card className="surface-terminal rounded-xl fade-in-stagger" style={{ animationDelay: '80ms' }}>
-            <CardHeader className="pb-3">
-              <CardTitle className="tk-display text-lg">{t.analysis.chartAnalyzed}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {imageUrl ? (
-                <div className="relative">
-                  <img
-                    src={String(imageUrl)}
-                    alt={t.analysis.chartAnalyzed}
-                    className="block h-auto max-h-[70vh] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-base)] object-contain"
-                  />
-                  {/* Chat sobre o grafico (02/12/2026): abre o "Ask about this analysis" flutuante. */}
-                  {!sample && alertsEnabled && analysisData.id && analysisData.status === 'completed' ? (
-                    <button
-                      type="button"
-                      data-testid="ask-chart-button"
-                      onClick={() => window.dispatchEvent(new Event(ASK_ANALYSIS_EVENT))}
-                      className="absolute bottom-3 right-3 flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-floating)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] shadow-lg backdrop-blur transition-opacity hover:opacity-90"
-                    >
-                      <MessageCircle className="h-3.5 w-3.5" />
-                      <span>{r.askChart}</span>
-                    </button>
-                  ) : null}
-                </div>
-              ) : (
-                <div className="flex aspect-video items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-base)] text-sm text-[var(--text-secondary)]">
-                  {t.analysis.imageUnavailable}
-                </div>
-              )}
-              <AnalysisEvidencePanel evidence={fullResponse.evidence} />
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Card de niveis so em BUY/SELL. No WAIT ele contradizia o veredito
-            (entrada, stop e alvos de um trade que a IA manda nao fazer) e alguem
-            podia operar esses precos. O plano de gatilhos acima substitui. */}
-        {!isWaitVerdict && (
-        <Card
-          data-testid="levels-card"
-          className="surface-terminal-elevated h-fit w-full rounded-xl fade-in-stagger md:sticky md:top-24 md:w-[300px] md:flex-none"
-          style={{ animationDelay: '200ms' }}
-        >
-          <CardHeader className="pb-2">
-            <CardTitle className="tk-display text-lg">{t.analysis.levels}</CardTitle>
-            {levelsEstimated && (
-              <p data-testid="levels-estimated" className="text-xs text-[var(--text-secondary)]">{r.levelsEstimated}</p>
-            )}
-            {entryWarnings.map((item) => (
-              <p key={item} data-testid={`entry-warning-${item}`} className="text-xs text-[var(--accent-yellow)]">
-                {item === 2 ? r.entryWarningLocation : item === 7 ? r.entryWarningRoom : item === 8 ? r.entryWarningLate : item === 9 ? r.entryWarningTrend : item === 10 ? r.entryWarningForex : r.entryWarningNextTarget}
-              </p>
-            ))}
-          </CardHeader>
-          <CardContent className="space-y-3 text-sm">
-            {signalState === 'ARMED' && entry !== null && !invalidTradePlan && (
-              <div data-testid="pending-order" className="rounded-md border border-[var(--border-accent)] bg-[var(--bg-overlay)] p-3 text-xs">
-                <p className="tabular-nums text-xs font-medium text-[var(--text-secondary)]">
-                  {r.pending.title}
-                </p>
-                <p className="mt-1 tabular-nums text-sm font-semibold text-[var(--text-primary)]">
-                  {r.pending.limitAt.replace('{price}', formatPrice(entry))}
-                </p>
-                <p className="mt-2 text-[var(--text-secondary)]">{r.pending.cancelIf}</p>
-                <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[var(--text-primary)]/85">
-                  {pendingInvalidation !== null && <li>{r.pending.cancelClose.replace('{price}', formatPrice(pendingInvalidation))}</li>}
-                  {pendingTarget !== null && <li>{r.pending.cancelTarget.replace('{price}', formatPrice(pendingTarget))}</li>}
-                  {watchPlan && <li>{r.pending.cancelExpiry.replace('{n}', String(watchPlan.validForCandles))}</li>}
-                </ul>
-              </div>
-            )}
-            <div className="grid grid-cols-2 gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-overlay)] p-3">
-              <div>
-                <p className="text-xs text-[var(--text-secondary)]">{riskRewardLabel}</p>
-                <p className={`tabular-nums text-base font-semibold ${riskRewardTone}`}>
-                  {riskReward !== null ? `${formatNumber(riskReward, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })} : 1` : 'N/A'}
-                </p>
-                {!invalidTradePlan && tradeTone !== 'hold' && (rrTp1 !== null || rrTp2 !== null) && (
-                  <p className="tabular-nums text-[10px] text-[var(--text-secondary)]">
-                    {[rrTp1 !== null ? `TP1 ${formatNumber(rrTp1, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })}` : null, rrTp2 !== null ? `TP2 ${formatNumber(rrTp2, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })}` : null]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </p>
-                )}
-                {riskRewardLow && (
-                  <p className="mt-0.5 tabular-nums text-[10px] font-semibold text-[var(--signal-sell)]">
-                    {r.rrBelowIdeal}
-                  </p>
-                )}
-              </div>
-              <div>
-                <p className="text-xs text-[var(--text-secondary)]">{t.analysis.confluence}</p>
-                <p className="tabular-nums text-base font-semibold text-[var(--text-primary)]">
-                  {confluence ? confluence.display : 'N/A'}
-                </p>
-              </div>
-            </div>
-            {/* Empate (02/12/2026): so conta, 1 / (1 + R). Ensina o que o R exige, sem prometer acerto. */}
-            {riskReward !== null && riskReward > 0 ? (
-              <p data-testid="breakeven-line" className="text-xs leading-relaxed text-[var(--text-secondary)]">
-                {r.breakeven
-                  .replace('{r}', formatNumber(riskReward, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }))
-                  .replace('{p}', String(breakevenWinRate(riskReward)))}
-              </p>
-            ) : null}
-
-            <div className="space-y-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
-              <div className="flex items-center justify-between gap-3 rounded px-2 py-1">
-                <span className="text-[var(--text-secondary)]">{t.analysis.currentPrice}</span>
-                <CopyPrice value={currentPrice} text={formatPrice(currentPrice)} className="tabular-nums font-semibold text-[var(--text-primary)] transition-opacity hover:opacity-80" />
-              </div>
-
-              <div className="flex items-center justify-between gap-3 rounded border-t border-[var(--border-subtle)] px-2 py-1">
-                <span className="text-[var(--text-secondary)]">● {t.analysis.entry}</span>
-                <CopyPrice value={entry} text={formatPrice(entry)} className="tabular-nums font-semibold text-[var(--text-primary)] transition-opacity hover:opacity-80" />
-              </div>
-
-              <div className="flex items-center justify-between gap-3 rounded border-t border-[var(--border-subtle)] px-2 py-1">
-                <span className="whitespace-nowrap text-[var(--signal-sell)]">▼ {t.analysis.stopLoss}</span>
-                <span className="text-right"><CopyPrice value={stopLoss} text={formatPrice(stopLoss)} className="tabular-nums font-semibold text-[var(--signal-sell)] transition-opacity hover:opacity-80" /> <span className="tabular-nums text-xs">{formatSignedPercent(stopPercent)}</span>
-                  {stopPips !== null && <span className="ml-1 tabular-nums text-[10px] text-[var(--signal-sell)]/70">{stopPips}p</span>}</span>
-              </div>
-
-              <div className="flex items-center justify-between gap-3 rounded border-t border-[var(--border-subtle)] px-2 py-1">
-                <span className="text-[var(--signal-buy)]">▲ TP1</span>
-                <span className="text-right"><CopyPrice value={takeProfit1} text={formatPrice(takeProfit1)} className="tabular-nums font-semibold text-[var(--signal-buy)] transition-opacity hover:opacity-80" /> <span className="tabular-nums text-xs">{formatPositivePercent(takeProfit1Percent)}</span>
-                  {tp1Pips !== null && <span className="ml-1 tabular-nums text-[10px] text-[var(--signal-buy)]/70">{tp1Pips}p</span>}</span>
-              </div>
-
-              <div className="flex items-center justify-between gap-3 rounded border-t border-[var(--border-subtle)] px-2 py-1">
-                <span className="text-[var(--signal-buy)]">▲ TP2</span>
-                <span className="text-right"><CopyPrice value={takeProfit2} text={formatPrice(takeProfit2)} className="tabular-nums font-semibold text-[var(--signal-buy)] transition-opacity hover:opacity-80" /> <span className="tabular-nums text-xs">{formatPositivePercent(takeProfit2Percent)}</span>
-                  {tp2Pips !== null && <span className="ml-1 tabular-nums text-[10px] text-[var(--signal-buy)]/70">{tp2Pips}p</span>}</span>
-              </div>
-
-              {entryType && (
-                <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-overlay)] px-2 py-1.5 text-xs">
-                  <span className="text-[var(--text-secondary)]">{t.analysis.entryType}: </span>
-                  <span className="tabular-nums font-medium text-[var(--text-primary)]">{entryType}</span>
-                  {/* Trava de coerência: com R/R abaixo do ideal, não exibir "entrar a
-                      mercado agora" (contradiz o aviso). Mostra orientação de aguardar recuo. */}
-                  {invalidTradePlan ? null : riskRewardLow && entryType.toLowerCase() === 'market' ? (
-                    <p className="mt-0.5 text-[var(--signal-hold)]">{r.entryCautionRRLow}</p>
-                  ) : (
-                    entryCondition && <p className="mt-0.5 text-[var(--text-secondary)]">{entryCondition}</p>
-                  )}
-                </div>
-              )}
-
-              {invalidationLevel !== null && invalidationLevel > 0 && (
-                <div className="rounded border border-[var(--signal-sell)]/30 bg-[var(--signal-sell-bg)] px-2 py-1.5 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setShowInvalidation((v) => !v)}
-                    className="flex w-full items-center justify-between gap-2 text-left"
-                    aria-expanded={showInvalidation}
-                  >
-                    <span>
-                      <span className="text-[var(--signal-sell)]">{t.analysis.invalidation}: </span>
-                      <span className="tabular-nums font-semibold text-[var(--signal-sell)]">{formatPrice(invalidationLevel)}</span>
-                    </span>
-                    {invalidationNote && (
-                      <ChevronDown
-                        className={`h-3.5 w-3.5 flex-shrink-0 text-[var(--signal-sell)] transition-transform ${showInvalidation ? 'rotate-180' : ''}`}
-                      />
-                    )}
-                  </button>
-                  {showInvalidation && invalidationNote && (
-                    <p className="mt-1 text-[var(--signal-sell)]/70">{invalidationNote}</p>
-                  )}
-                </div>
-              )}
-
-              {sessionNote && (
-                <p className="rounded-sm bg-[var(--bg-overlay)] px-2 py-1.5 text-xs text-[var(--text-secondary)]">
-                  {sessionNote}
-                </p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-        )}
-      </div>
-
+            </span>
+          ) : null}
       {/* O que o mercado fez com o plano 48h depois (sweeper). So plano real
           da pessoa: exemplo fixo tem o proprio "depois" e demo nao e medida. */}
       {!sample && !isDemo && !isWaitVerdict && !invalidTradePlan && analysisData.id && analysisData.createdAt && (
@@ -1659,7 +1557,12 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
         />
       )}
 
-      <Card className="surface-terminal rounded-xl fade-in-stagger" style={{ animationDelay: '140ms' }}>
+          <Card className="surface-terminal rounded-[18px]">
+            <CardContent className="p-5 md:p-6">
+              <AnalysisEvidencePanel evidence={fullResponse.evidence} />
+            </CardContent>
+          </Card>
+      <Card className="surface-terminal rounded-[18px] fade-in-stagger" style={{ animationDelay: '140ms' }}>
         <Accordion type="single" collapsible className="w-full">
           <AccordionItem value="technical-panel" className="border-none">
             <AccordionTrigger className="px-5 py-4 tk-display text-lg hover:no-underline md:px-6">
@@ -2124,13 +2027,177 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
                     {!invalidTradePlan && tradeTone !== 'hold' && <PositionSizingCalculator entry={entry} stopLoss={stopLoss} />}
                   </div>
 
-                  <div className="mt-4 border-t-2 border-[var(--border-emphasis)] pt-4">{summaryBlock}</div>
                 </>
               )}
             </AccordionContent>
           </AccordionItem>
         </Accordion>
       </Card>
+        </div>
+
+        <div className="flex w-full min-w-0 flex-col gap-3.5 empty:hidden lg:w-[360px] lg:flex-none">
+        {/* Card de niveis so em BUY/SELL. No WAIT ele contradizia o veredito
+            (entrada, stop e alvos de um trade que a IA manda nao fazer) e alguem
+            podia operar esses precos. O plano de gatilhos acima substitui. */}
+        {!isWaitVerdict && (
+        <Card
+          data-testid="levels-card"
+          className="surface-terminal-elevated h-fit w-full rounded-[18px] fade-in-stagger"
+          style={{ animationDelay: '200ms' }}
+        >
+          <CardHeader className="pb-2">
+            <CardTitle className="tk-display text-lg">{t.analysis.levels}</CardTitle>
+            {levelsEstimated && (
+              <p data-testid="levels-estimated" className="text-xs text-[var(--text-secondary)]">{r.levelsEstimated}</p>
+            )}
+            {entryWarnings.map((item) => (
+              <p key={item} data-testid={`entry-warning-${item}`} className="text-xs text-[var(--accent-yellow)]">
+                {item === 2 ? r.entryWarningLocation : item === 7 ? r.entryWarningRoom : item === 8 ? r.entryWarningLate : item === 9 ? r.entryWarningTrend : item === 10 ? r.entryWarningForex : r.entryWarningNextTarget}
+              </p>
+            ))}
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm">
+            {signalState === 'ARMED' && entry !== null && !invalidTradePlan && (
+              <div data-testid="pending-order" className="rounded-md border border-[var(--border-accent)] bg-[var(--bg-overlay)] p-3 text-xs">
+                <p className="tabular-nums text-xs font-medium text-[var(--text-secondary)]">
+                  {r.pending.title}
+                </p>
+                <p className="mt-1 tabular-nums text-sm font-semibold text-[var(--text-primary)]">
+                  {r.pending.limitAt.replace('{price}', formatPrice(entry))}
+                </p>
+                <p className="mt-2 text-[var(--text-secondary)]">{r.pending.cancelIf}</p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[var(--text-primary)]/85">
+                  {pendingInvalidation !== null && <li>{r.pending.cancelClose.replace('{price}', formatPrice(pendingInvalidation))}</li>}
+                  {pendingTarget !== null && <li>{r.pending.cancelTarget.replace('{price}', formatPrice(pendingTarget))}</li>}
+                  {watchPlan && <li>{r.pending.cancelExpiry.replace('{n}', String(watchPlan.validForCandles))}</li>}
+                </ul>
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-overlay)] p-3">
+              <div>
+                <p className="text-xs text-[var(--text-secondary)]">{riskRewardLabel}</p>
+                <p className={`tabular-nums text-base font-semibold ${riskRewardTone}`}>
+                  {riskReward !== null ? `${formatNumber(riskReward, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })} : 1` : 'N/A'}
+                </p>
+                {!invalidTradePlan && tradeTone !== 'hold' && (rrTp1 !== null || rrTp2 !== null) && (
+                  <p className="tabular-nums text-[10px] text-[var(--text-secondary)]">
+                    {[rrTp1 !== null ? `TP1 ${formatNumber(rrTp1, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })}` : null, rrTp2 !== null ? `TP2 ${formatNumber(rrTp2, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })}` : null]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                )}
+                {riskRewardLow && (
+                  <p className="mt-0.5 tabular-nums text-[10px] font-semibold text-[var(--signal-sell)]">
+                    {r.rrBelowIdeal}
+                  </p>
+                )}
+              </div>
+              <div>
+                <p className="text-xs text-[var(--text-secondary)]">{t.analysis.confluence}</p>
+                <p className="tabular-nums text-base font-semibold text-[var(--text-primary)]">
+                  {confluence ? confluence.display : 'N/A'}
+                </p>
+              </div>
+            </div>
+            {/* Empate (02/12/2026): so conta, 1 / (1 + R). Ensina o que o R exige, sem prometer acerto. */}
+            {riskReward !== null && riskReward > 0 ? (
+              <p data-testid="breakeven-line" className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                {r.breakeven
+                  .replace('{r}', formatNumber(riskReward, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }))
+                  .replace('{p}', String(breakevenWinRate(riskReward)))}
+              </p>
+            ) : null}
+
+            <div className="space-y-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
+              <div className="flex items-center justify-between gap-3 rounded px-2 py-1">
+                <span className="text-[var(--text-secondary)]">{t.analysis.currentPrice}</span>
+                <CopyPrice value={currentPrice} text={formatPrice(currentPrice)} className="tabular-nums font-semibold text-[var(--text-primary)] transition-opacity hover:opacity-80" />
+              </div>
+
+              <div className="flex items-center justify-between gap-3 rounded border-t border-[var(--border-subtle)] px-2 py-1">
+                <span className="text-[var(--text-secondary)]">● {t.analysis.entry}</span>
+                <CopyPrice value={entry} text={formatPrice(entry)} className="tabular-nums font-semibold text-[var(--text-primary)] transition-opacity hover:opacity-80" />
+              </div>
+
+              <div className="flex items-center justify-between gap-3 rounded border-t border-[var(--border-subtle)] px-2 py-1">
+                <span className="whitespace-nowrap text-[var(--signal-sell)]">▼ {t.analysis.stopLoss}</span>
+                <span className="text-right"><CopyPrice value={stopLoss} text={formatPrice(stopLoss)} className="tabular-nums font-semibold text-[var(--signal-sell)] transition-opacity hover:opacity-80" /> <span className="tabular-nums text-xs">{formatSignedPercent(stopPercent)}</span>
+                  {stopPips !== null && <span className="ml-1 tabular-nums text-[10px] text-[var(--signal-sell)]/70">{stopPips}p</span>}</span>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 rounded border-t border-[var(--border-subtle)] px-2 py-1">
+                <span className="text-[var(--signal-buy)]">▲ TP1</span>
+                <span className="text-right"><CopyPrice value={takeProfit1} text={formatPrice(takeProfit1)} className="tabular-nums font-semibold text-[var(--signal-buy)] transition-opacity hover:opacity-80" /> <span className="tabular-nums text-xs">{formatPositivePercent(takeProfit1Percent)}</span>
+                  {tp1Pips !== null && <span className="ml-1 tabular-nums text-[10px] text-[var(--signal-buy)]/70">{tp1Pips}p</span>}</span>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 rounded border-t border-[var(--border-subtle)] px-2 py-1">
+                <span className="text-[var(--signal-buy)]">▲ TP2</span>
+                <span className="text-right"><CopyPrice value={takeProfit2} text={formatPrice(takeProfit2)} className="tabular-nums font-semibold text-[var(--signal-buy)] transition-opacity hover:opacity-80" /> <span className="tabular-nums text-xs">{formatPositivePercent(takeProfit2Percent)}</span>
+                  {tp2Pips !== null && <span className="ml-1 tabular-nums text-[10px] text-[var(--signal-buy)]/70">{tp2Pips}p</span>}</span>
+              </div>
+
+              {entryType && (
+                <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-overlay)] px-2 py-1.5 text-xs">
+                  <span className="text-[var(--text-secondary)]">{t.analysis.entryType}: </span>
+                  <span className="tabular-nums font-medium text-[var(--text-primary)]">{entryType}</span>
+                  {/* Trava de coerência: com R/R abaixo do ideal, não exibir "entrar a
+                      mercado agora" (contradiz o aviso). Mostra orientação de aguardar recuo. */}
+                  {invalidTradePlan ? null : riskRewardLow && entryType.toLowerCase() === 'market' ? (
+                    <p className="mt-0.5 text-[var(--signal-hold)]">{r.entryCautionRRLow}</p>
+                  ) : (
+                    entryCondition && <p className="mt-0.5 text-[var(--text-secondary)]">{entryCondition}</p>
+                  )}
+                </div>
+              )}
+
+              {invalidationLevel !== null && invalidationLevel > 0 && (
+                <div className="rounded border border-[var(--signal-sell)]/30 bg-[var(--signal-sell-bg)] px-2 py-1.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setShowInvalidation((v) => !v)}
+                    className="flex w-full items-center justify-between gap-2 text-left"
+                    aria-expanded={showInvalidation}
+                  >
+                    <span>
+                      <span className="text-[var(--signal-sell)]">{t.analysis.invalidation}: </span>
+                      <span className="tabular-nums font-semibold text-[var(--signal-sell)]">{formatPrice(invalidationLevel)}</span>
+                    </span>
+                    {invalidationNote && (
+                      <ChevronDown
+                        className={`h-3.5 w-3.5 flex-shrink-0 text-[var(--signal-sell)] transition-transform ${showInvalidation ? 'rotate-180' : ''}`}
+                      />
+                    )}
+                  </button>
+                  {showInvalidation && invalidationNote && (
+                    <p className="mt-1 text-[var(--signal-sell)]/70">{invalidationNote}</p>
+                  )}
+                </div>
+              )}
+
+              {sessionNote && (
+                <p className="rounded-sm bg-[var(--bg-overlay)] px-2 py-1.5 text-xs text-[var(--text-secondary)]">
+                  {sessionNote}
+                </p>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+        )}
+      {/* NO_TRADE com velas reais: os dois lados do preco, calculados pelo codigo. Analise antiga ou print: nada. */}
+      {signalState === 'NO_TRADE' && (analysisData.fullResponse?.aiLevel || (analysisData.fullResponse?.dataMode === 'real_data' && analysisData.fullResponse.levelMap)) ? (
+        <LevelMapCard
+          levelMap={analysisData.fullResponse?.dataMode === 'real_data' ? analysisData.fullResponse.levelMap ?? null : null}
+          aiLevel={analysisData.fullResponse?.aiLevel ?? null}
+          analysisId={analysisData.id ?? null}
+          alerts={alertsEnabled && !sample}
+          formatPrice={formatPrice}
+        />
+      ) : null}
+
+          {aside}
+        </div>
+      </div>
     </div>
   );
 };

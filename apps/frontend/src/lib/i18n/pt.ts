@@ -571,6 +571,13 @@ export default {
       outcomesText: "Uma entrada para esperar e Aguardar são respostas reais, não erros. Querem dizer que não há entrada no preço atual: a leitura diz o que esperar e, quando há candles de mercado, o preço que transformaria o Aguardar em compra ou venda.",
     },
     result: {
+      saved: "Salvo",
+      save: "Salvar",
+      watchLevel: "Nível para esperar",
+      breakEvenAt: "Empate em",
+      rrTp1: "R/R até o TP1",
+      realCandles: "Velas reais",
+      crumb: "Análises",
       rrBelowIdeal: 'R/R abaixo do ideal',
       breakeven: "Com {r}R, você precisa acertar {p}% das operações para empatar, antes dos custos.",
       askChart: "Perguntar sobre este gráfico",

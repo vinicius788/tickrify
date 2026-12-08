@@ -101,10 +101,10 @@ export default function ActivityHeatmap() {
   }
 
   return (
-    <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-5 py-4">
-      <div className="mb-3 flex items-center justify-between">
-        <div className="tk-stat-label">{t.nav.heatTitle}</div>
-        <div className="flex items-center gap-4 tabular-nums text-[12px] text-[var(--text-secondary)]">
+    <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-[18px] py-4">
+      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="text-sm font-semibold text-[var(--text-primary)]">{t.nav.heatTitle}</div>
+        <div className="flex items-center gap-4 tabular-nums text-xs text-[var(--text-faint)]">
           <span className="flex items-center gap-1">
             <Flame className={`h-3.5 w-3.5 ${currentStreak > 0 ? 'text-[var(--accent-green)]' : 'opacity-40'}`} />
             <span className={currentStreak > 0 ? 'font-semibold text-[var(--text-primary)]' : ''}>
@@ -125,7 +125,7 @@ export default function ActivityHeatmap() {
                 <div
                   key={cell.key}
                   title={`${cell.key} · ${cell.count} ${t.nav.analysesWord}`}
-                  className="h-[11px] w-[11px] rounded-[2px]"
+                  className="h-[11px] w-[11px] rounded-[3px]"
                   style={{ background: LEVEL_BG[levelFor(cell.count)] }}
                 />
               ) : (

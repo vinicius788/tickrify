@@ -562,6 +562,13 @@ export default {
       outcomesText: "Una entrada a esperar y Esperar son respuestas reales, no errores. Significan que no hay entrada al precio actual: la lectura dice qué esperar y, cuando hay velas de mercado, el precio que convertiría Esperar en una compra o una venta.",
     },
     result: {
+      saved: "Guardado",
+      save: "Guardar",
+      watchLevel: "Nivel a esperar",
+      breakEvenAt: "Equilibrio en",
+      rrTp1: "R/R hasta TP1",
+      realCandles: "Velas reales",
+      crumb: "Análisis",
       rrBelowIdeal: 'R/R por debajo de lo ideal',
       breakeven: "Con {r}R, necesitas acertar el {p}% de las operaciones para quedar en equilibrio, antes de costos.",
       askChart: "Preguntar sobre este gráfico",

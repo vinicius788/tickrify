@@ -1,4 +1,4 @@
-import { LANGUAGES, formatNumber, interpolate, type Language } from '@/lib/i18n';
+import { LANGUAGES, interpolate, type Language } from '@/lib/i18n';
 import { errorText } from '@/lib/i18n/messages';
 import { useState, useEffect, useMemo, useCallback, useRef, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -265,7 +265,7 @@ const DashboardPage = () => {
     });
   };
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
-  const { plan, total, used, isUnlimited, remaining, analysesAllTime, totalUsed, totalLimit, freeLocked, formerSubscriber, billingManageable, trial, trialBlocked, feedbackRewardAvailable, isLoading: isPlanLoading, isUnavailable: isUsageUnavailable, retry: retryUsage } = useAnalysisLimit();
+  const { plan, total, isUnlimited, remaining, analysesAllTime, totalUsed, totalLimit, freeLocked, formerSubscriber, billingManageable, trial, trialBlocked, feedbackRewardAvailable, isLoading: isPlanLoading, isUnavailable: isUsageUnavailable, retry: retryUsage } = useAnalysisLimit();
   const [theme, setTheme] = useTheme();
   // Tema na lateral (visual novo): troca na hora e grava na conta, como em Configuracoes.
   const toggleTheme = async () => {
@@ -298,6 +298,20 @@ const DashboardPage = () => {
     retry: false,
   });
   const { analyses: rawAnalyses, loading: loadingAnalyses, refetch: refetchAnalyses } = useAnalyses(40);
+  // "Save" da analise aberta = o favorito do My Trades (mesmo endpoint, otimista, desfaz se falhar).
+  // A analise aberta nao traz isFavorite; o estado vem da lista das 40 mais recentes.
+  const [favoriteOverride, setFavoriteOverride] = useState<Record<string, boolean>>({});
+  const favoriteOf = (id: string) =>
+    Object.prototype.hasOwnProperty.call(favoriteOverride, id)
+      ? favoriteOverride[id]
+      : (rawAnalyses.find((a) => a.id === id) as unknown as { isFavorite?: unknown } | undefined)?.isFavorite === true;
+  const toggleFavorite = (id: string) => {
+    const next = !favoriteOf(id);
+    setFavoriteOverride((prev) => ({ ...prev, [id]: next }));
+    void apiClient.setFavorite(id, next)
+      .then(() => refetchAnalyses())
+      .catch(() => setFavoriteOverride((prev) => ({ ...prev, [id]: !next })));
+  };
   // Codigo "Indique e ganhe" para o rodape dos cards de compartilhar (uma leitura por visita).
   useEffect(() => {
     if (!isDemo) void loadOwnReferral(getToken);
@@ -1730,7 +1744,34 @@ const DashboardPage = () => {
                   .replace('{date}', new Date(otherOpenTrade.since).toLocaleDateString(DATE_LOCALES[language] ?? 'en-US'))}
               </div>
             ) : null}
-            <AnalysisResult analysisData={analysisData} uploadedImage={uploadedImage} alertsEnabled={!isDemo && !freeLocked} base={base} />
+            <AnalysisResult
+              analysisData={analysisData}
+              uploadedImage={uploadedImage}
+              alertsEnabled={!isDemo && !freeLocked}
+              base={base}
+              favorite={!isDemo && !freeLocked && analysisData?.id && analysisData.status === 'completed' ? {
+                on: favoriteOf(analysisData.id),
+                toggle: () => toggleFavorite(analysisData.id),
+              } : null}
+              aside={
+                <>
+                  {tradeAnalysisId ? <TradePanel key={`trade-${tradeAnalysisId}`} analysisId={tradeAnalysisId} /> : null}
+                  {/* Seguir o setup: ao lado das acoes de sempre, nunca no lugar delas. */}
+                  {!isDemo && !freeLocked && analysisData?.id && analysisData.status === 'completed' && !(analysisData.fullResponse?.signalState === 'WATCH' && isWatchPlan(analysisData.fullResponse.watchPlan)) && !historicalPrintOf(analysisData.fullResponse) ? (
+                    <SetupAlertBar
+                      key={`alerts-${analysisData.id}`}
+                      analysisId={analysisData.id}
+                      recommendation={(() => {
+                        const tone = getRecommendationMeta(analysisData.recommendation).tone;
+                        return tone === 'buy' ? 'BUY' : tone === 'sell' ? 'SELL' : 'WAIT';
+                      })()}
+                      base={base}
+                      readHasLevels={Boolean(analysisData.fullResponse?.aiLevel || analysisData.fullResponse?.levelMap?.above || analysisData.fullResponse?.levelMap?.below)}
+                    />
+                  ) : null}
+                </>
+              }
+            />
             {!isDemo && !freeLocked && analysisData?.id && analysisData.status === 'completed' ? (
               <AnalysisQuestions
                 key={`ask-${analysisData.id}`}
@@ -1738,21 +1779,7 @@ const DashboardPage = () => {
                 signalState={resolveSignalState(analysisData.fullResponse?.signalState ?? analysisData.signalState, analysisData.recommendation, analysisData.fullResponse?.analysis?.entryType, analysisData.fullResponse?.analysis?.alternativeScenario)}
               />
             ) : null}
-            {tradeAnalysisId ? <TradePanel key={`trade-${tradeAnalysisId}`} analysisId={tradeAnalysisId} /> : null}
             {!isDemo && !freeLocked && feedbackRewardAvailable && analysisData?.status === 'completed' ? <FeedbackRewardCard source="result" /> : null}
-            {/* Seguir o setup: ao lado das acoes de sempre, nunca no lugar delas. */}
-            {!isDemo && !freeLocked && analysisData?.id && analysisData.status === 'completed' && !(analysisData.fullResponse?.signalState === 'WATCH' && isWatchPlan(analysisData.fullResponse.watchPlan)) && !historicalPrintOf(analysisData.fullResponse) ? (
-              <SetupAlertBar
-                key={`alerts-${analysisData.id}`}
-                analysisId={analysisData.id}
-                recommendation={(() => {
-                  const tone = getRecommendationMeta(analysisData.recommendation).tone;
-                  return tone === 'buy' ? 'BUY' : tone === 'sell' ? 'SELL' : 'WAIT';
-                })()}
-                base={base}
-                readHasLevels={Boolean(analysisData.fullResponse?.aiLevel || analysisData.fullResponse?.levelMap?.above || analysisData.fullResponse?.levelMap?.below)}
-              />
-            ) : null}
             {/* Pagantes mantêm as estrelas; gratuitos autenticados avaliam utilidade. */}
             {!isDemo && !isPlanLoading && !isUsageUnavailable && user?.id && analysisData?.id && analysisData.status === 'completed' ? (
               <RatingCard key={`${user.id}:${analysisData.id}:${isUnlimited}`} analysisId={analysisData.id} userId={user.id} usefulnessUserId={isUnlimited ? undefined : user.id} />
