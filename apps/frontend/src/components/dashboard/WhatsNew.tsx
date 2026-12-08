@@ -87,26 +87,32 @@ export default function WhatsNewPage({ base, eyebrow }: { base: string; eyebrow:
   const day = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString(LOCALES[language], { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <div>
         {eyebrow}
-        <h1 className="tk-display mt-0.5 text-2xl md:text-[30px]">{w.title}</h1>
-        <p className="mt-2 text-sm text-[var(--text-secondary)]">{w.sub}</p>
+        <h1 className="mt-0.5 text-[26px] font-bold tracking-[-0.045em] text-[var(--text-primary)] md:text-[30px]">{w.title}</h1>
+        <p className="mt-1.5 text-[13px] text-[var(--text-secondary)]">{w.sub}</p>
       </div>
-      <ol className="flex flex-col gap-3" data-testid="whats-new-list">
+      <ol className="relative flex max-w-[820px] flex-col" data-testid="whats-new-list">
+        <span aria-hidden="true" className="absolute bottom-2 left-[7px] top-2 w-0.5 bg-[var(--border-subtle)]" />
         {WHATS_NEW.map((item) => {
           const text = w.items[item.id];
           return (
-            <li key={item.id} className="flex flex-col gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5">
-              <div className="flex items-center gap-2">
-                <span className="tk-meta tabular-nums">{day(item.date)}</span>
+            <li key={item.id} className="relative pb-3 pl-[30px]">
+              <span
+                aria-hidden="true"
+                className={`absolute left-0 top-[18px] h-4 w-4 rounded-full border-[3px] border-[var(--bg-base)] ${isNew(item.date) ? 'bg-[var(--text-primary)]' : 'bg-[var(--border-default)]'}`}
+              />
+              <div className="flex flex-col gap-1.5 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-[18px] py-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="tabular-nums text-xs text-[var(--text-faint)]">{day(item.date)}</span>
                 {isNew(item.date) ? (
-                  <span key="new" className="rounded-full bg-[var(--badge-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--badge-fg)]">
+                  <span key="new" className="rounded-full bg-[var(--inverse-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--inverse-fg)]">
                     {w.newTag}
                   </span>
                 ) : null}
               </div>
-              <p className="text-base font-semibold text-[var(--text-primary)]">{text.title}</p>
+              <p className="text-base font-bold tracking-[-0.02em] text-[var(--text-primary)]">{text.title}</p>
               <p className="text-sm leading-relaxed text-[var(--text-secondary)]">{text.body}</p>
               {item.to !== null ? (
                 <div>
@@ -119,6 +125,7 @@ export default function WhatsNewPage({ base, eyebrow }: { base: string; eyebrow:
                   </Link>
                 </div>
               ) : null}
+              </div>
             </li>
           );
         })}
