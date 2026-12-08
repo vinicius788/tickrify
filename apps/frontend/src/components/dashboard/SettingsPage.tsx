@@ -145,19 +145,19 @@ const SettingsPage = ({ eyebrow }: { eyebrow: ReactNode }) => {
           : s.statusActive.replace('{date}', formatDate(subscription.currentPeriodEnd));
   const statusTone = ended || pastDue || subscription?.cancelAtPeriodEnd ? 'var(--signal-hold)' : 'var(--signal-buy)';
 
-  const card = 'rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 md:p-6';
+  const card = 'rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-[18px]';
   const row = 'flex items-center justify-between gap-4 border-t border-[var(--border-subtle)] py-3 text-sm';
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
-      <div>
+    <div className="flex max-w-[880px] flex-col gap-2.5">
+      <div className="mb-1.5">
         {eyebrow}
-        <h1 className="tk-display mt-0.5 text-2xl md:text-[30px]">{s.title}</h1>
-        <p className="mt-2 text-sm text-[var(--text-secondary)]">{s.sub}</p>
+        <h1 className="mt-0.5 text-[26px] font-bold tracking-[-0.045em] text-[var(--text-primary)] md:text-[30px]">{s.title}</h1>
+        <p className="mt-1.5 text-[13px] text-[var(--text-secondary)]">{s.sub}</p>
       </div>
 
       <section className={card} aria-labelledby="settings-account">
-        <h2 id="settings-account" className="tk-stat-label mb-4">
+        <h2 id="settings-account" className="text-[15px] font-bold tracking-[-0.01em] text-[var(--text-primary)] mb-4">
           {s.accountTitle}
         </h2>
 
@@ -290,7 +290,7 @@ const SettingsPage = ({ eyebrow }: { eyebrow: ReactNode }) => {
       <RitualsCard getToken={getToken} className={card} />
 
       <section className={card} aria-labelledby="settings-appearance">
-        <h2 id="settings-appearance" className="tk-stat-label mb-1">
+        <h2 id="settings-appearance" className="text-[15px] font-bold tracking-[-0.01em] text-[var(--text-primary)] mb-1">
           {s.appearanceTitle}
         </h2>
         <p className="mb-4 text-sm text-[var(--text-secondary)]">{s.appearanceSub}</p>

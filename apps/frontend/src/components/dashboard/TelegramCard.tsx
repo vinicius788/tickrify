@@ -74,7 +74,7 @@ const TelegramCard = ({ getToken, className }: { getToken: () => Promise<string 
 
   return (
     <section className={className} aria-labelledby="settings-telegram">
-      <h2 id="settings-telegram" className="tk-stat-label mb-1">
+      <h2 id="settings-telegram" className="text-[15px] font-bold tracking-[-0.01em] text-[var(--text-primary)] mb-1">
         {s.telegramTitle}
       </h2>
       <p className="mb-4 text-sm text-[var(--text-secondary)]">{s.telegramSub}</p>

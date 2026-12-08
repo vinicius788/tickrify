@@ -53,7 +53,7 @@ const PushCard = ({ className }: { className: string }) => {
 
   return (
     <section className={className} aria-labelledby="settings-push">
-      <h2 id="settings-push" className="tk-stat-label mb-1">
+      <h2 id="settings-push" className="text-[15px] font-bold tracking-[-0.01em] text-[var(--text-primary)] mb-1">
         {s.pushTitle}
       </h2>
       <p className="mb-4 text-sm text-[var(--text-secondary)]">{s.pushSub}</p>

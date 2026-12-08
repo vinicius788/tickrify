@@ -65,7 +65,7 @@ const RitualsCard = ({ getToken, className }: { getToken: () => Promise<string |
 
   return (
     <section className={className} aria-labelledby="settings-rituals">
-      <h2 id="settings-rituals" className="tk-stat-label mb-1">
+      <h2 id="settings-rituals" className="text-[15px] font-bold tracking-[-0.01em] text-[var(--text-primary)] mb-1">
         {s.ritualsTitle}
       </h2>
       <p className="mb-4 text-sm text-[var(--text-secondary)]">{s.ritualsSub}</p>

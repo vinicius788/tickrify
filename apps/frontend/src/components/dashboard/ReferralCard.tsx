@@ -25,7 +25,7 @@ const ReferralCard = ({ getToken, className }: { getToken: () => Promise<string 
   if (referral?.affiliate) {
     return (
       <section className={className} aria-labelledby="settings-referral">
-        <h2 id="settings-referral" className="tk-stat-label mb-1">{s.title}</h2>
+        <h2 id="settings-referral" className="text-[15px] font-bold tracking-[-0.01em] text-[var(--text-primary)] mb-1">{s.title}</h2>
         <p className="text-sm text-[var(--text-secondary)]">
           <Link to="/affiliate" className="underline underline-offset-2 hover:text-[var(--text-primary)]">{s.affiliate}</Link>
         </p>
@@ -52,7 +52,7 @@ const ReferralCard = ({ getToken, className }: { getToken: () => Promise<string 
 
   return (
     <section className={className} aria-labelledby="settings-referral">
-      <h2 id="settings-referral" className="tk-stat-label mb-1">{s.title}</h2>
+      <h2 id="settings-referral" className="text-[15px] font-bold tracking-[-0.01em] text-[var(--text-primary)] mb-1">{s.title}</h2>
       <p className="mb-4 text-sm text-[var(--text-secondary)]">{s.sub}</p>
 
       {link ? (
