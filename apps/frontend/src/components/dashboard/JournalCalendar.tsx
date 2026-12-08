@@ -12,7 +12,6 @@ import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useUser } from '@clerk/clerk-react';
 import { CalendarDays, ChevronLeft, ChevronRight, ExternalLink, ImageOff, Maximize2, NotebookPen } from 'lucide-react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import EmptyState from '@/components/dashboard/EmptyState';
@@ -85,7 +84,7 @@ function GroupCard({ title, rows, label, j }: { title: string; rows: GroupRow[];
   const locale = LOCALES[language];
   if (rows.length === 0) return null;
   return (
-    <div className="min-w-0 rounded-lg border border-[var(--border-subtle)] p-3">
+    <div className="min-w-0 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
       <p className="mb-2 text-xs text-[var(--text-secondary)]">{title}</p>
       <div className="flex flex-col gap-1.5">
         {rows.slice(0, 6).map((row) => (
@@ -114,9 +113,9 @@ function OutcomesCard({ o, j, locale }: { o: OutcomeStats; j: JournalCopy; local
   const decided = o.targetFirst + o.stopFirst;
   if (decided === 0 && o.open === 0) return null;
   const pct = (v: number) => String(Math.round(v * 100));
-  const tile = 'rounded-lg bg-[var(--bg-base)] px-3 py-2';
+  const tile = 'rounded-[14px] bg-[var(--fill-2)] px-3.5 py-3';
   return (
-    <section className="mt-4 rounded-lg border border-[var(--border-subtle)] p-3" aria-labelledby="journal-outcomes-title" data-testid="journal-outcomes">
+    <section className="mt-3 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-[18px] py-4" aria-labelledby="journal-outcomes-title" data-testid="journal-outcomes">
       <h3 id="journal-outcomes-title" className="text-sm font-semibold text-[var(--text-primary)]">{j.outcomesTitle}</h3>
       <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">{j.outcomesSub}</p>
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -164,7 +163,7 @@ function OutcomesCard({ o, j, locale }: { o: OutcomeStats; j: JournalCopy; local
 /** Desempenho do mes (05/10/2026). A conta mora em `computeMonthStats` (testada). */
 function JournalStats({ stats, j, locale }: { stats: MonthStats; j: JournalCopy; locale: string }) {
   if (stats.closed === 0) {
-    return <p className="mt-4 rounded-lg border border-[var(--border-subtle)] px-4 py-4 text-center text-xs text-[var(--text-secondary)]">{j.statsEmpty}</p>;
+    return <p className="mt-3 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-4 text-center text-xs text-[var(--text-secondary)]">{j.statsEmpty}</p>;
   }
   const dayLabel = (key: string) =>
     upperFirst(new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(new Date(`${key}T12:00:00`)), locale);
@@ -172,9 +171,9 @@ function JournalStats({ stats, j, locale }: { stats: MonthStats; j: JournalCopy;
   // 04/01/2026 foi domingo: chave 0 = domingo, como `Date.getDay()`.
   const weekdayLabel = (key: string) => upperFirst(weekdayFmt.format(new Date(2026, 0, 4 + Number(key))), locale);
   const sideLabel = (key: string) => getRecommendationMeta(key).label;
-  const tile = 'rounded-lg bg-[var(--bg-base)] px-3 py-2';
+  const tile = 'rounded-[14px] bg-[var(--fill-2)] px-3.5 py-3';
   return (
-    <section className="mt-4" aria-labelledby="journal-stats-title">
+    <section className="mt-3 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-[18px] py-4" aria-labelledby="journal-stats-title">
       <h3 id="journal-stats-title" className="mb-2 text-sm font-semibold text-[var(--text-primary)]">{j.statsTitle}</h3>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div className={tile}>
@@ -210,7 +209,7 @@ function JournalStats({ stats, j, locale }: { stats: MonthStats; j: JournalCopy;
         </div>
       </div>
 
-      <div className="mt-3 rounded-lg border border-[var(--border-subtle)] p-3">
+      <div className="mt-3 rounded-[14px] bg-[var(--fill-2)] p-3">
         <p className="mb-1 text-xs text-[var(--text-secondary)]">{j.equity}</p>
         {stats.equity.length > 0 ? (
           <EquityCurve points={stats.equity} />
@@ -241,7 +240,7 @@ function AiComparisonCard({ c, j }: { c: AiComparison; j: JournalCopy }) {
     Object.entries(values).reduce((acc, [k, v]) => acc.replace(`{${k}}`, String(v)), text);
   const row = 'flex items-start justify-between gap-3 text-xs';
   return (
-    <section className="mt-3 rounded-lg border border-[var(--border-subtle)] p-3" aria-labelledby="journal-vs-title">
+    <section className="mt-3 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-[18px] py-4" aria-labelledby="journal-vs-title">
       <h3 id="journal-vs-title" className="text-sm font-semibold text-[var(--text-primary)]">{j.vsTitle}</h3>
       <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">{j.vsSub}</p>
       <div className="mt-3 flex flex-col gap-2">
@@ -350,82 +349,83 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
       : v === 'NO_FILL' ? tr.noFill : j.noResult;
 
   const navBtn =
-    'inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-subtle)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)] disabled:pointer-events-none disabled:opacity-30';
+    'inline-flex h-[38px] w-[38px] items-center justify-center rounded-[11px] border border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)] disabled:pointer-events-none disabled:opacity-30';
 
   return (
-    <Card className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)]">
-      <CardHeader className="pb-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <CardTitle className="tk-display text-lg">{j.title}</CardTitle>
-            <CardDescription className="mt-0.5 text-xs">{j.subtitle}</CardDescription>
-            <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[var(--text-secondary)]">{t.productClarity.personalMetrics}</p>
-          </div>
-          <div className="flex items-center gap-2">
-            {!isCurrentMonth && (
-              <button
-                type="button"
-                onClick={goToday}
-                className="rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)] transition-colors hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)]"
-              >
-                {j.today}
-              </button>
-            )}
-            <button type="button" onClick={() => goMonth(-1)} className={navBtn} aria-label={j.prev} title={j.prev}>
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <span className="min-w-[9rem] text-center tabular-nums text-sm text-[var(--text-primary)]">
-              {monthLabel}
-            </span>
-            <button
-              type="button"
-              onClick={() => goMonth(1)}
-              disabled={isCurrentMonth}
-              className={navBtn}
-              aria-label={j.next}
-              title={j.next}
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
+    <div className="flex flex-col">
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="mr-auto min-w-0">
+          <p className="text-[13px] text-[var(--text-secondary)]">{j.subtitle}</p>
+          <h1 className="mt-0.5 text-[26px] font-bold tracking-[-0.045em] text-[var(--text-primary)] md:text-[30px]">{j.title}</h1>
         </div>
-      </CardHeader>
+      </div>
+      {user ? <div className="mt-3"><WatchingLink /></div> : null}
 
-      <CardContent className="p-0">
-        {user ? <WatchingLink /> : null}
-        {/* ── Resumo do mes ─────────────────────────────────────── */}
-        <div className="grid grid-cols-2 gap-2 border-y border-[var(--border-subtle)] px-5 py-4 sm:grid-cols-4">
-          <div className="rounded-lg bg-[var(--bg-base)] px-3 py-2">
-            <p className="text-xs text-[var(--text-secondary)]">{j.analyses}</p>
-            <p className="tabular-nums text-lg font-semibold text-[var(--text-primary)]">{totals.count}</p>
-          </div>
-          <div className="rounded-lg bg-[var(--bg-base)] px-3 py-2">
-            <p className="text-xs text-[var(--text-secondary)]">{j.winRate}</p>
-            <p className="tabular-nums text-lg font-semibold text-[var(--signal-buy)]">
-              {decided > 0 ? `${Math.round((totals.wins / decided) * 1000) / 10}%` : '-'}
-            </p>
-            <p className="tabular-nums text-[10px] text-[var(--text-secondary)]">
-              {totals.wins}{tr.winShort} / {totals.losses}{tr.lossShort}
-            </p>
-          </div>
-          <div className="rounded-lg bg-[var(--bg-base)] px-3 py-2">
-            <p className="text-xs text-[var(--text-secondary)]">{j.pnl}</p>
-            <p className="tabular-nums text-lg font-semibold" style={{ color: pnlColor(totals.pnl) }}>
-              {totals.pnl !== null ? fmtPnl(totals.pnl, locale) : '-'}
-            </p>
-          </div>
-          <div className="rounded-lg bg-[var(--bg-base)] px-3 py-2">
-            <p className="text-xs text-[var(--text-secondary)]">{j.activeDays}</p>
-            <p className="tabular-nums text-lg font-semibold text-[var(--text-primary)]">{totals.activeDays}</p>
-          </div>
+      <div className="mt-4 flex items-center gap-2">
+        <button type="button" onClick={() => goMonth(-1)} className={navBtn} aria-label={j.prev} title={j.prev}>
+          <ChevronLeft className="h-4 w-4" />
+        </button>
+        <span className="min-w-[150px] text-center text-lg font-bold capitalize tracking-[-0.03em] text-[var(--text-primary)]">
+          {monthLabel}
+        </span>
+        <button
+          type="button"
+          onClick={() => goMonth(1)}
+          disabled={isCurrentMonth}
+          className={navBtn}
+          aria-label={j.next}
+          title={j.next}
+        >
+          <ChevronRight className="h-4 w-4" />
+        </button>
+        {!isCurrentMonth && (
+          <button
+            type="button"
+            onClick={goToday}
+            className="ml-1 rounded-[11px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-2 text-[13px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)]"
+          >
+            {j.today}
+          </button>
+        )}
+      </div>
+
+      {/* ── Resumo do mes ─────────────────────────────────────── */}
+      <div className="mt-3 grid grid-cols-2 gap-2.5 md:grid-cols-4">
+        <div className="rounded-[18px] bg-[var(--panel-bg)] px-4 py-3.5 text-[var(--panel-fg)] shadow-[inset_0_0_0_1px_var(--panel-ring)]">
+          <p className="text-xs text-[var(--panel-muted)]">{j.pnl}</p>
+          <p
+            className="mt-1 tabular-nums text-[26px] font-bold leading-none tracking-[-0.05em]"
+            style={{ color: totals.pnl === null ? 'var(--panel-muted)' : totals.pnl < 0 ? 'var(--on-panel-sell)' : 'var(--panel-fg)' }}
+          >
+            {totals.pnl !== null ? fmtPnl(totals.pnl, locale) : '-'}
+          </p>
         </div>
+        <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
+          <p className="text-xs text-[var(--text-secondary)]">{j.analyses}</p>
+          <p className="mt-1 tabular-nums text-[26px] font-bold leading-none tracking-[-0.05em] text-[var(--text-primary)]">{totals.count}</p>
+        </div>
+        <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
+          <p className="text-xs text-[var(--text-secondary)]">{j.activeDays}</p>
+          <p className="mt-1 tabular-nums text-[26px] font-bold leading-none tracking-[-0.05em] text-[var(--text-primary)]">{totals.activeDays}</p>
+        </div>
+        <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
+          <p className="text-xs text-[var(--text-secondary)]">{j.winRate}</p>
+          <p className="mt-1 tabular-nums text-[26px] font-bold leading-none tracking-[-0.05em] text-[var(--text-primary)]">
+            {decided > 0 ? `${Math.round((totals.wins / decided) * 1000) / 10}%` : '-'}
+          </p>
+          <p className="mt-1 tabular-nums text-[11px] text-[var(--text-faint)]">
+            {totals.wins}{tr.winShort} / {totals.losses}{tr.lossShort}
+          </p>
+        </div>
+      </div>
+      <p className="mt-2 max-w-2xl text-[11px] leading-relaxed text-[var(--text-faint)]">{t.productClarity.personalMetrics}</p>
 
         {query.data?.truncated && (
-          <p className="border-b border-[var(--border-subtle)] px-5 py-2 text-xs text-[var(--tone-warn-3)]">{j.truncated}</p>
+          <p className="mt-2 text-xs text-[var(--tone-warn-3)]">{j.truncated}</p>
         )}
 
         {query.isError ? (
-          <div className="flex flex-col items-center gap-3 py-12 text-center">
+          <div className="mt-2.5 flex flex-col items-center gap-3 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] py-12 text-center">
             <p className="text-sm text-[var(--text-secondary)]">{j.error}</p>
             <button
               type="button"
@@ -436,13 +436,14 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
             </button>
           </div>
         ) : (
-          <div className="p-3 sm:p-5">
+          <div className="mt-2.5">
             {/* ── Grade ─────────────────────────────────────────── */}
+            <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-2.5 sm:p-3.5">
             <div className="grid grid-cols-7 gap-1 sm:gap-1.5" aria-busy={query.isLoading}>
               {weekdayLabels.map((label) => (
                 <div
                   key={label}
-                  className="pb-1 text-center tabular-nums text-xs text-[var(--text-secondary)]"
+                  className="pb-1 text-center text-[11px] font-semibold capitalize text-[var(--text-faint)]"
                 >
                   {label}
                 </div>
@@ -467,7 +468,7 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
                     aria-label={`${new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(date)}${
                       day ? `, ${day.count === 1 ? j.dayAnalysis : j.dayAnalyses.replace('{n}', String(day.count))}` : ''
                     }`}
-                    className={`flex min-h-[52px] flex-col items-stretch rounded-lg border p-1 text-left transition-colors sm:min-h-[96px] sm:p-2 ${
+                    className={`flex min-h-[52px] flex-col items-stretch rounded-xl border p-1 text-left transition-colors sm:min-h-[96px] sm:p-2 ${
                       isSelected
                         ? 'border-[var(--text-primary)]'
                         : 'border-[var(--border-subtle)] hover:border-[var(--text-secondary)]'
@@ -511,6 +512,7 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
                 );
               })}
             </div>
+            </div>
 
             {!query.isLoading && totals.count === 0 ? (
               <div className="mt-4">
@@ -529,7 +531,7 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
                 </p>
 
                 {/* ── Dia escolhido ─────────────────────────────── */}
-                <div className="mt-4 rounded-lg border border-[var(--border-subtle)]">
+                <div className="mt-3 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)]">
                   {!selected ? (
                     <p className="px-4 py-6 text-center text-sm text-[var(--text-secondary)]">{j.selectDay}</p>
                   ) : (
@@ -578,7 +580,7 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
                                   onClick={() => imageUrl && !broken && setViewer({ url: imageUrl, title })}
                                   disabled={!imageUrl || broken}
                                   aria-label={`${j.viewChart}: ${title}`}
-                                  className="group relative h-12 w-16 shrink-0 overflow-hidden rounded-md border border-[var(--border-subtle)] bg-[var(--bg-overlay)] sm:h-14 sm:w-20"
+                                  className="group relative h-12 w-16 shrink-0 overflow-hidden rounded-[10px] bg-[var(--media-bg)] sm:h-[50px] sm:w-[72px]"
                                 >
                                   {imageUrl && !broken ? (
                                     <>
@@ -674,7 +676,6 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
             )}
           </div>
         )}
-      </CardContent>
 
       {noteFor && (
         <TradeNoteDialog
@@ -709,7 +710,7 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
           )}
         </DialogContent>
       </Dialog>
-    </Card>
+    </div>
   );
 };
 
