@@ -1736,6 +1736,7 @@ export default {
     open: "Ouvrir",
     badge: "{n} nouveautés",
     items: {
+      newLook: { title: "Un nouveau look, et un seul endroit pour partager vos trades", body: "L’espace connecté a un nouveau design. Partagez un trade clôturé ou toute la journée depuis My Trades, le Journal ou l’analyse : choisissez un fond ou une photo de votre appareil, modifiez le titre et téléchargez-le en story, post ou feed, en image ou en courte vidéo." },
       indexCandles: { title: "Bougies de marché pour le Nasdaq-100 et le S&P 500", body: "Les graphiques du Nasdaq-100 et du S&P 500 sont désormais analysés avec des bougies de marché tant que le marché à terme du CME est ouvert, ajustées au prix de votre capture. Les alertes de prix et Mes actifs fonctionnent pour les deux." },
       rituals: { title: "Résumé hebdo et niveaux du jour", body: "Le dimanche soir, le résumé de votre semaine ; à l’ouverture du marché, les niveaux de vos actifs. Par notification ou Telegram, et chacun se désactive dans les Paramètres." },
       recap: { title: "Votre mois sur Tickrify", body: "Les 7 premiers jours de chaque mois, l’accueil du tableau de bord affiche le récap du mois précédent : analyses, setups suivis et résultats marqués. Partagez-le en image ou en vidéo, avec votre lien de parrainage." },

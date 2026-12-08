@@ -1736,6 +1736,7 @@ export default {
     open: "Abrir",
     badge: "{n} novedades",
     items: {
+      newLook: { title: "Nuevo diseño y un solo lugar para compartir tus trades", body: "El área de tu cuenta tiene un diseño nuevo. Comparte un trade cerrado o el día entero desde My Trades, el Diario o el análisis: elige un fondo o una foto de tu dispositivo, edita el título y descárgalo como story, post o feed, en imagen o video corto." },
       indexCandles: { title: "Velas de mercado para Nasdaq-100 y S&P 500", body: "Los gráficos de Nasdaq-100 y S&P 500 ahora se analizan con velas de mercado mientras el mercado de futuros de CME esté abierto, ajustadas al precio de tu captura. Las alertas de precio y Mis activos funcionan para ambos." },
       rituals: { title: "Resumen semanal y niveles del día", body: "El domingo por la noche llega el resumen de tu semana; en la apertura del mercado, los niveles de tus activos. Por el móvil o Telegram, y puedes desactivar cada uno en Configuración." },
       recap: { title: "Tu mes en Tickrify", body: "En los primeros 7 días de cada mes, el inicio del panel muestra el resumen del mes anterior: análisis, setups seguidos y resultados marcados. Puedes compartirlo como imagen o video, con tu enlace de referido." },
