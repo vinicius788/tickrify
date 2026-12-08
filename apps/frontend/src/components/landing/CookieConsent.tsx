@@ -42,7 +42,7 @@ const CookieConsent = () => {
         <button type="button" className="site-btn site-btn-primary site-btn-sm" onClick={() => choose('granted')}>
           Accept all
         </button>
-        <button type="button" className="site-btn site-btn-ghost site-btn-sm" onClick={() => choose('denied')}>
+        <button type="button" className="site-btn site-btn-glass site-btn-sm" onClick={() => choose('denied')}>
           Essential only
         </button>
       </div>

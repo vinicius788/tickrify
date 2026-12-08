@@ -53,7 +53,7 @@ const AUDIENCES: Array<{ value: AffiliateApplication['audience']; label: string 
 ];
 
 const inputClass =
-  'w-full rounded-lg border border-[var(--s-hair)] bg-transparent px-3 py-2 text-base text-[var(--s-fg)]';
+  'w-full rounded-lg border border-[var(--s-hair)] bg-transparent px-3 py-2 text-base text-[var(--s-ink)]';
 
 type CodeState = 'idle' | 'checking' | 'available' | 'taken' | 'invalid' | 'unknown';
 
@@ -134,7 +134,7 @@ function ApplicationForm({
       }}
     >
       <label className="block text-sm">
-        <span className="mb-1 block text-[var(--s-fg)]">Your coupon code</span>
+        <span className="mb-1 block text-[var(--s-ink)]">Your coupon code</span>
         <input
           type="text"
           value={code}
@@ -149,13 +149,13 @@ function ApplicationForm({
           aria-describedby="affiliate-code-hint"
           className={`${inputClass} font-mono uppercase`}
         />
-        <span id="affiliate-code-hint" className="mt-1 block text-xs text-[var(--s-fg-3)]" aria-live="polite">
+        <span id="affiliate-code-hint" className="mt-1 block text-xs text-[var(--s-mute)]" aria-live="polite">
           <span key={codeState}>{CODE_HINT[codeState] || 'Letters A to Z and numbers, 4 to 20 characters. It is also your link code.'}</span>
         </span>
       </label>
-      <p className="text-sm text-[var(--s-fg-2)]">Everything below is optional. We already have the email on your account.</p>
+      <p className="text-sm text-[var(--s-body)]">Everything below is optional. We already have the email on your account.</p>
       <label className="block text-sm">
-        <span className="mb-1 block text-[var(--s-fg)]">Where is your audience? (optional)</span>
+        <span className="mb-1 block text-[var(--s-ink)]">Where is your audience? (optional)</span>
         <select value={platform} onChange={(e) => setPlatform(e.target.value as AffiliateApplication['platform'] | '')} className={inputClass}>
           <option value="">Not specified</option>
           {PLATFORMS.map((p) => (
@@ -166,7 +166,7 @@ function ApplicationForm({
         </select>
       </label>
       <label className="block text-sm">
-        <span className="mb-1 block text-[var(--s-fg)]">Link to your profile, channel or community (optional)</span>
+        <span className="mb-1 block text-[var(--s-ink)]">Link to your profile, channel or community (optional)</span>
         <input
           type="url"
           value={url}
@@ -175,10 +175,10 @@ function ApplicationForm({
           maxLength={300}
           className={inputClass}
         />
-        {!urlOk ? <span className="mt-1 block text-xs text-[var(--s-fg-3)]">Use the full link, starting with https://, or leave it empty.</span> : null}
+        {!urlOk ? <span className="mt-1 block text-xs text-[var(--s-mute)]">Use the full link, starting with https://, or leave it empty.</span> : null}
       </label>
       <label className="block text-sm">
-        <span className="mb-1 block text-[var(--s-fg)]">How many followers or members? (optional)</span>
+        <span className="mb-1 block text-[var(--s-ink)]">How many followers or members? (optional)</span>
         <select value={audience} onChange={(e) => setAudience(e.target.value as AffiliateApplication['audience'] | '')} className={inputClass}>
           <option value="">Not specified</option>
           {AUDIENCES.map((a) => (
@@ -189,7 +189,7 @@ function ApplicationForm({
         </select>
       </label>
       <label className="block text-sm">
-        <span className="mb-1 block text-[var(--s-fg)]">Anything you want to tell us? (optional)</span>
+        <span className="mb-1 block text-[var(--s-ink)]">Anything you want to tell us? (optional)</span>
         <textarea
           value={note}
           onChange={(e) => setNote(e.target.value)}
@@ -222,8 +222,8 @@ function CopyField({ label, value }: { label: string; value: string }) {
     <div className="site-kpi">
       <div className="site-kpi-label">{label}</div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <code className="break-all font-mono text-sm text-[var(--s-fg)]">{value}</code>
-        <button type="button" onClick={copy} className="site-btn site-btn-sm site-btn-ghost">
+        <code className="break-all font-mono text-sm text-[var(--s-ink)]">{value}</code>
+        <button type="button" onClick={copy} className="site-btn site-btn-sm site-btn-glass">
           Copy
         </button>
       </div>
@@ -268,13 +268,13 @@ function PostKit({ data }: { data: AffiliateShareData }) {
         {CAPTIONS.map((c) => (
           <div key={c.kind} className="site-kpi flex flex-col">
             <div className="site-kpi-label">{c.label}</div>
-            <p className="mt-1 text-xs text-[var(--s-fg-3)]">{c.hint}</p>
-            <p className="mt-3 flex-1 whitespace-pre-line text-sm text-[var(--s-fg)]">{buildAffiliateCaption(data, c.kind)}</p>
+            <p className="mt-1 text-xs text-[var(--s-mute)]">{c.hint}</p>
+            <p className="mt-3 flex-1 whitespace-pre-line text-sm text-[var(--s-ink)]">{buildAffiliateCaption(data, c.kind)}</p>
             <button
               type="button"
               onClick={() => copy(c.kind, c.label)}
               aria-label={`Copy ${c.label.toLowerCase()}`}
-              className="site-btn site-btn-sm site-btn-ghost mt-4 self-start"
+              className="site-btn site-btn-sm site-btn-glass mt-4 self-start"
             >
               Copy
             </button>
@@ -313,17 +313,17 @@ const AffiliateDashboardPage = () => {
 
   return (
     <SiteLayout>
-      <section className="site-dark site-phead">
+      <section className="site-phead">
         <div className="site-wrap">
           <span className="site-eyebrow">Affiliate dashboard</span>
-          <h1>Your referrals and earnings</h1>
-          {query.isLoading ? <p>Loading your dashboard.</p> : null}
-          {query.isError ? <p>Your dashboard is not loading right now. Refresh in a moment.</p> : null}
+          <h1 className="site-h2 site-h2-52" style={{ marginInline: 'auto' }}>Your referrals and earnings</h1>
+          {query.isLoading ? <p className="site-lead">Loading your dashboard.</p> : null}
+          {query.isError ? <p className="site-lead">Your dashboard is not loading right now. Refresh in a moment.</p> : null}
         </div>
       </section>
 
       {data && !data.affiliate ? (
-        <section className="site-dark site-body-tight">
+        <section className="site-aff-body">
           <div className="site-wrap">
             <div className="site-callout">
               <h3>You are not in the affiliate program yet</h3>
@@ -348,7 +348,7 @@ const AffiliateDashboardPage = () => {
       ) : null}
 
       {data?.affiliate?.status === 'PENDING' || data?.affiliate?.status === 'REJECTED' ? (
-        <section className="site-dark site-body-tight">
+        <section className="site-aff-body">
           <div className="site-wrap">
             <div className="site-callout">
               {data.affiliate.status === 'PENDING' ? (
@@ -368,7 +368,7 @@ const AffiliateDashboardPage = () => {
       ) : null}
 
       {data?.affiliate && data.balances && data.stats ? (
-        <section className="site-dark site-body-tight">
+        <section className="site-aff-body">
           <div className="site-wrap">
             {data.affiliate.status === 'SUSPENDED' ? (
               <div className="site-callout">
@@ -458,7 +458,7 @@ const AffiliateDashboardPage = () => {
                     maxLength={200}
                     placeholder="Where to send it, e.g. PayPal: you@email.com"
                     aria-label="Payout destination"
-                    className="min-w-[260px] flex-1 rounded-lg border border-[var(--s-hair)] bg-transparent px-3 py-2 text-base text-[var(--s-fg)]"
+                    className="min-w-[260px] flex-1 rounded-lg border border-[var(--s-hair)] bg-transparent px-3 py-2 text-base text-[var(--s-ink)]"
                   />
                   <button
                     type="button"

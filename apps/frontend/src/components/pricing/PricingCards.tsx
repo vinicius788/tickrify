@@ -7,7 +7,7 @@ import { getReferralCoupon, isAffiliateCode, saveReferralCoupon } from "../../li
 import { track } from "../../lib/analytics";
 import { useToast } from "../../hooks/use-toast";
 import { useFounderOffer, useLocalPrices } from "@/hooks/useFoundingOffer";
-import { interpolate, LOCALES, formatNumber, type Language, type Translations } from "@/lib/i18n";
+import { interpolate, LOCALES, type Language, type Translations } from "@/lib/i18n";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import {
   FOUNDER_CODE_PATTERN,
@@ -20,10 +20,9 @@ import {
   type CheckoutSource,
 } from "@/lib/checkoutIntent";
 
-// Check desenhado à mão: o ícone da lucide vem em 24px e a lista do card pede 14.
 const Check = () => (
-  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-    <path d="M2.5 7.4 5.6 10.5 11.5 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2ee66b" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M20 6 9 17l-5-5" />
   </svg>
 );
 
@@ -66,10 +65,10 @@ function PartnerCode({ copy }: { copy: Translations["pricingChrome"] }) {
     }
   };
 
-  if (applied) return <p className="site-price-fine">{interpolate(copy.partnerApplied, { code: applied })}</p>;
+  if (applied) return <p className="site-note">{interpolate(copy.partnerApplied, { code: applied })}</p>;
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="site-price-fine underline underline-offset-2">
+      <button type="button" onClick={() => setOpen(true)} className="site-note underline underline-offset-2">
         {copy.partnerAsk}
       </button>
     );
@@ -85,12 +84,12 @@ function PartnerCode({ copy }: { copy: Translations["pricingChrome"] }) {
         }}
         maxLength={20}
         aria-label={copy.partnerAsk}
-        className="w-40 rounded-lg border border-[var(--s-hair-l)] bg-transparent px-3 py-2 text-base uppercase text-[var(--s-on-light)]"
+        className="w-40 rounded-full border border-[var(--s-hair-2)] bg-white px-4 py-2 text-base uppercase text-[var(--s-ink)]"
       />
-      <button type="button" onClick={apply} disabled={status === "checking"} className="site-btn site-btn-sm site-btn-ghost">
+      <button type="button" onClick={apply} disabled={status === "checking"} className="site-btn site-btn-sm site-btn-primary">
         {copy.partnerApply}
       </button>
-      {status === "invalid" ? <p className="site-price-fine w-full">{copy.partnerInvalid}</p> : null}
+      {status === "invalid" ? <p className="site-note w-full">{copy.partnerInvalid}</p> : null}
     </div>
   );
 }
@@ -113,7 +112,10 @@ function cycleFromUrl(): BillingCycle | null {
   return (CYCLES_FROM_URL as readonly string[]).includes(value ?? "") ? (value as BillingCycle) : null;
 }
 
-/** Codigo da oferta Founding Member de Natal (`?offer=CHRISTMAS`). */
+/** Codigo publico da oferta Founding Member de Natal: o card aparece enquanto o servidor diz que ela vale. */
+const FOUNDER_PUBLIC_CODE = "CHRISTMAS";
+
+/** Codigo da oferta vindo do link (`?offer=CHRISTMAS`). */
 function offerFromUrl(): string | null {
   if (typeof window === "undefined") return null;
   const value = (new URLSearchParams(window.location.search).get("offer") ?? "").trim().toUpperCase();
@@ -134,7 +136,7 @@ export function PricingCards() {
   const local = useLocalPrices(language);
   // Oferta Founding Member de Natal: so existe com o codigo valido no link. Sem
   // codigo, ou com codigo vencido, a pagina fica exatamente como sempre foi.
-  const [offerCode] = useState<string | null>(() => offerFromUrl());
+  const [offerCode] = useState<string>(() => offerFromUrl() ?? FOUNDER_PUBLIC_CODE);
   const founder = useFounderOffer(offerCode);
   const founderActive = Boolean(founder);
   useEffect(() => {
@@ -324,133 +326,102 @@ export function PricingCards() {
 
   if (processingUpgrade) {
     return (
-      <div className="site-price site-price-busy">
+      <div className="flex flex-col items-center gap-3 py-16 text-center">
         <span className="site-spin" aria-hidden="true" />
-        <p>{copy.processingTitle}</p>
-        <p className="site-price-fine">{copy.processingSub}</p>
+        <p className="font-semibold">{copy.processingTitle}</p>
+        <p className="site-note">{copy.processingSub}</p>
       </div>
     );
   }
 
+  const plan = PLANS[0];
+  const cardCopy = billingCycle === "weekly" ? weeklyCopy : billingCycle === "yearly"
+    ? { ...planCopy, features: planCopy.features.slice(0, 3) }
+    : planCopy;
+  const renewalNote = interpolate(billingCycle === "yearly" ? copy.yearlyRenewal
+    : billingCycle === "monthly" ? copy.monthlyRenewal : weeklyCopy.note, local.params);
+  const perCycle = billingCycle === "weekly" ? copy.perWeek : billingCycle === "monthly" ? copy.perMonth : copy.perYear;
+  const price = local.price(billingCycle);
+  const cycles: { id: BillingCycle; label: string }[] = [
+    { id: "weekly", label: copy.weekly },
+    { id: "monthly", label: copy.monthly },
+    { id: "yearly", label: `${copy.yearly} · ${copy.yearlyBadge}` },
+  ];
+
   return (
     <div>
-      {/* Ciclo de cobrança. Dois botões com aria-pressed em vez de um switch:
-          o estado fica legível para leitor de tela e para quem só olha. */}
-      {founder ? (
-        <div className="mb-6">
-          <div className="site-price">
-            <span className="site-eyebrow">{copy.founderEyebrow}</span>
-            <div className="site-price-amt">
-              <b>{`$${founder.priceUsd}`}</b>
-              <span>{copy.perMonth}</span>
-            </div>
-            <p className="site-price-sub">{copy.founderSub}</p>
-            <ul>
-              {copy.founderFeatures.map((feature) => (
-                <li key={feature}>
-                  <Check />
-                  {feature}
-                </li>
-              ))}
-            </ul>
-            <button
-              type="button"
-              onClick={() => handleUpgrade(PLANS[0].id, { offer: offerCode ?? undefined })}
-              disabled={loadingPlan !== null}
-              className="site-btn site-btn-primary site-btn-block"
-            >
-              {loadingPlan === PLANS[0].id ? copy.processing : copy.founderCta}
+      <div ref={cycleRef} className="flex justify-center" style={{ scrollMarginTop: 84 }}>
+        <div className="site-seg site-seg-soft" role="group" aria-label={copy.billingCycle}>
+          {cycles.map((cycle) => (
+            <button key={cycle.id} type="button" aria-pressed={billingCycle === cycle.id} onClick={() => setBillingCycle(cycle.id)}>
+              {cycle.label}
             </button>
-            {founder.seatsLeft !== null ? <p className="site-price-fine">{interpolate(founder.seatsLeft === 1 ? copy.founderSeat : copy.founderSeats, { left: formatNumber(founder.seatsLeft, language) })}</p> : null}
-            {founder.expiresAt ? (
-              <p className="site-price-fine">{interpolate(copy.founderUntil, { date: formatOfferDate(founder.expiresAt, language) })}</p>
-            ) : null}
-            <p className="site-price-fine">{copy.founderNote}</p>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-10 flex flex-wrap justify-center gap-5">
+        <div className="site-plan">
+          <div className="site-plan-head">
+            <span>Tickrify</span>
+            <span className="site-badge-green">{cardCopy.badge}</span>
+          </div>
+          <div className="site-price">
+            <b>{price}</b>
+            <span>{perCycle}</span>
+          </div>
+          <p className="site-plan-note">{cardCopy.ticks} · {cardCopy.analyses}</p>
+          <ul>
+            {cardCopy.features.map((feature) => (
+              <li key={feature}>
+                <Check />
+                {interpolate(feature, local.params)}
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            onClick={() => handleUpgrade(plan.id)}
+            disabled={loadingPlan !== null}
+            className="site-btn site-btn-light site-btn-block mt-7"
+          >
+            {loadingPlan === plan.id ? copy.processing : `${cardCopy.cta} · ${price}${perCycle}`}
+          </button>
+          <p className="site-plan-fine">{renewalNote}</p>
+        </div>
+
+        <div className="site-side">
+          {founder ? (
+            <div className="site-offer">
+              <small>{copy.founderEyebrow}</small>
+              <div className="site-offer-price">
+                <b>{`$${founder.priceUsd}`}</b>
+                <span>{copy.perMonth}</span>
+              </div>
+              <p>{copy.founderSub}</p>
+              <button
+                type="button"
+                onClick={() => handleUpgrade(plan.id, { offer: offerCode })}
+                disabled={loadingPlan !== null}
+                className="site-btn site-btn-primary site-btn-block mt-4"
+              >
+                {loadingPlan === plan.id ? copy.processing : copy.founderCta}
+              </button>
+              {founder.expiresAt ? (
+                <p className="site-note">{interpolate(copy.founderUntil, { date: formatOfferDate(founder.expiresAt, language) })}</p>
+              ) : null}
+              <p className="site-note">{copy.founderNote}</p>
+            </div>
+          ) : null}
+          <div className="site-box site-trust">
+            {t.pricingPage.trust.map((item) => (
+              <div key={item}>{item}</div>
+            ))}
+          </div>
+          <div className="text-center">
+            <PartnerCode copy={copy} />
           </div>
         </div>
-      ) : null}
-
-      <div ref={cycleRef} className="site-cycle" role="group" aria-label={copy.billingCycle}>
-        <button
-          type="button"
-          aria-pressed={billingCycle === "weekly"}
-          onClick={() => setBillingCycle("weekly")}
-          className={`site-btn site-btn-sm ${billingCycle === "weekly" ? "site-btn-primary" : "site-btn-ghost"}`}
-        >
-          {copy.weekly}
-        </button>
-        <button
-          type="button"
-          aria-pressed={billingCycle === "monthly"}
-          onClick={() => setBillingCycle("monthly")}
-          className={`site-btn site-btn-sm ${billingCycle === "monthly" ? "site-btn-primary" : "site-btn-ghost"}`}
-        >
-          {copy.monthly}
-        </button>
-        <button
-          type="button"
-          aria-pressed={billingCycle === "yearly"}
-          onClick={() => setBillingCycle("yearly")}
-          className={`site-btn site-btn-sm ${billingCycle === "yearly" ? "site-btn-primary" : "site-btn-ghost"}`}
-        >
-          {copy.yearly} · {copy.yearlyBadge}
-        </button>
-      </div>
-
-      {/* Uma coluna POR PLANO. O `md:grid-cols-3` era fixo e, desde que a vitrine
-          virou plano único (27/07/2026), o card sozinho caía na primeira coluna
-          de três, e a página inteira ficava encostada na esquerda enquanto o
-          título e o banner acima seguiam centralizados. Derivado de PLANS.length
-          para não quebrar de novo se um segundo plano voltar. */}
-      <div className={PLANS.length > 1 ? "site-plans" : undefined}>
-        {PLANS.map((plan) => {
-          const baseCopy = planCopy;
-          const cardCopy = billingCycle === "weekly" ? weeklyCopy : billingCycle === "yearly"
-            ? { ...baseCopy, features: baseCopy.features.slice(0, 3) }
-            : baseCopy;
-          const renewalNote = interpolate(billingCycle === "yearly" ? copy.yearlyRenewal
-            : billingCycle === "monthly" ? copy.monthlyRenewal : weeklyCopy.note, local.params);
-          const perCycle =
-            billingCycle === "weekly" ? copy.perWeek : billingCycle === "monthly" ? copy.perMonth : copy.perYear;
-          const price = local.price(billingCycle);
-          return (
-          <div key={plan.id} className="site-price">
-            <span className="site-eyebrow">{cardCopy.badge}</span>
-            <div className="site-price-amt">
-              <b>{price}</b>
-              <span>{perCycle}</span>
-            </div>
-            <p className="site-price-sub">
-              {cardCopy.ticks} · {cardCopy.analyses}
-            </p>
-
-            <ul>
-              {cardCopy.features.map((feature) => (
-                <li key={feature}>
-                  <Check />
-                  {interpolate(feature, local.params)}
-                </li>
-              ))}
-            </ul>
-
-            <button
-              type="button"
-              onClick={() => handleUpgrade(plan.id)}
-              disabled={loadingPlan !== null}
-              className="site-btn site-btn-primary site-btn-block"
-            >
-              {loadingPlan === plan.id
-                ? copy.processing
-                : `${cardCopy.cta} · ${price}${perCycle}`}
-            </button>
-            <p className="site-price-fine">{renewalNote}</p>
-          </div>
-          );
-        })}
-      </div>
-
-      <div className="mt-4 text-center">
-        <PartnerCode copy={copy} />
       </div>
     </div>
   );

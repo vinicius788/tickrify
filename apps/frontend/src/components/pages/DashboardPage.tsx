@@ -58,7 +58,7 @@ import { useTicks } from "@/hooks/useTicks";
 import { COMMUNITY_URL, track, trackCommunityClick } from "@/lib/analytics";
 import { notifyWhenReady } from '@/lib/push';
 import { CheckoutError, createCheckoutSession, openBillingPortal } from "@/lib/stripe";
-import { clerkLightAppearance, useTheme } from "@/lib/theme";
+import { clerkDarkAppearance, clerkLightAppearance, useTheme } from "@/lib/theme";
 import SettingsPage from "../dashboard/SettingsPage";
 import { checkoutReturnPath, loadCheckoutIntent } from "@/lib/checkoutIntent";
 import { useLocalPrices } from "@/hooks/useFoundingOffer";
@@ -1980,7 +1980,7 @@ const DashboardPage = () => {
   // quem tem assinatura da Stripe (abre o portal direto, sem tela no meio);
   // comunidade no Discord para todos, sem checar plano.
   const accountMenu = (
-    <UserButton afterSignOutUrl="/" appearance={theme === 'light' ? clerkLightAppearance : undefined}>
+    <UserButton afterSignOutUrl="/" appearance={theme === 'light' ? clerkLightAppearance : clerkDarkAppearance}>
       <UserButton.MenuItems>
         <UserButton.Link label={t.nav.settings} labelIcon={<Settings className="h-4 w-4" />} href={navLink('settings')} />
         {billingManageable ? (

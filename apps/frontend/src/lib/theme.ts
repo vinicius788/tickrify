@@ -121,10 +121,61 @@ export async function saveThemeToServer(token: string, theme: Theme): Promise<bo
 
 /**
  * Componentes da Clerk dentro da area logada (menu da conta e "Manage
- * account") no tema claro. O provider em main.tsx segue escuro para os
- * modais de login da vitrine; aqui se repete cada `element` que la tem cor
- * fixa, senao o escuro vazaria por cima.
+ * account"). O provider em main.tsx segue o visual claro da vitrine; o tema
+ * escuro passa `clerkDarkAppearance` e o claro `clerkLightAppearance`.
  */
+export const clerkDarkAppearance = {
+  variables: {
+    colorPrimary: '#f7f7f5',
+    colorBackground: '#0e1012',
+    colorText: '#f7f7f5',
+    colorTextSecondary: '#8b9099',
+    colorTextOnPrimaryBackground: '#08090a',
+    colorNeutral: '#ffffff',
+    colorInputBackground: '#08090a',
+    colorInputText: '#f7f7f5',
+    colorDanger: '#e5484d',
+    colorSuccess: '#34c77b',
+    colorWarning: '#d9a21b',
+    borderRadius: '12px',
+  },
+  elements: {
+    card: { border: '1px solid rgba(255,255,255,0.09)', boxShadow: 'none' },
+    modalContent: { boxShadow: 'none' },
+    headerTitle: { color: '#f7f7f5', fontWeight: 500 },
+    headerSubtitle: { color: '#8b9099' },
+    socialButtonsBlockButton: {
+      border: '1px solid rgba(255,255,255,0.14)',
+      backgroundColor: 'rgba(255,255,255,0.03)',
+      color: '#f7f7f5',
+    },
+    socialButtonsBlockButtonText: { color: '#f7f7f5', fontWeight: 500 },
+    dividerLine: { backgroundColor: 'rgba(255,255,255,0.12)' },
+    dividerText: { color: '#8b9099' },
+    formFieldLabel: { color: '#8b9099' },
+    formFieldInput: { border: '1px solid rgba(255,255,255,0.12)', color: '#f7f7f5' },
+    formFieldInputShowPasswordButton: { color: '#8b9099' },
+    formButtonPrimary: {
+      backgroundColor: '#f7f7f5',
+      color: '#08090a',
+      textTransform: 'none' as const,
+      fontWeight: 500,
+      boxShadow: 'none',
+    },
+    footerActionText: { color: '#8b9099' },
+    footerActionLink: { color: '#f7f7f5', fontWeight: 500 },
+    identityPreviewText: { color: '#f7f7f5' },
+    identityPreviewEditButton: { color: '#8b9099' },
+    formResendCodeLink: { color: '#f7f7f5' },
+    otpCodeFieldInput: { border: '1px solid rgba(255,255,255,0.14)', color: '#f7f7f5' },
+    badge: { backgroundColor: 'rgba(255,255,255,0.08)', color: '#8b9099' },
+    userButtonPopoverCard: { border: '1px solid rgba(255,255,255,0.09)', boxShadow: 'none' },
+    userButtonPopoverActionButton: { color: '#f7f7f5' },
+    userButtonPopoverActionButtonText: { color: '#f7f7f5' },
+    userButtonPopoverFooter: { display: 'none' },
+  },
+};
+
 export const clerkLightAppearance = {
   variables: {
     colorPrimary: '#0b0d12',

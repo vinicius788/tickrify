@@ -121,10 +121,10 @@ export interface FounderOffer {
 }
 
 /**
- * Oferta Founding Member de Natal pelo codigo do link (`?offer=CHRISTMAS`).
+ * Oferta Founding Member de Natal (codigo publico `CHRISTMAS`, faixa da landing
+ * e cartao do preco desde 07/12/2026).
  *
- * Sem codigo, ou com codigo invalido, usado ou vencido, devolve null e a pagina
- * fica exatamente como era: a oferta nao aparece em lugar nenhum publico. O
+ * Codigo invalido, usado ou vencido devolve null e a oferta some da tela. O
  * checkout confere o codigo de novo no servidor, entao uma tela velha nunca
  * cobra diferente do que a Stripe aplica.
  */

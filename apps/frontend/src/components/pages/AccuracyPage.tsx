@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import SiteLayout from '@/components/layout/SiteLayout';
@@ -552,6 +552,117 @@ const EngineResults = ({ c, min }: { c: Current; min: number | undefined }) => (
     </div>
 );
 
+type RecordKey = 'current' | 'v11' | 'previous';
+
+/** Um cartao do placar: taxa so com o minimo publicado; antes disso, so o n. */
+function RateCard({ g, label, min, dark }: { g: Gated; label: string; min: number | undefined; dark?: boolean }) {
+  return (
+    <div className={dark ? 'site-kpi is-dark' : 'site-kpi'}>
+      <small>{label}</small>
+      {isRate(g) ? (
+        <>
+          <b>{g.rate}%</b>
+          <span>
+            95% interval {g.low}% to {g.high}%, n = {g.n}
+          </span>
+        </>
+      ) : (
+        <>
+          <b>n = {g.n}</b>
+          <span>{min ? `Collecting data: ${g.n} of ${min}` : 'Too few resolved cases to publish yet'}</span>
+        </>
+      )}
+    </div>
+  );
+}
+
+function AverageCard({ ar, min }: { ar: AverageResult; min: number | undefined }) {
+  return (
+    <div className="site-kpi">
+      <small>Average R per trade</small>
+      {ar.publishable ? (
+        <>
+          <b>{signedR(ar.mean)}</b>
+          <span>
+            95% interval {signedR(ar.low)} to {signedR(ar.high)}, n = {ar.n}
+          </span>
+        </>
+      ) : (
+        <>
+          <b>n = {ar.decided}</b>
+          <span>{min ? `Collecting data: ${ar.decided} of ${min}` : 'Too few resolved trades to publish yet'}</span>
+        </>
+      )}
+    </div>
+  );
+}
+
+function CountCard({ label, value, note }: { label: string; value: number; note: string }) {
+  return (
+    <div className="site-kpi">
+      <small>{label}</small>
+      <b>{value}</b>
+      <span>{note}</span>
+    </div>
+  );
+}
+
+/**
+ * Placar do topo (Accuracy.dc.html): um registro por vez, nunca somados. Tudo
+ * vem da API; o texto completo de cada registro continua logo abaixo.
+ */
+function Scoreboard({ data, min }: { data: AccuracyPayload; min: number | undefined }) {
+  const v11From = fmtDate(data.currentEngine?.v11Since);
+  const v11To = fmtDate(data.currentEngine?.since);
+  const records = [
+    data.current ? { key: 'current' as const, label: 'Current engine', note: 'Reads with more than one independent AI read and the current rules.' } : null,
+    data.v11 && data.v11.analyses > 0
+      ? { key: 'v11' as const, label: 'v11 engine', note: v11From && v11To ? `Archived, ${v11From} to ${v11To}. Shown on its own.` : 'Archived. Shown on its own.' }
+      : null,
+    data.previous ? { key: 'previous' as const, label: 'Previous engine', note: 'The first scorer, 48 hours after each plan. Archived.' } : null,
+  ].filter((record): record is { key: RecordKey; label: string; note: string } => record !== null);
+  const [picked, setPicked] = useState<RecordKey | null>(null);
+  const active = records.find((record) => record.key === picked) ?? records[0];
+  if (!active) return null;
+
+  const engine = active.key === 'previous' ? null : active.key === 'v11' ? data.v11 : data.current;
+  const prev = data.previous;
+
+  return (
+    <section className="site-wrap" style={{ paddingBottom: 80 }}>
+      <div role="tablist" aria-label="Records" className="site-seg">
+        {records.map((record) => (
+          <button key={record.key} type="button" role="tab" aria-selected={record.key === active.key} onClick={() => setPicked(record.key)}>
+            {record.label}
+          </button>
+        ))}
+      </div>
+      <p className="site-note">
+        {active.note} <a href={`#${active.key}`}>Full record</a>
+      </p>
+      {engine ? (
+        <div className="site-kpis" key={active.key}>
+          <RateCard g={engine.enterNow.hitRate} label="Enter now: target before stop" min={min} dark />
+          <CountCard
+            label="Scored trades"
+            value={engine.enterNow.outcomes.tp1 + engine.enterNow.outcomes.stop}
+            note="Enter now trades resolved at target or stop"
+          />
+          <AverageCard ar={engine.enterNow.averageResult} min={min} />
+          <RateCard g={engine.watch.reachRate} label="Watch: price reached the level" min={min} />
+        </div>
+      ) : prev ? (
+        <div className="site-kpis" key={active.key}>
+          <RateCard g={prev.overall} label="Target before stop" min={min} dark />
+          <CountCard label="Scored plans" value={prev.overall.n} note={`${prev.overall.wins} wins, ${prev.overall.losses} losses`} />
+          <AverageCard ar={prev.averageResult} min={min} />
+          <CountCard label="Entry never filled" value={countOf(prev.breakdown, 'NO_FILL')} note="Counted, not hidden" />
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 const AccuracyPage = () => {
   useSeo(seoFor('/accuracy'));
 
@@ -639,15 +750,12 @@ const AccuracyPage = () => {
 
   return (
     <SiteLayout active="accuracy">
-      <section className="site-dark site-phead">
-        <div className="site-wrap">
-          <span className="site-eyebrow">Measured, not claimed</span>
-          <h1>How accurate is Tickrify? Here is how we measure it</h1>
-          <p>
-            <strong>{accuracyAnswer(data)}</strong>
-          </p>
-          {summary ? <p>{summary}</p> : null}
-          <p>Every number on this page comes from live production data and is recalculated hourly. Results that look bad stay on the page.</p>
+      <section className="site-phead">
+        <div className="site-dots" aria-hidden="true" />
+        <div>
+          <div className="site-reveal site-eyebrow">Measured, not claimed</div>
+          <h1 className="site-reveal site-h1">How accurate is Tickrify? Here is how we measure it</h1>
+          <p className="site-lead">Every number on this page comes from live production data and is recalculated hourly. Results that look bad stay on the page.</p>
           {data ? (
             <span className="site-updated">
               Updated {new Date(data.updatedAt).toISOString().slice(0, 16).replace('T', ' ')} UTC · recalculated hourly
@@ -657,17 +765,27 @@ const AccuracyPage = () => {
         </div>
       </section>
 
+      {data ? <Scoreboard data={data} min={min} /> : null}
+
+      {/* Resposta direta e resumo: a mesma frase do HTML pre-renderizado (geo-body). */}
+      <section className="site-narrow site-prose site-accuracy-answer">
+        <p>
+          <strong>{accuracyAnswer(data)}</strong>
+        </p>
+        {summary ? <p>{summary}</p> : null}
+      </section>
+
       {isLoading ? (
-        <section className="site-dark site-body-tight">
-          <div className="site-wrap">
+        <section className="site-narrow" style={{ paddingBottom: 60 }}>
+          <div>
             <p className="site-note">Loading the scoreboard.</p>
           </div>
         </section>
       ) : null}
 
       {isError ? (
-        <section className="site-dark site-body-tight">
-          <div className="site-wrap">
+        <section className="site-narrow" style={{ paddingBottom: 60 }}>
+          <div>
             <div className="site-callout">
               <h3>The numbers are not loading right now.</h3>
               <p>
@@ -679,8 +797,8 @@ const AccuracyPage = () => {
       ) : null}
 
       {data && prev ? (
-        <section className="site-dark">
-          <div className="site-wrap site-prose">
+        <section className="site-narrow site-prose site-accuracy-body">
+          <div>
             <h2 id="what-changed">{whatChangedTitle(data)}</h2>
             <p>{whatChangedIntro(data)}</p>
             <p>{ENGINE_STATES}</p>
@@ -1013,6 +1131,19 @@ const AccuracyPage = () => {
           </div>
         </section>
       ) : null}
+
+      <section className="site-wrap" style={{ paddingBottom: 110 }}>
+        <div className="site-cta-dark">
+          <img className="site-float site-cta-mark" src="/mark-white.png" alt="" aria-hidden="true" />
+          <div className="relative">
+            <h2>Get a second opinion before the next trade.</h2>
+            <p>3-day free trial. 7 analyses. No card.</p>
+          </div>
+          <Link to="/try" className="site-btn site-btn-light relative">
+            Analyze my chart free
+          </Link>
+        </div>
+      </section>
     </SiteLayout>
   );
 };

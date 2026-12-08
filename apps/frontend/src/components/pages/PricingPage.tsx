@@ -1,11 +1,9 @@
 import { useMemo } from 'react';
 import SiteLayout from '@/components/layout/SiteLayout';
 import { PricingCards } from '@/components/pricing/PricingCards';
-import TestimonialsSection from '@/components/landing/TestimonialsSection';
+import SiteFaq from '@/components/landing/SiteFaq';
 import { seoFor, useJsonLd, useSeo } from '@/hooks/useSeo';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
-
-
 
 export default function PricingPage() {
   const { t } = useLanguage();
@@ -63,47 +61,22 @@ export default function PricingPage() {
 
   return (
     <SiteLayout active="pricing">
-      <section className="site-dark site-phead">
-        <div className="site-wrap">
-          <span className="site-eyebrow">{copy.eyebrow}</span>
-          <h1>{copy.title}</h1>
-          <p>{copy.subtitle}</p>
+      <section className="site-phead">
+        <div className="site-dots" aria-hidden="true" />
+        <div>
+          <div className="site-reveal site-eyebrow">{copy.eyebrow}</div>
+          <h1 className="site-reveal site-h1">{copy.title}</h1>
+          <p className="site-lead">{copy.subtitle}</p>
         </div>
       </section>
 
-      <section className="site-light">
-        <div className="site-wrap">
-          <PricingCards />
-          <div className="site-trust">
-            {copy.trust.map((item) => (
-              <span key={item}>
-                <i />
-                {item}
-              </span>
-            ))}
-          </div>
-        </div>
+      <section className="site-wrap" style={{ paddingBottom: 70 }}>
+        <PricingCards />
       </section>
 
-      <TestimonialsSection />
-
-      <section className="site-dark">
-        <div className="site-wrap site-faq">
-          <div className="site-sblk">
-            <span className="site-eyebrow">{copy.faqEyebrow}</span>
-            <h2>{copy.faqTitle}</h2>
-          </div>
-
-          {copy.faq.map((item, index) => (
-            <details key={item.q} open={index === 0}>
-              <summary>
-                {item.q}
-                <i aria-hidden="true" />
-              </summary>
-              <p className="site-answer">{item.a}</p>
-            </details>
-          ))}
-        </div>
+      <section className="site-narrow" style={{ paddingBottom: 100 }}>
+        <h2 className="site-h3" style={{ marginBottom: 20 }}>{copy.faqTitle}</h2>
+        <SiteFaq items={copy.faq} />
       </section>
     </SiteLayout>
   );

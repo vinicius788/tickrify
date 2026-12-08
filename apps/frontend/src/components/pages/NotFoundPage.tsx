@@ -14,14 +14,15 @@ const NotFoundPage = () => {
 
   return (
     <SiteLayout>
-      <section className="site-dark site-closer">
-        <div className="site-wrap">
-          <p className="site-eyebrow">Error 404</p>
-          <h2 style={{ marginTop: '16px' }}>This page took a stop loss.</h2>
-          <p>The link is broken or the page has moved. Nothing was lost from your account.</p>
-          <div className="site-hero-actions" style={{ justifyContent: 'center' }}>
+      <section className="site-sec site-sec-m" style={{ paddingTop: 30, paddingBottom: 110 }}>
+        <div className="site-404">
+          <img className="site-float" src="/logo.png" alt="" aria-hidden="true" />
+          <p className="site-404-code">404</p>
+          <h1 className="site-h2 site-h2-48">This page took a stop loss.</h1>
+          <p className="site-404-text">The link is broken or the page has moved. Nothing was lost from your account.</p>
+          <div className="site-actions" style={{ marginTop: 24 }}>
             <Link to="/" className="site-btn site-btn-primary">Back to home</Link>
-            <Link to="/try" className="site-btn site-btn-ghost">{t.landing.footer.tryFree}</Link>
+            <Link to="/try" className="site-btn site-btn-glass">{t.landing.footer.tryFree}</Link>
           </div>
         </div>
       </section>

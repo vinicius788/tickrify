@@ -10,6 +10,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { SignIn, SignUp, GoogleOneTap, SignedOut } from "@clerk/clerk-react";
 import { Suspense, lazy, useEffect, type ReactNode } from "react";
 import BrandLoader from "./components/ui/BrandLoader";
+import SiteLayout from "@/components/layout/SiteLayout";
 import { useSeo, seoFor } from "@/hooks/useSeo";
 import { warmupPaymentsApi } from "@/lib/api";
 import { scrollToTop } from "@/lib/utils";
@@ -58,9 +59,12 @@ function RouteFallback() {
 function AuthScreen({ seoPath, children }: { seoPath: "/sign-in" | "/sign-up"; children: ReactNode }) {
   useSeo(seoFor(seoPath));
   return (
-    <div className="tk-site relative z-10 flex items-center justify-center min-h-screen">
-      {children}
-    </div>
+    <SiteLayout minimal>
+      <section className="site-auth">
+        <div className="site-dots site-auth-dots" aria-hidden="true" />
+        <div className="site-auth-card">{children}</div>
+      </section>
+    </SiteLayout>
   );
 }
 

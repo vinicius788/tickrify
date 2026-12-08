@@ -33,69 +33,48 @@ window.addEventListener(CONSENT_EVENT, () => {
 });
 
 /**
- * Tema do Clerk, aplicado no provider para valer também nos modais de
- * cadastro e login abertos pelo cabeçalho. Sem isto, o Clerk desenhava um
- * cartão claro padrão em cima do site escuro: era a única superfície do
- * produto que não parecia da Tickrify, e aparecia justo no momento do
- * cadastro. Os valores são os mesmos tokens do .tk-site (index.css).
- *
- * `colorNeutral` é a chave e não é óbvia: o Clerk DERIVA quase toda a escala
- * de cinza dele a partir dessa cor (texto secundário, bordas, rótulo de campo,
- * texto do botão do Google). O padrão é preto, então num cartão escuro o
- * "Continue with Google" saía preto sobre preto, praticamente invisível.
- * Invertendo para branco, a escala inteira inverte junto.
- *
- * Os `elements` abaixo existem só onde a derivação não basta. Nada de cor
- * chapada em cima do que já funciona.
+ * Clerk da vitrine (tela de entrar, cadastro e modais do site publico), no
+ * visual novo: cartao branco, botao preto, link azul. A area logada no tema
+ * escuro passa `clerkDarkAppearance` no menu da conta (lib/theme.ts).
+ * `colorNeutral` deriva quase toda a escala de cinza do Clerk (texto
+ * secundario, bordas, botao do Google): por isso e o preto da marca.
  */
 const clerkAppearance = {
   variables: {
-    colorPrimary: '#f7f7f5',
-    colorBackground: '#0e1012',
-    colorText: '#f7f7f5',
-    colorTextSecondary: '#8b9099',
-    colorTextOnPrimaryBackground: '#08090a',
-    colorNeutral: '#ffffff',
-    colorInputBackground: '#08090a',
-    colorInputText: '#f7f7f5',
-    colorDanger: '#e5484d',
-    colorSuccess: '#34c77b',
-    colorWarning: '#d9a21b',
+    colorPrimary: '#0a0a0f',
+    colorBackground: '#ffffff',
+    colorText: '#0a0a0f',
+    colorTextSecondary: '#6b6b76',
+    colorTextOnPrimaryBackground: '#ffffff',
+    colorNeutral: '#0a0a0f',
+    colorInputBackground: '#ffffff',
+    colorInputText: '#0a0a0f',
+    colorDanger: '#d92d20',
+    colorSuccess: '#16a34a',
+    colorWarning: '#b45309',
     borderRadius: '12px',
+    fontFamily: "'Geist', system-ui, sans-serif",
   },
   elements: {
-    card: { border: '1px solid rgba(255,255,255,0.09)', boxShadow: 'none' },
+    card: { border: '1px solid rgba(10,10,15,0.08)', borderRadius: '30px', boxShadow: '0 40px 80px rgba(10,20,60,0.08)' },
     modalContent: { boxShadow: 'none' },
-    headerTitle: { color: '#f7f7f5', fontWeight: 500 },
-    headerSubtitle: { color: '#8b9099' },
-    socialButtonsBlockButton: {
-      border: '1px solid rgba(255,255,255,0.14)',
-      backgroundColor: 'rgba(255,255,255,0.03)',
-      color: '#f7f7f5',
-    },
-    socialButtonsBlockButtonText: { color: '#f7f7f5', fontWeight: 500 },
-    dividerLine: { backgroundColor: 'rgba(255,255,255,0.12)' },
-    dividerText: { color: '#8b9099' },
-    formFieldLabel: { color: '#8b9099' },
-    formFieldInput: { border: '1px solid rgba(255,255,255,0.12)', color: '#f7f7f5' },
-    formFieldInputShowPasswordButton: { color: '#8b9099' },
-    formButtonPrimary: {
-      backgroundColor: '#f7f7f5',
-      color: '#08090a',
-      textTransform: 'none',
-      fontWeight: 500,
-      boxShadow: 'none',
-    },
-    footerActionText: { color: '#8b9099' },
-    footerActionLink: { color: '#f7f7f5', fontWeight: 500 },
-    identityPreviewText: { color: '#f7f7f5' },
-    identityPreviewEditButton: { color: '#8b9099' },
-    formResendCodeLink: { color: '#f7f7f5' },
-    otpCodeFieldInput: { border: '1px solid rgba(255,255,255,0.14)', color: '#f7f7f5' },
-    badge: { backgroundColor: 'rgba(255,255,255,0.08)', color: '#8b9099' },
-    userButtonPopoverCard: { border: '1px solid rgba(255,255,255,0.09)', boxShadow: 'none' },
-    userButtonPopoverActionButton: { color: '#f7f7f5' },
-    userButtonPopoverActionButtonText: { color: '#f7f7f5' },
+    headerTitle: { color: '#0a0a0f', fontSize: '28px', fontWeight: 700, letterSpacing: '-0.045em' },
+    headerSubtitle: { color: '#6b6b76' },
+    socialButtonsBlockButton: { border: '1px solid rgba(10,10,15,0.14)', backgroundColor: '#ffffff', color: '#0a0a0f' },
+    socialButtonsBlockButtonText: { color: '#0a0a0f', fontWeight: 600 },
+    dividerLine: { backgroundColor: 'rgba(10,10,15,0.08)' },
+    dividerText: { color: '#8a8a95' },
+    formFieldLabel: { color: '#3f3f46', fontWeight: 600 },
+    formFieldInput: { border: '1px solid rgba(10,10,15,0.14)', color: '#0a0a0f', fontSize: '16px' },
+    formFieldInputShowPasswordButton: { color: '#6b6b76' },
+    formButtonPrimary: { backgroundColor: '#0a0a0f', color: '#ffffff', textTransform: 'none', fontWeight: 600, boxShadow: 'none' },
+    footerActionText: { color: '#6b6b76' },
+    footerActionLink: { color: '#0066ff', fontWeight: 600 },
+    identityPreviewText: { color: '#0a0a0f' },
+    identityPreviewEditButton: { color: '#6b6b76' },
+    formResendCodeLink: { color: '#0066ff' },
+    otpCodeFieldInput: { border: '1px solid rgba(10,10,15,0.14)', color: '#0a0a0f' },
+    badge: { backgroundColor: 'rgba(10,10,15,0.06)', color: '#6b6b76' },
     userButtonPopoverFooter: { display: 'none' },
   },
 };

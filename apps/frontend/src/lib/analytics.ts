@@ -528,7 +528,10 @@ export type FunnelEvent =
   | 'onboarding_quiz_completed'
   | 'onboarding_quiz_skipped'
   | 'onboarding_quiz_cta_clicked'
-  | 'watch_assets_analyze_clicked';
+  | 'watch_assets_analyze_clicked'
+  | 'language_changed'
+  | 'tour_tab_clicked'
+  | 'demo_run';
 
 // ─── Fila de pré-consentimento ────────────────────────────────────────────────
 // O banner de cookies só é respondido DEPOIS que a rota já montou, e a rota que

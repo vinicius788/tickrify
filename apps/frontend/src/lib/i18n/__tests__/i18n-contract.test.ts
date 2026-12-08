@@ -63,7 +63,7 @@ describe('six-language presentation contract', () => {
     const failures: string[] = [];
     for (const file of files) {
       // Explicitly excluded from this task: the demonstration itself.
-      if (/(?:PlatformDemoSection|AccuracyPage|AboutPage|AffiliatesPage|AffiliateDashboardPage|NotFoundPage|LegalPage|CookiePolicyPage|PrivacyPolicyPage|TermsPage|RiskDisclosurePage|AdminPage|sample-analyses)\.tsx?$/.test(file)) continue;
+      if (/(?:AccuracyPage|AboutPage|AffiliatesPage|AffiliateDashboardPage|NotFoundPage|LegalPage|CookiePolicyPage|PrivacyPolicyPage|TermsPage|RiskDisclosurePage|AdminPage|sample-analyses)\.tsx?$/.test(file)) continue;
       const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
       function visit(node: ts.Node) {
         if (ts.isObjectLiteralExpression(node)) {

@@ -96,7 +96,7 @@ export async function loadEnglishCopy(root) {
   try {
     const plain = source.replace(/\s+as\s+const\s*;/g, ';');
     const copy = await asModule(plain);
-    if (copy?.landing?.hero?.title1) return copy;
+    if (copy?.landing?.hero?.titleEnd) return copy;
   } catch {
     /* cai para o esbuild */
   }
@@ -569,17 +569,17 @@ const li = (term, detail) => `<li><strong>${esc(term)}</strong>: ${esc(detail)}<
 
 function howBlock(l) {
   return [
-    `<h2>${esc(`${l.how.title} ${l.how.highlight}`)}</h2>`,
-    `<p>${esc(l.how.subtitle)}</p>`,
-    `<ol>${li(l.how.s1t, l.how.s1d)}${li(l.how.s2t, l.how.s2d)}${li(l.how.s3t, l.how.s3d)}</ol>`,
+    `<h2>${esc(`${l.how.title} ${l.how.titleMuted}`)}</h2>`,
+    `<ol>${l.how.steps.map(([term, detail]) => li(term, detail)).join('')}</ol>`,
   ].join('\n');
 }
 
-function featuresBlock(l) {
-  const items = [1, 2, 3, 4, 5, 6]
-    .map((i) => li(l.features[`f${i}t`], l.features[`f${i}d`]))
-    .join('');
-  return `<h2>${esc(`${l.features.title} ${l.features.highlight}`)}</h2>\n<ul>${items}</ul>`;
+function verdictsBlock(l) {
+  const v = l.verdicts;
+  return [
+    `<h2>${esc(v.title)}</h2>`,
+    `<ul>${li(v.enterTitle, v.enterBody)}${li(v.watchTitle, v.watchBody)}${li(v.noTitle, v.noBody)}</ul>`,
+  ].join('\n');
 }
 
 // Precos da vitrine em i18n trazem {weekly}/{monthly}/{yearly}/{perAnalysis}:
@@ -589,22 +589,22 @@ function usd(text) {
   return String(text ?? '').replace(/\{(weekly|monthly|yearly|perAnalysis)\}/g, (_, k) => USD_PRICE_PARAMS[k]);
 }
 
-function pricingBlock(l) {
-  const items = ['fS1', 'fS2', 'fS3', 'fS4']
-    .map((k) => `<li>${esc(usd(l.pricing[k]))}</li>`)
+/** Os MESMOS itens dos cards de preco (PricingCards): mensal e semanal. */
+function planList(copy) {
+  const items = [...(copy?.pricingPlan?.features ?? []), copy?.pricingWeekly?.note]
+    .filter(Boolean)
+    .map((item) => `<li>${esc(usd(item))}</li>`)
     .join('');
-  return [
-    `<h2>${esc(`${l.pricing.title} ${l.pricing.highlight}`)}</h2>`,
-    `<p>${esc(l.pricing.subtitle)}</p>`,
-    `<ul>${items}<li>${esc(l.pricing.monthlyReset)}</li><li>${esc(usd(l.pricing.weeklyLine))}</li></ul>`,
-  ].join('\n');
+  return items ? `<ul>${items}</ul>` : '';
+}
+
+function pricingBlock(l, copy) {
+  return [`<h2>${esc(`${l.pricing.title} ${l.pricing.titleMuted}`)}</h2>`, `<p>${esc(l.pricing.sub)}</p>`, planList(copy)].join('\n');
 }
 
 function faqBlock(l) {
-  const pairs = [1, 2, 3, 4, 5, 6]
-    .map((i) => `<dt>${esc(l.faq[`q${i}`])}</dt><dd>${esc(l.faq[`a${i}`])}</dd>`)
-    .join('');
-  return `<h2>${esc(`${l.faq.title} ${l.faq.highlight}`)}</h2>\n<dl>${pairs}</dl>`;
+  const pairs = l.faq.items.map(([q, a]) => `<dt>${esc(q)}</dt><dd>${esc(a)}</dd>`).join('');
+  return `<h2>${esc(l.faq.title)}</h2>\n<dl>${pairs}</dl>`;
 }
 
 /** `Pricing: $29/mo ... | Tickrify` vira `Pricing: $29/mo ...`. O sufixo da marca
@@ -633,23 +633,21 @@ export function buildBody({ path, meta, copy, accuracy, pricingFaq }) {
 
   if (path === '/' && l) {
     parts.push(
-      `<h1>${esc(`${l.hero.title1} ${l.hero.title2}`)}</h1>`,
+      `<h1>${esc(`${l.hero.words[0]} ${l.hero.titleEnd}`)}</h1>`,
       `<p>${esc(l.hero.seoLine)}</p>`,
-      `<p>${esc(l.hero.subtitle)}</p>`,
-      `<p>${esc(l.hero.valueNow)}</p>`,
+      `<p>${esc(`${l.hero.subPre}${l.hero.subStrong}${l.hero.subPost}`)}</p>`,
+      verdictsBlock(l),
       howBlock(l),
-      featuresBlock(l),
       ACCURACY_POINTER,
-      pricingBlock(l),
+      pricingBlock(l, copy),
       faqBlock(l)
     );
   } else if (path === '/pricing' && l) {
     parts.push(
       `<h1>${esc(headingFromTitle(meta.title))}</h1>`,
       `<p>${esc(meta.description)}</p>`,
-      `<p>${esc(l.pricing.subtitle)}</p>`,
-      `<ul>${['fS1', 'fS2', 'fS3', 'fS4'].map((k) => `<li>${esc(usd(l.pricing[k]))}</li>`).join('')}<li>${esc(l.pricing.monthlyReset)}</li><li>${esc(usd(l.pricing.weeklyLine))}</li></ul>`,
-      `<h2>${esc(l.faq.q6)}</h2><p>${esc(l.faq.a6)}</p>`,
+      `<p>${esc(l.pricing.sub)}</p>`,
+      planList(copy),
       ACCURACY_POINTER,
       /* As MESMAS perguntas que a tela mostra. Sem isto o crawler que não
        * executa JS via uma pergunta só nesta rota. */
@@ -671,9 +669,9 @@ export function buildBody({ path, meta, copy, accuracy, pricingFaq }) {
     parts.push(
       `<h1>${esc(headingFromTitle(meta.title))}</h1>`,
       `<p>${esc(meta.description)}</p>`,
-      `<p>${esc(l.hero.valueNow)}</p>`,
+      `<p>${esc(copy?.demoUi?.subtitle ?? '')}</p>`,
       howBlock(l),
-      `<h2>${esc(l.faq.q4)}</h2><p>${esc(l.faq.a4)}</p>`
+      `<h2>${esc(l.faq.items[0][0])}</h2><p>${esc(l.faq.items[0][1])}</p>`
     );
   } else if (path === '/accuracy') {
     /* Pergunta no H1, resposta no primeiro parágrafo, tabelas em seguida,
@@ -811,10 +809,10 @@ export function buildJsonLd({ path, copy, accuracy, offer, pricingFaq }) {
     data = {
       '@context': 'https://schema.org',
       '@type': 'FAQPage',
-      mainEntity: [1, 2, 3, 4, 5, 6].map((i) => ({
+      mainEntity: l.faq.items.map(([q, a]) => ({
         '@type': 'Question',
-        name: l.faq[`q${i}`],
-        acceptedAnswer: { '@type': 'Answer', text: l.faq[`a${i}`] },
+        name: q,
+        acceptedAnswer: { '@type': 'Answer', text: a },
       })),
     };
     return { id: 'home', data };

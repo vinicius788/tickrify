@@ -1,94 +1,106 @@
-import { Menu } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Menu, X } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
 import { SignInButton, SignedIn, SignedOut, useUser } from '@clerk/clerk-react';
-import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
-import lockup from '@/assets/tickrify-lockup.svg';
+import { LANGUAGES, type Language } from '@/lib/i18n';
+import { track } from '@/lib/analytics';
 import type { SiteSection } from '@/components/layout/SiteLayout';
 
 interface HeaderProps {
-  /** Marca o item correspondente à página atual. */
+  /** Marca o item da página atual. */
   active?: SiteSection;
-  /** Sem navegação: só logo, idioma e entrar. Ver SiteLayout. */
+  /** Só logo, idioma e entrar (a /try existe para um clique). */
   minimal?: boolean;
 }
 
+export function SiteLanguageSelect() {
+  const { language, setLanguage, t } = useLanguage();
+  return (
+    <label className="site-lang">
+      <span className="sr-only">{t.landing.nav.language}</span>
+      <select
+        value={language}
+        onChange={(event) => {
+          const next = event.target.value as Language;
+          setLanguage(next);
+          track('language_changed', { language: next, from: language, surface: 'site' });
+        }}
+      >
+        {LANGUAGES.map((lang) => (
+          <option key={lang.code} value={lang.code}>
+            {lang.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 /**
- * Cabeçalho do site público. Montado pelo SiteLayout em TODA página pública.
- *
- * Os links de âncora apontam para "/#alvo" e não para "#alvo": assim funcionam
- * também a partir de /pricing ou /accuracy, onde a seção não existe na página.
+ * Cabeçalho do site público, montado pelo SiteLayout em toda página pública.
+ * Âncoras em "/#alvo": funcionam também fora da home.
  */
 const Header = ({ active = null, minimal = false }: HeaderProps) => {
   const { isLoaded, user } = useUser();
-  // Menu do celular: sem depender do Clerk carregar. Enquanto nao ha sessao
-  // confirmada, mostra analise gratis e login (antes o menu ficava sem os dois).
   const signedIn = isLoaded && Boolean(user);
   const { t } = useLanguage();
   const n = t.landing.nav;
-  const f = t.landing.footer;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { pathname, hash } = useLocation();
+  // Troca de página ou de âncora fecha o menu do celular.
+  useEffect(() => setMenuOpen(false), [pathname, hash]);
 
   const links: { key: SiteSection; href: string; label: string; route?: boolean }[] = [
+    { key: 'tour', href: '/#tour', label: n.product },
     { key: 'how', href: '/#how', label: n.how },
-    { key: 'platform', href: '/#platform', label: n.panel },
-    { key: 'accuracy', href: '/accuracy', label: f.accuracy, route: true },
-    { key: 'pricing', href: '/pricing', label: n.plans, route: true },
-    { key: 'faq', href: '/#faq', label: n.faq },
+    { key: 'accuracy', href: '/accuracy', label: n.accuracy, route: true },
+    { key: 'pricing', href: '/pricing', label: n.pricing, route: true },
+    { key: 'blog', href: '/blog/', label: n.blog },
+    { key: 'affiliates', href: '/affiliates', label: n.affiliates, route: true },
   ];
 
-
   return (
-    <header className="site-header">
-      <div className="site-wrap">
+    <>
+      <header className="site-header">
         <Link to="/" className="site-logo" aria-label="Tickrify">
-          <img src={lockup} alt="Tickrify" width={116} height={30} />
+          <img src="/mark.png" alt="" width={30} height={36} />
+          <span>Tickrify</span>
         </Link>
 
         {minimal ? null : (
-        <nav className="site-nav">
-          {links.map((link) =>
-            link.route ? (
-              <Link
-                key={link.href}
-                to={link.href}
-                aria-current={active === link.key ? 'page' : undefined}
-              >
-                {link.label}
-              </Link>
-            ) : (
-              <a key={link.href} href={link.href} aria-current={active === link.key ? 'page' : undefined}>
-                {link.label}
-              </a>
-            ),
-          )}
-        </nav>
+          <nav className="site-nav" aria-label="Main">
+            {links.map((link) =>
+              link.route ? (
+                <Link key={link.href} to={link.href} aria-current={active === link.key ? 'page' : undefined}>
+                  {link.label}
+                </Link>
+              ) : (
+                <a key={link.href} href={link.href} aria-current={active === link.key ? 'page' : undefined}>
+                  {link.label}
+                </a>
+              ),
+            )}
+          </nav>
         )}
 
         <div className="site-header-actions">
-          <div className="hidden md:block">
-            <LanguageSwitcher className="site-mono" />
-          </div>
-
-          {/* 05/10/2026: "Log in" visivel em TODA largura (no celular ficava
-              escondido e quem ja tinha conta so achava o "Sign in" no rodape do
-              cadastro). O botao principal leva a analise gratis (/try), igual
-              ao da home: antes tinha o MESMO texto e abria o cadastro. */}
+          <span className="site-header-lang">
+            <SiteLanguageSelect />
+          </span>
           {isLoaded ? (
             <>
               <SignedOut>
-                <SignInButton mode="modal">
-                  <button type="button" className="site-btn site-btn-ghost site-btn-sm">
-                    {n.login}
-                  </button>
-                </SignInButton>
-                {/* `hidden` no <span>, nao no link: `.site-btn` vem depois do
-                    Tailwind no CSS e ganharia do `hidden`, espremendo o logo. */}
-                <span className="hidden sm:inline-flex">
-                  <Link to="/try" className="site-btn site-btn-primary site-btn-sm">
-                    {t.landing.hero.startFree}
-                  </Link>
+                <span className="site-header-login">
+                  <SignInButton mode="modal">
+                    <button type="button" className="site-link-btn">
+                      {n.login}
+                    </button>
+                  </SignInButton>
                 </span>
+                <Link to="/try" className="site-btn site-btn-primary site-btn-sm">
+                  {n.startFree}
+                </Link>
               </SignedOut>
               <SignedIn>
                 <Link to="/dashboard" className="site-btn site-btn-primary site-btn-sm">
@@ -97,68 +109,60 @@ const Header = ({ active = null, minimal = false }: HeaderProps) => {
               </SignedIn>
             </>
           ) : (
-            <Link to="/sign-in" className="site-btn site-btn-ghost site-btn-sm">
-              {n.login}
-            </Link>
+            // Clerk ainda carregando (ou bloqueado): mesmo cabecalho de quem
+            // nao entrou, com "Start free" sempre visivel como no modelo.
+            <>
+              <span className="site-header-login">
+                <Link to="/sign-in" className="site-link-btn">
+                  {n.login}
+                </Link>
+              </span>
+              <Link to="/try" className="site-btn site-btn-primary site-btn-sm">
+                {n.startFree}
+              </Link>
+            </>
           )}
 
           {minimal ? null : (
-          <Sheet>
-            <SheetTrigger asChild>
-              {/* Some so a partir de 940px, onde a barra de links aparece
-                  (.site-nav). Com `md:hidden` (768px) sobrava uma faixa sem
-                  nenhum dos dois. */}
-              <button
-                type="button"
-                aria-label={n.menu}
-                className="site-btn site-btn-ghost site-btn-icon min-[940px]:hidden"
-              >
-                <Menu className="h-5 w-5" />
-              </button>
-            </SheetTrigger>
-            {/* `tk-site` fica no miolo, NUNCA no SheetContent: o `.tk-site` tem
-                `position: relative` e ganha do `fixed` do painel, que ia parar
-                no fim da pagina e o menu "nao abria" no celular (05/10/2026). */}
-            <SheetContent side="right" className="border-white/10 bg-[#08090a] text-[#f7f7f5]">
-              <SheetTitle className="sr-only">{n.menu}</SheetTitle>
-              <div className="tk-site mt-8 flex flex-col gap-3">
-                <SheetClose asChild>
-                  {signedIn ? (
-                    <Link to="/dashboard" className="site-btn site-btn-primary site-btn-block">
-                      {n.dashboard}
-                    </Link>
-                  ) : (
-                    <Link to="/try" className="site-btn site-btn-primary site-btn-block">
-                      {t.landing.hero.startFree}
-                    </Link>
-                  )}
-                </SheetClose>
-                {links.map((link) => (
-                  <SheetClose asChild key={link.href}>
-                    <a href={link.href} className="site-menu-link">
-                      {link.label}
-                    </a>
-                  </SheetClose>
-                ))}
-                {/* Pagina de login, nao o modal: com o menu aberto o modal do
-                    Clerk ficaria por baixo do bloqueio de clique do painel. */}
-                {signedIn ? null : (
-                  <SheetClose asChild>
-                    <Link to="/sign-in" className="site-menu-link">
-                      {n.login}
-                    </Link>
-                  </SheetClose>
-                )}
-                <div className="mt-2">
-                  <LanguageSwitcher className="site-mono" />
-                </div>
-              </div>
-            </SheetContent>
-          </Sheet>
+            <button
+              type="button"
+              aria-label={n.menu}
+              aria-expanded={menuOpen}
+              aria-controls="site-menu"
+              className="site-burger"
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              {menuOpen ? <X className="h-[18px] w-[18px]" /> : <Menu className="h-[18px] w-[18px]" />}
+            </button>
           )}
         </div>
-      </div>
-    </header>
+      </header>
+
+      {/* Menu do celular: lista logo abaixo do cabeçalho, como no modelo. */}
+      {menuOpen && !minimal ? (
+        <nav id="site-menu" className="site-menu" aria-label={n.menu}>
+          {links.map((link) =>
+            link.route ? (
+              <Link key={link.href} to={link.href} onClick={() => setMenuOpen(false)}>
+                {link.label}
+              </Link>
+            ) : (
+              <a key={link.href} href={link.href} onClick={() => setMenuOpen(false)}>
+                {link.label}
+              </a>
+            ),
+          )}
+          {signedIn ? null : (
+            <Link to="/sign-in" className="site-menu-login" onClick={() => setMenuOpen(false)}>
+              {n.login}
+            </Link>
+          )}
+          <div className="site-menu-lang">
+            <SiteLanguageSelect />
+          </div>
+        </nav>
+      ) : null}
+    </>
   );
 };
 

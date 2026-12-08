@@ -1,4 +1,5 @@
-import { Fragment, ReactNode } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
 import SiteLayout from '@/components/layout/SiteLayout';
 
 export interface LegalSection {
@@ -31,42 +32,74 @@ interface LegalPageProps {
  * `new Date()`. Uma página que se declara atualizada hoje, todo dia, afirma
  * algo falso para quem lê: ao editar o texto, mude a data na mão.
  */
-const LegalPage = ({ eyebrow, title, intro, updated, sections, footer }: LegalPageProps) => (
-  <SiteLayout>
-    <section className="site-dark site-phead">
-      <div className="site-wrap">
-        <span className="site-eyebrow">{eyebrow}</span>
-        <h1>{title}</h1>
-        <p>{intro}</p>
-        <span className="site-updated">Last updated {updated}</span>
-      </div>
-    </section>
+const LEGAL_DOCS = [
+  { to: '/privacy', label: 'Privacy Policy' },
+  { to: '/terms', label: 'Terms of Service' },
+  { to: '/cookies', label: 'Cookie Policy' },
+  { to: '/risk', label: 'Risk disclosure' },
+] as const;
 
-    <section className="site-dark site-body-tight">
-      <div className="site-wrap site-legal">
-        <nav className="site-toc" aria-label="On this page">
-          <h2>On this page</h2>
-          <ul>
-            {sections.map((section) => (
-              <li key={section.id}>
-                <a href={`#${section.id}`}>{section.title}</a>
-              </li>
+/*
+ * Secoes em <details> (modelo novo): a busca do navegador abre a secao
+ * fechada sozinha, e o link com #ancora abre a secao certa ao chegar.
+ */
+const LegalPage = ({ eyebrow, title, intro, updated, sections, footer }: LegalPageProps) => {
+  const { hash } = useLocation();
+  const [openId, setOpenId] = useState<string | null>(() => sections[0]?.id ?? null);
+
+  useEffect(() => {
+    const id = decodeURIComponent(hash.replace(/^#/, ''));
+    if (!id || !sections.some((section) => section.id === id)) return;
+    setOpenId(id);
+    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }));
+  }, [hash, sections]);
+
+  return (
+    <SiteLayout>
+      <section className="site-legal-wrap site-sec-m">
+        <aside className="site-legal-aside">
+          <div className="site-eyebrow">{eyebrow}</div>
+          <nav className="site-legal-docs" aria-label="Legal">
+            {LEGAL_DOCS.map((doc) => (
+              <NavLink key={doc.to} to={doc.to} className={({ isActive }) => (isActive ? 'is-active' : undefined)}>
+                {doc.label}
+              </NavLink>
             ))}
-          </ul>
-        </nav>
+          </nav>
+          <div className="site-legal-help">
+            Questions about these terms? <a href="mailto:support@tickrify.com">support@tickrify.com</a>
+          </div>
+        </aside>
 
-        <div className="site-prose">
-          {sections.map((section) => (
-            <Fragment key={section.id}>
-              <h2 id={section.id}>{section.title}</h2>
-              {section.body}
-            </Fragment>
-          ))}
-          {footer ? <div className="site-callout">{footer}</div> : null}
-        </div>
-      </div>
-    </section>
-  </SiteLayout>
-);
+        <article className="site-legal-article">
+          <h1 className="site-legal-title">{title}</h1>
+          <div className="site-legal-updated">Last updated {updated}</div>
+          <p className="site-legal-intro">{intro}</p>
+          <div className="site-legal-sections">
+            {sections.map((section) => (
+              <details
+                key={section.id}
+                id={section.id}
+                className="site-legal-sec"
+                open={openId === section.id}
+                onToggle={(e) => {
+                  const isOpen = (e.currentTarget as HTMLDetailsElement).open;
+                  setOpenId((prev) => (isOpen ? section.id : prev === section.id ? null : prev));
+                }}
+              >
+                <summary>
+                  <h2>{section.title}</h2>
+                  <span aria-hidden="true" />
+                </summary>
+                <div className="site-legal-body">{section.body}</div>
+              </details>
+            ))}
+          </div>
+          {footer ? <div className="site-legal-footer">{footer}</div> : null}
+        </article>
+      </section>
+    </SiteLayout>
+  );
+};
 
 export default LegalPage;

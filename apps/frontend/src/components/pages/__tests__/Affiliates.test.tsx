@@ -206,7 +206,9 @@ describe('programa de afiliados na tela', () => {
     fireEvent.change(screen.getByPlaceholderText('@yourname'), { target: { value: '@@gold trader!' } });
     fireEvent.change(screen.getByPlaceholderText('YOURCODE'), { target: { value: 'gold-10' } });
     expect(screen.getByText('@goldtrader')).toBeTruthy();
-    expect(screen.getAllByText('tickrify.com/?ref=GOLD10').length).toBe(2);
+    // Um card so (o story do modelo novo), com o link e o codigo digitados.
+    expect(screen.getAllByText('tickrify.com/?ref=GOLD10').length).toBe(1);
+    expect(screen.getByText('GOLD10')).toBeTruthy();
 
     const apply = screen.getByRole('link', { name: 'Apply with this code' });
     expect(apply.getAttribute('href')).toBe('/affiliate?code=GOLD10');

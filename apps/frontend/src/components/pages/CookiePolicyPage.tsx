@@ -37,7 +37,7 @@ const ConsentControl = () => {
       </p>
       {choice ? (
         <p>
-          <button type="button" className="site-btn site-btn-ghost site-btn-sm" onClick={resetConsent}>
+          <button type="button" className="site-btn site-btn-glass site-btn-sm" onClick={resetConsent}>
             Change my choice
           </button>
         </p>

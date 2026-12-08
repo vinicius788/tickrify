@@ -178,7 +178,7 @@ describe('PricingCards: precos sem oferta de lancamento', () => {
     const { container } = render(<PricingCards />);
     expect(container.querySelector('s')).toBeNull();
     expect(container.textContent).not.toMatch(/EARLY\d|35\s?%/);
-    expect(container.querySelector('.site-price-amt b')?.textContent).toBe('$29');
+    expect(container.querySelector('.site-price b')?.textContent).toBe('$29');
     expect(screen.queryByText(/Billed .*now for the first month/)).toBeNull();
     expect(screen.getByRole('button', { name: /get started.*\$29\/mo/i })).toBeTruthy();
   });
@@ -200,20 +200,20 @@ describe('PricingCards: oferta Founding Member de Natal (codigo CHRISTMAS)', () 
     vi.unstubAllGlobals();
   });
 
-  it('sem codigo na URL a oferta nao existe e o servidor nem e consultado', () => {
+  it('sem codigo na URL consulta o codigo publico CHRISTMAS (o cartao aparece enquanto o servidor diz que vale)', () => {
     founder.current = active;
     stubLocation('https://tickrify.com/pricing');
     render(<PricingCards />);
-    expect(founder.lastCode).toBeNull();
-    expect(screen.queryByText(/founding/i)).toBeNull();
+    expect(founder.lastCode).toBe(CODE);
+    expect(screen.getByText('$14.99')).toBeTruthy();
   });
 
-  it('codigo fora do formato e ignorado (EARLY35 digitado na URL nao abre nada)', () => {
-    founder.current = active;
+  it('codigo fora do formato e ignorado (EARLY35 na URL cai no codigo publico, nunca vira desconto)', () => {
+    founder.current = null;
     stubLocation('https://tickrify.com/pricing?offer=EARLY35');
     render(<PricingCards />);
-    expect(founder.lastCode).toBeNull();
-    expect(screen.queryByText(/founding/i)).toBeNull();
+    expect(founder.lastCode).toBe(CODE);
+    expect(document.body.textContent).not.toMatch(/EARLY\d/);
   });
 
   it('codigo recusado pelo servidor (vencido): pagina normal, sem cartao', () => {

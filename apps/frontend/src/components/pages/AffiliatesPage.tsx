@@ -22,56 +22,28 @@ import { track } from '@/lib/analytics';
  * (la o servidor confere se esta livre). O @ fica so na tela.
  */
 
-const tagClass =
-  'absolute -top-3 right-4 rounded-full bg-[var(--s-fg)] px-3 py-1 font-mono text-[10.5px] font-medium tracking-[0.12em] text-[var(--s-ink)]';
-const inputClass =
-  'w-full rounded-lg border border-[var(--s-hair)] bg-[var(--s-ink)] px-3 py-2.5 text-base text-[var(--s-fg)] placeholder:text-[var(--s-fg-3)]';
-
 function cleanHandle(value: string): string {
   return value.replace(/^@+/, '').replace(/[^A-Za-z0-9._]/g, '').slice(0, 30);
 }
 
-function BioPreview({ handle, code }: { handle: string; code: string }) {
-  const name = handle || 'yourname';
+/** O post que o afiliado aprovado baixa no painel (mesmo formato story). */
+function StoryPreview({ handle, code, discount }: { handle: string; code: string; discount: number | null }) {
   return (
-    <div className="relative rounded-2xl border border-[var(--s-hair)] bg-[var(--s-ink-2)] p-5">
-      <span className={tagClass}>YOUR BIO</span>
-      <div className="flex items-center gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--s-hair)] text-lg font-semibold text-[var(--s-fg)]">
-          {name.charAt(0).toUpperCase()}
-        </span>
-        <span className="truncate text-base font-semibold text-[var(--s-fg)]">{`@${name}`}</span>
-      </div>
-      <p className="mt-3 text-sm text-[var(--s-fg-2)]">AI second opinion on my charts.</p>
-      <div className="mt-4 truncate rounded-lg border border-[var(--s-hair)] px-3 py-2 font-mono text-xs text-[var(--s-fg)]">
-        {`tickrify.com/?ref=${code}`}
-      </div>
-    </div>
-  );
-}
-
-function PostPreview({ code, discount }: { code: string; discount: number | null }) {
-  return (
-    <div
-      className="relative overflow-hidden rounded-2xl border border-[var(--s-hair)] p-5"
-      style={{ background: 'radial-gradient(120% 90% at 90% 0%, rgba(52, 199, 123, 0.22), rgba(52, 199, 123, 0) 60%), var(--s-ink-2)' }}
-    >
-      <span className={tagClass}>YOUR POST</span>
-      <span className="block font-mono text-[11px] tracking-[0.12em] text-[var(--s-fg-2)]">USE MY CODE</span>
-      <span
-        className="mt-2 block break-all text-4xl font-extrabold leading-none text-[var(--s-long)]"
-        style={{ textShadow: '0 0 28px rgba(52, 199, 123, 0.45)' }}
-      >
-        {code}
-      </span>
-      <p className="mt-3 text-sm font-semibold text-[var(--s-fg)]">
-        <span key={discount ? 'discount' : 'pitch'}>
-          {discount ? `${discount}% off your first payment` : 'An AI second opinion on your chart.'}
-        </span>
-      </p>
-      <div className="mt-6 flex items-center justify-between gap-3 font-mono text-[11px] text-[var(--s-fg-3)]">
-        <span className="font-sans text-sm font-bold text-[var(--s-fg)]">Tickrify</span>
-        <span className="truncate">{`tickrify.com/?ref=${code}`}</span>
+    <div className="site-float site-aff-story">
+      <div className="site-aff-story-glow" aria-hidden="true" />
+      <div className="site-aff-story-in">
+        <small>{`@${handle || 'yourname'}`}</small>
+        <img src="/mark-white.png" alt="" aria-hidden="true" />
+        <strong>
+          <span key={discount ? 'discount' : 'pitch'}>
+            {discount ? `${discount}% off your first payment` : 'An AI second opinion on your chart.'}
+          </span>
+        </strong>
+        <div className="site-aff-story-code">
+          <small>Use my code</small>
+          <b>{code}</b>
+        </div>
+        <p>{`tickrify.com/?ref=${code}`}</p>
       </div>
     </div>
   );
@@ -91,165 +63,163 @@ const AffiliatesPage = () => {
   const onApply = () => track('affiliate_apply_clicked', { withCode: codeOk, withHandle: handle !== '' });
 
   return (
-    <SiteLayout>
-      <section className="site-dark site-phead">
-        <div className="site-wrap grid gap-12 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start">
-          <div>
-            <span className="site-eyebrow">Affiliate program</span>
-            <h1>Earn recurring commissions by referring traders to Tickrify.</h1>
-            {program ? (
-              <p>
-                <strong>
-                  Approved partners receive recurring commissions for eligible customers they refer, on every billing
-                  cycle of their first {program.commissionMonths} months.
-                </strong>{' '}
-                Commissions are based on what the customer actually pays.
-              </p>
-            ) : (
-              <p>{isError ? 'The program details are not loading right now. Refresh in a moment.' : 'Loading the program details.'}</p>
-            )}
-            <div className="mt-10 grid gap-6 sm:grid-cols-2">
-              <BioPreview handle={handle} code={shownCode} />
-              <PostPreview code={shownCode} discount={program?.customerDiscountPercent ?? null} />
-            </div>
-            <p className="site-note mt-4">
-              Once you are approved, your dashboard has this post ready to download as an image or a short video, with
-              captions to copy.
+    <SiteLayout active="affiliates">
+      <section className="site-phead">
+        <div className="site-dots" aria-hidden="true" />
+        <img className="site-float site-hero-mark site-hero-mark-left" src="/logo.png" alt="" aria-hidden="true" />
+        <img className="site-float site-hero-mark site-hero-mark-right" src="/logo.png" alt="" aria-hidden="true" />
+        <div className="relative" style={{ maxWidth: 860, margin: '0 auto' }}>
+          <div className="site-reveal site-chip">Affiliate program</div>
+          <h1 className="site-reveal site-h1" style={{ marginTop: 26 }}>
+            Earn recurring commissions by referring traders to Tickrify.
+          </h1>
+          {program ? (
+            <p className="site-lead">
+              Approved partners receive recurring commissions for eligible customers they refer, on every billing cycle
+              of their first {program.commissionMonths} months. Commissions are based on what the customer actually pays.
             </p>
-          </div>
-
-          <form
-            className="rounded-2xl border border-[var(--s-hair)] bg-[var(--s-ink-2)] p-6 lg:sticky lg:top-24"
-            onSubmit={(e) => e.preventDefault()}
-          >
-            <h2 className="text-2xl font-semibold text-[var(--s-fg)]">See it with your name</h2>
-            <p className="mt-2 text-sm text-[var(--s-fg-2)]">Free to apply. Type below and the preview updates.</p>
-
-            <label className="mt-6 block">
-              <span className="mb-2 flex items-baseline gap-2 font-mono text-[11px] tracking-[0.12em] text-[var(--s-fg-2)]">
-                <b className="text-[var(--s-fg)]">01</b>YOUR @NAME
+          ) : (
+            <p className="site-lead">
+              <span key={isError ? 'error' : 'loading'}>
+                {isError ? 'The program details are not loading right now. Refresh in a moment.' : 'Loading the program details.'}
               </span>
-              <input
-                type="text"
-                value={handle ? `@${handle}` : ''}
-                onChange={(e) => setHandle(cleanHandle(e.target.value))}
-                placeholder="@yourname"
-                autoComplete="off"
-                spellCheck={false}
-                className={inputClass}
-              />
-            </label>
-
-            <label className="mt-5 block">
-              <span className="mb-2 flex items-baseline gap-2 font-mono text-[11px] tracking-[0.12em] text-[var(--s-fg-2)]">
-                <b className="text-[var(--s-fg)]">02</b>YOUR COUPON CODE
-              </span>
-              <input
-                type="text"
-                value={code}
-                onChange={(e) => setCode(cleanAffiliateCode(e.target.value))}
-                placeholder="YOURCODE"
-                maxLength={20}
-                autoCapitalize="characters"
-                autoComplete="off"
-                spellCheck={false}
-                aria-describedby="affiliate-preview-hint"
-                className={`${inputClass} font-mono uppercase`}
-              />
-              <span id="affiliate-preview-hint" className="mt-2 block text-xs text-[var(--s-fg-3)]">
-                Letters A to Z and numbers, 4 to 20 characters. It is also your link code. We check it is free when you
-                apply.
-              </span>
-            </label>
-
-            <Link to={joinHref} onClick={onApply} className="site-btn site-btn-primary mt-6 w-full justify-center">
-              <span key={codeOk ? 'code' : 'plain'}>{codeOk ? 'Apply with this code' : 'Apply to join'}</span>
+            </p>
+          )}
+          <div className="site-reveal site-actions site-hero-actions">
+            <Link to={joinHref} onClick={onApply} className="site-btn site-btn-primary">
+              Apply to join
             </Link>
-            <p className="mt-3 text-xs text-[var(--s-fg-3)]">We review every application by hand and email you the answer.</p>
-          </form>
+            <a href="#kit" className="site-btn site-btn-glass">
+              See your post
+            </a>
+          </div>
         </div>
       </section>
 
       {program ? (
-        <>
-          <section className="site-dark site-body-tight">
-            <div className="site-wrap">
-              {/* .site-sblk e so o cabecalho da secao (limitado a 34ch no desktop). */}
-              <div className="site-sblk">
-                <span className="site-eyebrow">For your audience</span>
-                <h2>A fair start for the traders you send</h2>
-              </div>
-              <div className="site-prose">
-                <p>
-                  {program.customerDiscountPercent
-                    ? `Your link and your code give them ${program.customerDiscountPercent}% off their first payment.`
-                    : 'They get the same product and the same price as everyone else, with free access subject to account eligibility.'}{' '}
-                  Tickrify reads their chart cold and returns a structured analysis, or tells them to wait. It is a
-                  second opinion, not a signal service, and it never promises profits.
-                </p>
-              </div>
-
-              <div className="site-sblk mt-16">
-                <span className="site-eyebrow">How it works</span>
-              </div>
-              <div>
-                <div className="site-step">
-                  <span className="site-step-n">01</span>
-                  <h3>Apply with your Tickrify account</h3>
-                  <p>
-                    It is free. Pick your own coupon code and tell us where your audience is. We review every
-                    application; once approved, your code and your personal referral link go live and we email you.
-                  </p>
-                </div>
-                <div className="site-step">
-                  <span className="site-step-n">02</span>
-                  <h3>Share your link or your code</h3>
-                  <p>
-                    A click on your link counts for {program.attributionDays} days. If someone types your coupon code, that
-                    code wins over any link they clicked before.
-                  </p>
-                </div>
-                <div className="site-step">
-                  <span className="site-step-n">03</span>
-                  <h3>Get paid on real payments</h3>
-                  <p>
-                    Each commission clears {program.holdDays} days after the payment, which covers refunds. Once you have
-                    ${program.minPayoutUsd} available, request a payout from your dashboard.
-                  </p>
-                </div>
-              </div>
-
-              <div className="site-sblk mt-16">
-                <span className="site-eyebrow">The fine print</span>
-              </div>
-              <div className="mb-16">
-                <ul className="site-prose list-disc space-y-2 pl-5">
-                  <li>
-                    Commission is calculated on the amount the customer actually paid, excluding taxes, for{' '}
-                    {program.commissionMonths} months from their first payment. Your rate is shown in your partner dashboard.
-                  </li>
-                  <li>Refunded or disputed payments do not earn commission.</li>
-                  <li>Referring yourself, or a second account of your own, does not count.</li>
-                  <li>
-                    Payouts are reviewed and sent manually. The minimum payout is ${program.minPayoutUsd}.
-                  </li>
-                  <li>
-                    Promote honestly: Tickrify is an analysis tool, not financial advice, and no one should be told it
-                    guarantees returns.
-                  </li>
-                </ul>
-              </div>
-
-              <div className="site-callout">
-                <h3>Ready to share it?</h3>
-                <p>Apply in one click. We will review your application.</p>
-                <Link to={joinHref} className="site-btn site-btn-primary">
-                  Apply to join
-                </Link>
-              </div>
+        <section className="site-sec site-sec-m" style={{ paddingTop: 30, paddingBottom: 100 }}>
+          <div className="site-grid-3">
+            <div className="site-step">
+              <span>01</span>
+              <h3>Apply with your Tickrify account</h3>
+              <p>
+                It is free. Pick your own coupon code and tell us where your audience is. We review every application;
+                once approved, your code and your personal referral link go live and we email you.
+              </p>
             </div>
-          </section>
-        </>
+            <div className="site-step">
+              <span>02</span>
+              <h3>Share your link or your code</h3>
+              <p>
+                A click on your link counts for {program.attributionDays} days. If someone types your coupon code, that
+                code wins over any link they clicked before.
+              </p>
+            </div>
+            <div className="site-step site-step-dark">
+              <span>03</span>
+              <h3>Get paid on real payments</h3>
+              <p>
+                Each commission clears {program.holdDays} days after the payment, which covers refunds. Once you have $
+                {program.minPayoutUsd} available, request a payout from your dashboard.
+              </p>
+            </div>
+          </div>
+
+          <div className="site-aff-audience site-box-m">
+            <div>
+              <div className="site-eyebrow">For your audience</div>
+              <h2 className="site-h2 site-h2-48" style={{ marginTop: 12 }}>A fair start for the traders you send</h2>
+            </div>
+            <p className="site-lead">
+              {program.customerDiscountPercent
+                ? `Your link and your code give them ${program.customerDiscountPercent}% off their first payment.`
+                : 'They get the same product and the same price as everyone else, with free access subject to account eligibility.'}{' '}
+              Tickrify reads their chart cold and returns a structured analysis, or tells them to wait. It is a second
+              opinion, not a signal service, and it never promises profits.
+            </p>
+          </div>
+        </section>
+      ) : null}
+
+      <section id="kit" className="site-aff-kit site-sec-m">
+        <div className="site-aff-kit-in">
+          <form className="site-aff-kit-form" onSubmit={(e) => e.preventDefault()}>
+            <div className="site-eyebrow">Your post kit</div>
+            <h2 className="site-h2 site-h2-52" style={{ marginTop: 12 }}>See it with your name</h2>
+            <p className="site-lead" style={{ marginTop: 14 }}>
+              Free to apply. Type below and the preview updates. Once you are approved, your dashboard has this post
+              ready to download as an image or a short video, with captions to copy.
+            </p>
+            <div className="site-aff-fields">
+              <label className="site-field">
+                Your @name
+                <input
+                  type="text"
+                  value={handle ? `@${handle}` : ''}
+                  onChange={(e) => setHandle(cleanHandle(e.target.value))}
+                  placeholder="@yourname"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+              </label>
+              <label className="site-field">
+                Your coupon code
+                <input
+                  type="text"
+                  value={code}
+                  onChange={(e) => setCode(cleanAffiliateCode(e.target.value))}
+                  placeholder="YOURCODE"
+                  maxLength={20}
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-describedby="affiliate-preview-hint"
+                  className="site-aff-code-input"
+                />
+                <span id="affiliate-preview-hint" className="site-aff-hint">
+                  Letters A to Z and numbers, 4 to 20 characters. It is also your link code. We check it is free when you
+                  apply.
+                </span>
+              </label>
+              <Link to={joinHref} onClick={onApply} className="site-btn site-btn-primary site-btn-block">
+                <span key={codeOk ? 'code' : 'plain'}>{codeOk ? 'Apply with this code' : 'Apply to join'}</span>
+              </Link>
+              <p className="site-aff-hint">We review every application by hand and email you the answer.</p>
+            </div>
+          </form>
+          <div className="site-aff-kit-preview">
+            <StoryPreview handle={handle} code={shownCode} discount={program?.customerDiscountPercent ?? null} />
+          </div>
+        </div>
+      </section>
+
+      {program ? (
+        <section className="site-narrow site-sec-m" style={{ paddingTop: 100, paddingBottom: 110 }}>
+          <h2 className="site-h2 site-h2-44">The fine print</h2>
+          <ul className="site-aff-fine">
+            <li>
+              Commission is calculated on the amount the customer actually paid, excluding taxes, for{' '}
+              {program.commissionMonths} months from their first payment. Your rate is shown in your partner dashboard.
+            </li>
+            <li>Refunded or disputed payments do not earn commission.</li>
+            <li>Referring yourself, or a second account of your own, does not count.</li>
+            <li>Payouts are reviewed and sent manually. The minimum payout is ${program.minPayoutUsd}.</li>
+            <li>
+              Promote honestly: Tickrify is an analysis tool, not financial advice, and no one should be told it
+              guarantees returns.
+            </li>
+          </ul>
+
+          <div className="site-cta-dark" style={{ marginTop: 50 }}>
+            <div className="relative">
+              <h2>Ready to share it?</h2>
+              <p>Apply in one click. We will review your application.</p>
+            </div>
+            <Link to={joinHref} onClick={onApply} className="site-btn site-btn-light relative">
+              Apply to join
+            </Link>
+          </div>
+        </section>
       ) : null}
     </SiteLayout>
   );

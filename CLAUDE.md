@@ -430,7 +430,7 @@ Detalhe completo de cada item: `_local/CLAUDE-historico-ate-2026-11-23.md`.
 - Teste que monta componente: `cleanup()` no `afterEach`.
 - `prerender.mjs`/`geo-body.mjs`: fonte unica; `String.replace` sempre com FUNCAO.
 - Paginas estaticas em `public/` tem `<head>` proprio e visual em
-  `public/site.css` (mudou CSS: subir `?v=` nas 22 paginas). `og.png` em `?v=4`.
+  `public/site.css` (mudou CSS: subir `?v=` nas 23 paginas, hoje `?v=2`). `og.png` em `?v=5`. Cabecalho e rodape delas: mesmos links do `Header.tsx`/`Footer.tsx`, menu do celular em `<details>` (sem JS).
 - Meta `msvalidate.01` do Bing: nao remover.
 - **Celular:** ilha de navegacao embaixo (`MobileNav.tsx`); area nova no Mais =
   linha em `MORE_ITEMS`. Elemento fixo no rodape fica acima da ilha.

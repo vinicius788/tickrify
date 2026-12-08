@@ -64,15 +64,15 @@ const SignupCta = ({ headline, sub }: { headline: string; sub: string }) => {
   const { t } = useLanguage();
   return (
   <div className="site-try-cta">
-    <h3>{headline}</h3>
+    <strong>{headline}</strong>
     <p>{sub}</p>
     <SignedOut>
       <SignUpButton mode="modal" forceRedirectUrl="/dashboard" signInForceRedirectUrl="/dashboard">
-        <button type="button" onClick={markDemoSource} className="site-btn site-btn-primary">{t.demoUi.createAccount}</button>
+        <button type="button" onClick={markDemoSource} className="site-btn site-btn-light site-btn-block">{t.demoUi.createAccount}</button>
       </SignUpButton>
     </SignedOut>
     <SignedIn>
-      <Link to="/dashboard" className="site-btn site-btn-primary">{t.demoUi.dashboard}</Link>
+      <Link to="/dashboard" className="site-btn site-btn-light site-btn-block">{t.demoUi.dashboard}</Link>
     </SignedIn>
     <SignedOut>
       <p className="site-try-fine">{t.demoUi.eligibility}</p>
@@ -178,6 +178,7 @@ const TryPage = () => {
     setAnalyzedExample(!customImage);
     const chart = customImage ? 'own' : 'example';
     track('demo_analysis_started', { chart });
+    track('demo_run', { chart });
 
     try {
       const fingerprint = fingerprintRef.current ?? (await getDeviceFingerprint());
@@ -260,203 +261,185 @@ const TryPage = () => {
   // Rotulo principal = estado do copiloto (pagina so em ingles); o cenario fica ao lado, neutro.
   const scenario = result ? getScenarioMeta(result.bias, result.recommendation) : null;
   const signalState = result ? resolveSignalState(result.signalState, result.recommendation) : 'NO_TRADE';
-  const stateTone = result ? signalStateTone(signalState, result.recommendation) : 'hold';
-  const callClass = stateTone === 'buy' ? 'site-chip-long' : stateTone === 'sell' ? 'site-chip-short' : 'site-chip-wait';
+
+  // Mesma regra do painel: so ENTER_NOW e ARMED levam a cor da direcao.
+  const tone = result ? signalStateTone(signalState, result.recommendation) : 'hold';
+  const dot = tone === 'buy' ? 'var(--s-green)' : tone === 'sell' ? 'var(--s-red)' : signalState === 'NO_TRADE' ? 'var(--s-red)' : 'var(--s-amber)';
 
   return (
     <SiteLayout minimal>
-      <section className="site-dark site-phead">
-        <div className="site-wrap site-try-head">
-          <span className="site-eyebrow">{t.demoUi.eyebrow}</span>
-          <h1>{t.demoUi.title}</h1>
-          <p>{t.demoUi.subtitle}</p>
+      <section className="site-phead">
+        <div className="site-dots" aria-hidden="true" />
+        <div>
+          <div className="site-reveal site-chip">{t.demoUi.eyebrow}</div>
+          <h1 className="site-reveal site-h1" style={{ marginTop: 20 }}>{t.demoUi.title}</h1>
+          <p className="site-lead">{t.demoUi.subtitle}</p>
         </div>
       </section>
 
-      <section className="site-dark site-body-tight">
-        <div className="site-wrap site-try">
-          {state === 'analyzing' && (
-            <div className="site-card">
-              {/* Mesma tela de espera do dashboard: o gráfico sendo varrido e as
-                  fases embaixo. Quem vê a demo da vitrine reconhece isto aqui. */}
-              <AnalysisLoading chart={customImage?.previewUrl ?? exampleChart} />
-              <p className="site-try-fine">{t.demoUi.keepOpen}</p>
-            </div>
-          )}
+      <section className="site-try">
+        {state === 'analyzing' && (
+          <div className="site-try-shot">
+            {/* Mesma tela de espera do dashboard: o gráfico sendo varrido e as
+                fases embaixo. */}
+            <AnalysisLoading chart={customImage?.previewUrl ?? exampleChart} />
+            <p className="site-try-fine">{t.demoUi.keepOpen}</p>
+          </div>
+        )}
 
-          {state === 'ready' && (
-            <div className="site-card">
-              <div className="site-try-shot">
-                <img
-                  src={customImage?.previewUrl ?? exampleChart}
-                  alt={customImage ? t.demoUi.yourChart : t.demoUi.exampleChart}
-                />
-                {customImage && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      URL.revokeObjectURL(customImage.previewUrl);
-                      setCustomImage(null);
-                    }}
-                    className="site-try-remove"
-                    aria-label={t.demoUi.removeChart}
-                  >{t.demoUi.remove}</button>
-                )}
-              </div>
-
-              <p className="site-try-caption">
-                {customImage
-                  ? t.demoUi.ready
-                  : t.demoUi.exampleReady}
-              </p>
-
-              {error && <p role="alert" className="site-try-error">{error}</p>}
-
-              <div className="site-try-actions">
+        {state === 'ready' && (
+          <div>
+            <div className="site-try-shot">
+              <img
+                src={customImage?.previewUrl ?? exampleChart}
+                alt={customImage ? t.demoUi.yourChart : t.demoUi.exampleChart}
+              />
+              {customImage && (
                 <button
                   type="button"
-                  onClick={runAnalysis}
-                  className="site-btn site-btn-primary site-btn-block"
-                >{t.demoUi.analyze}</button>
-
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="site-try-upload"
-                >
-                  {customImage ? t.demoUi.chooseDifferent : t.demoUi.upload}
-                </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  className="hidden"
-                  onChange={(e) => { void handleFile(e.target.files?.[0]); e.target.value = ''; }}
-                />
-
-                <p className="site-try-fine">{t.demoUi.freeAllowance}</p>
-                <p className="site-try-fine">{t.commercial.freeEligibility}</p>
-              </div>
-            </div>
-          )}
-
-          {state === 'done' && result && (
-            <div className="site-card">
-              <div className="site-card-head">
-                <span className="site-sym">
-                  {result.symbol} · {result.timeframe}
-                </span>
-                <span className="site-chip">{t.demoUi.realAnalysis}</span>
-              </div>
-
-              <div className="site-verdict flex-wrap">
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className={`site-call ${callClass}`}>{signalStateLabel(t.analysis, signalState, entrySide(result.watchPlan, result.recommendation))}</span>
-                  <span className="site-chip">{`${t.analysis.bias}: ${t.scenarioLabels[scenario?.label ?? 'NEUTRAL']}`}</span>
-                </div>
-                {result.riskReward && result.recommendation !== 'WAIT' ? (
-                  <span className="site-conf"><span>{t.demoUi.rr}</span>{' '}<b>{result.riskReward}</b>
-                  </span>
-                ) : null}
-              </div>
-
-              {/* WAIT sem niveis: entrada, stop e alvos de um trade que o veredito
-                  manda nao fazer contradizem a resposta (mesma regra do painel). */}
-              {result.recommendation === 'WAIT' ? (
-                <p className="site-demo-rationale">
-                  {signalState === 'WATCH' ? t.analysis.result.watchExplain : t.analysis.result.noTradeExplain}
-                </p>
-              ) : (
-              <div className="site-levels">
-                {[
-                  { label: t.demoUi.entry, value: result.entry },
-                  { label: t.demoUi.stop, value: result.stopLoss },
-                  { label: t.demoUi.target1, value: result.takeProfit1 },
-                  { label: t.demoUi.target2, value: result.takeProfit2 },
-                ].map((item) => (
-                  <div key={item.label}>
-                    <span>{item.label}</span>
-                    <strong>{formatPrice(item.value)}</strong>
-                  </div>
-                ))}
-              </div>
-              )}
-              {result.recommendation !== 'WAIT' ? (
-                <p className="site-try-fine">{t.demoUi.levelGuide}</p>
-              ) : null}
-
-              <div className="my-4">
-                <ReadModePanel
-                  formatPrice={formatPrice}
-                  data={{
-                    state: signalState,
-                    bias: result.bias,
-                    strength: result.trendStrength ?? null,
-                    reason: result.readLine ?? '',
-                    location: result.location ?? null,
-                    currentPrice: result.currentPrice,
-                    dataMode: result.dataMode ?? null,
-                    levels: { entry: result.entry, stopLoss: result.stopLoss, takeProfit1: result.takeProfit1, takeProfit2: result.takeProfit2 },
-                    watchPlan: result.watchPlan ?? null,
-                    watchReach: result.watchReach ?? null,
-                    noTradeReason: result.readLine || null,
+                  onClick={() => {
+                    URL.revokeObjectURL(customImage.previewUrl);
+                    setCustomImage(null);
                   }}
-                />
+                  className="site-try-remove"
+                  aria-label={t.demoUi.removeChart}
+                >
+                  {t.demoUi.remove}
+                </button>
+              )}
+            </div>
+
+            <p className="site-try-caption">{customImage ? t.demoUi.ready : t.demoUi.exampleReady}</p>
+
+            {error && <p role="alert" className="site-try-error">{error}</p>}
+
+            <div className="site-try-actions">
+              <button type="button" onClick={runAnalysis} className="site-btn site-btn-primary">
+                {t.demoUi.analyze}
+              </button>
+              <button type="button" onClick={() => fileInputRef.current?.click()} className="site-link-btn site-try-upload">
+                {customImage ? t.demoUi.chooseDifferent : t.demoUi.upload}
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={(e) => { void handleFile(e.target.files?.[0]); e.target.value = ''; }}
+              />
+            </div>
+            <p className="site-try-fine">{t.demoUi.freeAllowance}</p>
+            <p className="site-try-fine">{t.commercial.freeEligibility}</p>
+          </div>
+        )}
+
+        {state === 'done' && result && (
+          <div>
+            <div className="site-try-result">
+              <div style={{ flex: '1 1 360px', minWidth: 0 }}>
+                <small className="site-try-meta">
+                  <span>{result.symbol}</span> · <span>{result.timeframe}</span> · <span>{t.demoUi.realAnalysis}</span>
+                </small>
+                <div className="site-try-verdict">
+                  <i style={{ background: dot, boxShadow: `0 0 18px ${dot}` }} />
+                  <b>{signalStateLabel(t.analysis, signalState, entrySide(result.watchPlan, result.recommendation))}</b>
+                </div>
+                <p className="site-try-bias">
+                  {`${t.analysis.bias}: ${t.scenarioLabels[scenario?.label ?? 'NEUTRAL']}`}
+                  {result.riskReward && result.recommendation !== 'WAIT' ? ` · ${t.demoUi.rr} ${result.riskReward}` : ''}
+                </p>
+                {/* WAIT sem niveis: entrada, stop e alvos de um trade que o veredito
+                    manda nao fazer contradizem a resposta (mesma regra do painel). */}
+                {result.recommendation === 'WAIT' ? (
+                  <p className="site-try-text">
+                    {signalState === 'WATCH' ? t.analysis.result.watchExplain : t.analysis.result.noTradeExplain}
+                  </p>
+                ) : (
+                  <>
+                    <div className="site-try-levels">
+                      {[
+                        { label: t.demoUi.entry, value: result.entry },
+                        { label: t.demoUi.stop, value: result.stopLoss },
+                        { label: t.demoUi.target1, value: result.takeProfit1 },
+                        { label: t.demoUi.target2, value: result.takeProfit2 },
+                      ].map((item) => (
+                        <div key={item.label}>
+                          <small>{item.label}</small>
+                          <b>{formatPrice(item.value)}</b>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="site-try-fine site-try-fine-dark">{t.demoUi.levelGuide}</p>
+                  </>
+                )}
+                {result.reasoning && <p className="site-try-text">{messageText(t, language, result.reasoningCode, {}, result.reasoning)}</p>}
               </div>
+              <SignupCta headline={t.demoUi.wantMore} sub={t.commercial.freeEligibility} />
+            </div>
 
-              {result.reasoning && <p className="site-demo-rationale">{messageText(t, language, result.reasoningCode, {}, result.reasoning)}</p>}
-              <div className="site-demo-meta">{messageText(t, language, result.disclaimerCode, {}, result.disclaimer)}</div>
+            <div className="site-try-read">
+              <ReadModePanel
+                formatPrice={formatPrice}
+                data={{
+                  state: signalState,
+                  bias: result.bias,
+                  strength: result.trendStrength ?? null,
+                  reason: result.readLine ?? '',
+                  location: result.location ?? null,
+                  currentPrice: result.currentPrice,
+                  dataMode: result.dataMode ?? null,
+                  levels: { entry: result.entry, stopLoss: result.stopLoss, takeProfit1: result.takeProfit1, takeProfit2: result.takeProfit2 },
+                  watchPlan: result.watchPlan ?? null,
+                  watchReach: result.watchReach ?? null,
+                  noTradeReason: result.readLine || null,
+                }}
+              />
+              <p className="site-try-fine">{messageText(t, language, result.disclaimerCode, {}, result.disclaimer)}</p>
+            </div>
 
-              {/* Reveal "what happened next", só pro gráfico de exemplo, que é um caso
-                  histórico real (XAUUSD 12/12/2025). Prova sem promessa: mostramos o que
-                  o mercado fez e o visitante tira a própria conclusão. */}
-              {analyzedExample && !showAfter && (
+            {/* "What happened next", só pro gráfico de exemplo, que é um caso
+                histórico real (XAUUSD 12/12/2025). Prova sem promessa. */}
+            {analyzedExample && !showAfter && (
+              <div className="site-try-actions">
                 <button
                   type="button"
                   onClick={() => {
                     setShowAfter(true);
                     track('demo_after_viewed');
                   }}
-                  className="site-btn site-btn-ghost site-btn-block site-try-reveal"
-                >{t.demoUi.reveal}</button>
-              )}
-              {analyzedExample && showAfter && (
-                <div className="site-try-after">
-                  <div className="site-try-shot">
-                    <img src={afterChart} alt={t.demoUi.afterAlt} loading="lazy" decoding="async" width={1400} height={812} />
-                  </div>
-                  <p className="site-try-caption">{t.demoUi.after}{' '}
-                    <strong>{t.demoUi.youDecide}</strong>
-                  </p>
-                  <p className="site-try-fine">{t.demoUi.historical}</p>
+                  className="site-btn site-btn-glass"
+                >
+                  {t.demoUi.reveal}
+                </button>
+              </div>
+            )}
+            {analyzedExample && showAfter && (
+              <div style={{ marginTop: 24 }}>
+                <div className="site-try-shot">
+                  <img src={afterChart} alt={t.demoUi.afterAlt} loading="lazy" decoding="async" width={1400} height={812} />
                 </div>
-              )}
+                <p className="site-try-caption">
+                  {t.demoUi.after} <strong>{t.demoUi.youDecide}</strong>
+                </p>
+                <p className="site-try-fine">{t.demoUi.historical}</p>
+              </div>
+            )}
+          </div>
+        )}
 
-              <SignupCta
-                headline={t.demoUi.wantMore}
-                sub={t.commercial.freeEligibility}
-              />
+        {state === 'locked' && (
+          <div className="site-try-result">
+            <div style={{ flex: '1 1 360px', minWidth: 0 }}>
+              <b className="site-try-locked-title">{t.demoUi.used}</b>
+              <p className="site-try-text">{t.commercial.freeEligibility}</p>
             </div>
-          )}
+            <SignupCta headline={t.demoUi.keepAnalyzing} sub={t.demoUi.allowance} />
+          </div>
+        )}
 
-          {state === 'locked' && (
-            <div className="site-card site-try-locked">
-              <h2>{t.demoUi.used}</h2>
-              <p>
-                {t.commercial.freeEligibility}
-              </p>
-              <SignupCta
-                headline={t.demoUi.keepAnalyzing}
-                sub={t.demoUi.allowance}
-              />
-            </div>
-          )}
-
-          <p className="site-try-legal">
-            <span>{t.interfaceExtras.tryLegal}</span>{' '}
-            <Link to="/risk">{t.interfaceExtras.riskDisclosure}</Link>.
-          </p>
-        </div>
+        <p className="site-try-fine" style={{ marginTop: 30 }}>
+          <span>{t.interfaceExtras.tryLegal}</span> <Link to="/risk">{t.interfaceExtras.riskDisclosure}</Link>.
+        </p>
       </section>
     </SiteLayout>
   );
