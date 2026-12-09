@@ -63,7 +63,7 @@ export default function AnalysisQuestions({ analysisId, signalState }: { analysi
   const state = signalState === 'ARMED' ? 'WATCH' : signalState;
   const pool = [...a.suggestions[state], ...a.followUps[state]];
 
-  const openChat = (surface: 'pill' | 'chart' | 'invite') => {
+  const openChat = (surface: 'chart' | 'invite') => {
     setOpen(true);
     setInvite(false);
     track('analysis_questions_opened', { surface });
@@ -168,9 +168,8 @@ export default function AnalysisQuestions({ analysisId, signalState }: { analysi
 
   return (
     <div translate="no">
-      {!open ? (
+      {!open && invite ? (
         <div className="tk-ask-dock fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2 md:bottom-20">
-          {invite ? (
             <div data-testid="analysis-questions-invite" className="relative w-[min(280px,calc(100vw-2rem))] rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-solid)] p-3 shadow-2xl">
               <button type="button" aria-label={a.close} onClick={() => setInvite(false)} className="absolute right-2 top-2 rounded-md p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
                 <X className="h-3.5 w-3.5" />
@@ -189,17 +188,6 @@ export default function AnalysisQuestions({ analysisId, signalState }: { analysi
                 <span>{pool[0]}</span>
               </button>
             </div>
-          ) : null}
-          <button
-            type="button"
-            data-testid="analysis-questions-pill"
-            onClick={() => openChat('pill')}
-            className="flex items-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--bg-floating)] px-4 py-2.5 text-sm font-medium text-[var(--text-primary)] shadow-lg backdrop-blur transition-opacity hover:opacity-90"
-          >
-            <MessageCircle className="h-4 w-4" />
-            <span className="md:hidden">{a.launcher}</span>
-            <span className="hidden md:inline">{a.title}</span>
-          </button>
         </div>
       ) : null}
 

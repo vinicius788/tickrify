@@ -60,12 +60,11 @@ describe('stored trade-plan integrity', () => {
     const listener = vi.fn();
     window.addEventListener('tk:ask-analysis', listener);
     render(<LanguageProvider><AnalysisResult analysisData={{ ...analysis(110), imageUrl: 'https://img.test/chart.png' }} uploadedImage={null} alertsEnabled /></LanguageProvider>);
-    const t = getTranslations('pt').analysis;
     // TP1 = 2R: empate em 1 / (1 + 2) = 33%.
     expect(screen.getByTestId('breakeven-line').textContent).toContain('33%');
     fireEvent.click(screen.getByTestId('ask-chart-button'));
     expect(listener).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('ask-chart-button').textContent).toBe(t.result.askChart);
+    expect(screen.getByTestId('ask-chart-button').textContent).toBe(getTranslations('pt').askAnalysis.title);
     window.removeEventListener('tk:ask-analysis', listener);
   });
 

@@ -583,7 +583,6 @@ export default {
       crumb: "Análises",
       rrBelowIdeal: 'R/R abaixo do ideal',
       breakeven: "Com {r}R, você precisa acertar {p}% das operações para empatar, antes dos custos.",
-      askChart: "Perguntar sobre este gráfico",
       rrTp1Label: 'R/R (TP1)',
       invalidTradePlan: 'Níveis incoerentes: stop ou alvo está do lado errado da entrada. Não execute este plano.',
       entryCautionRRLow: 'Aguarde um recuo à zona de entrada, R/R a mercado abaixo do ideal.',
@@ -1568,7 +1567,6 @@ export default {
       NO_TRADE: ["Por que não operar aqui?", "O que mudaria isso?", "Quão forte é esta leitura?"],
       ENTER_NOW: ["Por que entrar agora?", "O que invalida esta operação?", "Quão forte é esta leitura?"],
     },
-    launcher: "Perguntar",
     intro: "Tire dúvidas sobre esta análise. As respostas explicam a decisão, não mudam a análise.",
     inviteTitle: "Dúvida sobre o resultado?",
     followUps: {

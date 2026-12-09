@@ -1304,12 +1304,11 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
         ) : null}
       </header>
 
-      {/* Grafico em cartao escuro nos dois temas. Computador (acima de 760px): veredito no canto
-          superior esquerdo e faixa do plano embaixo, em vidro escuro por cima do print, sem
-          cobrir o centro. Celular: veredito acima e plano abaixo do print. Sem linhas do plano
-          no print: nao se sabe onde ficam os precos na imagem da pessoa. */}
-      <section data-testid="result-hero" className="relative rounded-[24px] bg-[var(--media-bg)] p-2.5 text-[var(--panel-fg)] shadow-[0_30px_70px_rgba(10,10,15,0.22)] min-[761px]:h-[620px] min-[761px]:overflow-hidden min-[761px]:p-0">
-        <div className="rounded-[18px] border border-white/10 bg-[rgba(12,12,16,0.78)] px-[18px] py-4 backdrop-blur-[14px] min-[761px]:absolute min-[761px]:left-3.5 min-[761px]:top-3.5 min-[761px]:z-[3] min-[761px]:max-w-[360px]">
+      {/* Grafico em cartao escuro nos dois temas (09/12/2026): veredito acima, print inteiro no
+          meio e faixa do plano embaixo, nada por cima das velas nem da regua de preco. Sem linhas
+          do plano no print: nao se sabe onde ficam os precos na imagem da pessoa. */}
+      <section data-testid="result-hero" className="relative rounded-[24px] bg-[var(--media-bg)] p-2.5 text-[var(--panel-fg)] shadow-[0_30px_70px_rgba(10,10,15,0.22)]">
+        <div className="rounded-[18px] border border-white/10 bg-[rgba(255,255,255,0.04)] px-[18px] py-4">
           <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--panel-muted)]">
             <span key="sym" className="tabular-nums">{symbol} {timeframe}</span>
             {strongRead ? <span key="strong" data-testid="strong-read" title={r.codeSummary.strongReadNote} className="rounded-full bg-white/10 px-2 py-0.5 text-[var(--panel-fg)]">{r.codeSummary.strongRead}</span> : null}
@@ -1358,54 +1357,25 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
           </div>
         </div>
 
-        <div className="relative mt-2.5 overflow-hidden rounded-[18px] bg-black/30 min-[761px]:absolute min-[761px]:inset-0 min-[761px]:mt-0 min-[761px]:rounded-none min-[761px]:bg-transparent">
+        <div className="relative mt-2.5 overflow-hidden rounded-[18px] bg-black/30">
           {imageUrl ? (
             <img
               key="img"
               src={String(imageUrl)}
               alt={t.analysis.chartAnalyzed}
-              className="block h-auto max-h-[70vh] w-full object-contain min-[761px]:h-full min-[761px]:max-h-none"
+              className="block h-auto max-h-[78vh] w-full object-contain"
             />
           ) : (
-            <div key="noimg" className="flex h-40 items-center justify-center text-sm text-[var(--panel-muted)] min-[761px]:h-full">
+            <div key="noimg" className="flex h-40 items-center justify-center text-sm text-[var(--panel-muted)]">
               {t.analysis.imageUnavailable}
             </div>
           )}
         </div>
 
-        {/* Embaixo: a faixa do robo (abre o "Ask about this analysis") e, abaixo dela, a faixa do
-            plano. O robo anda so na propria faixa: nunca passa por cima do plano nem do veredito. */}
-        <div className="relative min-[761px]:absolute min-[761px]:inset-x-3 min-[761px]:bottom-3 min-[761px]:z-[3]">
-          {showAsk ? (
-            <div key="robot-lane" className="pointer-events-none relative -mt-[92px] h-[92px] overflow-x-clip min-[761px]:mt-0">
-              <button
-                type="button"
-                data-testid="ask-chart-button"
-                aria-label={r.askChart}
-                onClick={() => window.dispatchEvent(new Event(ASK_ANALYSIS_EVENT))}
-                className="tk-robot pointer-events-auto absolute bottom-0 left-0 h-[92px] w-[46px] cursor-pointer border-0 bg-transparent p-0"
-              >
-                <span className="tk-robot-bubble absolute bottom-[52px] left-1/2 whitespace-nowrap rounded-xl border border-white/15 bg-[rgba(18,18,24,0.92)] px-3 py-[7px] text-xs font-semibold text-[var(--panel-fg)]">
-                  {r.askChart}
-                </span>
-                <span className="tk-robot-body absolute bottom-0 left-0 h-[50px] w-[46px]">
-                  <svg width="46" height="50" viewBox="0 0 46 50" className="tk-robot-bob block" aria-hidden="true">
-                    <line x1="23" y1="3" x2="23" y2="9" stroke="var(--robot-limb)" strokeWidth="2" />
-                    <circle cx="23" cy="3" r="3" fill="var(--robot-eye)" />
-                    <rect x="9" y="9" width="28" height="18" rx="6" fill="var(--robot-shell)" stroke="rgba(255,255,255,.18)" />
-                    <rect className="tk-robot-eye" x="16" y="14" width="4" height="8" rx="2" fill="var(--robot-eye)" />
-                    <rect className="tk-robot-eye" x="27" y="14" width="4" height="8" rx="2" fill="var(--robot-eye)" />
-                    <rect x="13" y="28" width="20" height="13" rx="4" fill="var(--robot-shell)" stroke="rgba(255,255,255,.18)" />
-                    <rect x="20" y="32" width="6" height="2" rx="1" fill="var(--robot-eye)" />
-                    <rect className="tk-robot-leg" x="15" y="40" width="5" height="9" rx="2" fill="var(--robot-limb)" />
-                    <rect className="tk-robot-leg tk-robot-leg2" x="26" y="40" width="5" height="9" rx="2" fill="var(--robot-limb)" />
-                  </svg>
-                </span>
-              </button>
-            </div>
-          ) : null}
+        {/* Embaixo: a faixa do plano, fora do print. */}
+        <div>
           {stripEnter ? (
-            <div key="strip-enter" data-testid="plan-strip" className="mt-2.5 grid grid-cols-[repeat(auto-fit,minmax(96px,1fr))] gap-2.5 rounded-2xl border border-white/10 bg-[rgba(12,12,16,0.82)] backdrop-blur-[14px] min-[761px]:mt-0 px-3.5 py-3 tabular-nums">
+            <div key="strip-enter" data-testid="plan-strip" className="mt-2.5 grid grid-cols-[repeat(auto-fit,minmax(96px,1fr))] gap-2.5 rounded-2xl border border-white/10 bg-[rgba(255,255,255,0.04)] px-3.5 py-3 tabular-nums">
               <div key="entry"><div className="text-[11px] font-medium text-[var(--panel-muted)]">{t.analysis.entry}</div><div className="text-base font-semibold">{formatPrice(entry)}</div></div>
               <div key="stop"><div className="text-[11px] font-medium text-[var(--on-panel-sell)]">{t.analysis.stopLoss}</div><div className="text-base font-semibold">{formatPrice(stopLoss)}</div></div>
               <div key="tp1"><div className="text-[11px] font-medium text-[var(--on-panel-buy)]">TP1</div><div className="text-base font-semibold">{formatPrice(takeProfit1)}</div></div>
@@ -1414,7 +1384,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
               {rr1 !== null ? <div key="be"><div className="text-[11px] font-medium text-[var(--panel-muted)]">{r.breakEvenAt}</div><div className="text-base font-semibold">{`${Math.ceil(100 / (1 + rr1))}%`}</div></div> : null}
             </div>
           ) : stripWatch ? (
-            <div key="strip-watch" data-testid="plan-strip" className="mt-2.5 flex flex-wrap items-center gap-[18px] rounded-2xl border border-white/10 bg-[rgba(12,12,16,0.82)] backdrop-blur-[14px] min-[761px]:mt-0 px-3.5 py-3 tabular-nums">
+            <div key="strip-watch" data-testid="plan-strip" className="mt-2.5 flex flex-wrap items-center gap-[18px] rounded-2xl border border-white/10 bg-[rgba(255,255,255,0.04)] px-3.5 py-3 tabular-nums">
               <div><div className="text-[11px] text-[var(--panel-muted)]">{r.watchLevel}</div><div className="text-lg font-semibold">{formatPrice(stripWatch.entry)}</div></div>
             </div>
           ) : null}
@@ -1423,9 +1393,9 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
 
       <div className="flex flex-wrap items-center gap-2">
         {showAsk ? (
-          <button key="ask" type="button" onClick={() => window.dispatchEvent(new Event(ASK_ANALYSIS_EVENT))} className={actionBtn}>
+          <button key="ask" type="button" data-testid="ask-chart-button" onClick={() => window.dispatchEvent(new Event(ASK_ANALYSIS_EVENT))} className={actionBtn}>
             <MessageCircle className="h-3.5 w-3.5" />
-            <span>{r.askChart}</span>
+            <span>{t.askAnalysis.title}</span>
           </button>
         ) : null}
         {favorite ? (

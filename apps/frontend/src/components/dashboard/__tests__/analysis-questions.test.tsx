@@ -29,10 +29,11 @@ function renderBox(signalState: 'WATCH' | 'NO_TRADE' | 'ENTER_NOW' | 'ARMED' = '
   );
 }
 
-/** Abre o chat pela bolha e espera o painel. */
+/** Abre o chat pelo botao do resultado (evento) e espera o painel. */
 async function openBox(signalState: 'WATCH' | 'NO_TRADE' | 'ENTER_NOW' | 'ARMED' = 'WATCH') {
   const view = renderBox(signalState);
-  fireEvent.click(await screen.findByTestId('analysis-questions-pill'));
+  await waitFor(() => expect(listQuestions).toHaveBeenCalled());
+  act(() => { window.dispatchEvent(new Event(ASK_ANALYSIS_EVENT)); });
   await screen.findByRole('heading', { name: en.title });
   return view;
 }
@@ -65,19 +66,18 @@ describe('Ask about this analysis (chat flutuante)', () => {
     vi.useRealTimers();
   });
 
-  it('fechado: so a bolha; abre pela bolha, pelo botao do grafico, e fecha no X e no Esc', async () => {
-    renderBox('WATCH');
-    await screen.findByTestId('analysis-questions-pill');
+  it('fechado: nada flutuante; abre pelo botao do resultado e fecha no X', async () => {
+    const first = renderBox('WATCH');
+    await waitFor(() => expect(listQuestions).toHaveBeenCalled());
     expect(screen.queryByTestId('analysis-questions')).toBeNull();
-    fireEvent.click(screen.getByTestId('analysis-questions-pill'));
+    expect(first.container.querySelector('.tk-ask-dock')).toBeNull();
+    act(() => { window.dispatchEvent(new Event(ASK_ANALYSIS_EVENT)); });
     expect(await screen.findByTestId('analysis-questions')).toBeTruthy();
-    expect(screen.queryByTestId('analysis-questions-pill')).toBeNull();
-    expect(track).toHaveBeenCalledWith('analysis_questions_opened', { surface: 'pill' });
+    expect(track).toHaveBeenCalledWith('analysis_questions_opened', { surface: 'chart' });
     fireEvent.click(screen.getAllByRole('button', { name: en.close }).at(-1)!);
     expect(screen.queryByTestId('analysis-questions')).toBeNull();
     act(() => { window.dispatchEvent(new Event(ASK_ANALYSIS_EVENT)); });
     expect(screen.getByTestId('analysis-questions')).toBeTruthy();
-    expect(track).toHaveBeenCalledWith('analysis_questions_opened', { surface: 'chart' });
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByTestId('analysis-questions')).toBeNull();
   });
@@ -148,7 +148,8 @@ describe('Ask about this analysis (chat flutuante)', () => {
     listQuestions.mockRejectedValueOnce(new APIError('locked', 402, 'free_quota_exhausted'));
     const { container } = renderBox('WATCH');
     await waitFor(() => expect(listQuestions).toHaveBeenCalledTimes(3));
-    expect(container.querySelector('[data-testid="analysis-questions-pill"]')).toBeNull();
+    act(() => { window.dispatchEvent(new Event(ASK_ANALYSIS_EVENT)); });
+    expect(container.querySelector('[data-testid="analysis-questions"]')).toBeNull();
   });
 
   it('convite: aparece uma vez para quem nunca perguntou e pergunta ao clicar', async () => {
@@ -156,7 +157,7 @@ describe('Ask about this analysis (chat flutuante)', () => {
     askQuestion.mockResolvedValue({ item: { id: 'q1', question: 'Why enter now?', answer: 'Breakout confirmed.', createdAt: '2026-11-25T10:00:00Z' }, remaining: 2, perAnalysis: 3 });
     vi.useFakeTimers({ shouldAdvanceTime: true });
     renderBox('ENTER_NOW');
-    await screen.findByTestId('analysis-questions-pill');
+    await waitFor(() => expect(listQuestions).toHaveBeenCalled());
     expect(screen.queryByTestId('analysis-questions-invite')).toBeNull();
     await act(async () => { vi.advanceTimersByTime(4100); });
     expect(screen.getByTestId('analysis-questions-invite')).toBeTruthy();
@@ -173,7 +174,7 @@ describe('Ask about this analysis (chat flutuante)', () => {
   it('convite ja visto neste aparelho nao volta', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     renderBox('WATCH');
-    await screen.findByTestId('analysis-questions-pill');
+    await waitFor(() => expect(listQuestions).toHaveBeenCalled());
     await act(async () => { vi.advanceTimersByTime(5000); });
     expect(screen.queryByTestId('analysis-questions-invite')).toBeNull();
   });

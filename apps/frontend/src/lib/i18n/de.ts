@@ -574,7 +574,6 @@ export default {
       crumb: "Analysen",
       rrBelowIdeal: 'R/R unter dem Ideal',
       breakeven: "Bei {r}R musst du {p} % der Trades gewinnen, um vor Kosten auf null zu kommen.",
-      askChart: "Frage zu diesem Chart",
       rrTp1Label: 'R/R (TP1)',
       invalidTradePlan: 'Widersprüchliche Niveaus: Stop oder Ziel liegt auf der falschen Seite des Einstiegs. Diesen Plan nicht ausführen.',
       entryCautionRRLow: 'Warte auf einen Rücklauf in die Einstiegszone, Markt-R/R unter dem Ideal.',
@@ -1555,7 +1554,6 @@ export default {
       NO_TRADE: ["Warum hier kein Trade?", "Was würde das ändern?", "Wie stark ist diese Einschätzung?"],
       ENTER_NOW: ["Warum jetzt einsteigen?", "Was macht diesen Trade ungültig?", "Wie stark ist diese Einschätzung?"],
     },
-    launcher: "Fragen",
     intro: "Frag alles zu dieser Analyse. Die Antworten erklären die Entscheidung, sie ändern sie nicht.",
     inviteTitle: "Fragen zu diesem Ergebnis?",
     followUps: {

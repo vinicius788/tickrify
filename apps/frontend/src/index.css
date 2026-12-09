@@ -1149,23 +1149,3 @@
 .tk-hov { transition: background-color 0.15s ease; }
 .tk-hov:hover { background: var(--fill-3); }
 
-/* Robo do resultado (visual de 07/12/2026): botao do "Ask about this analysis".
-   Anda so na propria faixa, acima do plano. Parado com movimento reduzido. */
-.tk-robot { animation: tk-robot-run 10s ease-in-out infinite; }
-.tk-robot-body { animation: tk-robot-flip 10s linear infinite; }
-.tk-robot-bob { animation: tk-robot-bob 0.45s ease-in-out infinite; }
-.tk-robot-bubble { transform: translateX(-50%); animation: tk-robot-float 2.4s ease-in-out infinite; }
-.tk-robot-eye { transform-box: fill-box; transform-origin: 50% 50%; animation: tk-robot-blink 3.2s infinite; }
-.tk-robot-leg { transform-box: fill-box; transform-origin: 50% 0; animation: tk-robot-leg 0.45s ease-in-out infinite; }
-.tk-robot-leg2 { animation-delay: -0.225s; }
-@keyframes tk-robot-run { 0%, 100% { left: 0; } 50% { left: calc(100% - 46px); } }
-@keyframes tk-robot-flip { 0%, 49.9% { transform: scaleX(1); } 50%, 99.9% { transform: scaleX(-1); } }
-@keyframes tk-robot-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
-@keyframes tk-robot-float { 0%, 100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(-4px); } }
-@keyframes tk-robot-blink { 0%, 90%, 100% { transform: scaleY(1); } 94% { transform: scaleY(0.1); } }
-@keyframes tk-robot-leg { 0%, 100% { transform: rotate(20deg); } 50% { transform: rotate(-20deg); } }
-@media (prefers-reduced-motion: reduce) {
-  .tk-robot { animation: none; left: auto; right: 0; }
-  .tk-robot-body, .tk-robot-bob, .tk-robot-eye, .tk-robot-leg { animation: none; }
-  .tk-robot-bubble { animation: none; transform: translateX(-50%); }
-}

@@ -574,7 +574,6 @@ export default {
       crumb: "Analyses",
       rrBelowIdeal: 'R/R below ideal',
       breakeven: "At {r}R, you need to win {p}% of trades to break even, before costs.",
-      askChart: "Ask about this chart",
       rrTp1Label: 'R/R (TP1)',
       invalidTradePlan: 'Inconsistent levels: the stop or target is on the wrong side of entry. Do not execute this plan.',
       entryCautionRRLow: 'Wait for a pullback to the entry zone, market R/R below ideal.',
@@ -1555,7 +1554,6 @@ export default {
       NO_TRADE: ["Why no trade here?", "What would change this?", "How strong is this read?"],
       ENTER_NOW: ["Why enter now?", "What invalidates this trade?", "How strong is this read?"],
     },
-    launcher: "Ask",
     intro: "Ask anything about this analysis. Answers explain the decision; they don't change it.",
     inviteTitle: "Questions about this result?",
     followUps: {
