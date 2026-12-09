@@ -96,6 +96,61 @@ function SideTooltip({ label }: { label: string }) {
   );
 }
 
+/** Idioma com a barra recolhida: o icone abre a lista dos 6 idiomas ao lado da barra. */
+function SideLanguageMenu({ language, label, onPick }: { language: Language; label: string; onPick: (next: Language) => void }) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (event: PointerEvent) => {
+      if (!wrapRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+  return (
+    <div ref={wrapRef} className="relative">
+      <button
+        type="button"
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+        className="tk-side-item relative flex w-full items-center justify-center rounded-[10px] px-2.5 py-[9px] text-[var(--text-faint)] transition-colors hover:bg-[var(--fill-3)] hover:text-[var(--text-primary)]"
+      >
+        <Globe className="h-4 w-4" aria-hidden="true" />
+        {!open && <SideTooltip label={label} />}
+      </button>
+      {open ? (
+        <div role="menu" aria-label={label} className="absolute bottom-0 left-full z-50 ml-2 w-44 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1 shadow-lg">
+          {LANGUAGES.map((lang) => (
+            <button
+              key={lang.code}
+              type="button"
+              role="menuitemradio"
+              aria-checked={lang.code === language}
+              onClick={() => {
+                setOpen(false);
+                if (lang.code !== language) onPick(lang.code);
+              }}
+              className={`flex w-full items-center rounded-[8px] px-2.5 py-2 text-left text-[13px] transition-colors hover:bg-[var(--fill-3)] ${lang.code === language ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--text-soft)]'}`}
+            >
+              {lang.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 type SideBadge = { key: string; value: string; label: string };
 
 /**
@@ -194,7 +249,7 @@ type MyTradesFilter = 'all' | 'pending' | 'favorites' | Verdict;
 /** Exemplos que a pessoa ja abriu, para o "Vista" sobreviver a recarga. */
 const SAMPLES_VIEWED_KEY = 'tickrify_samples_viewed';
 // Barra lateral recolhida (so icones): escolha do aparelho. Sem storage, abre expandida.
-const SIDEBAR_COLLAPSED_KEY = 'tickrify_sidebar_collapsed';
+const SIDEBAR_COLLAPSED_KEY = 'tk.sidebarCollapsed';
 function readSidebarCollapsed(): boolean {
   try {
     return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1';
@@ -255,6 +310,10 @@ const DashboardPage = () => {
   const [analysisData, setAnalysisData] = useState<AIAnalysisResponse | null>(null);
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
+  const pickLanguage = (next: Language) => {
+    setLanguage(next);
+    track('language_changed', { language: next, from: language, surface: 'app' });
+  };
   const toggleSidebar = () => {
     setSidebarCollapsed((current) => {
       const next = !current;
@@ -2101,23 +2160,23 @@ const DashboardPage = () => {
                 label={theme === 'light' ? t.settings.themeDark : t.settings.themeLight}
               />
             </button>
-            <label className={`flex items-center gap-2 px-2.5 py-2 text-[13px] text-[var(--text-faint)] ${sidebarCollapsed ? 'justify-center' : ''}`} title={t.language.select}>
-              <Globe className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <select
-                aria-label={t.language.select}
-                value={language}
-                onChange={(event) => {
-                  const next = event.target.value as Language;
-                  setLanguage(next);
-                  track('language_changed', { language: next, from: language, surface: 'app' });
-                }}
-                className={sidebarCollapsed ? 'sr-only' : 'min-w-0 flex-1 cursor-pointer border-0 bg-transparent text-[13px] font-medium text-[var(--text-soft)] outline-none'}
-              >
-                {LANGUAGES.map((lang) => (
-                  <option key={lang.code} value={lang.code}>{lang.label}</option>
-                ))}
-              </select>
-            </label>
+            {sidebarCollapsed ? (
+              <SideLanguageMenu language={language} label={t.language.select} onPick={pickLanguage} />
+            ) : (
+              <label className="flex items-center gap-2 px-2.5 py-2 text-[13px] text-[var(--text-faint)]" title={t.language.select}>
+                <Globe className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <select
+                  aria-label={t.language.select}
+                  value={language}
+                  onChange={(event) => pickLanguage(event.target.value as Language)}
+                  className="min-w-0 flex-1 cursor-pointer border-0 bg-transparent text-[13px] font-medium text-[var(--text-soft)] outline-none"
+                >
+                  {LANGUAGES.map((lang) => (
+                    <option key={lang.code} value={lang.code}>{lang.label}</option>
+                  ))}
+                </select>
+              </label>
+            )}
             {user && (
               <div className={`mt-1 flex items-center gap-2.5 px-1.5 pt-1 ${sidebarCollapsed ? 'justify-center' : ''}`}>
                 {accountMenu}

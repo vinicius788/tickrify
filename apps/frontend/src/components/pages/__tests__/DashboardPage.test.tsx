@@ -941,7 +941,7 @@ describe('DashboardPage', () => {
 
   describe('barra lateral retratil', () => {
     afterEach(() => {
-      window.localStorage.removeItem('tickrify_sidebar_collapsed');
+      window.localStorage.removeItem('tk.sidebarCollapsed');
       vi.restoreAllMocks();
     });
 
@@ -957,7 +957,7 @@ describe('DashboardPage', () => {
       await user.click(collapse);
       const expand = screen.getByRole('button', { name: 'Expandir barra lateral' });
       expect(expand.getAttribute('aria-expanded')).toBe('false');
-      expect(window.localStorage.getItem('tickrify_sidebar_collapsed')).toBe('1');
+      expect(window.localStorage.getItem('tk.sidebarCollapsed')).toBe('1');
       expect(document.getElementById('dashboard-sidebar')!.className).toContain('w-[68px]');
       // Nome so uma vez (o tooltip nao entra no nome) e o item ativo segue marcado.
       const trades = screen.getAllByRole('link', { name: 'Meus Trades' });
@@ -966,19 +966,33 @@ describe('DashboardPage', () => {
       expect(screen.getByLabelText('2 grátis restantes')).toBeTruthy();
 
       await user.click(expand);
-      expect(window.localStorage.getItem('tickrify_sidebar_collapsed')).toBe('0');
+      expect(window.localStorage.getItem('tk.sidebarCollapsed')).toBe('0');
       expect(document.getElementById('dashboard-sidebar')!.className).toContain('w-[240px]');
     });
 
+    it('recolhida, o icone de idioma abre os 6 idiomas e troca com o mesmo evento', async () => {
+      const user = userEvent.setup();
+      window.localStorage.setItem('tk.sidebarCollapsed', '1');
+      renderDashboard('/dashboard/trades');
+      const globe = await screen.findByRole('button', { name: 'Idioma' });
+      expect(screen.queryByRole('combobox', { name: 'Idioma' })).toBeNull();
+      await user.click(globe);
+      const menu = screen.getByRole('menu', { name: 'Idioma' });
+      expect(within(menu).getAllByRole('menuitemradio')).toHaveLength(6);
+      await user.click(within(menu).getByRole('menuitemradio', { name: 'English' }));
+      expect(mockTrack).toHaveBeenCalledWith('language_changed', { language: 'en', from: 'pt', surface: 'app' });
+      expect(screen.queryByRole('menu')).toBeNull();
+    });
+
     it('abre recolhida quando o aparelho guardou; sem storage, abre expandida', async () => {
-      window.localStorage.setItem('tickrify_sidebar_collapsed', '1');
+      window.localStorage.setItem('tk.sidebarCollapsed', '1');
       renderDashboard('/dashboard/trades');
       expect(await screen.findByRole('button', { name: 'Expandir barra lateral' })).toBeTruthy();
       cleanup();
 
       const realGetItem = Storage.prototype.getItem;
       vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, key: string) {
-        if (key === 'tickrify_sidebar_collapsed') throw new Error('blocked');
+        if (key === 'tk.sidebarCollapsed') throw new Error('blocked');
         return realGetItem.call(this, key);
       });
       renderDashboard('/dashboard/trades');
