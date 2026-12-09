@@ -145,7 +145,7 @@ const SupportChat = ({ thread }: { thread: ChatThread | null }) => {
       />
       <div className="mt-2 flex items-center justify-between gap-2">
         <p className="hidden text-[11px] text-[var(--text-ghost)] sm:block">{c.hint}</p>
-        <Button size="sm" className="ml-auto" onClick={submit} disabled={sendMessage.isPending || !draft.trim()}>
+        <Button size="sm" className="ml-auto rounded-[12px] bg-[var(--inverse-bg)] text-[var(--inverse-fg)] shadow-none hover:bg-[var(--inverse-bg)] hover:opacity-90" onClick={submit} disabled={sendMessage.isPending || !draft.trim()}>
           {sendMessage.isPending ? c.sending : c.send}
         </Button>
       </div>

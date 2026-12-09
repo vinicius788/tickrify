@@ -262,7 +262,7 @@ export function ReportProblemButton({ analysisId: analysisIdProp }: { analysisId
         <Button size="sm" variant="ghost" onClick={() => setAberto(false)} disabled={enviando}>
           {r.cancel}
         </Button>
-        <Button size="sm" onClick={enviar} disabled={enviando}>
+        <Button size="sm" className="rounded-[12px] bg-[var(--inverse-bg)] text-[var(--inverse-fg)] shadow-none hover:bg-[var(--inverse-bg)] hover:opacity-90" onClick={enviar} disabled={enviando}>
           {enviando ? r.sending : r.send}
         </Button>
       </div>
