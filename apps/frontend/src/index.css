@@ -1095,6 +1095,7 @@
   html[data-bottom-nav] .site-cookie { bottom: calc(env(safe-area-inset-bottom, 0px) + 6.25rem); }
   html[data-bottom-nav] .tk-chat-panel {
     bottom: calc(env(safe-area-inset-bottom, 0px) + 6.25rem);
+    right: 10px;
     max-height: calc(100dvh - env(safe-area-inset-bottom, 0px) - 8.25rem);
   }
 }

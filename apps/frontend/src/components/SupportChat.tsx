@@ -75,15 +75,15 @@ const SupportChat = ({ thread }: { thread: ChatThread | null }) => {
     new Date(iso).toLocaleString(LOCALES[language], { dateStyle: 'short', timeStyle: 'short' });
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col px-1">
       <div className="mb-3 flex items-center gap-3">
-        <span aria-hidden="true" className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--inverse-bg)] font-bold text-[var(--inverse-fg)]">
+        <span aria-hidden="true" className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--inverse-bg)] font-bold text-[var(--inverse-fg)]">
           V
           <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[var(--bg-card)] bg-[var(--signal-buy)]" />
         </span>
         <div className="min-w-0">
-          <h2 className="text-[15px] font-bold text-[var(--text-primary)]">{c.title}</h2>
-          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{c.subtitle}</p>
+          <h2 className="text-[13px] font-bold text-[var(--text-primary)]">{c.title}</h2>
+          <p className="text-[11px] text-[var(--text-secondary)]">{c.subtitle}</p>
         </div>
       </div>
 
@@ -91,7 +91,7 @@ const SupportChat = ({ thread }: { thread: ChatThread | null }) => {
         ref={listRef}
         data-sentry-mask
         aria-live="polite"
-        className="flex min-h-[120px] flex-1 flex-col gap-2.5 overflow-y-auto rounded-2xl bg-[var(--fill-2)] p-3"
+        className="flex min-h-[120px] flex-1 flex-col gap-2.5 overflow-y-auto py-1"
       >
         {messages.hasNextPage ? (
           <button
@@ -104,7 +104,7 @@ const SupportChat = ({ thread }: { thread: ChatThread | null }) => {
           </button>
         ) : null}
         {items.length === 0 && !messages.isLoading ? (
-          <div key="welcome" className="max-w-[85%] self-start rounded-[18px] rounded-bl-[4px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3.5 py-2.5">
+          <div key="welcome" className="max-w-[85%] self-start rounded-[16px] rounded-bl-[4px] bg-[var(--fill-2)] px-3.5 py-3">
             <p className="text-xs font-medium text-[var(--text-faint)]">{c.founder}</p>
             <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-[var(--text-primary)]">{c.welcome}</p>
           </div>
@@ -114,7 +114,7 @@ const SupportChat = ({ thread }: { thread: ChatThread | null }) => {
           return (
             <div
               key={message.id}
-              className={`max-w-[85%] px-3.5 py-2.5 ${mine ? 'self-end rounded-[18px] rounded-br-[4px] bg-[var(--inverse-bg)] text-[var(--inverse-fg)]' : 'self-start rounded-[18px] rounded-bl-[4px] border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)]'}`}
+              className={`max-w-[85%] px-3.5 py-2.5 ${mine ? 'self-end rounded-[16px] rounded-br-[4px] bg-[var(--inverse-bg)] text-[var(--inverse-fg)]' : 'self-start rounded-[16px] rounded-bl-[4px] bg-[var(--fill-2)] text-[var(--text-primary)]'}`}
             >
               <p className="text-xs font-medium opacity-60">
                 {`${mine ? c.you : c.founder} · ${time(message.createdAt)}`}
@@ -141,7 +141,7 @@ const SupportChat = ({ thread }: { thread: ChatThread | null }) => {
         enterKeyHint="send"
         aria-label={c.placeholder}
         placeholder={c.placeholder}
-        className="mt-2 w-full resize-none rounded-[14px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3.5 py-3 text-base text-[var(--text-primary)] placeholder:text-[var(--text-ghost)] focus:border-[var(--border-heavy)] focus:outline-none"
+        className="mt-2 w-full resize-none rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3.5 py-3 text-base text-[var(--text-primary)] placeholder:text-[var(--text-ghost)] focus:border-[var(--border-heavy)] focus:outline-none"
       />
       <div className="mt-2 flex items-center justify-between gap-2">
         <p className="hidden text-[11px] text-[var(--text-ghost)] sm:block">{c.hint}</p>

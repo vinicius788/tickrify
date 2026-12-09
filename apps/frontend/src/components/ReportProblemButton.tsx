@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { MessageCircle } from 'lucide-react';
+import { MessageCircle, X } from 'lucide-react';
 import { useAuth } from '@clerk/clerk-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { buildApiUrl } from '@/lib/api';
 import { coletarContexto, lerAnaliseAtual } from '@/lib/breadcrumbs';
 import { useToast } from '@/hooks/use-toast';
-import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { track } from '@/lib/analytics';
 import { OPEN_CHAT_EVENT, useChatThread } from '@/lib/support-chat';
@@ -208,9 +207,9 @@ export function ReportProblemButton({ analysisId: analysisIdProp }: { analysisId
   }
 
   return (
-    <div className="tk-chat-panel fixed bottom-4 right-4 z-[90] flex max-h-[min(640px,calc(100dvh-2rem))] w-[min(380px,calc(100vw-2rem))] flex-col rounded-xl border border-[var(--border-strong)] bg-[var(--bg-solid)] p-4 shadow-2xl">
-      <div className="mb-3 flex shrink-0 items-start gap-2">
-        <div className="flex flex-1 gap-1 rounded-lg bg-[var(--fill-2)] p-1" role="tablist">
+    <div className="tk-chat-panel fixed bottom-4 right-4 z-[90] flex max-h-[min(640px,calc(100dvh-2rem))] w-[min(400px,calc(100vw-1.25rem))] flex-col rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3 pb-4 shadow-[0_30px_70px_rgba(10,10,15,0.22)]">
+      <div className="mb-3.5 flex shrink-0 items-center gap-2">
+        <div className="flex flex-1 rounded-[11px] bg-[var(--fill-2)] p-[3px]" role="tablist">
           {(['chat', 'problem', 'feedback'] as const).map((m) => (
             <button
               key={m}
@@ -218,8 +217,8 @@ export function ReportProblemButton({ analysisId: analysisIdProp }: { analysisId
               role="tab"
               aria-selected={modo === m}
               onClick={() => (m === 'chat' ? abrirChat('tab') : setModo(m))}
-              className={`flex-1 rounded-md px-2 py-1.5 text-xs transition-colors ${
-                modo === m ? 'bg-[var(--fill-5)] text-[var(--text-primary)]' : 'text-[var(--text-faint)] hover:text-[var(--text-soft)]'
+              className={`flex-1 rounded-[9px] px-1.5 py-2 text-xs font-semibold leading-tight transition-colors ${
+                modo === m ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-[0_1px_4px_rgba(10,10,15,0.12)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               {m === 'chat' ? r.tabChat : m === 'problem' ? r.button : r.tabOpinion}
@@ -229,19 +228,19 @@ export function ReportProblemButton({ analysisId: analysisIdProp }: { analysisId
         <button
           type="button"
           onClick={() => setAberto(false)}
-          className="px-1 py-1 text-[var(--text-faint)] hover:text-[var(--text-primary)]"
+          className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] bg-[var(--fill-2)] text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
           aria-label={r.close}
         >
-          ×
+          <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
 
       {modo === 'chat' ? (
         <SupportChat key="chat" thread={conversa} />
       ) : (
-      <div key="report">
-      <div className="mb-2">
-        <h2 className="text-sm font-semibold text-[var(--text-primary)]">{opiniao ? t.feedback.title : r.title}</h2>
+      <div key="report" className="px-1">
+      <div className="mb-2.5">
+        <h2 className="text-[15px] font-bold text-[var(--text-primary)]">{opiniao ? t.feedback.title : r.title}</h2>
       </div>
 
       <textarea
@@ -251,20 +250,20 @@ export function ReportProblemButton({ analysisId: analysisIdProp }: { analysisId
         rows={4}
         autoFocus
         placeholder={opiniao ? t.feedback.placeholder : r.placeholder}
-        className="w-full resize-none rounded-lg border border-[var(--border-strong)] bg-[var(--bg-inset)] p-2.5 text-base text-[var(--text-primary)] placeholder:text-[var(--text-ghost)] focus:border-[var(--border-heavy)] focus:outline-none"
+        className="min-h-[110px] w-full resize-none rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3.5 py-3 text-base leading-snug text-[var(--text-primary)] placeholder:text-[var(--text-ghost)] focus:border-[var(--border-heavy)] focus:outline-none"
       />
 
       <p className="mt-2 text-[11px] leading-relaxed text-[var(--text-faint)]">
         {opiniao ? t.feedback.subtitle : r.context.replace('{analysis}', analysisId ? r.contextAnalysis : '')}
       </p>
 
-      <div className="mt-3 flex justify-end gap-2">
-        <Button size="sm" variant="ghost" onClick={() => setAberto(false)} disabled={enviando}>
+      <div className="mt-2.5 flex gap-1.5">
+        <button type="button" onClick={() => setAberto(false)} disabled={enviando} className="h-11 flex-1 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] text-[13px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-50">
           {r.cancel}
-        </Button>
-        <Button size="sm" className="rounded-[12px] bg-[var(--inverse-bg)] text-[var(--inverse-fg)] shadow-none hover:bg-[var(--inverse-bg)] hover:opacity-90" onClick={enviar} disabled={enviando}>
-          {enviando ? r.sending : r.send}
-        </Button>
+        </button>
+        <button type="button" onClick={enviar} disabled={enviando} className="h-11 flex-[2] rounded-[12px] bg-[var(--inverse-bg)] text-[13px] font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-50">
+          <span key={enviando ? 'sending' : 'send'}>{enviando ? r.sending : r.send}</span>
+        </button>
       </div>
       </div>
       )}
