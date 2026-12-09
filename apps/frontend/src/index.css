@@ -551,6 +551,30 @@
 .site-trust > div::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--s-ink); flex: none; }
 .site-price-error { margin-top: 14px; font-size: 13px; color: #c42b30; }
 
+/* Planos dentro do painel: os MESMOS cards da /pricing, sem a caixa branca e
+   nas cores do painel (claro e escuro), como em Plans.dc.html. */
+.tk-site.tk-site-dash {
+  --s-ink: var(--text-primary);
+  --s-body: var(--text-secondary);
+  --s-mute: var(--text-secondary);
+  --s-soft: var(--fill-2);
+  --s-hair: var(--border-subtle);
+  --s-hair-2: var(--border-default);
+  background: transparent;
+  color: var(--text-primary);
+}
+.tk-site-dash .site-plan { padding: 24px; border-radius: 24px; background: var(--panel-bg); color: var(--panel-fg); box-shadow: inset 0 0 0 1px var(--border-subtle); }
+.tk-site-dash .site-price span, .tk-site-dash .site-plan-note, .tk-site-dash .site-plan-fine { color: var(--panel-muted); }
+.tk-site-dash .site-btn-light { background: var(--panel-fg); color: var(--panel-bg); }
+.tk-site-dash .site-btn-primary { background: var(--inverse-bg); color: var(--inverse-fg); box-shadow: none; }
+.tk-site-dash .site-btn-sm { box-shadow: none !important; }
+.tk-site-dash .site-offer, .tk-site-dash .site-box { padding: 20px; border-radius: 18px; background: var(--bg-card); }
+.tk-site-dash .site-offer { border-color: var(--text-primary); }
+.tk-site-dash .site-offer small { color: var(--text-secondary); }
+.tk-site-dash .site-trust { color: var(--text-secondary); }
+.tk-site-dash .site-seg-soft button[aria-pressed='true'] { background: var(--bg-card); color: var(--text-primary); }
+.tk-site-dash input { background: var(--bg-card); }
+
 /* ---- FAQ ---- */
 .site-faq > div { border-top: 1px solid var(--s-hair-2); }
 .site-faq button {

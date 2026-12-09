@@ -1663,10 +1663,8 @@ const DashboardPage = () => {
             </div>
             {/* Os MESMOS cards da /pricing (checkout, ciclos, codigo de
                 parceiro e retomada depois do login), dentro do painel. */}
-            <div className="tk-site overflow-hidden rounded-2xl">
-              <div className="site-light px-4 py-8 md:px-8">
-                <PricingCards />
-              </div>
+            <div className="tk-site tk-site-dash max-w-[1000px] py-2">
+              <PricingCards />
             </div>
           </div>
         );
