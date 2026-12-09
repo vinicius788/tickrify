@@ -116,23 +116,25 @@ const MyAssets = ({ base, newAccount = false }: { base: string; newAccount?: boo
   }
 
   const trendText = { uptrend: a.up, downtrend: a.down, range: a.range } as const;
-  const level = (label: string, value: DayLevel | null, watched: number | null) => (
-    <div className="rounded-xl border border-[var(--border-subtle)] px-3 py-2.5">
-      <p className="tk-meta">{label}</p>
+  const trendDot = { uptrend: 'var(--signal-buy)', downtrend: 'var(--signal-sell)', range: 'var(--text-faint)' } as const;
+  const pct = (value: DayLevel) => `${value.pct > 0 ? '+' : ''}${value.pct.toLocaleString(locale, { maximumFractionDigits: 2 })}%`;
+  // Card do modelo (Dashboard.dc.html): ativo e tendencia, preco, nivel acima e abaixo, Alert e Analyze.
+  const levelLine = (label: string, value: DayLevel | null, watched: number | null) => (
+    <span className="flex items-baseline justify-between gap-1.5">
+      <span>{label}</span>
       {value ? (
-        <>
-          <p className="text-base font-semibold tabular-nums text-[var(--text-primary)]">{formatAlertLevel(value.price, locale)}</p>
-          <p className="tk-meta tabular-nums">{fill(a.away, { pct: `${value.pct.toLocaleString(locale, { maximumFractionDigits: 2 })}%` })}</p>
-        </>
+        <span key="v" className="tabular-nums text-[var(--text-primary)]">
+          {formatAlertLevel(value.price, locale)} <span className="text-[var(--text-faint)]">{pct(value)}</span>
+          {watched !== null ? (
+            <span key="w" role="img" aria-label={fill(a.alertAt, { level: formatAlertLevel(watched, locale) })} title={fill(a.alertAt, { level: formatAlertLevel(watched, locale) })} className="ml-1 inline-block h-1.5 w-1.5 rounded-full align-middle" style={{ background: 'var(--signal-hold)' }} />
+          ) : null}
+        </span>
       ) : (
-        <p className="tk-meta">{a.none}</p>
+        <span key="none" className="text-[var(--text-faint)]">{a.none}</span>
       )}
-      {watched !== null ? (
-        <p className="tk-meta mt-1 tabular-nums" style={{ color: 'var(--signal-hold)' }}>{fill(a.alertAt, { level: formatAlertLevel(watched, locale) })}</p>
-      ) : null}
-    </div>
+    </span>
   );
-  const row = (asset: WatchAsset) => {
+  const cell = (asset: WatchAsset) => {
     const alerts = asset.alerts ?? [];
     const active = alerts.filter((item) => item.status === 'active');
     const reached = alerts.filter((item) => item.status === 'triggered');
@@ -141,33 +143,64 @@ const MyAssets = ({ base, newAccount = false }: { base: string; newAccount?: boo
     const canAlert = data.alertsAvailable === true && Boolean(asset.levels && (asset.levels.above || asset.levels.below));
     const busy = alert.isPending && alert.variables?.symbol === asset.symbol;
     const analyzeUrl = `${base}/new?asset=${encodeURIComponent(asset.symbol)}`;
+    const btn = 'flex-1 rounded-[9px] border px-1 py-2 text-center text-xs font-semibold transition-colors disabled:opacity-50';
     return (
-    <li key={asset.symbol} className="flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-4 first:border-t-0 first:pt-0">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-base font-semibold text-[var(--text-primary)]">{asset.symbol}</span>
+      <li key={asset.symbol} className="flex flex-col rounded-[14px] border border-[var(--border-subtle)] bg-[var(--fill-1)] p-3">
+        <div className="flex items-center justify-between gap-1.5">
+          <span className="truncate text-sm font-bold text-[var(--text-primary)]">{asset.symbol}</span>
           {asset.levels?.trend ? (
-            <span className="rounded-full bg-[var(--fill-3)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-secondary)]">{trendText[asset.levels.trend]}</span>
-          ) : null}
-          {asset.levels ? (
-            <span className="tk-meta tabular-nums">{`${a.price} ${formatAlertLevel(asset.levels.price, locale)} · ${formatUtcTime(new Date(asset.levels.candleAt).toISOString())}`}</span>
+            <span key="trend" className="inline-flex shrink-0 items-center gap-[5px] text-[11px] font-semibold text-[var(--text-secondary)]">
+              <span className="h-1.5 w-1.5 rounded-full" style={{ background: trendDot[asset.levels.trend] }} aria-hidden />
+              {trendText[asset.levels.trend]}
+            </span>
           ) : null}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        {asset.levels ? (
+          <div key="lv" className="contents">
+            <div className="mt-1.5 flex items-baseline justify-between gap-1.5">
+              <span className="text-lg font-semibold tabular-nums tracking-[-0.02em] text-[var(--text-primary)]">{formatAlertLevel(asset.levels.price, locale)}</span>
+              <span className="text-[10px] tabular-nums text-[var(--text-faint)]">{formatUtcTime(new Date(asset.levels.candleAt).toISOString())}</span>
+            </div>
+            <div className="mt-2 flex flex-col gap-[3px] text-[11px] text-[var(--text-secondary)]">
+              {levelLine(a.above, asset.levels.above, watchedAt('above'))}
+              {levelLine(a.below, asset.levels.below, watchedAt('below'))}
+            </div>
+          </div>
+        ) : null}
+        {reached.map((item) => (
+          <div key={item.id} role="status" className="mt-2 rounded-[10px] bg-[var(--fill-2)] px-2.5 py-2 text-[11px] font-medium tabular-nums text-[var(--text-primary)]">
+            <p>{fill(a.alertReached, { level: formatAlertLevel(item.level, locale), time: item.triggeredAt ? formatUtcTime(item.triggeredAt) : '' })}</p>
+            <div className="mt-1.5 flex gap-1.5">
+              <Link
+                to={`${analyzeUrl}&alert=${encodeURIComponent(item.id)}`}
+                onClick={() => track('setup_alert_update_clicked', { alertId: item.id, setupId: null, surface: 'assets' })}
+                className={`${btn} border-transparent bg-[var(--inverse-bg)] text-[var(--inverse-fg)] hover:opacity-90`}
+              >
+                {a.analyze}
+              </Link>
+              <button type="button" onClick={() => seen.mutate(item.id, { onSuccess: () => query.refetch() })} className={`${btn} border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-primary)]`}>
+                {a.alertDismiss}
+              </button>
+            </div>
+          </div>
+        ))}
+        {alert.isError && alert.variables?.symbol === asset.symbol ? (
+          <p key="err" role="status" className="mt-2 text-[11px]" style={{ color: 'var(--signal-sell)' }}>{a.alertFailed}</p>
+        ) : null}
+        {asset.status !== 'ok' ? <p key="st" className="mt-2 text-[11px] text-[var(--text-faint)]">{asset.status === 'stale' ? a.stale : a.unavailable}</p> : null}
+        {asset.reference && asset.levels ? <p key="ref" className="mt-2 text-[11px] text-[var(--text-faint)]">{a.reference}</p> : null}
+        <div className="mt-auto flex gap-1.5 pt-2.5">
           {canAlert || on ? (
             <button
               type="button"
               aria-pressed={on}
               disabled={busy}
+              title={on ? a.alertHint : undefined}
               onClick={() => {
                 track('watch_asset_alert_toggled', { symbol: asset.symbol, on: !on });
                 alert.mutate({ symbol: asset.symbol, on: !on });
               }}
-              className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors disabled:opacity-50 ${
-                on
-                  ? 'border-transparent bg-[var(--inverse-bg)] text-[var(--inverse-fg)]'
-                  : 'border-[var(--border-default)] text-[var(--text-primary)] hover:bg-[var(--fill-2)]'
-              }`}
+              className={`${btn} ${on ? 'border-transparent bg-[var(--inverse-bg)] text-[var(--inverse-fg)]' : 'border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--fill-2)]'}`}
             >
               <span key={on ? 'on' : 'off'}>{on ? a.alertOn : a.alertOff}</span>
             </button>
@@ -175,57 +208,22 @@ const MyAssets = ({ base, newAccount = false }: { base: string; newAccount?: boo
           <Link
             to={analyzeUrl}
             onClick={() => track('watch_assets_analyze_clicked', { symbol: asset.symbol })}
-            className="rounded-lg border border-[var(--border-default)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--fill-2)]"
+            className={`${btn} border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--fill-2)]`}
           >
             {a.analyze}
           </Link>
         </div>
-      </div>
-      {reached.map((item) => (
-        <div key={item.id} role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--fill-2)] px-3 py-2.5">
-          <p className="text-sm font-medium tabular-nums text-[var(--text-primary)]">
-            {fill(a.alertReached, { level: formatAlertLevel(item.level, locale), time: item.triggeredAt ? formatUtcTime(item.triggeredAt) : '' })}
-          </p>
-          <div className="flex gap-2">
-            <Link
-              to={`${analyzeUrl}&alert=${encodeURIComponent(item.id)}`}
-              onClick={() => track('setup_alert_update_clicked', { alertId: item.id, setupId: null, surface: 'assets' })}
-              className="rounded-lg bg-[var(--inverse-bg)] px-3 py-1.5 text-sm font-semibold text-[var(--inverse-fg)] hover:opacity-90"
-            >
-              {a.analyze}
-            </Link>
-            <button
-              type="button"
-              onClick={() => seen.mutate(item.id, { onSuccess: () => query.refetch() })}
-              className="rounded-lg border border-[var(--border-default)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--fill-3)]"
-            >
-              {a.alertDismiss}
-            </button>
-          </div>
-        </div>
-      ))}
-      {asset.levels ? (
-        <div className="grid gap-2 sm:grid-cols-2">
-          {level(a.above, asset.levels.above, watchedAt('above'))}
-          {level(a.below, asset.levels.below, watchedAt('below'))}
-        </div>
-      ) : null}
-      {on ? <p className="tk-meta">{a.alertHint}</p> : null}
-      {alert.isError && alert.variables?.symbol === asset.symbol ? (
-        <p role="status" className="text-sm" style={{ color: 'var(--signal-sell)' }}>{a.alertFailed}</p>
-      ) : null}
-      {asset.status !== 'ok' ? <p className="tk-meta">{asset.status === 'stale' ? a.stale : a.unavailable}</p> : null}
-      {asset.reference && asset.levels ? <p className="tk-meta">{a.reference}</p> : null}
-    </li>
+      </li>
     );
   };
+  const anyOn = data.assets.some((asset) => (asset.alerts ?? []).some((item) => item.status === 'active'));
 
   return (
-    <section className={card} aria-labelledby="my-assets-title">
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 id="my-assets-title" className="tk-stat-label mb-1">{a.title}</h2>
-          <p className="tk-meta">{fill(a.meta, { tf: data.timeframe })}</p>
+    <section className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-[18px] py-4" aria-labelledby="my-assets-title">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="min-w-0">
+          <h2 id="my-assets-title" className="inline text-sm font-semibold text-[var(--text-primary)]">{a.title}</h2>
+          <span className="ml-2.5 text-xs text-[var(--text-faint)]">{fill(a.meta, { tf: data.timeframe })}</span>
         </div>
         <button
           type="button"
@@ -233,24 +231,25 @@ const MyAssets = ({ base, newAccount = false }: { base: string; newAccount?: boo
             track('watch_assets_edit_clicked', {});
             startEdit();
           }}
-          className="rounded-lg border border-[var(--border-default)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--fill-2)]"
+          className="text-xs text-[var(--text-secondary)] underline underline-offset-2 hover:text-[var(--text-primary)]"
         >
           {a.edit}
         </button>
       </div>
       {quizLine ? (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--fill-2)] px-4 py-3">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-[var(--fill-2)] px-4 py-3">
           <p className="min-w-0 flex-1 text-sm text-[var(--text-primary)]">{quizLine}</p>
           <Link
             to={`${base}/new${data.assets[0] ? `?asset=${encodeURIComponent(data.assets[0].symbol)}` : ''}`}
             onClick={() => track('onboarding_quiz_cta_clicked', { pain: quiz.pain })}
-            className="rounded-lg bg-[var(--inverse-bg)] px-4 py-2 text-sm font-semibold text-[var(--inverse-fg)] hover:opacity-90"
+            className="rounded-[10px] bg-[var(--inverse-bg)] px-4 py-2 text-sm font-semibold text-[var(--inverse-fg)] hover:opacity-90"
           >
             {t.quiz.cta}
           </Link>
         </div>
       ) : null}
-      <ul className="flex flex-col gap-4">{data.assets.map(row)}</ul>
+      <ul className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">{data.assets.map(cell)}</ul>
+      {anyOn ? <p key="hint" className="mt-2.5 text-[11px] text-[var(--text-faint)]">{a.alertHint}</p> : null}
     </section>
   );
 };

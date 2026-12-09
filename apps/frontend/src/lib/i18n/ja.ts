@@ -1123,8 +1123,6 @@ export default {
     tradesTitle: '実績は1枚のチャートから始まります',
     tradesDesc: '実行した分析はすべてここに集まります。それぞれどう終わったかを記録すると、Tickrifyがあなた自身の的中率を表示します、私たちのではなく、あなたの。',
     tradesCta: 'チャートを分析',
-    homeTitle: '最初のチャートをアップロード',
-    homeDesc: 'インポートするものも、先に埋める記録もありません。スクショを貼れば、AIが構造・ゾーン・コンフルエンスを読み、エントリー・ストップ・目標を数秒で返します。',
     homeCta: 'チャートを分析',
   },
   acq: {
@@ -1158,13 +1156,7 @@ export default {
     step3Text: "きれいなエントリーがあれば、エントリー、ストップ、ターゲット（今すぐ、押し目や戻りのあと、またはブレイクの確定後）。なければ、理由と、ローソク足が利用できる場合は買いまたは売りに変わる価格を添えた待機。",
     note: 'エントリー前のセカンドオピニオンであり、シグナル配信ではありません。Tickrifyが注文を出すことはなく、利益も約束しません。判断は常にあなたのものです。',
   },
-  // Card de novidade da extensao no painel (so aparece com o link da loja).
-  extensionCard: {
-    title: '新登場: Chrome 版 Tickrify',
-    body: '開いているチャートをワンクリックで分析。スクリーンショットはもう不要です。',
-    cta: 'Chrome に追加',
-    dismiss: '後で',
-  },
+
   // Opiniao que vale 3 analises (11/11/2026): FeedbackRewardCard.
   feedbackReward: {
     title: "ご意見をお聞かせください",
@@ -1184,13 +1176,7 @@ export default {
     title: 'ここまでのTickrifyの感想を教えてください',
     subtitle: '良かった点、わかりにくい点、足りない点。Tickrifyのチームだけが読みます。',
     placeholder: '例：WAITの説明は役立ったが、エントリーに到達したら通知がほしい。',
-    send: '送信',
-    sending: '送信中…',
-    dismiss: '今はしない',
     thanks: 'ありがとうございます。チームに直接届きます。',
-    short: 'もう少し書いてください（5文字以上）。',
-    failed: '送信できませんでした。少し待ってからもう一度お試しください。',
-    limit: 'この1時間で既に複数のメッセージを受け取っています。後でもう一度お試しください。',
   },
   // O que o mercado fez 48h depois (12/10/2026): quadro da analise e o
   // historico do proprio usuario no inicio do painel.
@@ -1384,10 +1370,8 @@ export default {
     edit: '銘柄を編集',
     cancel: 'キャンセル',
     meta: '実際のローソク足から計算した水準（{tf}）。市場情報であり、シグナルではありません。',
-    price: '価格',
     above: '上の水準',
     below: '下の水準',
-    away: '{pct}離れています',
     none: '直近のローソク足に水準なし',
     up: '上昇トレンド',
     down: '下降トレンド',
@@ -1408,22 +1392,20 @@ export default {
   },
   recap: {
     title: "Tickrifyでのあなたの{month}",
-    subtitle: "あなたのアカウントのみ：分析した内容と、記録した結果。",
-    analyses: "分析",
     setups: "フォローしたセットアップ",
-    closed: "決済済みトレード",
-    rate: "ストップより先に目標",
     rateHidden: "月内に決済済みトレードを{n}件以上記録すると率が表示されます。",
     top: "最も分析した銘柄",
-    best: "ベストトレード",
     share: "共有",
     shareTitle: "あなたの1か月、共有の準備完了",
     shareNote: "件数とRのみで、金額は表示しません。フッターに紹介リンクが入ります。各SNSのサイズで画像または短い動画としてダウンロードできます。",
+    nAnalyses: "分析 {n} 件",
+    nClosed: "決済 {n} 件",
+    bestLine: "最高 {r}",
+    rateLine: "ストップ前に目標 {rate}",
     note: "7日まで表示されます。過去の結果は将来の結果を保証しません。",
   },
   mirror: {
     title: "あなたの鏡",
-    subtitle: "あなたが記録した結果だけで作っています。",
     bestTitle: "あなたが最も得意な条件",
     habitTitle: "最もコストの高い習慣",
     hourBand: "UTC {from}:00〜{to}:00",

@@ -405,16 +405,11 @@ export type FunnelEvent =
   | 'demo_result_recovered'
   // Quadrinho de opiniao do painel (o texto fica so no banco, nunca no PostHog).
   | 'feedback_sent'
-  | 'feedback_dismissed'
   // Opiniao que vale 3 analises: pedido na tela { source }. O envio aceito e
   // `feedback_submitted` (servidor, com a origem).
   | 'feedback_prompt_shown'
   // Envio de relato/opiniao recusado ou sem rede { status, kind }.
   | 'report_send_failed'
-  // Card de novidade da extensao de navegador (so com o link da loja).
-  | 'extension_card_viewed'
-  | 'extension_card_clicked'
-  | 'extension_card_dismissed'
   | 'upgrade_cta_clicked'
   | 'upgrade_clicked'
   // Disparado quando a Stripe DEVOLVEU a URL do checkout, nao no clique.

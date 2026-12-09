@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SetupAlertBar from '@/components/dashboard/SetupAlertBar';
-import TodaySection from '@/components/dashboard/TodaySection';
+import TodaySection, { ReachedAlerts } from '@/components/dashboard/TodaySection';
 import Paywall from '@/components/dashboard/Paywall';
 import { parseAlertLevel, type SetupAlert } from '@/lib/setups';
 import SetupsSection from '@/components/dashboard/SetupsSection';
@@ -285,8 +285,9 @@ describe('Today no inicio do painel', () => {
   it('disparado nao visto: hora em UTC, aviso de que nao e sinal; Update chart marca visto e abre a atualizacao', async () => {
     const user = userEvent.setup();
     const fetchMock = serve({ 'POST /api/setups/alerts/alert-aaaaaaaa/seen': () => json(200, { alert: ALERT }) });
-    wrap(<TodaySection base="/dashboard" alerts={list([ALERT])} openTrades={[]} />);
-    expect(screen.getByText('Price reached your level')).toBeTruthy();
+    // Desde 09/12 o disparado fica no proprio card da coluna direita (ReachedAlerts).
+    wrap(<ReachedAlerts base="/dashboard" alerts={list([ALERT])} />);
+    expect(screen.getByRole('list', { name: 'Price reached your level' })).toBeTruthy();
     expect(screen.getByText('Reached 4,180 at 13:42 UTC')).toBeTruthy();
     expect(screen.getByText('This is not a signal to enter.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: /Update chart/ }));

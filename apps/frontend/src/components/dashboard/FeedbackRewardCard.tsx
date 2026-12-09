@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '@clerk/clerk-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Gift } from 'lucide-react';
+import { Gift, Sparkles } from 'lucide-react';
 import { buildApiUrl } from '@/lib/api';
 import { track } from '@/lib/analytics';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
@@ -17,18 +17,17 @@ export type FeedbackRewardSource = 'home' | 'result' | 'limit';
 /**
  * Opiniao que vale 3 analises (11/11/2026). Conta sem assinatura escreve uma
  * frase sobre a plataforma e o servidor credita as analises, uma vez por conta
- * (`POST /api/feedback`; a regra inteira mora la). Quem decide se o card
- * aparece e o `/usage` (`feedbackReward.available`). Discreto no inicio e
- * abaixo do resultado; com destaque (`prominent`) na tela de limite, acima do
- * paywall. O texto nunca vai ao PostHog.
+ * (`POST /api/feedback`; a regra inteira mora la). Quem decide se aparece e o
+ * `/usage` (`feedbackReward.available`). Desde 09/12/2026 mora na aba de opiniao
+ * da bolha (modelo Chat.dc.html) e, com destaque (`prominent`), na tela de limite,
+ * acima do paywall. O texto nunca vai ao PostHog.
  */
-const FeedbackRewardCard = ({ source, prominent = false }: { source: FeedbackRewardSource; prominent?: boolean }) => {
+function useRewardFeedback(source: FeedbackRewardSource, text: string, onSent?: () => void) {
   const { getToken } = useAuth();
   const queryClient = useQueryClient();
   const { t } = useLanguage();
   const f = t.feedbackReward;
   const { toast } = useToast();
-  const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -62,20 +61,77 @@ const FeedbackRewardCard = ({ source, prominent = false }: { source: FeedbackRew
         };
         setError(messages[String(body.code)] ?? f.failed);
         setSending(false);
-        // Ja usada ou sem direito: o /usage relido tira o card da tela.
+        // Ja usada ou sem direito: o /usage relido tira a oferta da tela.
         if (res.status === 409 || res.status === 403) refreshUsage();
         return;
       }
-      // O card sai da tela quando o /usage volta: o agradecimento vai no aviso.
+      // A oferta sai da tela quando o /usage volta: o agradecimento vai no aviso.
       toast({ title: f.thanks });
       // Cota, trava do historico e paywall mudam juntos com o credito.
       refreshUsage();
       void queryClient.invalidateQueries();
+      onSent?.();
     } catch {
       setError(f.failed);
       setSending(false);
     }
   };
+
+  return { f, length, send, sending, error };
+}
+
+/**
+ * Aba de opiniao da bolha com a oferta valendo: mesmo texto e mesmo envio do card,
+ * no desenho do modelo (campo, quadro da oferta e o botao largo).
+ */
+export function FeedbackRewardBubble({ source, onSent }: { source: FeedbackRewardSource; onSent: () => void }) {
+  const { t } = useLanguage();
+  const [text, setText] = useState('');
+  const { f, length, send, sending, error } = useRewardFeedback(source, text, onSent);
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        void send();
+      }}
+    >
+      <h2 className="text-[15px] font-bold text-[var(--text-primary)]">{t.feedback.title}</h2>
+      <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{t.feedback.subtitle}</p>
+      <textarea
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        maxLength={MAX_LENGTH}
+        rows={4}
+        autoFocus
+        placeholder={f.placeholder}
+        aria-label={t.feedback.title}
+        className="mt-2.5 min-h-[96px] w-full resize-none rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3.5 py-3 text-base leading-snug text-[var(--text-primary)] placeholder:text-[var(--text-ghost)] focus:border-[var(--border-heavy)] focus:outline-none"
+      />
+      <div className="mt-2.5 flex items-start gap-2.5 rounded-[12px] bg-[var(--fill-1)] p-3">
+        <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-primary)]" aria-hidden />
+        <div>
+          <p className="text-[13px] font-semibold text-[var(--text-primary)]">{f.title}</p>
+          <p className="text-xs leading-snug text-[var(--text-secondary)]">{f.subtitle}</p>
+        </div>
+      </div>
+      {error ? (
+        <p key="error" role="alert" className="mt-2 text-xs text-[var(--signal-sell)]">{error}</p>
+      ) : null}
+      <p className="mt-2 text-right text-[11px] tabular-nums text-[var(--text-faint)]">{f.counter.replace('{n}', String(length))}</p>
+      <button
+        type="submit"
+        disabled={sending}
+        className="mt-1.5 h-11 w-full rounded-[12px] bg-[var(--inverse-bg)] text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-50"
+      >
+        <span key={sending ? 'sending' : 'send'}>{sending ? f.sending : f.send}</span>
+      </button>
+    </form>
+  );
+}
+
+const FeedbackRewardCard = ({ source, prominent = false }: { source: FeedbackRewardSource; prominent?: boolean }) => {
+  const [text, setText] = useState('');
+  const { f, length, send, sending, error } = useRewardFeedback(source, text);
 
   return (
     <section

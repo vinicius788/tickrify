@@ -59,43 +59,45 @@ const RecapSection = ({ now = new Date() }: { now?: Date }) => {
   const [year, month] = recap.month.split('-').map(Number);
   const monthName = new Intl.DateTimeFormat(LOCALES[language], { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, 1)));
   const num = (v: number) => formatNumber(v, language);
-  const stats: Array<{ key: string; label: string; value: string }> = [
-    { key: 'analyses', label: r.analyses, value: num(recap.analyses) },
-    { key: 'setups', label: r.setups, value: num(recap.setupsFollowed) },
-    { key: 'closed', label: r.closed, value: num(recap.closed) },
+  const best = recap.bestTrade
+    ? `+${formatNumber(recap.bestTrade.r, language, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}R${recap.bestTrade.symbol ? ` ${recap.bestTrade.symbol}` : ''}`
+    : null;
+  const head: Array<{ key: string; text: string }> = [
+    { key: 'analyses', text: r.nAnalyses.replace('{n}', num(recap.analyses)) },
+    { key: 'closed', text: r.nClosed.replace('{n}', num(recap.closed)) },
   ];
-  if (recap.winRate !== null) {
-    stats.push({ key: 'rate', label: r.rate, value: formatNumber(recap.winRate, language, { style: 'percent', maximumFractionDigits: 0 }) });
-  }
-  if (recap.topSymbol) stats.push({ key: 'top', label: r.top, value: recap.topSymbol.symbol });
-  if (recap.bestTrade) {
-    const rValue = `+${formatNumber(recap.bestTrade.r, language, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}R`;
-    stats.push({ key: 'best', label: r.best, value: recap.bestTrade.symbol ? `${rValue} ${recap.bestTrade.symbol}` : rValue });
-  }
+  if (recap.winRate !== null) head.push({ key: 'rate', text: r.rateLine.replace('{rate}', formatNumber(recap.winRate, language, { style: 'percent', maximumFractionDigits: 0 })) });
+  if (best) head.push({ key: 'best', text: r.bestLine.replace('{r}', best) });
+  const rest: Array<{ key: string; text: string }> = [{ key: 'setups', text: `${r.setups} ${num(recap.setupsFollowed)}` }];
+  if (recap.topSymbol) rest.push({ key: 'top', text: `${r.top} ${recap.topSymbol.symbol}` });
 
+  // Card do modelo (Dashboard.dc.html): mes, uma linha de numeros e "Share" largo.
   return (
-    <section aria-label={r.title.replace('{month}', monthName)} data-testid="recap" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-base font-bold tracking-[-0.02em] text-[var(--text-primary)]">{r.title.replace('{month}', monthName)}</h2>
-          <p className="mt-1 text-xs text-[var(--text-tertiary)]">{r.subtitle}</p>
-        </div>
-        <RecapShareButton data={share} label={r.share} title={r.shareTitle} note={r.shareNote} />
-      </div>
-      <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {stats.map((s) => (
-          <div key={s.key} data-testid={`recap-${s.key}`} className="rounded-xl bg-[var(--fill-2)] p-3">
-            <dt className="tk-eyebrow text-[var(--text-secondary)]">{s.label}</dt>
-            <dd className="mt-1 tabular-nums text-base font-semibold text-[var(--text-primary)]">{s.value}</dd>
-          </div>
+    <section aria-label={r.title.replace('{month}', monthName)} data-testid="recap" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3.5">
+      <h2 className="text-xs font-normal text-[var(--text-secondary)]">{r.title.replace('{month}', monthName)}</h2>
+      <p className="mt-[3px] text-sm font-semibold tabular-nums text-[var(--text-primary)]">
+        {head.map((item, i) => (
+          <span key={item.key} data-testid={`recap-${item.key}`}>{i > 0 ? ` · ${item.text}` : item.text}</span>
         ))}
-      </dl>
+      </p>
+      <p className="mt-0.5 text-[11px] tabular-nums text-[var(--text-secondary)]">
+        {rest.map((item, i) => (
+          <span key={item.key} data-testid={`recap-${item.key}`}>{i > 0 ? ` · ${item.text}` : item.text}</span>
+        ))}
+      </p>
       {recap.winRate === null ? (
-        <p key="rate-hidden" data-testid="recap-rate-hidden" className="mt-3 text-xs text-[var(--text-secondary)]">
+        <p key="rate-hidden" data-testid="recap-rate-hidden" className="mt-1 text-[11px] text-[var(--text-secondary)]">
           {r.rateHidden.replace('{n}', String(recap.minClosedForRate))}
         </p>
       ) : null}
-      <p className="mt-3 text-[11px] text-[var(--text-tertiary)]">{r.note}</p>
+      <RecapShareButton
+        data={share}
+        label={r.share}
+        title={r.shareTitle}
+        note={r.shareNote}
+        className="mt-2.5 inline-flex h-auto w-full items-center justify-center gap-1.5 rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-2.5 text-[13px] font-semibold text-[var(--text-primary)] hover:bg-[var(--fill-2)]"
+      />
+      <p className="mt-2 text-[11px] text-[var(--text-faint)]">{r.note}</p>
     </section>
   );
 };

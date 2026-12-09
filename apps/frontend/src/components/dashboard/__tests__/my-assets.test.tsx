@@ -81,9 +81,10 @@ describe('MyAssets', () => {
     expect(await screen.findByText('XAUUSD')).toBeTruthy();
     expect(screen.getByText('Uptrend')).toBeTruthy();
     // O preco pode ter ate 15 min: a hora da vela vai junto.
-    expect(screen.getByText('Price 4,102 · 00:00 UTC')).toBeTruthy();
+    expect(screen.getByText('4,102')).toBeTruthy();
+    expect(screen.getByText('00:00 UTC')).toBeTruthy();
     expect(screen.getByText('4,118.5')).toBeTruthy();
-    expect(screen.getByText('0.31% away')).toBeTruthy();
+    expect(screen.getByText('+0.31%')).toBeTruthy();
     expect(screen.getByText('Levels computed from real candles, 5m. Market information, not a signal.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Analyze' }).getAttribute('href')).toBe('/dashboard/new?asset=XAUUSD');
   });
@@ -125,8 +126,8 @@ describe('MyAssets', () => {
     const put = fetchMock.mock.calls.find(([url, init]) => init?.method === 'PUT' && String(url).endsWith('/api/watch-assets/XAUUSD/alert'))!;
     expect(JSON.parse(put[1].body)).toEqual({ on: true });
     expect((await screen.findByRole('button', { name: 'Alert on' })).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByText('Alert set at 4,118.5')).toBeTruthy();
-    expect(screen.getByText('Alert set at 4,089.3')).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Alert set at 4,118.5' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Alert set at 4,089.3' })).toBeTruthy();
     expect(screen.getByText(/Valid for 24 hours/)).toBeTruthy();
     expect(track).toHaveBeenCalledWith('watch_asset_alert_toggled', { symbol: 'XAUUSD', on: true });
     await userEvent.click(screen.getByRole('button', { name: 'Alert on' }));

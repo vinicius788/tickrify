@@ -178,7 +178,7 @@ export function TrackRecordCard() {
         </p>
       </div>
       <p className="mt-0.5 text-xs text-[var(--text-faint)]">{r.sub}</p>
-      <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-5">
+      <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
         {rows.map(([label, value, color]) => (
           <div key={label} className="rounded-xl bg-[var(--fill-2)] px-3 py-2.5">
             <p className={`tabular-nums text-[19px] font-bold leading-tight tracking-[-0.04em] ${color}`}>{value}</p>

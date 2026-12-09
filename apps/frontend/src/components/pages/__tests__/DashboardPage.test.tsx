@@ -1282,7 +1282,10 @@ describe('DashboardPage', () => {
       mockUseAPIClient.mockReturnValue(withHistory({ setAcquisitionSource }));
       renderDashboard('/dashboard');
 
-      await user.click(await screen.findByRole('button', { name: 'ChatGPT' }));
+      // AppStates.dc.html: marca a opcao e envia.
+      await user.click(await screen.findByRole('radio', { name: 'ChatGPT' }));
+      expect(setAcquisitionSource).not.toHaveBeenCalled();
+      await user.click(screen.getByRole('button', { name: 'Enviar' }));
       expect(setAcquisitionSource).toHaveBeenCalledTimes(1);
       expect(setAcquisitionSource).toHaveBeenCalledWith({ source: 'chatgpt' });
     });
@@ -1294,75 +1297,23 @@ describe('DashboardPage', () => {
       renderDashboard('/dashboard');
 
       await user.click(await screen.findByRole('button', { name: 'Agora não' }));
-      expect(screen.queryByRole('button', { name: 'ChatGPT' })).toBeNull();
+      expect(screen.queryByRole('radio', { name: 'ChatGPT' })).toBeNull();
       expect(setAcquisitionSource).not.toHaveBeenCalled();
     });
   });
 
-  describe('quadrinho de opiniao', () => {
-    const comAnalise = () =>
+  it('opiniao mora na bolha: o inicio nao tem mais o quadrinho', async () => {
+    mockUseAnalysisLimit.mockReturnValue({ plan: 'free', total: 3, used: 1, remaining: 2, isUnlimited: false, freeLocked: false, isLoading: false, analysesAllTime: 1 });
+    mockUseAPIClient.mockReturnValue(
       makeApiClient({
         listAnalyses: vi.fn().mockResolvedValue([
           { id: 'f-1', status: 'completed', symbol: 'BTCUSD', timeframe: '1H', recommendation: 'BUY', createdAt: new Date().toISOString() },
         ]),
-      });
-    const usage = { plan: 'free', total: 3, used: 1, remaining: 2, isUnlimited: false, freeLocked: false, isLoading: false, analysesAllTime: 1 };
-
-    afterEach(() => {
-      window.localStorage.removeItem('tickrify_feedback_hidden_until');
-      vi.unstubAllGlobals();
-    });
-
-    it('envia a opiniao como kind feedback, com a rota, e agradece', async () => {
-      const user = userEvent.setup();
-      const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 201, json: async () => ({}) });
-      vi.stubGlobal('fetch', fetchMock);
-      mockUseAnalysisLimit.mockReturnValue(usage);
-      mockUseAPIClient.mockReturnValue(comAnalise());
-      renderDashboard('/dashboard');
-
-      await user.type(await screen.findByRole('textbox', { name: 'O que você está achando da Tickrify?' }), 'Gostei, mas quero alerta de entrada');
-      await user.click(screen.getByRole('button', { name: 'Enviar' }));
-
-      expect(await screen.findByText('Obrigado. Vai direto para a equipe.')).toBeTruthy();
-      const [url, init] = fetchMock.mock.calls.find(([u]) => String(u).endsWith('/api/reports'))!;
-      expect(url).toBe('https://api.test/api/reports');
-      expect(JSON.parse(init.body)).toEqual({ message: 'Gostei, mas quero alerta de entrada', route: '/dashboard', kind: 'feedback' });
-      expect(mockTrack).toHaveBeenCalledWith('feedback_sent', { length: 35, surface: 'card' });
-    });
-
-    it('texto curto nao envia', async () => {
-      const user = userEvent.setup();
-      const fetchMock = vi.fn();
-      vi.stubGlobal('fetch', fetchMock);
-      mockUseAnalysisLimit.mockReturnValue(usage);
-      mockUseAPIClient.mockReturnValue(comAnalise());
-      renderDashboard('/dashboard');
-
-      await user.type(await screen.findByRole('textbox', { name: 'O que você está achando da Tickrify?' }), 'ok');
-      await user.click(screen.getByRole('button', { name: 'Enviar' }));
-      expect(screen.getByRole('alert').textContent).toContain('mínimo de 5');
-      expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith('/api/reports'))).toBe(false);
-    });
-
-    it('dispensar esconde e lembra no aparelho', async () => {
-      const user = userEvent.setup();
-      mockUseAnalysisLimit.mockReturnValue(usage);
-      mockUseAPIClient.mockReturnValue(comAnalise());
-      renderDashboard('/dashboard');
-
-      await user.click(await screen.findByRole('button', { name: 'Agora não' }));
-      expect(screen.queryByText('O que você está achando da Tickrify?')).toBeNull();
-      expect(Number(window.localStorage.getItem('tickrify_feedback_hidden_until'))).toBeGreaterThan(Date.now());
-    });
-
-    it('quem nunca analisou nao ve o quadrinho', async () => {
-      mockUseAnalysisLimit.mockReturnValue({ ...usage, used: 0, analysesAllTime: 0 });
-      mockUseAPIClient.mockReturnValue(makeApiClient());
-      renderDashboard('/dashboard/trades');
-      await screen.findByText('My trades');
-      expect(screen.queryByText('O que você está achando da Tickrify?')).toBeNull();
-    });
+      }),
+    );
+    renderDashboard('/dashboard');
+    await screen.findAllByText(/BTCUSD/);
+    expect(screen.queryByRole('textbox', { name: 'O que você está achando da Tickrify?' })).toBeNull();
   });
 
   it('paywall: semanal e o botao principal, o mensal vem em seguida', async () => {
@@ -1425,7 +1376,7 @@ describe('DashboardPage', () => {
     expect(screen.getByText('Analysis counter')).toBeTruthy();
   });
 
-  it('pergunta de origem tambem aparece logo abaixo do resultado da analise', async () => {
+  it('pergunta de origem fica so no inicio, nunca abaixo do resultado', async () => {
     const user = userEvent.setup();
     const setAcquisitionSource = vi.fn().mockResolvedValue(undefined);
     mockUseAnalysisLimit.mockReturnValue({ plan: 'free', total: 3, used: 0, remaining: 3, isUnlimited: false, freeLocked: false, isLoading: false });
@@ -1441,8 +1392,8 @@ describe('DashboardPage', () => {
     await user.click(await screen.findByRole('button', { name: 'start-with-image' }));
     expect(await screen.findByText('Analysis result')).toBeTruthy();
 
-    await user.click(await screen.findByRole('button', { name: 'ChatGPT' }));
-    expect(setAcquisitionSource).toHaveBeenCalledWith({ source: 'chatgpt' });
+    expect(screen.queryByRole('radio', { name: 'ChatGPT' })).toBeNull();
+    expect(setAcquisitionSource).not.toHaveBeenCalled();
   });
 
   describe('assinatura com pagamento recusado', () => {

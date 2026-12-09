@@ -3,17 +3,14 @@ import { errorText } from '@/lib/i18n/messages';
 import { useState, useEffect, useMemo, useCallback, useRef, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { History, CalendarDays, Eye, PlusCircle, Crown, AlertCircle, FlaskConical, LayoutGrid, CreditCard, Upload, Sliders, Handshake, MessageCircle, Settings, PanelLeftClose, PanelLeftOpen, Sparkles, Sun, Moon, Globe } from "lucide-react";
+import { History, CalendarDays, Eye, PlusCircle, Crown, AlertCircle, FlaskConical, LayoutGrid, CreditCard, Sliders, Handshake, MessageCircle, Settings, PanelLeftClose, PanelLeftOpen, Sparkles, Sun, Moon, Globe } from "lucide-react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import * as Sentry from "@sentry/react";
 import { UserButton, useAuth, useUser } from "@clerk/clerk-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import NewAnalysis from "../dashboard/NewAnalysis";
-import EmptyState from '@/components/dashboard/EmptyState';
 import AcquisitionSurvey from '@/components/dashboard/AcquisitionSurvey';
-import FeedbackCard from '@/components/dashboard/FeedbackCard';
 import FeedbackRewardCard from '@/components/dashboard/FeedbackRewardCard';
-import ExtensionAnnouncement from '@/components/dashboard/ExtensionAnnouncement';
 import {
   VERDICT_MAX_ROWS,
   VERDICT_MIN_AGE_MS,
@@ -72,7 +69,7 @@ import { useSeo } from "@/hooks/useSeo";
 import { loadSavedDemoResult } from "@/lib/demo-api";
 import SetupAlertBar from "../dashboard/SetupAlertBar";
 import { isWatchPlan } from "../dashboard/WatchPlanCard";
-import TodaySection from "../dashboard/TodaySection";
+import TodaySection, { ReachedAlerts } from "../dashboard/TodaySection";
 import MirrorSection from "../dashboard/MirrorSection";
 import { HomeKpis, HomePerformance, HomeRecent, HomeWeek, useHomeStats } from "../dashboard/HomeOverview";
 import RecapSection from "../dashboard/RecapSection";
@@ -1256,8 +1253,13 @@ const DashboardPage = () => {
         {/* My assets: niveis do dia dos ativos da pessoa, so codigo e velas reais. */}
         {!isDemo && !freeLocked && <MyAssets base={base} newAccount={!loadingAnalyses && rawAnalyses.length === 0} />}
 
-        <div className="flex flex-wrap items-start gap-3">
+        {/* Grid do Dashboard.dc.html: coluna larga (desempenho, semana e espelho, recentes)
+            e coluna de 350px (Drop a chart, Today, setups, alertas e recap). Os blocos sem par
+            no modelo ficam nos lugares em que cabem no grid, nunca empilhados no fim. */}
+        <div className="flex flex-wrap items-start gap-2.5">
           <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-2.5">
+            {/* Conta sem analise: "How Tickrify works" do AppStates.dc.html. */}
+            {!isDemo && analysesTotal === 0 && !loadingAnalyses ? howItWorksCard() : null}
             {!isDemo && <HomePerformance stats={homeStats} />}
             {!isDemo && !freeLocked ? (
               <div className="grid gap-2.5 lg:grid-cols-2">
@@ -1267,6 +1269,13 @@ const DashboardPage = () => {
               </div>
             ) : null}
             {!isDemo && <HomeRecent stats={homeStats} base={base} verdicts={verdicts} seeAllTo={navLink('trades')} />}
+            {/* Revisao automatica dos planos (30 dias) e constancia, lado a lado como Week e Mirror. */}
+            {!isDemo ? (
+              <div className="grid gap-2.5 lg:grid-cols-2">
+                <TrackRecordCard />
+                <ActivityHeatmap />
+              </div>
+            ) : null}
           </div>
           <div className="order-first flex min-w-0 flex-[1_1_100%] flex-col gap-2.5 min-[1180px]:order-none min-[1180px]:max-w-[350px] min-[1180px]:flex-[1_1_300px]">
             <Link
@@ -1274,12 +1283,13 @@ const DashboardPage = () => {
               onClick={onNewAnalysisLink}
               className="relative isolate block overflow-hidden rounded-[18px] bg-[var(--panel-bg)] p-4 text-[var(--panel-fg)] shadow-[inset_0_0_0_1px_var(--panel-ring)]"
             >
-              <img src="/mark-white.png" alt="" aria-hidden="true" className="absolute -right-[18px] -top-3.5 w-24 rotate-12 opacity-90" />
               <div className="relative text-[15px] font-semibold">{t.nav.dropTitle}</div>
               <div className="relative mt-0.5 text-xs text-[var(--panel-muted)]">{t.nav.dropSub}</div>
               <div className="relative mt-3 rounded-xl border border-dashed border-[rgba(255,255,255,0.28)] p-3.5 text-center text-[13px] text-[var(--panel-muted)]">{t.nav.dropHint}</div>
             </Link>
-            {/* Today: alertas disparados, niveis vigiados e operacoes abertas. Conta
+            {/* De onde a pessoa veio (AppStates.dc.html): so aqui, no inicio. */}
+            {!isDemo && showAcquisitionSurvey && acquisitionSurvey}
+            {/* Today: niveis vigiados, Watches pendentes e operacoes abertas. Conta
                 travada: os alertas ficam pausados e o paywall cita o ativo real. */}
             {!isDemo && !freeLocked && (
               <TodaySection base={base} alerts={alertsQuery.data} openTrades={openTradesQuery.data?.trades ?? []} analyses={rawAnalyses} />
@@ -1287,115 +1297,105 @@ const DashboardPage = () => {
             {!isDemo && freeLocked && alertsQuery.data?.paused && alertsQuery.data.pausedSymbol
               ? paywallFor('alerts', undefined, alertsQuery.data.pausedSymbol)
               : null}
+            {/* Resultado em aberto: trades marcados como "vou operar" ha mais de 12h.
+                Nunca cobra analise WAIT: nao houve trade para fechar. */}
+            {!isDemo && !freeLocked && !verdictSnoozed && openVerdictRows.length > 0 ? verdictChase() : null}
             {/* Setups seguidos (tambem na aba Watching). */}
             {!isDemo && !freeLocked && <SetupsSection base={base} part="list" />}
+            {/* Alertas disparados e ainda nao abertos. */}
+            {!isDemo && !freeLocked && <ReachedAlerts base={base} alerts={alertsQuery.data} />}
             {/* Seu mes no Tickrify: recap do mes anterior, so nos 7 primeiros dias do mes. */}
             {!isDemo && !freeLocked && <RecapSection />}
+            {/* Perfil de estrategia salvo. */}
+            {!isDemo && !freeLocked && <SetupsSection base={base} part="strategy" />}
           </div>
         </div>
-
-        {/* Perfil de estrategia salvo. */}
-        {!isDemo && !freeLocked && <SetupsSection base={base} part="strategy" />}
-
-        {/* De onde a pessoa veio, perguntado a ela. A atribuicao tecnica
-            (PostHog + UTM) nao respondeu isso para os tres primeiros
-            assinantes; ver o cabecalho do AcquisitionSurvey. */}
-        {!isDemo && showAcquisitionSurvey && acquisitionSurvey}
-
-        {/* Onda 2.3 — o motivo de voltar amanhã. Só aparece com trades que o
-            próprio usuário marcou como "vou operar" e que já passaram de 12h.
-            Nunca cobra análise WAIT: não houve trade pra fechar. */}
-        {!isDemo && !freeLocked && !verdictSnoozed && openVerdictRows.length > 0 && (
-          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-[var(--text-primary)]">
-                  {openVerdictRows.length} {t.verdict.chaseOpen}
-                </p>
-                <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{t.verdict.chaseDesc}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => { snoozeVerdictPrompt(); setVerdictSnoozed(true); }}
-                className="shrink-0 rounded-lg px-2 py-1 text-xs text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
-              >
-                {t.verdict.notNow}
-              </button>
-            </div>
-
-            <div className="mt-4 divide-y divide-[var(--border-subtle)]">
-              {openVerdictRows.slice(0, VERDICT_MAX_ROWS).map((a) => {
-                const raw = a as unknown as Record<string, unknown>;
-                const created = a.createdAt ? new Date(a.createdAt) : null;
-                return (
-                  <div key={a.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="min-w-0">
-                      <p className="tabular-nums text-sm text-[var(--text-primary)]">
-                        {String(raw.symbol || 'N/A')}{' '}
-                        <span className="text-xs text-[var(--text-secondary)]">{String(raw.timeframe || '')}</span>
-                      </p>
-                      {created && (
-                        <p className="tabular-nums text-[11px] text-[var(--text-secondary)]">
-                          {created.toLocaleDateString(DATE_LOCALES[language] ?? 'en-US')}
-                        </p>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button type="button" onClick={() => applyVerdict(a.id, 'TP1')} className="rounded-lg border border-[var(--signal-buy-border)] bg-[var(--signal-buy-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--signal-buy)] transition-opacity hover:opacity-80">{t.trades.tp1Hit}</button>
-                      <button type="button" onClick={() => applyVerdict(a.id, 'TP2')} className="rounded-lg border border-[var(--signal-buy-border)] bg-[var(--signal-buy-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--signal-buy)] transition-opacity hover:opacity-80">{t.trades.tp2Hit}</button>
-                      <button type="button" onClick={() => applyVerdict(a.id, 'SL')} className="rounded-lg border border-[var(--signal-sell-border)] bg-[var(--signal-sell-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--signal-sell)] transition-opacity hover:opacity-80">{t.trades.slHit}</button>
-                      <button type="button" onClick={() => applyVerdict(a.id, 'NO_FILL')} className="rounded-lg border border-[var(--border-default)] px-2.5 py-1.5 text-xs text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]">{t.trades.noFill}</button>
-                      <button type="button" onClick={() => applyVerdict(a.id, null)} className="rounded-lg border border-[var(--border-default)] px-2.5 py-1.5 text-xs text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]">{t.verdict.notTaken}</button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {openVerdictRows.length > VERDICT_MAX_ROWS && (
-              <button
-                type="button"
-                onClick={() => openMyTrades('OPEN')}
-                className="mt-3 tabular-nums text-xs text-[var(--accent-green)] underline-offset-2 hover:underline"
-              >
-                {t.verdict.seeAll} ({openVerdictRows.length})
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* Usuário sem nenhuma análise: um estado que explica o que a tela vira
-            e oferece UMA ação. Também é aqui que a promessa do "valor no
-            minuto 1" se repete dentro do painel (Onda 1.2). */}
-        {!isDemo && analysesTotal === 0 && !loadingAnalyses ? (
-          <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)]">
-            <EmptyState
-              icon={Upload}
-              title={t.empty.homeTitle}
-              description={t.empty.homeDesc}
-              ctaLabel={t.empty.homeCta}
-              onCta={resetNewAnalysisView}
-            />
-          </div>
-        ) : null}
-
-        {/* Novidade: extensao de navegador. So aparece com o link da loja
-            preenchido e em Chrome/Edge de computador. */}
-        {!isDemo && <ExtensionAnnouncement />}
-
-        {/* Opiniao, lida no /admin (aba Opinioes). So para quem ja fez ao menos
-            uma analise e nunca junto da pergunta de origem: um pedido por vez.
-            Conta sem assinatura que ainda nao usou ve a versao que vale 3 analises. */}
-        {!isDemo && !showAcquisitionSurvey && analysesTotal > 0 && (feedbackRewardAvailable ? <FeedbackRewardCard source="home" /> : <FeedbackCard />)}
-
-        {/* O que o mercado fez com os planos da pessoa nos ultimos 30 dias */}
-        {!isDemo && <TrackRecordCard />}
-
-        {/* Heatmap de consistência — mecânica de hábito + card "printável" */}
-        {!isDemo && <ActivityHeatmap />}
       </div>
     );
   };
+
+  // "How Tickrify works" no visual do AppStates.dc.html: passos numerados e a nota num quadro.
+  const howItWorksCard = () => (
+    <section aria-labelledby="home-how-title" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-[22px] py-5">
+      <h2 id="home-how-title" className="text-[17px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">{t.onboarding.title}</h2>
+      <ol className="mt-3.5 flex flex-col gap-3.5">
+        {[
+          [t.onboarding.step1Title, t.onboarding.step1Text],
+          [t.onboarding.step2Title, t.onboarding.step2Text],
+          [t.onboarding.step3Title, t.onboarding.step3Text],
+        ].map(([title, text], index) => (
+          <li key={title} className="flex gap-3">
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--inverse-bg)] text-xs font-bold tabular-nums text-[var(--inverse-fg)]">{index + 1}</span>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-[var(--text-primary)]">{title}</p>
+              <p className="mt-0.5 text-[13px] leading-relaxed text-[var(--text-secondary)]">{text}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-4 rounded-[12px] bg-[var(--fill-1)] px-3.5 py-3 text-xs leading-relaxed text-[var(--text-secondary)]">{t.onboarding.note}</p>
+      <button
+        type="button"
+        onClick={resetNewAnalysisView}
+        className="mt-3.5 rounded-[12px] bg-[var(--inverse-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90"
+      >
+        {t.empty.homeCta}
+      </button>
+    </section>
+  );
+
+  // Resultado em aberto no visual do modelo (card da coluna direita, uma linha por trade).
+  const verdictChase = () => (
+    <section className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3.5">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="text-sm font-semibold tabular-nums text-[var(--text-primary)]">{`${openVerdictRows.length} ${t.verdict.chaseOpen}`}</h2>
+          <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">{t.verdict.chaseDesc}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => { snoozeVerdictPrompt(); setVerdictSnoozed(true); }}
+          className="shrink-0 text-xs text-[var(--text-secondary)] underline underline-offset-2 hover:text-[var(--text-primary)]"
+        >
+          {t.verdict.notNow}
+        </button>
+      </div>
+      <ul className="mt-2.5 flex flex-col gap-1.5">
+        {openVerdictRows.slice(0, VERDICT_MAX_ROWS).map((a) => {
+          const raw = a as unknown as Record<string, unknown>;
+          const created = a.createdAt ? new Date(a.createdAt) : null;
+          const chip = 'rounded-[8px] border px-2 py-1 text-[11px] font-semibold transition-opacity hover:opacity-80';
+          return (
+            <li key={a.id} className="rounded-[12px] border border-[var(--border-subtle)] px-3 py-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">
+                  {String(raw.symbol || 'N/A')} <span className="font-medium text-[var(--text-faint)]">{String(raw.timeframe || '')}</span>
+                </span>
+                {created ? <span key="d" className="text-[11px] tabular-nums text-[var(--text-faint)]">{created.toLocaleDateString(DATE_LOCALES[language] ?? 'en-US')}</span> : null}
+              </div>
+              <div className="mt-2 flex flex-wrap gap-1">
+                <button type="button" onClick={() => applyVerdict(a.id, 'TP1')} className={`${chip} border-[var(--signal-buy-border)] bg-[var(--signal-buy-bg)] text-[var(--signal-buy)]`}>{t.trades.tp1Hit}</button>
+                <button type="button" onClick={() => applyVerdict(a.id, 'TP2')} className={`${chip} border-[var(--signal-buy-border)] bg-[var(--signal-buy-bg)] text-[var(--signal-buy)]`}>{t.trades.tp2Hit}</button>
+                <button type="button" onClick={() => applyVerdict(a.id, 'SL')} className={`${chip} border-[var(--signal-sell-border)] bg-[var(--signal-sell-bg)] text-[var(--signal-sell)]`}>{t.trades.slHit}</button>
+                <button type="button" onClick={() => applyVerdict(a.id, 'NO_FILL')} className={`${chip} border-[var(--border-default)] text-[var(--text-secondary)]`}>{t.trades.noFill}</button>
+                <button type="button" onClick={() => applyVerdict(a.id, null)} className={`${chip} border-[var(--border-default)] text-[var(--text-secondary)]`}>{t.verdict.notTaken}</button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {openVerdictRows.length > VERDICT_MAX_ROWS ? (
+        <button
+          key="all"
+          type="button"
+          onClick={() => openMyTrades('OPEN')}
+          className="mt-2.5 text-xs tabular-nums text-[var(--text-secondary)] underline underline-offset-2 hover:text-[var(--text-primary)]"
+        >
+          {t.verdict.seeAll} ({openVerdictRows.length})
+        </button>
+      ) : null}
+    </section>
+  );
 
   const renderContent = () => {
     if (!isDemo && isPlanLoading && ['new-analysis', 'sample', 'plans'].includes(activeView ?? '')) {
@@ -1788,12 +1788,10 @@ const DashboardPage = () => {
                 signalState={resolveSignalState(analysisData.fullResponse?.signalState ?? analysisData.signalState, analysisData.recommendation, analysisData.fullResponse?.analysis?.entryType, analysisData.fullResponse?.analysis?.alternativeScenario)}
               />
             ) : null}
-            {!isDemo && !freeLocked && feedbackRewardAvailable && analysisData?.status === 'completed' ? <FeedbackRewardCard source="result" /> : null}
             {/* Pagantes mantêm as estrelas; gratuitos autenticados avaliam utilidade. */}
             {!isDemo && !isPlanLoading && !isUsageUnavailable && user?.id && analysisData?.id && analysisData.status === 'completed' ? (
               <RatingCard key={`${user.id}:${analysisData.id}:${isUnlimited}`} analysisId={analysisData.id} userId={user.id} usefulnessUserId={isUnlimited ? undefined : user.id} />
             ) : null}
-            {!isDemo && showAcquisitionSurvey && acquisitionSurvey}
             {!isDemo && (
               <div className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5">
                 {/* Onda 2.2 — pergunta no único momento em que o usuário ainda

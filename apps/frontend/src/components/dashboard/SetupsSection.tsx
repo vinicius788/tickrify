@@ -86,9 +86,9 @@ const SetupsSection = ({
   // Estado do copiloto pelo servidor; cor de direcao so em ordem/entrada.
   const verdictLabel = (v: { recommendation: string; signalState?: SignalState }) =>
     signalStateLabel(t.analysis, resolveSignalState(v.signalState, v.recommendation), entrySide(null, v.recommendation));
-  const verdictTone = (v: { recommendation: string; signalState?: SignalState }) => {
+  const verdictDot = (v: { recommendation: string; signalState?: SignalState }) => {
     const tone = signalStateTone(resolveSignalState(v.signalState, v.recommendation), v.recommendation);
-    return tone === 'buy' ? 'text-[var(--signal-buy)]' : tone === 'sell' ? 'text-[var(--signal-sell)]' : 'text-[var(--signal-hold)]';
+    return tone === 'buy' ? 'var(--signal-buy)' : tone === 'sell' ? 'var(--signal-sell)' : 'var(--signal-hold)';
   };
 
   const archive = (setup: FollowedSetup) =>
@@ -105,11 +105,12 @@ const SetupsSection = ({
   // fica no cartao de boas-vindas e a frase de como comecar, no Today).
   if (!strategySummary && !showList) return null;
 
+  const btn = 'flex-1 rounded-[9px] px-2 py-[7px] text-center text-xs font-semibold transition-opacity';
   return (
-    <section aria-label={s.sectionTitle} className="flex flex-col gap-3">
+    <section aria-label={s.sectionTitle} className="flex flex-col gap-2.5">
       {strategySummary ? (
-        <p key="strategy" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3 text-xs leading-relaxed text-[var(--text-secondary)]">
-          <span className="text-[var(--text-primary)]">{`${s.strategyLabel}: `}</span>
+        <p key="strategy" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3.5 py-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+          <span className="font-semibold text-[var(--text-primary)]">{`${s.strategyLabel}: `}</span>
           <span>{strategySummary}</span>{' '}
           <Link to={`${base}/strategy`} className="underline underline-offset-2 hover:text-[var(--text-primary)]">
             {s.strategyEdit}
@@ -118,47 +119,47 @@ const SetupsSection = ({
       ) : null}
 
       {!showList ? null : (
-        <div key="list" className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5">
-          <h2 className="tk-stat-label">{s.sectionTitle}</h2>
-          <ul className="mt-3 divide-y divide-[var(--border-subtle)]">
+        <div key="list" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3.5">
+          <h2 className="text-sm font-semibold text-[var(--text-primary)]">{s.sectionTitle}</h2>
+          <ul className="mt-2.5 flex flex-col gap-1.5">
             {items.map((setup) => {
               const latest = setup.latest;
               return (
-                <li key={setup.id} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 md:flex-row md:items-start md:justify-between">
-                  <div className="min-w-0">
-                    <p className="tabular-nums text-sm text-[var(--text-primary)]">
-                      {`${setup.symbol ?? 'N/A'} `}
-                      <span className="text-xs text-[var(--text-secondary)]">{setup.timeframe ?? ''}</span>
-                      {latest ? (
-                        <span className={`ml-2 text-xs font-semibold ${verdictTone(latest)}`}>
-                          {verdictLabel(latest)}
-                        </span>
-                      ) : null}
-                    </p>
-                    <p className="mt-1 tabular-nums text-[11px] text-[var(--text-secondary)]">
-                      {`${s.firstAnalysis.replace('{date}', formatSetupDay(setup.firstAnalysisAt, locale))} · ${s.updated
-                        .replace('{relative}', formatSetupRelative(setup.lastAnalysisAt, locale))
-                        .replace('{date}', formatSetupDay(setup.lastAnalysisAt, locale))}`}
-                    </p>
-                    {latest && !latest.watch && latest.recommendation === 'WAIT' && latest.entryCondition ? (
-                      <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-primary)]/85">
-                        {s.waitingFor
-                          .replace('{condition}', latest.entryCondition)
-                          .replace('{date}', formatSetupDay(latest.createdAt, locale))}
-                      </p>
-                    ) : null}
-                    {latest?.watch ? (
-                      <div className="mt-2">
-                        <WatchPending analysisId={latest.analysisId} watch={latest.watch} surface="setups"
-                        waitingFor={latest.entryCondition && s.waitingFor.replace('{condition}', latest.entryCondition).replace('{date}', formatSetupDay(latest.createdAt, locale))} />
-                      </div>
+                <li key={setup.id} className="rounded-[12px] border border-[var(--border-subtle)] px-3 py-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="min-w-0 truncate text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">
+                      {`${setup.symbol ?? 'N/A'}${setup.timeframe ? ` ${setup.timeframe}` : ''}`}
+                    </span>
+                    {latest ? (
+                      <span key="v" className="inline-flex shrink-0 items-center gap-[5px] text-[11px] text-[var(--text-secondary)]">
+                        <span className="h-1.5 w-1.5 rounded-full" style={{ background: verdictDot(latest) }} aria-hidden />
+                        {verdictLabel(latest)}
+                      </span>
                     ) : null}
                   </div>
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <p className="mt-[3px] tabular-nums text-[11px] text-[var(--text-faint)]">
+                    {`${s.firstAnalysis.replace('{date}', formatSetupDay(setup.firstAnalysisAt, locale))} · ${s.updated
+                      .replace('{relative}', formatSetupRelative(setup.lastAnalysisAt, locale))
+                      .replace('{date}', formatSetupDay(setup.lastAnalysisAt, locale))}`}
+                  </p>
+                  {latest && !latest.watch && latest.recommendation === 'WAIT' && latest.entryCondition ? (
+                    <p key="cond" className="mt-1.5 text-xs leading-relaxed text-[var(--text-primary)]">
+                      {s.waitingFor
+                        .replace('{condition}', latest.entryCondition)
+                        .replace('{date}', formatSetupDay(latest.createdAt, locale))}
+                    </p>
+                  ) : null}
+                  {latest?.watch ? (
+                    <div key="watch" className="mt-2 text-xs">
+                      <WatchPending analysisId={latest.analysisId} watch={latest.watch} surface="setups"
+                      waitingFor={latest.entryCondition && s.waitingFor.replace('{condition}', latest.entryCondition).replace('{date}', formatSetupDay(latest.createdAt, locale))} />
+                    </div>
+                  ) : null}
+                  <div className="mt-2 flex items-center gap-1.5">
                     <Link
                       to={`${base}/setups/${encodeURIComponent(setup.id)}`}
                       onClick={() => track('setup_opened', { setupId: setup.id, surface: 'home' })}
-                      className="rounded-lg border border-[var(--border-default)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)]"
+                      className={`${btn} border border-[var(--border-default)] text-[var(--text-primary)] hover:bg-[var(--fill-2)]`}
                     >
                       {s.open}
                     </Link>
@@ -168,18 +169,19 @@ const SetupsSection = ({
                         track('setup_update_clicked', { setupId: setup.id });
                         navigate(`${base}/new?setup=${encodeURIComponent(setup.id)}`);
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--inverse-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90"
+                      className={`${btn} inline-flex items-center justify-center gap-1.5 bg-[var(--inverse-bg)] text-[var(--inverse-fg)] hover:opacity-90`}
                     >
-                      <RefreshCw className="h-3.5 w-3.5" /> {s.update}
+                      <RefreshCw className="h-3.5 w-3.5" aria-hidden /> {s.update}
                     </button>
                     <button
                       type="button"
                       onClick={() => archive(setup)}
                       disabled={setStatus.isPending}
                       aria-label={`${s.archive} ${setup.symbol ?? ''}`}
-                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] disabled:opacity-50"
+                      title={s.archive}
+                      className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-[9px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)] disabled:opacity-50"
                     >
-                      <Archive className="h-3.5 w-3.5" /> {s.archive}
+                      <Archive className="h-3.5 w-3.5" aria-hidden />
                     </button>
                   </div>
                 </li>

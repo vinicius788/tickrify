@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { X } from 'lucide-react';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 
 /**
@@ -22,8 +21,8 @@ import { useLanguage } from '@/lib/i18n/LanguageContext';
  * 1. Card no fluxo, nao modal. Bloquear o painel para cobrar uma resposta
  *    trocaria dado de atribuicao por atrito no produto, e o produto e que
  *    sustenta a assinatura.
- * 2. Um clique responde. Sem "enviar" obrigatorio, sem varios passos. A taxa
- *    de resposta cai com cada campo a mais, e aqui a amostra e minuscula.
+ * 2. Escolher e enviar (modelo AppStates.dc.html, 09/12/2026): um toque marca a
+ *    opcao e "Send" grava. Um passo so, sem campo obrigatorio.
  * 3. Lista fechada, um unico texto livre curto e opcional. Alem de facilitar
  *    a agregacao, mantem o campo aberto irrelevante como superficie de ataque.
  * 4. Dispensar nao grava nada. Resposta falsa e pior que ausencia de resposta,
@@ -52,7 +51,7 @@ const AcquisitionSurvey = ({ onAnswer, onDismiss }: AcquisitionSurveyProps) => {
   const { t } = useLanguage();
   const u = t.acq;
 
-  const [escolhaAberta, setEscolhaAberta] = useState(false);
+  const [escolha, setEscolha] = useState<string | null>(null);
   const [detalhe, setDetalhe] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [respondido, setRespondido] = useState(false);
@@ -79,66 +78,68 @@ const AcquisitionSurvey = ({ onAnswer, onDismiss }: AcquisitionSurveyProps) => {
   }
 
   return (
-    <div className="relative rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-5 py-[18px]">
-      <button
-        type="button"
-        onClick={onDismiss}
-        aria-label={u.dismiss}
-        className="absolute right-3 top-3 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
-      >
-        <X className="h-4 w-4" />
-      </button>
+    <form
+      className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-5 py-[18px]"
+      onSubmit={(evento) => {
+        evento.preventDefault();
+        if (!escolha) return;
+        void responder(escolha, escolha === 'other' ? detalhe.trim().slice(0, 120) || undefined : undefined);
+      }}
+    >
+      <p className="text-[17px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">{u.title}</p>
+      <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{u.subtitle}</p>
 
-      <p className="pr-8 text-sm font-semibold text-[var(--text-primary)]">{u.title}</p>
-      <p className="mt-1 text-xs text-[var(--text-secondary)]">{u.subtitle}</p>
-
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-3.5 flex flex-wrap gap-2" role="radiogroup" aria-label={u.title}>
         {OPCOES.map((opcao) => (
           <button
             key={opcao.id}
             type="button"
+            role="radio"
+            aria-checked={escolha === opcao.id}
             disabled={enviando}
-            onClick={() => {
-              if (opcao.id === 'other') {
-                setEscolhaAberta(true);
-                return;
-              }
-              void responder(opcao.id);
-            }}
-            className="rounded-full border border-[var(--border-default)] bg-[var(--bg-card)] px-3.5 py-2 text-[13px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-50"
+            onClick={() => setEscolha(opcao.id)}
+            className={`rounded-full border px-3.5 py-2 text-[13px] font-semibold transition-colors disabled:opacity-50 ${
+              escolha === opcao.id
+                ? 'border-transparent bg-[var(--inverse-bg)] text-[var(--inverse-fg)]'
+                : 'border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--fill-2)]'
+            }`}
           >
             {u[opcao.chave]}
           </button>
         ))}
       </div>
 
-      {escolhaAberta && (
-        <form
-          className="mt-3 flex gap-2"
-          onSubmit={(evento) => {
-            evento.preventDefault();
-            void responder('other', detalhe.trim().slice(0, 120));
-          }}
+      {escolha === 'other' ? (
+        <input
+          key="detail"
+          type="text"
+          value={detalhe}
+          maxLength={120}
+          autoFocus
+          aria-label={u.otherPlaceholder}
+          onChange={(evento) => setDetalhe(evento.target.value)}
+          placeholder={u.otherPlaceholder}
+          className="mt-3 w-full rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-2 text-base text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)]"
+        />
+      ) : null}
+
+      <div className="mt-3.5 flex items-center justify-end gap-2">
+        <button
+          type="button"
+          onClick={onDismiss}
+          className="rounded-[10px] px-3 py-2 text-[13px] font-semibold text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
         >
-          <input
-            type="text"
-            value={detalhe}
-            maxLength={120}
-            autoFocus
-            onChange={(evento) => setDetalhe(evento.target.value)}
-            placeholder={u.otherPlaceholder}
-            className="flex-1 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-2 text-base text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)]"
-          />
-          <button
-            type="submit"
-            disabled={enviando}
-            className="rounded-xl bg-[var(--inverse-bg)] px-3.5 py-2 text-[13px] font-semibold text-[var(--inverse-fg)] disabled:opacity-50"
-          >
-            {u.send}
-          </button>
-        </form>
-      )}
-    </div>
+          {u.dismiss}
+        </button>
+        <button
+          type="submit"
+          disabled={enviando || !escolha}
+          className="rounded-[10px] bg-[var(--inverse-bg)] px-3.5 py-2 text-[13px] font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-40"
+        >
+          {u.send}
+        </button>
+      </div>
+    </form>
   );
 };
 

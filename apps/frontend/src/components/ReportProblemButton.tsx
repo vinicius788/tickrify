@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { MessageCircle, X } from 'lucide-react';
 import { useAuth } from '@clerk/clerk-react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -9,6 +9,8 @@ import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { track } from '@/lib/analytics';
 import { OPEN_CHAT_EVENT, useChatThread } from '@/lib/support-chat';
 import SupportChat from '@/components/SupportChat';
+import { FeedbackRewardBubble } from '@/components/dashboard/FeedbackRewardCard';
+import { useAnalysisLimit } from '@/hooks/useAnalysisLimit';
 
 /**
  * Botão de reportar problema.
@@ -210,7 +212,7 @@ export function ReportProblemButton({ analysisId: analysisIdProp }: { analysisId
     <div className="tk-chat-panel fixed bottom-4 right-4 z-[90] flex max-h-[min(640px,calc(100dvh-2rem))] w-[min(400px,calc(100vw-1.25rem))] flex-col rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3 pb-4 shadow-[0_30px_70px_rgba(10,10,15,0.22)]">
       <div className="mb-3.5 flex shrink-0 items-center gap-2">
         <div className="flex flex-1 rounded-[11px] bg-[var(--fill-2)] p-[3px]" role="tablist">
-          {(['chat', 'problem', 'feedback'] as const).map((m) => (
+          {(['chat', 'feedback', 'problem'] as const).map((m) => (
             <button
               key={m}
               type="button"
@@ -238,6 +240,8 @@ export function ReportProblemButton({ analysisId: analysisIdProp }: { analysisId
       {modo === 'chat' ? (
         <SupportChat key="chat" thread={conversa} />
       ) : (
+      <RewardGate key={modo} enabled={opiniao} source={/\/analysis\//.test(pathname) ? 'result' : 'home'} onSent={() => setAberto(false)}>
+
       <div key="report" className="px-1">
       <div className="mb-2.5">
         <h2 className="text-[15px] font-bold text-[var(--text-primary)]">{opiniao ? t.feedback.title : r.title}</h2>
@@ -266,9 +270,21 @@ export function ReportProblemButton({ analysisId: analysisIdProp }: { analysisId
         </button>
       </div>
       </div>
+      </RewardGate>
       )}
     </div>
   );
+}
+
+/**
+ * Aba de opiniao (modelo Chat.dc.html): com a oferta de 3 analises valendo, o envio e o
+ * do bonus (`POST /api/feedback`, mesma regra e mesmos eventos do card); sem ela, a
+ * opiniao comum (`POST /api/reports`). Origem pela tela: resultado ou inicio.
+ */
+function RewardGate({ enabled, source, onSent, children }: { enabled: boolean; source: 'home' | 'result'; onSent: () => void; children: ReactNode }) {
+  const { feedbackRewardAvailable } = useAnalysisLimit();
+  if (enabled && feedbackRewardAvailable) return <div className="px-1"><FeedbackRewardBubble source={source} onSent={onSent} /></div>;
+  return <>{children}</>;
 }
 
 export default ReportProblemButton;

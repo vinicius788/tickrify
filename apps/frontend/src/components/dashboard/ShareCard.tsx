@@ -459,7 +459,7 @@ export function AffiliateShareButton({ data }: { data: AffiliateShareData }) {
 }
 
 /** Recap mensal do painel: contagens do mes e o link de indicacao no rodape. Nunca dinheiro. */
-export function RecapShareButton({ data, label, title, note }: { data: RecapShareData; label: string; title: string; note: string }) {
+export function RecapShareButton({ data, label, title, note, className }: { data: RecapShareData; label: string; title: string; note: string; className?: string }) {
   const [open, setOpen] = useState(false);
   const referralCode = useOwnReferralCode();
   const model = useMemo(() => buildRecapCard(data, referralCode), [data, referralCode]);
@@ -478,7 +478,7 @@ export function RecapShareButton({ data, label, title, note }: { data: RecapShar
           setOpen(true);
           onTrack('opened');
         }}
-        className={triggerClass}
+        className={className ?? triggerClass}
       >
         <Share2 className="h-3.5 w-3.5" />
         {label}

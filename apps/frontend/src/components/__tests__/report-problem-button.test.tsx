@@ -15,6 +15,9 @@ vi.mock('@/lib/api', async (importOriginal) => ({
   buildApiUrl: (p: string) => `https://api.test${p}`,
 }));
 const toast = vi.fn();
+// Sem a oferta de 3 analises: a aba de opiniao manda a opiniao comum.
+const limit = { feedbackRewardAvailable: false };
+vi.mock('@/hooks/useAnalysisLimit', () => ({ useAnalysisLimit: () => limit, refreshUsage: vi.fn() }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast }) }));
 const track = vi.fn();
 vi.mock('@/lib/analytics', () => ({ track: (...a: unknown[]) => track(...a) }));

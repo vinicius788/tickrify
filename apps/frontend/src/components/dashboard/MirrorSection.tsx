@@ -47,83 +47,83 @@ const MirrorSection = ({ base }: { base: string }) => {
     m.stats.replace('{wins}', String(wins)).replace('{trades}', String(trades)).replace('{rate}', pct(rate));
 
   return (
-    <section aria-label={m.title} data-testid="mirror" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5">
-      <h2 className="text-base font-bold tracking-[-0.02em] text-[var(--text-primary)]">{m.title}</h2>
-      <p className="mt-1 text-xs text-[var(--text-tertiary)]">{m.subtitle}</p>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <MirrorCard
-          card="context"
-          title={m.bestTitle}
-          to={journal}
-          onClick={clicked}
-          filled={data.bestContext ? (
-            <span key="context-filled">
-              <span className="block tabular-nums text-base font-semibold text-[var(--text-primary)]">
-                {`${data.bestContext.symbol} ${data.bestContext.timeframe}`}
-              </span>
-              {data.bestContext.hourBandUtc !== null ? (
-                <span key="band" className="mt-0.5 block tabular-nums text-xs text-[var(--text-secondary)]">
-                  {m.hourBand.replace('{from}', String(data.bestContext.hourBandUtc).padStart(2, '0')).replace('{to}', String(data.bestContext.hourBandUtc + 6).padStart(2, '0'))}
-                </span>
-              ) : null}
-              <span className="mt-2 block tabular-nums text-sm text-[var(--accent-green)]">
-                {stats(data.bestContext.wins, data.bestContext.trades, data.bestContext.winRate)}
-              </span>
-            </span>
-          ) : null}
-          empty={<span key="context-empty">{more(data.contextMissing)}</span>}
-        />
-        <MirrorCard
-          card="habit"
-          title={m.habitTitle}
-          to={journal}
-          onClick={clicked}
-          filled={data.costlyHabit ? (
-            <span key="habit-filled">
-              <span className="block text-base font-semibold text-[var(--text-primary)]">{m.habits[data.costlyHabit.habit]}</span>
-              <span className="mt-2 block tabular-nums text-sm text-[var(--accent-red)]">
-                {stats(data.costlyHabit.wins, data.costlyHabit.trades, data.costlyHabit.winRate)}
-              </span>
-              <span className="mt-0.5 block tabular-nums text-xs text-[var(--text-secondary)]">
-                {m.others.replace('{rate}', pct(data.costlyHabit.othersWinRate))}
-              </span>
-            </span>
-          ) : null}
-          empty={data.habitMissing > 0
-            ? <span key="habit-more">{more(data.habitMissing)}</span>
-            : <span key="habit-none">{m.noHabit}</span>}
-        />
+    <section aria-label={m.title} data-testid="mirror" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-[18px] py-4">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="text-sm font-semibold text-[var(--text-primary)]">{m.title}</h2>
+        <Link to={journal} className="text-xs text-[var(--text-secondary)] underline underline-offset-2 hover:text-[var(--text-primary)]">{m.openJournal}</Link>
       </div>
-      <p className="mt-3 text-[11px] text-[var(--text-tertiary)]">{m.note}</p>
+      <MirrorRow
+        card="context"
+        title={m.bestTitle}
+        dot="var(--signal-buy)"
+        to={journal}
+        onClick={clicked}
+        filled={data.bestContext ? (
+          <span key="context-filled">
+            <span className="mt-1 block text-sm font-semibold tabular-nums text-[var(--text-primary)]">
+              {`${data.bestContext.symbol} ${data.bestContext.timeframe}`}
+              {data.bestContext.hourBandUtc !== null
+                ? ` · ${m.hourBand.replace('{from}', String(data.bestContext.hourBandUtc).padStart(2, '0')).replace('{to}', String(data.bestContext.hourBandUtc + 6).padStart(2, '0'))}`
+                : ''}
+            </span>
+            <span className="block text-xs tabular-nums text-[var(--text-secondary)]">
+              {stats(data.bestContext.wins, data.bestContext.trades, data.bestContext.winRate)}
+            </span>
+          </span>
+        ) : null}
+        empty={<span key="context-empty">{more(data.contextMissing)}</span>}
+      />
+      <MirrorRow
+        card="habit"
+        title={m.habitTitle}
+        dot="var(--signal-sell)"
+        to={journal}
+        onClick={clicked}
+        last
+        filled={data.costlyHabit ? (
+          <span key="habit-filled">
+            <span className="mt-1 block text-sm font-semibold text-[var(--text-primary)]">{m.habits[data.costlyHabit.habit]}</span>
+            <span className="block text-xs tabular-nums text-[var(--text-secondary)]">
+              {`${stats(data.costlyHabit.wins, data.costlyHabit.trades, data.costlyHabit.winRate)} · ${m.others.replace('{rate}', pct(data.costlyHabit.othersWinRate))}`}
+            </span>
+          </span>
+        ) : null}
+        empty={data.habitMissing > 0
+          ? <span key="habit-more">{more(data.habitMissing)}</span>
+          : <span key="habit-none">{m.noHabit}</span>}
+      />
+      <p className="mt-2 text-[11px] leading-relaxed text-[var(--text-faint)]">{m.note}</p>
     </section>
   );
 };
 
-function MirrorCard({ card, title, to, onClick, filled, empty }: {
+// Linha do modelo (Your mirror): ponto colorido, rotulo, o contexto e o numero. Leva ao Diario.
+function MirrorRow({ card, title, dot, to, onClick, filled, empty, last = false }: {
   card: Card;
   title: string;
+  dot: string;
   to: string;
   onClick: (card: Card) => void;
   filled: ReactNode;
   empty: ReactNode;
+  last?: boolean;
 }) {
-  const { t } = useLanguage();
   return (
     <Link
       to={to}
       data-testid={`mirror-${card}`}
       onClick={() => onClick(card)}
-      className="block rounded-xl border border-[var(--border-subtle)] p-4 transition-colors hover:bg-[var(--fill-2)]"
+      className={`-mx-2 block rounded-[10px] px-2 py-3 transition-colors hover:bg-[var(--fill-1)] ${last ? '' : 'border-b border-[var(--border-subtle)]'}`}
     >
-      <span className="tk-eyebrow block text-[var(--text-secondary)]">{title}</span>
-      <span className="mt-2 block">
-        {filled ?? (
-          <span key="empty" data-testid={`mirror-${card}-empty`} className="block text-sm leading-relaxed text-[var(--text-secondary)]">
-            {empty}
-            <span className="mt-2 block text-xs text-[var(--text-primary)] underline underline-offset-2">{t.mirror.openJournal}</span>
-          </span>
-        )}
+      <span className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--text-secondary)]">
+        <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: dot }} aria-hidden />
+        {title}
       </span>
+      {filled ?? (
+        <span key="empty" data-testid={`mirror-${card}-empty`} className="mt-1 block text-xs leading-relaxed text-[var(--text-secondary)]">
+          {empty}
+        </span>
+      )}
     </Link>
   );
 }

@@ -1123,8 +1123,6 @@ export default {
     tradesTitle: 'Votre historique commence par un graphique',
     tradesDesc: 'Chaque analyse atterrit ici. Indiquez comment elle s\'est terminée et Tickrify commence à vous montrer votre propre taux de réussite, le vôtre, pas le nôtre.',
     tradesCta: 'Analyser un graphique',
-    homeTitle: 'Importez votre premier graphique',
-    homeDesc: 'Rien à importer, aucun journal à remplir au préalable. Collez une capture et l\'IA lit structure, zones et confluences, entrée, stop et objectifs en quelques secondes.',
     homeCta: 'Analyser un graphique',
   },
   acq: {
@@ -1158,13 +1156,7 @@ export default {
     step3Text: "Entrée, stop et objectif quand il y a une entrée propre : maintenant, après un repli ou après une clôture de cassure. Un Attendre, avec la raison et, quand des bougies de marché sont disponibles, le prix qui le transformerait en achat ou en vente.",
     note: 'Un deuxième avis avant d\'entrer, pas un service de signaux. Tickrify ne passe jamais d\'ordres et ne promet aucun gain : la décision vous appartient toujours.',
   },
-  // Card de novidade da extensao no painel (so aparece com o link da loja).
-  extensionCard: {
-    title: 'Nouveau : Tickrify pour Chrome',
-    body: 'Analysez le graphique déjà ouvert en un clic. Plus besoin de capture d’écran.',
-    cta: 'Ajouter à Chrome',
-    dismiss: 'Plus tard',
-  },
+
   // Opiniao que vale 3 analises (11/11/2026): FeedbackRewardCard.
   feedbackReward: {
     title: "Dites-nous ce que vous en pensez",
@@ -1184,13 +1176,7 @@ export default {
     title: 'Qu\'est-ce que vous pensez de Tickrify jusqu\'ici ?',
     subtitle: 'Ce qui marche, ce qui est confus, ce qui manque. Seule l\'équipe Tickrify lit ceci.',
     placeholder: 'Par exemple : l\'explication du WAIT m\'a aidé, mais je voulais une alerte quand l\'entrée est atteinte.',
-    send: 'Envoyer',
-    sending: 'Envoi…',
-    dismiss: 'Pas maintenant',
     thanks: 'Merci. Ça part directement à l\'équipe.',
-    short: 'Écrivez un peu plus (5 caractères minimum).',
-    failed: 'L\'envoi a échoué. Réessayez dans un instant.',
-    limit: 'Nous avons déjà plusieurs messages de vous cette heure-ci. Réessayez plus tard.',
   },
   // O que o mercado fez 48h depois (12/10/2026): quadro da analise e o
   // historico do proprio usuario no inicio do painel.
@@ -1384,10 +1370,8 @@ export default {
     edit: 'Modifier les actifs',
     cancel: 'Annuler',
     meta: 'Niveaux calculés à partir de bougies réelles, {tf}. Information de marché, pas un signal.',
-    price: 'Prix',
     above: 'Niveau au-dessus',
     below: 'Niveau en dessous',
-    away: 'à {pct}',
     none: 'Aucun niveau dans les bougies récentes',
     up: 'Tendance haussière',
     down: 'Tendance baissière',
@@ -1408,22 +1392,20 @@ export default {
   },
   recap: {
     title: "Votre {month} sur Tickrify",
-    subtitle: "Seulement votre compte : ce que vous avez analysé et les résultats que vous avez marqués.",
-    analyses: "Analyses",
     setups: "Setups suivis",
-    closed: "Trades clôturés",
-    rate: "Objectif avant le stop",
     rateHidden: "Le taux s’affiche à partir de {n} trades clôturés marqués dans le mois.",
     top: "Actif le plus analysé",
-    best: "Meilleur trade",
     share: "Partager",
     shareTitle: "Votre mois, prêt à partager",
     shareNote: "Des comptes et du R, jamais de montants. Votre lien de parrainage est en pied de carte. Téléchargez-le en image ou en courte vidéo, au format de chaque réseau.",
+    nAnalyses: "{n} analyses",
+    nClosed: "{n} clôturées",
+    bestLine: "meilleure {r}",
+    rateLine: "{rate} objectif avant le stop",
     note: "Disponible jusqu’au 7. Les résultats passés ne garantissent pas les résultats futurs.",
   },
   mirror: {
     title: "Votre miroir",
-    subtitle: "Construit uniquement avec les résultats que vous avez marqués.",
     bestTitle: "Votre meilleur contexte",
     habitTitle: "Votre habitude la plus coûteuse",
     hourBand: "De {from}h à {to}h UTC",
