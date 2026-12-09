@@ -435,6 +435,8 @@ export default {
     deepVolume: '出来高／バリューエリア',
     deepReversalRisk: '反転リスク',
     chartAnalyzed: '分析済みチャート',
+    printCurrent: '現在のスクリーンショット',
+    printPrevious: '前回のスクリーンショット（v{n}）',
     evidenceTitle: 'この分析に渡されたデータ',
     evidenceCharts: 'チャート画像',
     evidenceAdditionalCharts: '追加のチャート',

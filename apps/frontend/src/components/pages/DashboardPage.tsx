@@ -83,7 +83,7 @@ import WatchingPage from "../dashboard/WatchingPage";
 import SetupPage from "../dashboard/SetupPage";
 import TradePanel from "../dashboard/TradePanel";
 import { displayAsset, tradeQueryKey, type OpenTrade, type RecentSameAsset, type TradeCloseReason } from "@/lib/api";
-import { SETUP_ID_PATTERN, formatSetupDay, useExpiryClock, isWatchOpen, useAlertActions, useAlertTabTitle, useSetupActions, useSetupAlerts, useSetupVersions, useWatchAssets } from "@/lib/setups";
+import { SETUP_ID_PATTERN, formatSetupDay, useExpiryClock, isWatchOpen, useAlertActions, useAlertTabTitle, useSetupActions, useSetupAlerts, useSetupVersions, useWatchAssets, usePreviousSetupPrint } from "@/lib/setups";
 import { openChat, useChatThread } from "@/lib/support-chat";
 
 // Textos do dashboard que estavam hardcoded em PT — agora EN por padrão (público global),
@@ -295,6 +295,8 @@ const DashboardPage = () => {
   const { toast } = useToast();
   const apiClient = useAPIClient();
   const isDemo = !user;
+  // Atualizacao de setup: print da versao anterior para as abas anterior/atual do resultado.
+  const previousPrint = usePreviousSetupPrint(!isDemo && !freeLocked && analysisData?.status === 'completed' && analysisData.id ? String(analysisData.id) : null);
   // Operacoes pendentes/abertas: aviso no resultado de outro grafico do mesmo ativo.
   const openTradesQuery = useQuery({
     queryKey: ['trades-open'],
@@ -1753,6 +1755,7 @@ const DashboardPage = () => {
             <AnalysisResult
               analysisData={analysisData}
               uploadedImage={uploadedImage}
+              previousPrint={previousPrint}
               alertsEnabled={!isDemo && !freeLocked}
               base={base}
               favorite={!isDemo && !freeLocked && analysisData?.id && analysisData.status === 'completed' ? {

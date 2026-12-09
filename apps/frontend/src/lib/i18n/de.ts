@@ -435,6 +435,8 @@ export default {
     deepVolume: 'Volumen / Value Area',
     deepReversalRisk: 'Umkehrrisiko',
     chartAnalyzed: 'Analysierter Chart',
+    printCurrent: 'Aktueller Screenshot',
+    printPrevious: 'Vorheriger Screenshot (v{n})',
     evidenceTitle: 'Für diese Analyse bereitgestellte Daten',
     evidenceCharts: 'Chartbilder',
     evidenceAdditionalCharts: 'Zusätzliche Charts',

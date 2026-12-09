@@ -72,6 +72,8 @@ const sideOf = (direction: unknown): 'buy' | 'sell' | null => (direction === 'lo
 interface AnalysisResultProps {
   analysisData: AIAnalysisResponse | null;
   uploadedImage: string | null;
+  /** Print da versao anterior do setup (atualizacao): abas anterior/atual em cima do grafico. */
+  previousPrint?: { url: string; version: number } | null;
   /**
    * Analise de exemplo fixa (SampleAnalyses): mesma tela, sem nada "de agora".
    * Calendario e contexto ao vivo seriam de hoje, nao do dia do grafico; o
@@ -533,7 +535,7 @@ export function parseStructureChecklist(text: string): StructureChecklist {
   return { items, score: scoreMismatch ? null : score, scoreMismatch };
 }
 
-const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEnabled = false, base = '/dashboard', aside = null, favorite = null, tradeShare = null }: AnalysisResultProps) => {
+const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sample = false, alertsEnabled = false, base = '/dashboard', aside = null, favorite = null, tradeShare = null }: AnalysisResultProps) => {
   // Diz ao botão de reportar problema qual análise está na tela. Sem isto o
   // relato chega sem o id e vira caça ao tesouro no histórico do usuário.
   useEffect(() => {
@@ -554,6 +556,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
   };
   const [showInvalidation, setShowInvalidation] = useState(false);
   const [allEvents, setAllEvents] = useState(false);
+  const [printTab, setPrintTab] = useState<'current' | 'previous'>('current');
   // Entrada registrada pelo trader neste WATCH; segue a analise aberta na tela.
   const [watchEntry, setWatchEntry] = useState<WatchEntry | null>(analysisData?.watchEntry ?? null);
   useEffect(() => {
@@ -1361,11 +1364,29 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
           </div>
         </div>
 
+        {previousPrint && imageUrl ? (
+          <div key="print-tabs" role="tablist" aria-label={t.analysis.chartAnalyzed} className="mt-2.5 flex gap-1.5">
+            {(['current', 'previous'] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                aria-selected={printTab === tab}
+                onClick={() => setPrintTab(tab)}
+                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${printTab === tab ? 'bg-[var(--panel-fg)] text-[var(--media-bg)]' : 'border border-[var(--panel-ring)] text-[var(--panel-muted)] hover:text-[var(--panel-fg)]'}`}
+              >
+                {tab === 'current'
+                  ? <span key="c">{t.analysis.printCurrent}</span>
+                  : <span key="p">{t.analysis.printPrevious.replace('{n}', String(previousPrint.version))}</span>}
+              </button>
+            ))}
+          </div>
+        ) : null}
         <div className="relative mt-2.5 overflow-hidden rounded-[18px] bg-black/30">
           {imageUrl ? (
             <img
-              key="img"
-              src={String(imageUrl)}
+              key={printTab === 'previous' && previousPrint ? 'img-prev' : 'img'}
+              src={String(printTab === 'previous' && previousPrint ? previousPrint.url : imageUrl)}
               alt={t.analysis.chartAnalyzed}
               className="block h-auto max-h-[78vh] w-full object-contain"
             />

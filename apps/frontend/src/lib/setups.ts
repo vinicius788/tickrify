@@ -217,6 +217,35 @@ export function useSetupVersions(setupId: string | null, pageSize = 20) {
   });
 }
 
+/**
+ * Print da versao anterior do mesmo setup (09/12/2026): para alternar anterior/atual no
+ * resultado de uma atualizacao. So le o que ja existe (setup, versoes e a analise anterior).
+ */
+export function usePreviousSetupPrint(analysisId: string | null) {
+  const token = useToken();
+  const setupId = useSetupForAnalysis(analysisId).data?.setup?.id ?? null;
+  const versions = useSetupVersions(setupId, 50).data?.pages.flatMap((page) => page.versions) ?? [];
+  const current = versions.find((v) => v.analysisId === analysisId);
+  const previous = current ? versions.filter((v) => v.version < current.version).sort((a, b) => b.version - a.version)[0] ?? null : null;
+  const previousId = previous?.analysisId ?? null;
+  const image = useQuery({
+    queryKey: ['setups', 'previous-print', previousId],
+    queryFn: async () => {
+      const data = await send<{ imageUrl?: string | null; original_image_url?: string | null; annotated_image_url?: string | null }>(
+        `/api/ai/analysis/${encodeURIComponent(String(previousId))}`,
+        { method: 'GET' },
+        await token(),
+      );
+      return data.annotated_image_url || data.original_image_url || data.imageUrl || null;
+    },
+    enabled: Boolean(previousId),
+    staleTime: 10 * 60_000,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  return previous && image.data ? { url: image.data, createdAt: previous.createdAt, version: previous.version } : null;
+}
+
 export function useSetupActions() {
   const token = useToken();
   const queryClient = useQueryClient();
