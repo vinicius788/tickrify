@@ -1739,6 +1739,7 @@ export default {
     open: "Open",
     badge: "{n} new",
     items: {
+      shareRead: { title: "Share your chart read", body: "From any analysis, share the read as an image or a short video: asset, timeframe, the read and the time it was made, with your background and headline. It never shows entry, stop or targets." },
       newLook: { title: "A new look, and one place to share your trades", body: "The logged-in area has a new design. Share a closed trade or a whole day from My Trades, the Journal or the analysis: pick a background or a photo from your device, edit the headline and download it as a story, post or feed image, or a short video." },
       indexCandles: { title: "Market candles for Nasdaq-100 and S&P 500", body: "Nasdaq-100 and S&P 500 charts are now analyzed with market candles while the CME futures market is open, matched to the price on your screenshot. Price alerts and My assets work for both." },
       rituals: { title: "Weekly summary and daily levels", body: "Sunday evening brings a summary of your week; at market open, the levels of your assets. By phone notification or Telegram, and you can turn each one off in Settings." },

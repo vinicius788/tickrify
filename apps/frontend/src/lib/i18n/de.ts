@@ -1739,6 +1739,7 @@ export default {
     open: "Öffnen",
     badge: "{n} neu",
     items: {
+      shareRead: { title: "Teile die Chart-Analyse", body: "Teile aus jeder Analyse die Einschätzung als Bild oder kurzes Video: Asset, Zeitrahmen, die Einschätzung und die Uhrzeit, mit deinem Hintergrund und deiner Überschrift. Einstieg, Stop und Ziele werden nie gezeigt." },
       newLook: { title: "Neues Design und ein Ort, um deine Trades zu teilen", body: "Der eingeloggte Bereich hat ein neues Design. Teile einen geschlossenen Trade oder den ganzen Tag aus My Trades, dem Journal oder der Analyse: Wähle einen Hintergrund oder ein Foto von deinem Gerät, bearbeite die Überschrift und lade es als Story, Post oder Feed herunter, als Bild oder kurzes Video." },
       indexCandles: { title: "Marktkerzen für Nasdaq-100 und S&P 500", body: "Charts von Nasdaq-100 und S&P 500 werden jetzt mit Marktkerzen analysiert, solange der CME-Terminmarkt geöffnet ist, angepasst an den Kurs auf deinem Screenshot. Kursalarme und Meine Assets funktionieren für beide." },
       rituals: { title: "Wochenrückblick und Levels des Tages", body: "Sonntagabend kommt der Rückblick auf deine Woche, zur Marktöffnung die Levels deiner Assets. Per Benachrichtigung oder Telegram, jedes einzeln abschaltbar in den Einstellungen." },

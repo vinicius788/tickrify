@@ -1739,6 +1739,7 @@ export default {
     open: "Abrir",
     badge: "{n} novedades",
     items: {
+      shareRead: { title: "Comparte la lectura del gráfico", body: "Desde cualquier análisis, comparte la lectura como imagen o video corto: activo, temporalidad, la lectura y la hora en que se hizo, con tu fondo y tu título. Nunca muestra entrada, stop ni objetivos." },
       newLook: { title: "Nuevo diseño y un solo lugar para compartir tus trades", body: "El área de tu cuenta tiene un diseño nuevo. Comparte un trade cerrado o el día entero desde My Trades, el Diario o el análisis: elige un fondo o una foto de tu dispositivo, edita el título y descárgalo como story, post o feed, en imagen o video corto." },
       indexCandles: { title: "Velas de mercado para Nasdaq-100 y S&P 500", body: "Los gráficos de Nasdaq-100 y S&P 500 ahora se analizan con velas de mercado mientras el mercado de futuros de CME esté abierto, ajustadas al precio de tu captura. Las alertas de precio y Mis activos funcionan para ambos." },
       rituals: { title: "Resumen semanal y niveles del día", body: "El domingo por la noche llega el resumen de tu semana; en la apertura del mercado, los niveles de tus activos. Por el móvil o Telegram, y puedes desactivar cada uno en Configuración." },
