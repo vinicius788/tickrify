@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import AnalysisResult from '../AnalysisResult';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import { getTranslations, LANGUAGES } from '@/lib/i18n';
 import type { AIAnalysisResponse } from '@/lib/api';
+import { openTechnicalPanel } from './technical-panel';
 
 vi.mock('@/hooks/useEconomicCalendar', () => ({
   useEconomicCalendar: () => ({ events: [], loading: false, error: false, unreliable: true }),
@@ -76,15 +77,15 @@ describe('product clarity without changing the stored decision', () => {
     expect(JSON.stringify(data)).toBe(before);
   });
 
-  it('previews the stored first paragraph and retains the complete technical reading', () => {
+  it('does not repeat the summary in "Why this read" and retains the complete technical reading', () => {
     const data = fixture('ENTER_NOW');
     const fullReading = 'Stored first paragraph.\nStored second paragraph.';
     data.fullResponse!.analysis!.executiveSummary = fullReading;
     const before = JSON.stringify(data);
     const guide = show(data);
-    expect(within(guide).getByText('Stored first paragraph.')).toBeTruthy();
+    expect(guide.textContent).not.toContain('Stored first paragraph.');
     expect(guide.textContent).not.toContain('Stored second paragraph.');
-    fireEvent.click(screen.getByRole('button', { name: getTranslations('en').analysis.technicalPanel }));
+    openTechnicalPanel();
     expect(screen.getByText(fullReading, { exact: true, normalizer: value => value })).toBeTruthy();
     expect(JSON.stringify(data)).toBe(before);
   });

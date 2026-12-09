@@ -32,6 +32,13 @@ interface ReadModePanelProps {
   formatPrice: (value: number | null) => string;
 }
 
+interface ReadModeBlockProps extends ReadModePanelProps {
+  /** Resultado do painel (09/12/2026): um bloco so, sem os niveis (ja na faixa do plano e nos
+   *  niveis da operacao) e sem o motivo quando ele ja esta no resumo. O /try segue com os tres. */
+  merged?: boolean;
+  summary?: string;
+}
+
 
 /** Preco, distancias em ATR e tendencia maior, calculados pelo codigo. */
 export function WherePriceIs({ data, formatPrice }: ReadModePanelProps) {
@@ -81,7 +88,7 @@ export function WherePriceIs({ data, formatPrice }: ReadModePanelProps) {
   );
 }
 
-export function ReadModePanel({ data, formatPrice }: ReadModePanelProps) {
+export function ReadModePanel({ data, formatPrice, merged = false, summary = '' }: ReadModeBlockProps) {
   const { t } = useLanguage();
   const m = t.analysis.result.readMode;
   const a = t.analysis;
@@ -94,29 +101,30 @@ export function ReadModePanel({ data, formatPrice }: ReadModePanelProps) {
   const { entry, stopLoss } = data.levels;
   const actionSide = entrySide(plan, null) ?? (entry !== null && stopLoss !== null && entry !== stopLoss ? (entry > stopLoss ? 'buy' : 'sell') : null);
 
+  const box = merged ? 'p-4' : 'rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-overlay)] p-4';
   const invalidLine = invalidation !== null
     ? (long ? m.invalidBelow : m.invalidAbove).replace('{price}', formatPrice(invalidation))
     : null;
 
   return (
-    <div data-testid="read-mode" className="grid gap-3 md:grid-cols-3">
-      <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-overlay)] p-4">
+    <div data-testid="read-mode" className={merged ? 'grid rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] md:grid-cols-3 md:divide-x md:divide-[var(--border-subtle)]' : 'grid gap-3 md:grid-cols-3'}>
+      <section className={box}>
         <h4 className="tabular-nums text-xs font-medium text-[var(--text-secondary)]">{m.readTitle}</h4>
         <p className="mt-2 text-sm font-semibold text-[var(--text-primary)]">
           {data.strength ? `${m.bias[data.bias]}, ${m.strength[data.strength]}` : m.bias[data.bias]}
         </p>
-        {data.reason && <p className="mt-1 text-sm leading-relaxed text-[var(--text-primary)]/85">{data.reason}</p>}
+        {data.reason && !(merged && summary.includes(data.reason.trim())) && <p className="mt-1 text-sm leading-relaxed text-[var(--text-primary)]/85">{data.reason}</p>}
       </section>
 
-      <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-overlay)] p-4">
+      <section className={box}>
         <h4 className="tabular-nums text-xs font-medium text-[var(--text-secondary)]">{m.whereTitle}</h4>
         <WherePriceIs data={data} formatPrice={formatPrice} />
       </section>
 
-      <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-overlay)] p-4">
+      <section className={box}>
         <h4 className="tabular-nums text-xs font-medium text-[var(--text-secondary)]">{m.actionTitle}</h4>
         <p data-testid="read-mode-action" className="mt-2 text-sm font-semibold text-[var(--text-primary)]">{signalStateLabel(a, data.state, actionSide)}</p>
-        {(data.state === 'ENTER_NOW' || data.state === 'ARMED') && (
+        {!merged && (data.state === 'ENTER_NOW' || data.state === 'ARMED') && (
           <dl className="mt-2 space-y-1 text-sm">
             {([
               [a.entry, data.levels.entry],

@@ -1,9 +1,10 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AnalysisResult from '@/components/dashboard/AnalysisResult';
 import { spreadLabels } from '@/components/dashboard/WatchPlanCard';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import type { AIAnalysisResponse, WatchPlan } from '@/lib/api';
+import { openTechnicalPanel } from './technical-panel';
 
 vi.mock('@/hooks/useEconomicCalendar', () => ({ useEconomicCalendar: () => ({ events: [], loading: false, unreliable: false }) }));
 // O registro de entrada do trader tem teste proprio (watch-entry.test.tsx).
@@ -172,7 +173,8 @@ describe('modo leitura: Read, Where price is e Action em toda analise', () => {
     } });
     const text = screen.getByTestId('read-mode').textContent ?? '';
     expect(text).toContain('Bullish, strong');
-    expect(text).toContain('Bullish and strong: buyers defend 2345.');
+    // A frase ja esta no resumo: o bloco de leitura nao repete (09/12/2026).
+    expect(text).not.toContain('Bullish and strong: buyers defend 2345.');
     expect(text).toContain('72% of the recent range');
     expect(text).toContain('3.8 ATR away');
     expect(text).toContain('4h trend');
@@ -200,7 +202,9 @@ describe('modo leitura: Read, Where price is e Action em toda analise', () => {
     renderResult('ARMED', plan, { dataMode: 'real_data' });
     const text = screen.getByTestId('read-mode').textContent ?? '';
     expect(text).toContain('Pending order');
-    expect(text).toContain('$2,345.00');
+    // Niveis so na faixa do plano e nos niveis da operacao (09/12/2026).
+    expect(text).not.toContain('$2,345.00');
+    expect(screen.getByTestId('levels-card').textContent).toContain('$2,345.00');
     cleanup();
     // NO_TRADE sem contrato do motor: a primeira frase da leitura.
     renderResult('NO_TRADE', null, { dataMode: 'real_data' });
@@ -232,7 +236,7 @@ describe('modo leitura: Read, Where price is e Action em toda analise', () => {
     const card = screen.getByTestId('watch-plan').textContent ?? '';
     expect(card).toContain('Target 1$2,360.75(1.5R)');
     expect(card).not.toContain('$2,362.00');
-    fireEvent.click(screen.getByRole('button', { name: 'Technical Panel' }));
+    openTechnicalPanel();
     const body = document.body.textContent ?? '';
     expect(body).toContain('If price reaches $2,345.00: stop $2,334.50, TP1 $2,360.75 (1.5R).');
     expect(body).not.toContain('Rk48');
@@ -264,7 +268,7 @@ describe('modo leitura: Read, Where price is e Action em toda analise', () => {
       },
     });
     expect(screen.getByTestId('watch-plan').textContent).toContain('Target 1$2,362.00');
-    fireEvent.click(screen.getByRole('button', { name: 'Technical Panel' }));
+    openTechnicalPanel();
     expect(document.body.textContent).toContain('Rk48');
   });
 
@@ -292,7 +296,7 @@ describe('modo leitura: Read, Where price is e Action em toda analise', () => {
       },
     });
     expect(screen.getByTestId('signal-state').textContent).toBe('No trade');
-    fireEvent.click(screen.getByRole('button', { name: 'Technical Panel' }));
+    openTechnicalPanel();
     const body = document.body.textContent ?? '';
     expect(body).toContain('6/7');
     expect(body).not.toMatch(/6\/7\s*·?\s*WATCH/);
@@ -373,7 +377,7 @@ describe('modo leitura: Read, Where price is e Action em toda analise', () => {
     expect(card).not.toMatch(/\dR\)/);
     expect(card).toContain('Invalidation');
     expect(card).toContain('Zone');
-    fireEvent.click(screen.getByRole('button', { name: 'Technical Panel' }));
+    openTechnicalPanel();
     const body = document.body.textContent ?? '';
     expect(body).not.toContain('Rk48');
     expect(body).not.toContain('3.4R');
@@ -397,7 +401,7 @@ describe('modo leitura: Read, Where price is e Action em toda analise', () => {
       },
     });
     expect(screen.getByTestId('signal-state').textContent).toBe('Watch for a buy');
-    fireEvent.click(screen.getByRole('button', { name: 'Technical Panel' }));
+    openTechnicalPanel();
     const body = document.body.textContent ?? '';
     expect(body).toContain('MTF 2/3');
     expect(body).not.toContain('SELL');

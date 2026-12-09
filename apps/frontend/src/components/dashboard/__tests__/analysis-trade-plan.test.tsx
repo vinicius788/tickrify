@@ -4,6 +4,7 @@ import AnalysisResult from '../AnalysisResult';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import { getTranslations, getStoredLanguage, LOCALES } from '@/lib/i18n';
 import type { AIAnalysisResponse } from '@/lib/api';
+import { openTechnicalPanel } from './technical-panel';
 
 vi.mock('@/hooks/useEconomicCalendar', () => ({
   useEconomicCalendar: () => ({ events: [], loading: false, error: false, unreliable: true }),
@@ -36,7 +37,7 @@ describe('stored trade-plan integrity', () => {
   it('warns above the analysis and disables trade tools for an old contradictory BUY', () => {
     render(<LanguageProvider><AnalysisResult analysisData={analysis(90)} uploadedImage={null} /></LanguageProvider>);
     const t = getTranslations('pt').analysis;
-    fireEvent.click(screen.getByRole('button', { name: t.technicalPanel }));
+    openTechnicalPanel();
     expect(screen.getByRole('alert').textContent).toContain(t.result.invalidTradePlan);
     expect(screen.queryByText(t.positionSizing.title)).toBeNull();
     expect(screen.queryByText('Buy now')).toBeNull();
@@ -46,7 +47,7 @@ describe('stored trade-plan integrity', () => {
   it('keeps the position calculator for a coherent BUY', () => {
     render(<LanguageProvider><AnalysisResult analysisData={analysis(110)} uploadedImage={null} /></LanguageProvider>);
     const t = getTranslations('pt').analysis;
-    fireEvent.click(screen.getByRole('button', { name: t.technicalPanel }));
+    openTechnicalPanel();
     expect(screen.queryByText(t.result.invalidTradePlan)).toBeNull();
     expect(screen.getByText(t.positionSizing.title)).toBeTruthy();
     // O R/R principal é o do TP1 (alvo que a /accuracy mede): 10 / 5 = 2.0,
@@ -249,7 +250,7 @@ describe('C1 technical evidence caution presentation', () => {
     const before = JSON.stringify(data);
     render(<LanguageProvider><AnalysisResult analysisData={data} uploadedImage={null} /></LanguageProvider>);
     const t = getTranslations(language).analysis;
-    fireEvent.click(screen.getByRole('button', { name: t.technicalPanel }));
+    openTechnicalPanel();
     expect(screen.getByRole('button', { name: t.marketStructure }).getAttribute('aria-expanded')).toBe('true');
     const item = screen.getByText(text.split(': ')[1]).closest('li')!;
     const marker = item.querySelector('span')!;

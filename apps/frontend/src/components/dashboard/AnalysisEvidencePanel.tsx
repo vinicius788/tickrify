@@ -17,13 +17,10 @@ export function AnalysisEvidencePanel({ evidence: value }: { evidence: unknown }
         : t.analysis.evidenceNotConfirmed;
 
   return (
-    <div className="mt-3 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-xs text-[var(--text-secondary)]">
-      <p className="tabular-nums font-medium text-[var(--text-primary)]">
-        {t.analysis.evidenceTitle}
-      </p>
+    <div className="text-xs text-[var(--text-secondary)]">
       {evidence ? (
         <>
-          <dl className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+          <dl className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
             <div><dt className="inline">{t.analysis.evidenceCharts}: </dt><dd className="inline text-[var(--text-primary)]">{1 + additionalDelivered}</dd></div>
             <div><dt className="inline">{t.analysis.evidenceAdditionalCharts}: </dt><dd className="inline text-[var(--text-primary)]">{additionalDelivered}</dd></div>
             <div><dt className="inline">{t.analysis.evidenceCandles}: </dt><dd className="inline text-[var(--text-primary)]">{evidence.candleFeedAttached === true ? t.analysis.evidenceAttached : evidence.candleFailure === 'read_timeout' ? t.analysis.evidenceCandleReadTimeout : evidence.candleFailure === 'market_closed' ? t.analysis.evidenceCandleMarketClosed : t.analysis.evidenceNotAttached}</dd></div>

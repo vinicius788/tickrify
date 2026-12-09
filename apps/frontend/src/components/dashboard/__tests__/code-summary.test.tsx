@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AnalysisResult, { stripContradictingActions } from '@/components/dashboard/AnalysisResult';
@@ -11,6 +11,7 @@ import fr from '@/lib/i18n/fr';
 import de from '@/lib/i18n/de';
 import ja from '@/lib/i18n/ja';
 import type { AIAnalysisResponse, CodeSummary } from '@/lib/api';
+import { openTechnicalPanel } from './technical-panel';
 
 vi.mock('@/hooks/useEconomicCalendar', () => ({ useEconomicCalendar: () => ({ events: [], loading: false, unreliable: false }) }));
 vi.mock('@/hooks/useMarketContext', () => ({ useMarketContext: () => ({ data: undefined, isLoading: false }) }));
@@ -108,7 +109,7 @@ describe('tela com codeSummary', () => {
   it('XAUUSD cmww3tjdx: nenhum leitor bate com a decisao (displayReader null): so o resumo do codigo, sem prosa nem checklist do modelo', async () => {
     const cs = { ...base, action: 'sell_now', entry: 2650, stopLoss: 2655, takeProfit1: 2642.5 };
     const model = { analysis: { symbol: 'XAUUSD', timeframe: '5m', currentPrice: 2650, technicalAnalysis: 'No valid entry now; wait.', executiveSummary: 'No valid entry now; wait.', structureValidation: 'C1 FAIL: a; C2 FAIL: b; C3 PASS: c. 2/7', marketStructure: { bias: 'neutral', lastStructure: 'Range without direction' } } };
-    const open = async () => fireEvent.click(screen.getByRole('button', { name: en.analysis.technicalPanel }));
+    const open = async () => openTechnicalPanel();
     show(fixture({ ...model, codeSummary: cs, engine: { vote: { agreement: '1/3', decidedBy: 'candle_bias' }, displayReader: null } }, 'ENTER_NOW'));
     expect(screen.getByTestId('readers-disagreed').textContent).toBe('Readers disagreed; this decision comes from the candle structure.');
     await open();

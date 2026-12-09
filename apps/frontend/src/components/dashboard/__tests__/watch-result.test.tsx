@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AnalysisResult from '@/components/dashboard/AnalysisResult';
@@ -6,6 +6,7 @@ import { buildReadCard } from '@/lib/share-card';
 import { formatAssetDistance, formatAssetPrice } from '@/lib/trading-ui';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import type { AIAnalysisResponse, WatchPlan, WatchSummary } from '@/lib/api';
+import { openTechnicalPanel } from './technical-panel';
 
 let calEvents: Array<Record<string, unknown>> = [];
 vi.mock('@/hooks/useEconomicCalendar', () => ({ useEconomicCalendar: () => ({ events: calEvents, loading: false, unreliable: false }) }));
@@ -288,7 +289,7 @@ describe('resultado do WATCH', () => {
 
   it('painel tecnico sem Plan B repetido e sem por que nao o oposto vazio', () => {
     show(result(long));
-    fireEvent.click(screen.getByRole('button', { name: 'Technical Panel' }));
+    openTechnicalPanel();
     expect(screen.queryByRole('button', { name: 'Plan B' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Why not the opposite' })).toBeNull();
   });
@@ -296,13 +297,13 @@ describe('resultado do WATCH', () => {
   it('evento so destaca se cai dentro da validade do plano', () => {
     calEvents = [{ title: 'CPI', country: 'USD', impact: 'High', minutesUntil: 19 * 60, time: '08:30' }];
     show(result(long));
-    fireEvent.click(screen.getByRole('button', { name: 'Technical Panel' }));
+    openTechnicalPanel();
     expect(document.body.textContent).toContain('CPI');
     expect(document.body.textContent).not.toContain('May affect this analysis');
     cleanup();
     calEvents = [{ title: 'CPI', country: 'USD', impact: 'High', minutesUntil: 40, time: '08:30' }];
     show(result(long));
-    fireEvent.click(screen.getByRole('button', { name: 'Technical Panel' }));
+    openTechnicalPanel();
     expect(document.body.textContent).toContain('May affect this analysis');
   });
 });

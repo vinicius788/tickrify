@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import AnalysisResult from '../AnalysisResult';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import { getTranslations } from '@/lib/i18n';
 import type { AIAnalysisResponse } from '@/lib/api';
+import { openTechnicalPanel } from './technical-panel';
 
 vi.mock('@/hooks/useEconomicCalendar', () => ({
   useEconomicCalendar: () => ({ events: [], loading: false, error: false, unreliable: true }),
@@ -35,7 +36,7 @@ function analysis(additionalChartsDelivered?: number): AIAnalysisResponse {
 function show(additionalChartsDelivered?: number) {
   render(<LanguageProvider><AnalysisResult analysisData={analysis(additionalChartsDelivered)} uploadedImage={null} /></LanguageProvider>);
   const t = getTranslations('pt').analysis;
-  fireEvent.click(screen.getByRole('button', { name: t.technicalPanel }));
+  openTechnicalPanel();
   return t;
 }
 
