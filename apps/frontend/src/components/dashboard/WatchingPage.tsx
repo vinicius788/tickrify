@@ -273,11 +273,13 @@ export function WatchingLink() {
   const n = items.filter((item) => watchNeedsReview(item) || isWatchOpen(item.watch, now)).length;
   if (n === 0) return null;
   return (
-    <p data-testid="watching-link" className="flex items-center gap-2 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3 text-[13px] text-[var(--text-secondary)]">
+    <Link
+      to="/dashboard/watching"
+      data-testid="watching-link"
+      className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-dashed border-[var(--border-default)] px-3 py-1.5 text-xs text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+    >
       <span aria-hidden="true" className="h-[7px] w-[7px] shrink-0 rounded-full bg-[var(--signal-hold)]" />
-      <Link to="/dashboard/watching" className="underline underline-offset-2 hover:text-[var(--text-primary)]">
-        {n === 1 ? t.watching.lineOne : t.watching.line.replace('{n}', String(n))}
-      </Link>
-    </p>
+      <span>{n === 1 ? t.watching.lineOne : t.watching.line.replace('{n}', String(n))}</span>
+    </Link>
   );
 }

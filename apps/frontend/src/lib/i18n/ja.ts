@@ -883,7 +883,7 @@ export default {
     edit: '編集',
     loggedPnl: '記録済みP&L',
     loggedPnlSub: '金額入力済み {n} 件',
-    noPnlSub: '金額を記録すると表示されます',
+    noPnlSub: '決済したトレードに金額を記録すると損益が表示されます。',
     viewChart: 'チャートを見る',
     noChart: '保存されたチャートなし',
     chartUnavailable: 'チャートを表示できません',

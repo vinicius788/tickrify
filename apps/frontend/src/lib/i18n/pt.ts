@@ -894,7 +894,7 @@ export default {
     edit: 'Editar',
     loggedPnl: 'P&L registrado',
     loggedPnlSub: 'com valor: {n}',
-    noPnlSub: 'registre valores para ver',
+    noPnlSub: 'Registre o valor de uma operação fechada para ver seu P&L.',
     viewChart: 'Ver gráfico',
     noChart: 'Sem print salva',
     chartUnavailable: 'Print indisponível',

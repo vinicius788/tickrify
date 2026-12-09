@@ -883,7 +883,7 @@ export default {
     edit: 'Bearbeiten',
     loggedPnl: 'Erfasster P&L',
     loggedPnlSub: 'mit Betrag: {n}',
-    noPnlSub: 'Beträge eintragen, um ihn zu sehen',
+    noPnlSub: 'Trage bei einem geschlossenen Trade einen Betrag ein, um deinen P&L zu sehen.',
     viewChart: 'Chart ansehen',
     noChart: 'Kein Screenshot gespeichert',
     chartUnavailable: 'Screenshot nicht verfügbar',

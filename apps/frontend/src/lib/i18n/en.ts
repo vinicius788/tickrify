@@ -883,7 +883,7 @@ export default {
     edit: 'Edit',
     loggedPnl: 'Logged P&L',
     loggedPnlSub: 'with amount: {n}',
-    noPnlSub: 'log amounts to see it',
+    noPnlSub: 'Log an amount on a closed trade to see your P&L.',
     viewChart: 'View chart',
     noChart: 'No chart saved',
     chartUnavailable: 'Chart unavailable',

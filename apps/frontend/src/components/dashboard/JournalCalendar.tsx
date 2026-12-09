@@ -364,8 +364,8 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
           <p className="text-[13px] text-[var(--text-secondary)]">{j.subtitle}</p>
           <h1 className="mt-0.5 text-[26px] font-bold tracking-[-0.045em] text-[var(--text-primary)] md:text-[30px]">{j.title}</h1>
         </div>
+        {user ? <WatchingLink /> : null}
       </div>
-      {user ? <div className="mt-3"><WatchingLink /></div> : null}
 
       <div className="mt-4 flex items-center gap-2">
         <button type="button" onClick={() => goMonth(-1)} className={navBtn} aria-label={j.prev} title={j.prev}>
