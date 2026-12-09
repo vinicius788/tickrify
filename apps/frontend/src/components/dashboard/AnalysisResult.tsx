@@ -13,6 +13,7 @@ import {
   ChevronDown,
   CircleHelp,
   Lightbulb,
+  Info,
   MessageCircle,
   Minus,
   ShieldAlert,
@@ -552,6 +553,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
     NY: t.analysis.sessions.newYork,
   };
   const [showInvalidation, setShowInvalidation] = useState(false);
+  const [allEvents, setAllEvents] = useState(false);
   // Entrada registrada pelo trader neste WATCH; segue a analise aberta na tela.
   const [watchEntry, setWatchEntry] = useState<WatchEntry | null>(analysisData?.watchEntry ?? null);
   useEffect(() => {
@@ -1802,14 +1804,12 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
                           {t.analysis.noHighImpactEvents}
                         </p>
                       ) : (
-                        <div className="space-y-2">
-                          {calEvents.map((ev, i) => {
+                        <div>
+                          {/* Uma linha por evento (09/12/2026): nome, moeda, impacto e tempo; 3 visiveis. */}
+                          <ul data-testid="calendar-events" className="divide-y divide-[var(--border-subtle)] rounded-xl bg-[var(--fill-2)] px-3">
+                          {(allEvents ? calEvents : calEvents.slice(0, 3)).map((ev, i) => {
                             const isHigh = ev.impact === 'High';
-                            const isSoon = (ev.minutesUntil ?? 999) <= 30;
                             const isJustHappened = (ev.minutesUntil ?? 0) < 0;
-                            const borderColor = isHigh ? 'border-amber-500/40' : 'border-[var(--border-subtle)]';
-                            const bgColor = isHigh ? 'bg-amber-500/6' : 'bg-[var(--bg-elevated)]';
-
                             let timeLabel = '';
                             if (isJustHappened) {
                               timeLabel = r.calAgo.replace('{t}', `${Math.abs(ev.minutesUntil ?? 0)}min`);
@@ -1820,48 +1820,35 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
                               const m = (ev.minutesUntil ?? 0) % 60;
                               timeLabel = r.calIn.replace('{t}', `${h}h${m > 0 ? ` ${m}min` : ''}`);
                             }
-
+                            const affects = isHigh && !isJustHappened && eventInPlan(ev.minutesUntil);
                             return (
-                              <div
-                                key={i}
-                                className={`rounded-md border px-3 py-2 text-xs ${borderColor} ${bgColor}`}
-                              >
-                                <div className="flex items-start justify-between gap-2">
-                                  <div className="flex items-center gap-1.5">
-                                    {isHigh && isSoon && <AlertTriangle className="h-3.5 w-3.5 flex-shrink-0 text-[var(--tone-warn-2)]" />}
-                                    <span className={`font-medium ${isHigh ? 'text-[var(--tone-warn-1)]' : 'text-[var(--text-primary)]'}`}>
-                                      {ev.title}
-                                    </span>
-                                  </div>
-                                  <span className={`flex-shrink-0 rounded px-1.5 py-0.5 tabular-nums font-semibold ${
-                                    isJustHappened
-                                      ? 'bg-[var(--bg-overlay)] text-[var(--text-secondary)]'
-                                      : isSoon && isHigh
-                                        ? 'bg-amber-500/20 text-[var(--tone-warn-2)]'
-                                        : 'bg-[var(--bg-overlay)] text-[var(--text-secondary)]'
-                                  }`}>
-                                    {timeLabel}
+                              <li key={i} className="flex items-center gap-2.5 py-2.5 text-[13px]" title={affects ? r.calMayAffect : undefined}>
+                                <span className="w-8 flex-none tabular-nums text-xs font-semibold text-[var(--text-faint)]">{ev.country}</span>
+                                <span className="min-w-0 flex-1 truncate font-medium text-[var(--text-primary)]">{ev.title}</span>
+                                {affects ? (
+                                  <span key="affects" className="flex-none text-[var(--signal-hold)]">
+                                    <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span className="sr-only">{r.calMayAffect}</span>
                                   </span>
-                                </div>
-                                <div className="mt-1 flex items-center gap-3 text-[var(--text-secondary)]">
-                                  <span className="rounded bg-[var(--bg-overlay)] px-1.5 py-0.5 tabular-nums font-semibold">
-                                    {ev.country}
-                                  </span>
-                                  <span className={`font-medium ${isHigh ? 'text-[var(--tone-warn-2)]' : 'text-[var(--text-secondary)]'}`}>
-                                    {ev.impact === 'High' ? r.highImpact : r.medImpact}
-                                  </span>
-                                  {ev.time && ev.time !== 'All Day' && (
-                                    <span>{ev.time} ET</span>
-                                  )}
-                                  {isHigh && !isJustHappened && eventInPlan(ev.minutesUntil) && (
-                                    <span className="text-[var(--tone-warn-2)]">
-                                      {r.calMayAffect}
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
+                                ) : null}
+                                <span className={`flex-none rounded-full px-2 py-0.5 text-[11px] font-semibold ${isHigh ? 'bg-[var(--signal-sell-bg)] text-[var(--signal-sell)]' : 'bg-[var(--bg-card)] text-[var(--text-secondary)]'}`}>
+                                  {isHigh ? r.highImpact : r.medImpact}
+                                </span>
+                                <span className="w-[72px] flex-none text-right tabular-nums text-xs text-[var(--text-secondary)]">{timeLabel}</span>
+                              </li>
                             );
                           })}
+                          </ul>
+                          {calEvents.length > 3 && !allEvents ? (
+                            <button
+                              key="all-events"
+                              type="button"
+                              onClick={() => setAllEvents(true)}
+                              className="mt-2 text-xs font-semibold text-[var(--text-primary)] underline-offset-2 hover:underline"
+                            >
+                              {r.calShowAll.replace('{n}', String(calEvents.length))}
+                            </button>
+                          ) : null}
                         </div>
                       )}
                     </AccordionContent>
@@ -2077,11 +2064,16 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
             {levelsEstimated && (
               <p data-testid="levels-estimated" className="text-xs text-[var(--text-secondary)]">{r.levelsEstimated}</p>
             )}
-            {entryWarnings.map((item) => (
-              <p key={item} data-testid={`entry-warning-${item}`} className="text-xs text-[var(--accent-yellow)]">
-                {item === 2 ? r.entryWarningLocation : item === 7 ? r.entryWarningRoom : item === 8 ? r.entryWarningLate : item === 9 ? r.entryWarningTrend : item === 10 ? r.entryWarningForex : r.entryWarningNextTarget}
-              </p>
-            ))}
+            {entryWarnings.length > 0 ? (
+              <ul key="entry-warnings" className="mt-1 space-y-1">
+                {entryWarnings.map((item) => (
+                  <li key={item} data-testid={`entry-warning-${item}`} className="flex items-start gap-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                    <Info className="mt-0.5 h-3.5 w-3.5 flex-none text-[var(--text-faint)]" aria-hidden="true" />
+                    <span>{item === 2 ? r.entryWarningLocation : item === 7 ? r.entryWarningRoom : item === 8 ? r.entryWarningLate : item === 9 ? r.entryWarningTrend : item === 10 ? r.entryWarningForex : r.entryWarningNextTarget}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
           {profilesAvailable ? (

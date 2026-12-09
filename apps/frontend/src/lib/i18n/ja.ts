@@ -587,6 +587,7 @@ export default {
       calIn: '{t}後',
       calAgo: '{t}前',
       calMayAffect: 'この分析に影響する可能性あり',
+      calShowAll: 'すべて表示（{n}）',
       flipTitle: '見方が変わる条件',
       flipEntry: 'エントリーが有効になる条件',
       flipAlt: '代替シナリオ',

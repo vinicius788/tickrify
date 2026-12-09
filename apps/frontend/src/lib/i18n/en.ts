@@ -587,6 +587,7 @@ export default {
       calIn: 'In {t}',
       calAgo: 'Happened {t} ago',
       calMayAffect: 'May affect this analysis',
+      calShowAll: 'Show all ({n})',
       flipTitle: 'What would change my mind',
       flipEntry: 'Entry becomes valid when',
       flipAlt: 'Alternative scenario',

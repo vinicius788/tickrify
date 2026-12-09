@@ -587,6 +587,7 @@ export default {
       calIn: 'Dans {t}',
       calAgo: 'Il y a {t}',
       calMayAffect: 'Peut affecter cette analyse',
+      calShowAll: 'Tout afficher ({n})',
       flipTitle: 'Ce qui me ferait changer d\'avis',
       flipEntry: 'Entrée valide quand',
       flipAlt: 'Scénario alternatif',
