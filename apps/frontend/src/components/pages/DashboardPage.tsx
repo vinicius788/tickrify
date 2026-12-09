@@ -2220,11 +2220,11 @@ const DashboardPage = () => {
                 </div>
               ) : null}
               {followUp ? (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--scrim)] px-4" role="dialog" aria-modal="true">
-                  <div className="w-full max-w-md space-y-4 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] p-5">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--scrim)] px-4 backdrop-blur-[2px]" role="dialog" aria-modal="true">
+                  <div className="w-full max-w-[420px] space-y-4 rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 shadow-2xl">
                     {followUp.step === 'ask' ? (
                       <div key="ask" className="space-y-4">
-                        <p className="text-base font-semibold text-[var(--text-primary)]">
+                        <p className="text-[17px] font-bold leading-snug tracking-[-0.02em] text-[var(--text-primary)]">
                           {followUp.trade
                             ? t.trade.followUpTitle
                                 .replace('{asset}', displayAsset(followUp.trade.symbol))
@@ -2238,35 +2238,35 @@ const DashboardPage = () => {
                         <div className="flex flex-col gap-3">
                           {followUp.trade ? (
                             <div key="check" className="flex flex-col gap-1">
-                              <Button type="button" disabled={followUpBusy} onClick={() => void answerFollowUpYes()}>
+                              <button type="button" className="h-11 w-full rounded-[12px] bg-[var(--inverse-bg)] px-4 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60" disabled={followUpBusy} onClick={() => void answerFollowUpYes()}>
                                 <span key={followUpBusy ? 'busy' : 'idle'}>{followUpBusy ? t.trade.checking : t.trade.followUpYes}</span>
-                              </Button>
+                              </button>
                               <p className="text-xs text-[var(--text-secondary)]">{t.trade.followUpYesHint}</p>
                             </div>
                           ) : null}
                           {followUp.recent ? (
                             <div key="update" className="flex flex-col gap-1">
-                              <Button type="button" variant={followUp.trade ? 'outline' : 'default'} disabled={followUpBusy} onClick={() => void updateRecentAnalysis()}>
+                              <button type="button" className={followUp.trade ? 'h-11 w-full rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-60' : 'h-11 w-full rounded-[12px] bg-[var(--inverse-bg)] px-4 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60'} disabled={followUpBusy} onClick={() => void updateRecentAnalysis()}>
                                 {t.trade.recentUpdate}
-                              </Button>
+                              </button>
                               <p className="text-xs text-[var(--text-secondary)]">{t.trade.recentUpdateHint}</p>
                             </div>
                           ) : null}
-                          <Button type="button" variant="outline" disabled={followUpBusy} onClick={answerFollowUpNew}>
+                          <button type="button" className="h-11 w-full rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-60" disabled={followUpBusy} onClick={answerFollowUpNew}>
                             {t.trade.followUpNo}
-                          </Button>
+                          </button>
                         </div>
                       </div>
                     ) : followUp.step === 'still_open' && followUp.trade ? (
                       <div key="still_open" className="space-y-4">
-                        <p className="text-base font-semibold text-[var(--text-primary)]">
+                        <p className="text-[17px] font-bold leading-snug tracking-[-0.02em] text-[var(--text-primary)]">
                           {t.trade.stillOpenTitle.replace('{asset}', displayAsset(followUp.trade.symbol))}
                         </p>
-                        <div className="flex flex-col gap-2 sm:flex-row">
-                          <Button type="button" onClick={continueAsNewAnalysis}>{t.trade.stillOpen}</Button>
-                          <Button type="button" variant="outline" onClick={() => setFollowUp({ ...followUp, step: 'close_reason' })}>
+                        <div className="flex flex-col gap-2">
+                          <button type="button" className="h-11 w-full rounded-[12px] bg-[var(--inverse-bg)] px-4 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60" onClick={continueAsNewAnalysis}>{t.trade.stillOpen}</button>
+                          <button type="button" className="h-11 w-full rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-60" onClick={() => setFollowUp({ ...followUp, step: 'close_reason' })}>
                             {t.trade.closedIt}
-                          </Button>
+                          </button>
                         </div>
                       </div>
                     ) : (
@@ -2276,7 +2276,7 @@ const DashboardPage = () => {
                           <select
                             value={followUpReason}
                             onChange={(e) => setFollowUpReason(e.target.value as TradeCloseReason)}
-                            className="h-10 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-base)] px-3 text-base text-[var(--text-primary)]"
+                            className="h-11 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--fill-2)] px-3 text-base text-[var(--text-primary)]"
                           >
                             <option value="target_hit">{t.trade.reasonTarget}</option>
                             <option value="stop_hit">{t.trade.reasonStop}</option>
@@ -2285,15 +2285,15 @@ const DashboardPage = () => {
                             <option value="invalidated">{t.trade.reasonInvalidated}</option>
                           </select>
                         </label>
-                        <Button type="button" disabled={followUpBusy} onClick={() => void closePreviousAndContinue()}>
+                        <button type="button" className="h-11 w-full rounded-[12px] bg-[var(--inverse-bg)] px-4 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60" disabled={followUpBusy} onClick={() => void closePreviousAndContinue()}>
                           {t.trade.save}
-                        </Button>
+                        </button>
                       </div>
                     )}
                     <button
                       type="button"
                       onClick={() => setFollowUp(null)}
-                      className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                      className="w-full text-center text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                     >
                       {t.trade.cancel}
                     </button>
