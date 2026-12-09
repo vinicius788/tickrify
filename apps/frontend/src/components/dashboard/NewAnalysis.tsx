@@ -458,23 +458,63 @@ const NewAnalysis = ({ onStartAnalysis, allowHigherTimeframes = true, setupUpdat
             </div>
           ) : null}
 
+
+          {/* Ação */}
+          <div className="pt-1">
+            {/* Deep é recurso de assinante (backend também valida) — mesma regra do multi-timeframe */}
+            {allowHigherTimeframes && (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={deep}
+                onClick={() => setDeep((v) => !v)}
+                className="mb-3.5 flex w-full items-center gap-3 rounded-xl border border-[var(--border-default)] p-3 text-left"
+              >
+                <span className="flex flex-1 flex-col">
+                  <span className="text-[13px] font-semibold text-[var(--text-primary)]">{u.deepToggle}</span>
+                  <span className="text-[11px] text-[var(--text-faint)]">{u.deepHint}</span>
+                </span>
+                <span className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${deep ? 'bg-[var(--inverse-bg)]' : 'bg-[var(--fill-strong)]'}`}>
+                  <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-[var(--bg-card)] shadow transition-[left] ${deep ? 'left-[18px]' : 'left-0.5'}`} />
+                </span>
+              </button>
+            )}
+            {setupUpdate ? (
+              <p className="mb-2 text-center tabular-nums text-[11px] text-[var(--text-primary)]">{setupUpdate.costLine(deep)}</p>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => void analyze()}
+              disabled={submitting}
+              className="flex w-full items-center justify-center gap-2.5 rounded-[14px] bg-[var(--panel-bg)] p-4 text-[15px] font-semibold text-[var(--panel-fg)] shadow-[inset_0_0_0_1px_var(--panel-ring)] transition-opacity hover:opacity-90 disabled:opacity-60"
+            >
+              {submitting ? <span key="busy">{u.analyzing}</span> : <span key="idle">{u.analyze}</span>}
+              <ArrowRight className="h-4 w-4" />
+            </button>
+            {allowHigherTimeframes && (
+              <p className="mt-2 text-center text-[11px] text-[var(--text-ghost)]">
+                {extraCharts.length > 0 ? `${u.topDownPrefix} ${extraCharts.length + 1} ${u.charts}` : u.singleHint}
+              </p>
+            )}
+          </div>
+        </div>
           {/* Timeframes maiores (top-down) — somente assinante */}
           {allowHigherTimeframes && (
-            <div className="mb-3.5">
+            <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3.5">
               <p className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--text-primary)]">
                 <Layers className="h-4 w-4 text-[var(--text-faint)]" />
                 {u.higherTfs} <span className="font-normal text-[var(--text-secondary)]">({u.higherTfsTag})</span>
               </p>
-              <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{u.mainChartHint}</p>
+              <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-faint)]">{u.mainChartHint}</p>
 
-              <div className="mt-2.5 grid gap-2">
+              <div className="mt-2.5 grid gap-1.5">
                 {EXTRA_SLOTS.map((role, i) => {
                   const h = htf[i];
                   const label = role === 'direction' ? u.directionChart : u.setupChart;
                   return (
-                    <div key={role} className="flex gap-3 rounded-xl border border-[var(--border-subtle)] p-2.5">
+                    <div key={role} className="flex items-start gap-2.5 rounded-xl bg-[var(--fill-2)] p-2">
                       {h ? (
-                        <div className="relative h-20 w-28 shrink-0 overflow-hidden rounded-md border border-[var(--border-subtle)] bg-[var(--bg-base)]">
+                        <div className="relative h-12 w-[72px] shrink-0 overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-base)]">
                           <img src={h.url} alt={label} className="h-full w-full object-contain" />
                           <button
                             type="button"
@@ -492,22 +532,22 @@ const NewAnalysis = ({ onStartAnalysis, allowHigherTimeframes = true, setupUpdat
                             e.preventDefault();
                             pushHtf(i, e.dataTransfer.files?.[0]);
                           }}
-                          className="flex h-20 w-28 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-dashed border-[var(--border-default)] text-[var(--text-secondary)] transition-colors hover:border-[var(--signal-buy-border)] hover:text-[var(--text-primary)]"
+                          className="flex h-12 w-[72px] shrink-0 cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-[var(--border-default)] text-[var(--text-secondary)] transition-colors hover:border-[var(--signal-buy-border)] hover:text-[var(--text-primary)]"
                         >
-                          <Plus className="h-5 w-5" />
-                          <span className="text-[10px]">{u.dragOrClick}</span>
+                          <Plus className="h-4 w-4" aria-hidden="true" />
+                          <span className="sr-only">{u.dragOrClick}</span>
                           <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" aria-label={label} onChange={addHtf(i)} />
                         </label>
                       )}
                       <div className="min-w-0">
-                        <p className="text-[13px] font-semibold text-[var(--text-primary)]">
+                        <p className="text-xs font-semibold text-[var(--text-primary)]">
                           {label} <span className="font-normal text-[var(--text-secondary)]">({u.optional})</span>
                         </p>
-                        <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                        <p className="mt-0.5 text-[11px] leading-snug text-[var(--text-secondary)]">
                           {role === 'direction' ? u.directionChartHint : u.setupChartHint}
                         </p>
                         {h ? (
-                          <div key="tf" role="group" aria-label={`${u.extraTimeframeLabel}: ${label}`} className="mt-2 flex flex-wrap gap-1">
+                          <div key="tf" role="group" aria-label={`${u.extraTimeframeLabel}: ${label}`} className="mt-1.5 flex flex-wrap gap-1">
                             {TIMEFRAMES.map((tf) => (
                               <button
                                 key={tf}
@@ -562,46 +602,6 @@ const NewAnalysis = ({ onStartAnalysis, allowHigherTimeframes = true, setupUpdat
               </div>
             </div>
           )}
-
-          {/* Ação */}
-          <div className="pt-1">
-            {/* Deep é recurso de assinante (backend também valida) — mesma regra do multi-timeframe */}
-            {allowHigherTimeframes && (
-              <button
-                type="button"
-                role="switch"
-                aria-checked={deep}
-                onClick={() => setDeep((v) => !v)}
-                className="mb-3.5 flex w-full items-center gap-3 rounded-xl border border-[var(--border-default)] p-3 text-left"
-              >
-                <span className="flex flex-1 flex-col">
-                  <span className="text-[13px] font-semibold text-[var(--text-primary)]">{u.deepToggle}</span>
-                  <span className="text-[11px] text-[var(--text-faint)]">{u.deepHint}</span>
-                </span>
-                <span className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${deep ? 'bg-[var(--inverse-bg)]' : 'bg-[var(--fill-strong)]'}`}>
-                  <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-[var(--bg-card)] shadow transition-[left] ${deep ? 'left-[18px]' : 'left-0.5'}`} />
-                </span>
-              </button>
-            )}
-            {setupUpdate ? (
-              <p className="mb-2 text-center tabular-nums text-[11px] text-[var(--text-primary)]">{setupUpdate.costLine(deep)}</p>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => void analyze()}
-              disabled={submitting}
-              className="flex w-full items-center justify-center gap-2.5 rounded-[14px] bg-[var(--panel-bg)] p-4 text-[15px] font-semibold text-[var(--panel-fg)] shadow-[inset_0_0_0_1px_var(--panel-ring)] transition-opacity hover:opacity-90 disabled:opacity-60"
-            >
-              {submitting ? <span key="busy">{u.analyzing}</span> : <span key="idle">{u.analyze}</span>}
-              <ArrowRight className="h-4 w-4" />
-            </button>
-            {allowHigherTimeframes && (
-              <p className="mt-2 text-center text-[11px] text-[var(--text-ghost)]">
-                {extraCharts.length > 0 ? `${u.topDownPrefix} ${extraCharts.length + 1} ${u.charts}` : u.singleHint}
-              </p>
-            )}
-          </div>
-        </div>
         </div>
       </div>
     </div>
