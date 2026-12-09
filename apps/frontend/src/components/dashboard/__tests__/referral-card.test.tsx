@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ReferralCard from '@/components/dashboard/ReferralCard';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import { setOwnReferral, type OwnReferral } from '@/lib/referral';
-import { buildComposerShareText, buildReadCard, buildReadShareText, composerView, type ComposerModel, type ReadShareData } from '@/lib/share-card';
+import { buildComposerShareText, buildReadShareText, composerView, type ComposerModel, type ReadShareData } from '@/lib/share-card';
 
 vi.mock('@/lib/api', () => ({ buildApiUrl: (p: string) => `https://api.test${p}` }));
 const track = vi.fn();
@@ -81,15 +81,20 @@ describe('cards de compartilhar com o link do usuario', () => {
     headline: 'Trade closed', showHeadline: true, showCode: true, hideAmount: false, referralCode, background: 'mist', dim: 35,
   });
 
+  const readModel = (referralCode: string | null): ComposerModel => ({ ...composer(referralCode), mode: 'read', trades: [], read });
+
   it('com codigo, o rodape e o texto levam ?ref', () => {
-    expect(buildReadCard(read, 'ALICE234').footerUrl).toBe('tickrify.com/?ref=ALICE234');
+    // Leitura: o rodape do cartao fica na /accuracy; o codigo vai no bloco de baixo e no texto.
+    expect(composerView(readModel('ALICE234')).footerUrl).toBe('tickrify.com/accuracy');
+    expect(composerView(readModel('ALICE234')).code?.url).toBe('tickrify.com/?ref=alice234');
+    expect(buildComposerShareText(readModel('ALICE234'))).toContain('https://tickrify.com/accuracy?ref=ALICE234&utm_source=x');
     expect(buildReadShareText(read, 'ALICE234')).toContain('https://tickrify.com/accuracy?ref=ALICE234&utm_source=x');
     expect(composerView(composer('ALICE234')).code?.url).toBe('tickrify.com/?ref=alice234');
     expect(buildComposerShareText(composer('ALICE234'))).toContain('https://tickrify.com/?ref=ALICE234&utm_source=x');
   });
 
   it('sem codigo, fica o link de antes', () => {
-    expect(buildReadCard(read).footerUrl).toBe('tickrify.com/accuracy');
+    expect(composerView(readModel(null)).code?.url).toBe('tickrify.com');
     expect(composerView(composer(null)).code?.url).toBe('tickrify.com');
     expect(buildReadShareText(read)).not.toContain('ref=');
   });

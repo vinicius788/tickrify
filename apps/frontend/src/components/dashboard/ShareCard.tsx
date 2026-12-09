@@ -21,8 +21,6 @@ import {
   buildAffiliateCaption,
   buildAffiliateCard,
   buildComposerShareText,
-  buildReadCard,
-  buildReadShareText,
   buildRecapCard,
   buildRecapShareText,
   cardScene,
@@ -47,8 +45,8 @@ import {
 
 /**
  * Compartilhar. Dois jeitos, um desenho so (`lib/share-card.ts`):
- * - card fixo (leitura da analise, kit do afiliado, recap do mes): `ShareDialog`;
- * - composer de trade e de resumo do dia (`ShareComposerButton`, 08/12/2026):
+ * - card fixo (kit do afiliado, recap do mes): `ShareDialog`;
+ * - composer (`ShareComposerButton`, 08/12/2026; leitura da analise desde 09/12):
  *   o mesmo em My Trades, no Diario e no resultado; so muda o que vem escolhido.
  * Imagem e video saem no navegador: nada e gravado, nenhum link publico. A foto
  * de fundo e lida pelo FileReader e nunca sai do aparelho; valor e foto nunca
@@ -425,49 +423,6 @@ function ShareDialog({
 const triggerClass =
   'gap-1.5 border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]';
 
-/** Leitura da analise. Nunca mostra entrada, stop ou alvo (ver `lib/share-card.ts`). */
-export function AnalysisShareButton({ data }: { data: ReadShareData }) {
-  const { t } = useLanguage();
-  const s = t.analysis.share;
-  const [open, setOpen] = useState(false);
-  const referralCode = useOwnReferralCode();
-  const model = useMemo(() => buildReadCard(data, referralCode), [data, referralCode]);
-  const verdict = data.action;
-
-  const onTrack = useCallback<OnTrack>(
-    (step, props) => track('analysis_shared', { step, card: 'read', verdict, ...props }),
-    [verdict],
-  );
-
-  return (
-    <>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        onClick={() => {
-          setOpen(true);
-          onTrack('opened');
-        }}
-        className={triggerClass}
-      >
-        <Share2 className="h-3.5 w-3.5" />
-        {s.cta}
-      </Button>
-      <ShareDialog
-        open={open}
-        onOpenChange={setOpen}
-        title={s.title}
-        note={s.note}
-        model={model}
-        shareText={buildReadShareText(data, referralCode)}
-        fileBase={`tickrify-${slugify(data.symbol)}-${slugify(data.timeframe)}`}
-        onTrack={onTrack}
-      />
-    </>
-  );
-}
-
 /**
  * Kit do afiliado aprovado (/affiliate): o post com o cupom dele, em imagem ou
  * video, e a legenda pronta. Texto do modal em ingles, como o painel.
@@ -545,7 +500,7 @@ export function RecapShareButton({ data, label, title, note }: { data: RecapShar
 // ── Composer: um trade ou o resumo do dia ───────────────────────────────────
 
 export type ComposerSource = 'trades' | 'journal' | 'analysis';
-export type ComposerStart = { mode: 'single'; id: string } | { mode: 'day'; day: string };
+export type ComposerStart = { mode: 'single'; id: string } | { mode: 'day'; day: string } | { mode: 'read' };
 
 /** Nomes do `share_card_shared.kind`. */
 const SHARED_KIND: Record<string, string> = {
@@ -602,9 +557,11 @@ interface ComposerProps {
   /** Trades que a tela ja tem (valem sobre o cache: acabaram de ser marcados). */
   seed: ClosedTrade[];
   start: ComposerStart;
+  /** Leitura da analise (so no resultado): liga o modo Read. Nunca entrada, stop ou alvo. */
+  read?: ReadShareData | null;
 }
 
-function ShareComposer({ source, seed, start }: ComposerProps) {
+function ShareComposer({ source, seed, start, read = null }: ComposerProps) {
   const { t, language } = useLanguage();
   const s = t.analysis.share;
   const locale = LOCALES[language] ?? 'en-US';
@@ -666,10 +623,12 @@ function ShareComposer({ source, seed, start }: ComposerProps) {
       referralCode,
       background: background === 'photo' && !photo ? 'mist' : background,
       dim,
+      read: mode === 'read' ? read : null,
     }),
-    [mode, trades, headline, showHeadline, showCode, hideAmount, forcedHide, referralCode, background, photo, dim],
+    [mode, trades, headline, showHeadline, showCode, hideAmount, forcedHide, referralCode, background, photo, dim, read],
   );
-  const scene = useMemo(() => (trades.length ? composerScene(model, format, photo) : null), [model, format, photo, trades.length]);
+  const hasContent = mode === 'read' ? Boolean(read) : trades.length > 0;
+  const scene = useMemo(() => (hasContent ? composerScene(model, format, photo) : null), [model, format, photo, hasContent]);
   const preview = useScenePreview(scene, Math.min(viewH * 0.72, 700));
 
   const onTrack = useCallback<OnTrack>(
@@ -680,7 +639,11 @@ function ShareComposer({ source, seed, start }: ComposerProps) {
     [format, mode, source],
   );
   const first = trades[0];
-  const fileBase = `tickrify-${mode === 'single' ? slugify(first?.symbol ?? 'trade') : `day-${selectedDay?.key ?? ''}`}-${format}`;
+  const fileBase = `tickrify-${
+    mode === 'read' ? `${slugify(read?.symbol ?? 'chart')}-${slugify(read?.timeframe ?? '')}` : mode === 'single' ? slugify(first?.symbol ?? 'trade') : `day-${selectedDay?.key ?? ''}`
+  }-${format}`;
+  const modes: ComposerMode[] = [...(read ? (['read'] as const) : []), ...(closed.length ? (['single', 'day'] as const) : [])];
+  const modeLabel: Record<ComposerMode, string> = { read: s.modeRead, single: s.modeSingle, day: s.modeDay };
   const actions = useShareActions(scene, preview.ready, buildComposerShareText(model), fileBase, onTrack);
   const ready = preview.ready;
 
@@ -707,15 +670,19 @@ function ShareComposer({ source, seed, start }: ComposerProps) {
       <div className="flex flex-wrap items-end gap-3">
         <DialogHeader className="mr-auto space-y-0 text-left">
           <DialogDescription className="text-[13px] text-[var(--text-secondary)]">{s.cta}</DialogDescription>
-          <DialogTitle className="mt-0.5 text-[26px] font-bold tracking-[-0.045em] text-[var(--text-primary)]">{s.titleTrade}</DialogTitle>
+          <DialogTitle className="mt-0.5 text-[26px] font-bold tracking-[-0.045em] text-[var(--text-primary)]">
+            {mode === 'read' ? <span key="t-read">{s.title}</span> : <span key="t-trade">{s.titleTrade}</span>}
+          </DialogTitle>
         </DialogHeader>
-        <div role="tablist" className="inline-flex rounded-[11px] bg-[var(--fill-2)] p-[3px]">
-          {(['single', 'day'] as const).map((value) => (
-            <button key={value} type="button" role="tab" aria-selected={mode === value} onClick={() => setMode(value)} className={segment(mode === value)}>
-              {value === 'single' ? s.modeSingle : s.modeDay}
-            </button>
-          ))}
-        </div>
+        {modes.length > 1 ? (
+          <div role="tablist" className="inline-flex rounded-[11px] bg-[var(--fill-2)] p-[3px]">
+            {modes.map((value) => (
+              <button key={value} type="button" role="tab" aria-selected={mode === value} onClick={() => setMode(value)} className={segment(mode === value)}>
+                {modeLabel[value]}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </div>
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
@@ -733,7 +700,8 @@ function ShareComposer({ source, seed, start }: ComposerProps) {
         </div>
 
         <div className="order-1 flex w-full min-w-0 flex-col gap-2.5 lg:order-2 lg:w-[360px] lg:shrink-0">
-          {/* Trade ou dia: a lista e a da conta; trocar aqui troca o card. */}
+          {/* Trade ou dia: a lista e a da conta; trocar aqui troca o card. A leitura e uma so. */}
+          {mode !== 'read' ? (
           <div className={panel}>
             <p className={panelLabel}>{mode === 'single' ? s.tradeList : s.dayList}</p>
             <div className="flex max-h-[232px] flex-col gap-1.5 overflow-y-auto">
@@ -783,6 +751,7 @@ function ShareComposer({ source, seed, start }: ComposerProps) {
                   })}
             </div>
           </div>
+          ) : null}
 
           <div className={panel}>
             <p className={panelLabel}>{s.background}</p>
@@ -849,6 +818,7 @@ function ShareComposer({ source, seed, start }: ComposerProps) {
                 <span>{s.showCode}</span>
                 <Toggle on={showCode} onChange={() => setShowCode((v) => !v)} label={s.showCode} />
               </div>
+              {mode !== 'read' ? (
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-[13px] text-[var(--text-primary)]">{s.hideAmount}</p>
@@ -858,6 +828,7 @@ function ShareComposer({ source, seed, start }: ComposerProps) {
                 </div>
                 <Toggle on={hideAmount || forcedHide} disabled={forcedHide} onChange={() => setHideAmount((v) => !v)} label={s.hideAmount} />
               </div>
+              ) : null}
             </div>
           </div>
 
@@ -895,7 +866,9 @@ function ShareComposer({ source, seed, start }: ComposerProps) {
               <ComposerAction onClick={actions.onNative} disabled={!ready} icon={<Share2 className="h-4 w-4" />} label={s.more} />
             )}
           </div>
-          <p className="text-[11px] leading-relaxed text-[var(--text-faint)]">{s.noteTrade}</p>
+          <p className="text-[11px] leading-relaxed text-[var(--text-faint)]">
+            {mode === 'read' ? <span key="n-read">{s.note}</span> : <span key="n-trade">{s.noteTrade}</span>}
+          </p>
         </div>
       </div>
     </div>
@@ -918,12 +891,13 @@ function ComposerAction({ onClick, disabled, icon, label }: { onClick: () => voi
 
 /**
  * Abre o composer. My Trades (um trade), Diario (o dia) e resultado da analise
- * (o trade dela) usam este mesmo botao; so mudam `start` e `seed`.
+ * (a leitura, ou o trade dela se fechou) usam este mesmo botao; so mudam `start`, `seed` e `read`.
  */
 export function ShareComposerButton({
   source,
   seed,
   start,
+  read = null,
   label,
 }: ComposerProps & { label: string }) {
   const [open, setOpen] = useState(false);
@@ -945,7 +919,7 @@ export function ShareComposerButton({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-[1100px] overflow-y-auto overflow-x-hidden p-4 sm:p-6">
           {/* So monta aberto: fechar desmonta, para a animacao, cancela o video e esquece a foto. */}
-          {open && <ShareComposer source={source} seed={seed} start={start} />}
+          {open && <ShareComposer source={source} seed={seed} start={start} read={read} />}
         </DialogContent>
       </Dialog>
     </>

@@ -811,6 +811,7 @@ export default {
       hideAmountHint: 'Shows the return in percent, or the result, instead of the amount.',
       noAmount: 'Log an amount to use this.',
       shareDay: 'Share day',
+      modeRead: 'Read',
       modeSingle: 'One trade',
       modeDay: 'Day recap',
       tradeList: 'Trade',

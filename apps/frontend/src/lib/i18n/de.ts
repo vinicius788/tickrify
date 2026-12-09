@@ -811,6 +811,7 @@ export default {
       hideAmountHint: 'Zeigt die Rendite in Prozent oder das Ergebnis statt des Betrags.',
       noAmount: 'Trage einen Betrag ein, um das zu nutzen.',
       shareDay: 'Tag teilen',
+      modeRead: 'Analyse',
       modeSingle: 'Ein Trade',
       modeDay: 'Tagesbilanz',
       tradeList: 'Trade',

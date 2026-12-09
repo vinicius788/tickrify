@@ -253,29 +253,6 @@ function withRef(url: string, referralCode?: string | null): string {
   return `${base}?ref=${code}${query ? `&${query}` : ''}`;
 }
 
-export function buildReadCard(data: ReadShareData, referralCode?: string | null): ShareCardModel {
-  const theme = readTheme(data.state, data.action);
-  const scenario = publicScenario(data.scenario);
-  const hero =
-    theme === 'bull' ? 'BULLISH' : theme === 'bear' ? 'BEARISH' : data.state === 'WATCH' ? 'WATCH' : 'NEUTRAL';
-  const secondary =
-    theme === 'watch' && scenario !== 'NEUTRAL' ? `Scenario: ${scenario === 'BULLISH' ? 'Bullish' : 'Bearish'}` : null;
-  const sentences = data.readIsEnglish ? readSentences(data.read) : [];
-  return {
-    theme,
-    date: formatCardDate(data.date),
-    symbol: cardText(data.symbol).toUpperCase() || 'CHART',
-    tag: cardText(data.timeframe) && data.timeframe !== 'UNKNOWN' ? cardText(data.timeframe) : null,
-    hero,
-    status: data.watchSide ? `Watch for a ${data.watchSide}` : READ_STATUS[data.state] ?? READ_STATUS.NO_TRADE,
-    secondary,
-    read: [...sentences.slice(0, 6), readDataLine(data)],
-    stats: [],
-    footerUrl: referralCode ? withRef('tickrify.com/', referralCode) : 'tickrify.com/accuracy',
-    footerLines: ['Not a signal. The final call is yours.', 'Illustrative candles'],
-  };
-}
-
 /** Texto do post no X: ingles, sem numero de performance, sem prometer resultado. */
 export function buildReadShareText(data: ReadShareData, referralCode?: string | null): string {
   const scenario = publicScenario(data.scenario);
@@ -977,7 +954,7 @@ export interface ClosedTrade {
   createdAt: Date;
 }
 
-export type ComposerMode = 'single' | 'day';
+export type ComposerMode = 'single' | 'day' | 'read';
 export type ComposerBackground = 'glow' | 'mist' | 'gold' | 'forest' | 'paper';
 export const COMPOSER_BACKGROUNDS: readonly ComposerBackground[] = ['glow', 'mist', 'gold', 'forest', 'paper'];
 export const HEADLINE_MAX = 28;
@@ -1004,6 +981,8 @@ export interface ComposerModel {
   background: ComposerBackground | 'photo';
   /** 0 a DIM_MAX: escurecimento da foto. */
   dim: number;
+  /** Modo read (09/12/2026): a leitura da analise, nunca entrada, stop ou alvo. */
+  read?: ReadShareData | null;
 }
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -1015,6 +994,7 @@ export function composerDayLabel(date: Date): string {
 
 /** Titulo de partida: "Trade closed" ou "Tuesday recap". A pessoa edita. */
 export function defaultHeadline(mode: ComposerMode, trades: ClosedTrade[]): string {
+  if (mode === 'read') return 'My chart read';
   if (mode === 'single' || !trades[0]) return 'Trade closed';
   return `${DAY_NAMES[trades[0].createdAt.getDay()]} recap`;
 }
@@ -1043,10 +1023,53 @@ export interface ComposerView {
   chips: Array<{ label: string; tone: 'good' | 'bad' | 'plain' }>;
   /** Bloco do codigo; null desligado. */
   code: { code: string | null; url: string } | null;
+  /** Modo read: frase curta da leitura (sem preco) e o endereco do rodape. */
+  sentence: string | null;
+  footerUrl: string;
+  disclaimer: string;
+}
+
+/** Frase curta do card de leitura: a 1a frase em ingles sem preco, ou a montada pelos dados. */
+export function readCardSentence(data: ReadShareData): string {
+  const first = data.readIsEnglish ? readSentences(data.read).find((sentence) => sentence.length <= 140) : undefined;
+  return first ?? readDataLine(data);
+}
+
+const READ_HERO = (data: ReadShareData): string => {
+  const theme = readTheme(data.state, data.action);
+  return theme === 'bull' ? 'BULLISH' : theme === 'bear' ? 'BEARISH' : data.state === 'WATCH' ? 'WATCH' : 'NEUTRAL';
+};
+
+function readComposerView(model: ComposerModel, data: ReadShareData): ComposerView {
+  const big = READ_HERO(data);
+  const scenario = publicScenario(data.scenario);
+  const label = scenario === 'NEUTRAL'
+    ? 'No clear direction'
+    : `${scenario === 'BULLISH' ? 'Bullish' : 'Bearish'}${data.trendStrength ? `, ${data.trendStrength}` : ''}`;
+  const tf = cardText(data.timeframe) && data.timeframe !== 'UNKNOWN' ? cardText(data.timeframe) : null;
+  const code = cardText(model.referralCode ?? '').toUpperCase();
+  const validCode = /^[A-Z0-9]{4,20}$/.test(code) ? code : null;
+  const headline = cardText(model.headline).slice(0, HEADLINE_MAX);
+  const status = data.watchSide ? `Watch for a ${data.watchSide}` : READ_STATUS[data.state] ?? READ_STATUS.NO_TRADE;
+  return {
+    headline: model.showHeadline && headline ? headline : null,
+    subline: label,
+    symbol: cardText(data.symbol).toUpperCase() || 'CHART',
+    meta: tf ?? '',
+    big,
+    count: null,
+    positive: big !== 'BEARISH',
+    chips: [{ label: status, tone: 'plain' }, ...(formatCardDate(data.date) ? [{ label: formatCardDate(data.date) as string, tone: 'plain' as const }] : [])],
+    code: model.showCode ? { code: validCode, url: validCode ? `tickrify.com/?ref=${validCode.toLowerCase()}` : 'tickrify.com' } : null,
+    sentence: readCardSentence(data),
+    footerUrl: 'tickrify.com/accuracy',
+    disclaimer: 'Not a signal. The final call is yours.',
+  };
 }
 
 /** Tudo o que o card escreve, sem desenhar. Testado: nada de valor com "hide". */
 export function composerView(model: ComposerModel): ComposerView {
+  if (model.mode === 'read' && model.read) return readComposerView(model, model.read);
   const trades = model.trades;
   const hide = model.hideAmount || !amountAvailable(trades);
   const percentOk = trades.length > 0 && trades.every((tr) => finite(tr.pnlPercent));
@@ -1097,11 +1120,15 @@ export function composerView(model: ComposerModel): ComposerView {
     positive,
     chips,
     code: model.showCode ? { code: validCode, url: validCode ? `tickrify.com/?ref=${validCode.toLowerCase()}` : 'tickrify.com' } : null,
+    sentence: null,
+    footerUrl: 'tickrify.com',
+    disclaimer: 'Past results do not guarantee future results.',
   };
 }
 
 /** Texto do post: sem valor, sem dizer que o Tickrify gerou o resultado. */
 export function buildComposerShareText(model: ComposerModel): string {
+  if (model.mode === 'read' && model.read) return buildReadShareText(model.read, model.referralCode);
   const first = model.trades[0];
   const side = first?.side === 'buy' ? 'long' : first?.side === 'sell' ? 'short' : 'trade';
   const n = model.trades.length;
@@ -1244,6 +1271,8 @@ export function renderComposerFrame(
   const frost = !photo && Boolean(art?.frost);
   const ink = light ? '#0a0a0f' : '#ffffff';
   const bigColor = light ? (view.positive ? '#16a34a' : '#dc2626') : frost ? '#ffffff' : view.positive ? '#4ade80' : '#f87171';
+  // Leitura sem lado (Watch, neutro): tinta normal, nunca verde de ganho.
+  const neutralRead = model.mode === 'read' && view.big !== 'BULLISH' && view.big !== 'BEARISH';
 
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.imageSmoothingEnabled = true;
@@ -1278,8 +1307,16 @@ export function renderComposerFrame(
   const bigFont = (s: number) => cf(700, s);
   const bigSize = fitSize(ctx, view.big, bigFont, F.big * f, F.big * f * 0.4, cardInnerW);
   const iconH = 30 * f;
+  const sentenceSize = 14 * f;
+  const sentenceLines = view.sentence
+    ? (() => {
+        ctx.font = cf(500, sentenceSize);
+        return wrapExact((text) => ctx.measureText(text).width, view.sentence, cardInnerW, 4) ?? [];
+      })()
+    : [];
+  const sentenceH = sentenceLines.length ? sentenceLines.length * sentenceSize * 1.35 + 8 * f : 0;
   const cardH =
-    cardPadY + iconH + 14 * f + bigSize + 12 * f + chipRows.length * chipH + (chipRows.length - 1) * 6 * f + 16 * f + 12 * f + 17 * f + cardPadY;
+    cardPadY + iconH + 14 * f + bigSize + 12 * f + chipRows.length * chipH + (chipRows.length - 1) * 6 * f + sentenceH + 16 * f + 12 * f + 17 * f + cardPadY;
 
   const headH = view.headline ? F.head * f * 1.05 + 6 * f + F.sub * f * 1.1 : 0;
   const pillSize = 14 * f;
@@ -1307,7 +1344,7 @@ export function renderComposerFrame(
     const subY = y + F.head * f * 1.05 + 6 * f + F.sub * f * 0.85;
     const ss = fitSize(ctx, view.subline, (s) => cf(700, s), F.sub * f, F.sub * f * 0.5, innerW);
     ctx.font = cf(700, ss);
-    ctx.fillStyle = bigColor;
+    ctx.fillStyle = neutralRead ? ink : bigColor;
     if (!light) {
       ctx.shadowColor = 'rgba(5, 5, 8, 0.35)';
       ctx.shadowBlur = 18 * f * scale;
@@ -1347,7 +1384,7 @@ export function renderComposerFrame(
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffffff';
     ctx.font = cf(700, 11 * f);
-    const initials = (view.symbol.replace(/[^A-Z0-9]/g, '') || 'T').slice(0, model.mode === 'single' ? 3 : 1);
+    const initials = (view.symbol.replace(/[^A-Z0-9]/g, '') || 'T').slice(0, model.mode === 'day' ? 1 : 3);
     ctx.fillText(initials, left + iconH / 2, cy + iconH / 2 + 4 * f);
     ctx.textAlign = 'left';
     const nameX = left + iconH + 10 * f;
@@ -1370,7 +1407,7 @@ export function renderComposerFrame(
       ? formatSigned(view.count.value * countP, view.count.percent, Math.sign(view.count.value))
       : view.big;
     ctx.font = bigFont(bigSize);
-    ctx.fillStyle = bigColor;
+    ctx.fillStyle = neutralRead ? ink : bigColor;
     if (!light) {
       ctx.shadowColor = 'rgba(5, 5, 8, 0.35)';
       ctx.shadowBlur = 18 * f * scale;
@@ -1410,6 +1447,17 @@ export function renderComposerFrame(
       }
       cy += chipH + 6 * f;
     }
+    if (sentenceLines.length) {
+      ctx.globalAlpha = chipP;
+      ctx.font = cf(500, sentenceSize);
+      ctx.fillStyle = light ? '#3f3f46' : 'rgba(255, 255, 255, 0.88)';
+      cy += 4 * f;
+      for (const line of sentenceLines) {
+        ctx.fillText(line, left, cy + sentenceSize);
+        cy += sentenceSize * 1.35;
+      }
+      cy += 4 * f;
+    }
     cy += 10 * f;
     ctx.globalAlpha = done ? 1 : phase(t, 350, 800);
 
@@ -1425,7 +1473,7 @@ export function renderComposerFrame(
     ctx.textAlign = 'right';
     ctx.font = cf(500, 11 * f);
     ctx.globalAlpha *= 0.55;
-    ctx.fillText('tickrify.com', left + cardInnerW, cy + logoH * 0.72);
+    ctx.fillText(view.footerUrl, left + cardInnerW, cy + logoH * 0.72);
     ctx.textAlign = 'left';
     y += cardH + F.gap * f;
   }
@@ -1458,6 +1506,9 @@ export function renderComposerFrame(
     ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.fillText(view.code.url, cx, cy + ph / 2 + pillSize * 0.36);
+    y = cy + ph;
+  } else {
+    y -= F.gap * f;
   }
 
   // 6. Aviso pequeno no pe, fora do que o app cobre no story.
@@ -1465,7 +1516,8 @@ export function renderComposerFrame(
   ctx.textAlign = 'center';
   ctx.font = cf(500, 9 * f);
   ctx.fillStyle = light ? 'rgba(10, 10, 15, 0.45)' : 'rgba(255, 255, 255, 0.5)';
-  ctx.fillText('Past results do not guarantee future results.', cx, H - (format === 'story' ? 260 : F.padY * f * 0.6));
+  // Nunca encosta no ultimo bloco: no story fica acima da barra do app, se couber.
+  ctx.fillText(view.disclaimer, cx, Math.min(H - 24 * f, Math.max(y + 28 * f, H - (format === 'story' ? 260 : F.padY * f * 0.6))));
   ctx.textAlign = 'left';
   ctx.globalAlpha = 1;
 }

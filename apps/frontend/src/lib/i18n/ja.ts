@@ -811,6 +811,7 @@ export default {
       hideAmountHint: '金額の代わりにリターンのパーセント、または結果を表示します。',
       noAmount: '使うには金額を記録してください。',
       shareDay: 'この日を共有',
+      modeRead: '分析',
       modeSingle: '1件のトレード',
       modeDay: '1日のまとめ',
       tradeList: 'トレード',

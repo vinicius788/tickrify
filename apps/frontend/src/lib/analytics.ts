@@ -378,13 +378,8 @@ export type FunnelEvent =
   | 'analysis_questions_opened'
   | 'analysis_questions_invite_viewed'
   | 'analysis_questions_invite_clicked'
-  // Card de compartilhamento: `step` diz onde a pessoa parou
-  // (opened | copied | downloaded | x_opened | native_shared | video_downloaded),
-  // `card` = read, `format` = post | feed | story. O trade e o dia sairam para o
-  // composer (share_card_*) em 08/12/2026. Sem isto não dá para
-  // saber se o card é gerado e nunca postado, que é a falha mais provável.
-  | 'analysis_shared'
-  // Composer de compartilhar (08/12/2026): source trades|journal|analysis; kind preset|photo (nunca a imagem); nunca valor.
+  // Composer de compartilhar (08/12/2026; leitura da analise desde 09/12, mode read, no lugar do analysis_shared):
+  // source trades|journal|analysis; mode read|single|day; kind preset|photo (nunca a imagem); nunca valor.
   | 'share_card_opened'
   | 'share_card_background_set'
   | 'share_card_shared'
@@ -478,7 +473,7 @@ export type FunnelEvent =
   // "Seu espelho" no topo do painel (02/12/2026): `cards` que apareceram e o clicado.
   | 'mirror_viewed'
   | 'mirror_card_clicked'
-  // Recap mensal (02/12/2026): visto no painel e passos do card (mesmos do analysis_shared).
+  // Recap mensal (02/12/2026): visto no painel e passos do card (`step`: opened | copied | downloaded | x_opened | native_shared | video_downloaded).
   | 'recap_viewed'
   | 'recap_shared'
   // Rituais (02/12/2026): aberto pelo link do resumo semanal ou dos niveis do dia (`source`).

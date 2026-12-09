@@ -11,7 +11,8 @@ import {
   buildAffiliateCaption,
   buildAffiliateCard,
   buildComposerShareText,
-  buildReadCard,
+  readCardSentence,
+  buildRecapCard,
   buildReadShareText,
   cardText,
   composerView,
@@ -28,7 +29,6 @@ import {
   type ComposerModel,
   type ReadShareData,
   type ShareAssets,
-  type ShareCardModel,
 } from '@/lib/share-card';
 import { track } from '@/lib/analytics';
 
@@ -77,12 +77,6 @@ const trade: ClosedTrade = {
   createdAt: new Date(2026, 10, 2, 15, 5),
 };
 
-function modelText(model: ShareCardModel): string {
-  return [model.date, model.symbol, model.tag, model.hero, model.status, model.secondary, ...model.read, model.footerUrl, ...model.footerLines, ...model.stats.flatMap((s) => [s.label, s.value])]
-    .filter(Boolean)
-    .join(' | ');
-}
-
 describe('texto do card', () => {
   it('tira travessao e emoji', () => {
     expect(cardText('Strong trend — buyers in control 🚀')).toBe('Strong trend, buyers in control');
@@ -121,52 +115,51 @@ describe('texto do card', () => {
   });
 });
 
-describe('card de leitura', () => {
-  it('setup comprador: fundo bull e BULLISH', () => {
-    const model = buildReadCard(read);
-    expect(model.theme).toBe('bull');
-    expect(model.hero).toBe('BULLISH');
-    expect(model.status).toBe('Setup identified');
-    expect(model.tag).toBe('4H');
+describe('composer no modo Read', () => {
+  const rm = (data: ReadShareData): ComposerModel => ({
+    mode: 'read', trades: [], headline: 'My chart read', showHeadline: true, showCode: true, hideAmount: false, referralCode: null, background: 'mist', dim: 0, read: data,
   });
 
-  it('setup vendedor: fundo bear e BEARISH', () => {
-    const model = buildReadCard({ ...read, scenario: 'BEARISH', action: 'SELL' });
-    expect(model.theme).toBe('bear');
-    expect(model.hero).toBe('BEARISH');
+  it('setup comprador: BULLISH, estado, tempo grafico e data UTC', () => {
+    const view = composerView(rm(read));
+    expect(view.big).toBe('BULLISH');
+    expect(view.chips[0].label).toBe('Setup identified');
+    expect(view.meta).toBe('4H');
+    expect(view.chips[1].label).toBe('03 NOV 2026  14:28 UTC');
+    expect(view.footerUrl).toBe('tickrify.com/accuracy');
+    expect(view.disclaimer).toBe('Not a signal. The final call is yours.');
   });
 
-  it('WATCH com cenario comprador continua no fundo watch, com o cenario como linha secundaria', () => {
-    const model = buildReadCard({ ...read, action: 'HOLD', state: 'WATCH' });
-    expect(model.theme).toBe('watch');
-    expect(model.hero).toBe('WATCH');
-    expect(model.secondary).toBe('Scenario: Bullish');
+  it('setup vendedor: BEARISH', () => {
+    expect(composerView(rm({ ...read, scenario: 'BEARISH', action: 'SELL' })).big).toBe('BEARISH');
   });
 
-  it('sem trade: NEUTRAL no fundo watch', () => {
-    const model = buildReadCard({ ...read, scenario: 'NEUTRAL', action: 'WAIT', state: 'NO_TRADE' });
-    expect(model.theme).toBe('watch');
-    expect(model.hero).toBe('NEUTRAL');
-    expect(model.secondary).toBeNull();
+  it('WATCH com cenario comprador: WATCH e a leitura Bullish, moderate', () => {
+    const view = composerView(rm({ ...read, action: 'HOLD', state: 'WATCH' }));
+    expect(view.big).toBe('WATCH');
+    expect(view.subline).toBe('Bullish, moderate');
+  });
+
+  it('sem trade: NEUTRAL e sem direcao', () => {
+    const view = composerView(rm({ ...read, scenario: 'NEUTRAL', action: 'WAIT', state: 'NO_TRADE' }));
+    expect(view.big).toBe('NEUTRAL');
+    expect(view.subline).toBe('No clear direction');
   });
 
   it('nunca leva entrada, stop ou alvo', () => {
-    const text = modelText(buildReadCard(read));
+    const text = JSON.stringify(composerView(rm(read))) + buildComposerShareText(rm(read));
     for (const level of ['67,250', '66,800', '67250', '66800']) expect(text).not.toContain(level);
+    expect(composerView(rm(read)).sentence).toBe('Buyers reclaimed the 4H order block with volume.');
   });
 
   it('leitura fora do ingles usa so a frase montada com a forca da tendencia e o estado', () => {
-    const model = buildReadCard({ ...read, read: 'Compradores retomaram o order block.', readIsEnglish: false });
-    expect(model.read).toEqual(['Moderate trend. The plan passed the risk checks.']);
+    expect(readCardSentence({ ...read, read: 'Compradores retomaram o order block.', readIsEnglish: false })).toBe('Moderate trend. The plan passed the risk checks.');
   });
 
   it('toda frase da IA com preco: cai na frase montada, sem repetir a direcao', () => {
-    const model = buildReadCard({ ...read, action: 'HOLD', state: 'WATCH', read: 'Watch 77800-77820 for rejection. Close below 77820 turns it into a trade.' });
-    expect(model.read).toEqual(['Moderate trend. Price is not at the level yet.']);
-    expect(buildReadCard({ ...read, scenario: 'NEUTRAL', action: 'WAIT', state: 'NO_TRADE', read: '' }).read).toEqual([
-      'No clear direction. No setup worth the risk on this chart.',
-    ]);
-    expect(buildReadCard({ ...read, trendStrength: null, read: '' }).read).toEqual(['The plan passed the risk checks.']);
+    expect(readCardSentence({ ...read, action: 'HOLD', state: 'WATCH', read: 'Watch 77800-77820 for rejection. Close below 77820 turns it into a trade.' })).toBe('Moderate trend. Price is not at the level yet.');
+    expect(readCardSentence({ ...read, scenario: 'NEUTRAL', action: 'WAIT', state: 'NO_TRADE', read: '' })).toBe('No clear direction. No setup worth the risk on this chart.');
+    expect(readCardSentence({ ...read, trendStrength: null, read: '' })).toBe('The plan passed the risk checks.');
   });
 
   it('texto do post sem numero de performance', () => {
@@ -286,20 +279,30 @@ describe('renderShareFrame', () => {
   }
   const assets = { background: {}, logo: {} } as unknown as ShareAssets;
 
-  it.each(SHARE_FORMAT_ORDER)('desenha os 4 estados e os 3 resultados no formato %s sem preco na leitura', (format) => {
-    const reads = [
-      buildReadCard(read),
-      buildReadCard({ ...read, action: 'SELL', scenario: 'BEARISH' }),
-      buildReadCard({ ...read, action: 'HOLD', state: 'WATCH' }),
-      buildReadCard({ ...read, action: 'WAIT', state: 'NO_TRADE', scenario: 'NEUTRAL' }),
+  it.each(SHARE_FORMAT_ORDER)('card fixo (recap do mes) desenha no formato %s', (format) => {
+    const model = buildRecapCard({ month: '2026-11', analyses: 12, setupsFollowed: 3, closed: 6, wins: 4, winRate: 0.67, topSymbol: 'XAUUSD', bestTrade: { symbol: 'XAUUSD', r: 1.8 } });
+    const written: string[] = [];
+    renderShareFrame(mockContext(written), model, format, assets, ANIMATION_MS, 2);
+    expect(written.join(' ')).toContain(model.hero);
+  });
+
+  it.each(COMPOSER_FORMAT_ORDER)('composer desenha os 4 estados da leitura no formato %s, sem preco', (format) => {
+    const composerAssets = { logo: {}, photo: null } as unknown as ComposerAssets;
+    const reads: ReadShareData[] = [
+      read,
+      { ...read, action: 'SELL', scenario: 'BEARISH' },
+      { ...read, action: 'HOLD', state: 'WATCH' },
+      { ...read, action: 'WAIT', state: 'NO_TRADE', scenario: 'NEUTRAL' },
     ];
-    for (const model of reads) {
+    for (const data of reads) {
+      const model: ComposerModel = { mode: 'read', trades: [], headline: 'My chart read', showHeadline: true, showCode: true, hideAmount: false, referralCode: null, background: 'glow', dim: 0, read: data };
       const written: string[] = [];
-      renderShareFrame(mockContext(written), model, format, assets, ANIMATION_MS, 2);
-      const text = written.join('');
-      expect(text).toContain(model.hero);
+      renderComposerFrame(mockContext(written), model, format, composerAssets, ANIMATION_MS, 2);
+      const text = written.join(' ');
+      expect(text).toContain(composerView(model).big);
+      expect(text).toContain('Not a signal. The final call is yours.');
+      expect(text).toContain('tickrify.com/accuracy');
       expect(text).not.toMatch(/67,?250|66,?800/);
-      expect(text).toContain('Illustrative candles');
     }
   });
 
@@ -316,6 +319,33 @@ describe('renderShareFrame', () => {
       expect(written).toContain(composerView(model).big);
       if (model.hideAmount) expect(written.join(' ')).not.toMatch(/1,292|471/);
     }
+  });
+});
+
+describe('composer aberto do resultado', () => {
+  afterEach(() => {
+    cleanup();
+    vi.mocked(track).mockClear();
+  });
+
+  it('sem trade fechado abre em Read, com todas as opcoes menos esconder valor', async () => {
+    const { ShareComposerButton } = await import('@/components/dashboard/ShareCard');
+    analyses = [];
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LanguageProvider>
+          <ShareComposerButton source="analysis" seed={[]} start={{ mode: 'read' }} read={read} label="Share" />
+        </LanguageProvider>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Share' }));
+    expect(track).toHaveBeenCalledWith('share_card_opened', { source: 'analysis', mode: 'read' });
+    expect(screen.getByText('Share this read')).toBeTruthy();
+    for (const f of ['Story', 'Post', 'Feed']) expect(screen.getByRole('button', { name: f })).toBeTruthy();
+    for (const name of [/show headline/i, /show my code/i]) expect(screen.getByRole('switch', { name })).toBeTruthy();
+    expect(screen.queryByRole('switch', { name: /hide amount/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /post on x/i })).toBeTruthy();
   });
 });
 

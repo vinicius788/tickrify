@@ -820,6 +820,7 @@ export default {
       hideAmountHint: 'Mostra o retorno em porcentagem, ou o resultado, no lugar do valor.',
       noAmount: 'Registre um valor para usar isto.',
       shareDay: 'Compartilhar o dia',
+      modeRead: 'Leitura',
       modeSingle: 'Um trade',
       modeDay: 'Resumo do dia',
       tradeList: 'Trade',

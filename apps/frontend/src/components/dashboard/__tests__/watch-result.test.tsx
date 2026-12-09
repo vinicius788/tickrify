@@ -2,7 +2,7 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AnalysisResult from '@/components/dashboard/AnalysisResult';
-import { buildReadCard } from '@/lib/share-card';
+import { composerView } from '@/lib/share-card';
 import { formatAssetDistance, formatAssetPrice } from '@/lib/trading-ui';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import type { AIAnalysisResponse, WatchPlan, WatchSummary } from '@/lib/api';
@@ -335,9 +335,9 @@ describe('card de compartilhar do WATCH', () => {
 
   it.each([['buy', 'Watch for a buy'], ['sell', 'Watch for a sell']] as const)('%s: rotulo e leitura, sem nenhum preco', (watchSide, status) => {
     const read = 'Buyers keep control of the session. Entry near 27,720 with a stop at 27,644.';
-    const model = buildReadCard({ ...base, read, watchSide });
-    expect(model.status).toBe(status);
-    expect(model.read[0]).toBe('Buyers keep control of the session.');
-    expect(JSON.stringify(model)).not.toMatch(/27,?\d{3}|\bstop\b|\btarget\b/i);
+    const view = composerView({ mode: 'read', trades: [], headline: 'My chart read', showHeadline: true, showCode: false, hideAmount: false, referralCode: null, background: 'mist', dim: 0, read: { ...base, read, watchSide } });
+    expect(view.chips[0].label).toBe(status);
+    expect(view.sentence).toBe('Buyers keep control of the session.');
+    expect(JSON.stringify(view)).not.toMatch(/27,?\d{3}|\bstop\b|\btarget\b/i);
   });
 });

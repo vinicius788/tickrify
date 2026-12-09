@@ -33,8 +33,8 @@ import { ASK_ANALYSIS_EVENT } from './AnalysisQuestions';
 import { breakevenWinRate } from '@/lib/trading-ui';
 import { ReadModePanel, WherePriceIs, type ReadModeData } from './ReadModePanel';
 import { LevelMapCard, WatchVerdict } from './PendingLevels';
-import { AnalysisShareButton } from './ShareCard';
-import type { ReadShareData } from '@/lib/share-card';
+import { ShareComposerButton } from './ShareCard';
+import type { ClosedTrade, ReadShareData } from '@/lib/share-card';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -88,8 +88,8 @@ interface AnalysisResultProps {
   aside?: ReactNode;
   /** "Save" do modelo = o favorito de sempre (mesmo endpoint da estrela do My Trades). */
   favorite?: { on: boolean; toggle: () => void } | null;
-  /** Trade da analise fechado: abre o composer de compartilhar (montado pelo DashboardPage). */
-  tradeShare?: ReactNode;
+  /** Trade da analise fechado (TP/Stop marcado): o composer abre em One trade; senao, em Read. */
+  closedTrade?: ClosedTrade | null;
 }
 
 type MarketSession = { name: string; abbr: string; open: boolean };
@@ -535,7 +535,7 @@ export function parseStructureChecklist(text: string): StructureChecklist {
   return { items, score: scoreMismatch ? null : score, scoreMismatch };
 }
 
-const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sample = false, alertsEnabled = false, base = '/dashboard', aside = null, favorite = null, tradeShare = null }: AnalysisResultProps) => {
+const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sample = false, alertsEnabled = false, base = '/dashboard', aside = null, favorite = null, closedTrade = null }: AnalysisResultProps) => {
   // Diz ao botão de reportar problema qual análise está na tela. Sem isto o
   // relato chega sem o id e vira caça ao tesouro no histórico do usuário.
   useEffect(() => {
@@ -1430,8 +1430,17 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
           </button>
         ) : null}
         {/* Demo anonima nao compartilha: o card leva a marca e o link da /accuracy. */}
-        {!isDemo && !sample && !invalidTradePlan ? <AnalysisShareButton key="share" data={shareData} /> : null}
-        {!isDemo && !sample && tradeShare ? <span key="trade-share">{tradeShare}</span> : null}
+        {/* Um composer so (09/12/2026): Read com a leitura; com o trade fechado, abre em One trade. Demo anonima nao compartilha. */}
+        {!isDemo && !sample && (closedTrade || !invalidTradePlan) ? (
+          <ShareComposerButton
+            key="share"
+            source="analysis"
+            seed={closedTrade ? [closedTrade] : []}
+            start={closedTrade ? { mode: 'single', id: closedTrade.id } : { mode: 'read' }}
+            read={invalidTradePlan ? null : shareData}
+            label={closedTrade ? t.analysis.share.shareResult : t.analysis.share.cta}
+          />
+        ) : null}
         <span key="time" className="ml-auto whitespace-nowrap text-xs tabular-nums text-[var(--text-faint)]">{formattedTimestamp}</span>
       </div>
 
