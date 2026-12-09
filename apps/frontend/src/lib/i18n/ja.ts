@@ -907,6 +907,7 @@ export default {
     dayAnalysis: '1 件の分析',
     emptyMonth: '今月はまだトレードプランがありません。WatchとNo tradeの分析はWatchingにあります。',
     emptyDay: 'この日の分析はありません。',
+    otherAnalyses: 'トレードプランのない分析',
     selectDay: '日付を選ぶとその日の分析が表示されます。',
     loading: '今月を読み込み中...',
     error: 'この月を読み込めませんでした。もう一度お試しください。',

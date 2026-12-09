@@ -907,6 +907,7 @@ export default {
     dayAnalysis: '1 analyse',
     emptyMonth: "Aucun plan de trade ce mois-ci pour l'instant. Les lectures Watch et No trade sont dans Watching.",
     emptyDay: 'Aucune analyse ce jour-là.',
+    otherAnalyses: 'Analyses sans plan de trade',
     selectDay: 'Choisissez un jour pour voir ses analyses.',
     loading: 'Chargement de votre mois...',
     error: 'Impossible de charger ce mois. Réessayez.',

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import JournalCalendar from '@/components/dashboard/JournalCalendar';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
+import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('@clerk/clerk-react', () => ({ useUser: () => ({ user: { id: 'u-1' } }), useAuth: () => ({ getToken: vi.fn() }) }));
 const getJournal = vi.fn();
@@ -26,7 +27,9 @@ function renderJournal() {
   return render(
     <QueryClientProvider client={client}>
       <LanguageProvider>
-        <JournalCalendar />
+        <MemoryRouter>
+          <JournalCalendar />
+        </MemoryRouter>
       </LanguageProvider>
     </QueryClientProvider>,
   );
@@ -159,5 +162,37 @@ describe('Diario: anotacao do trade', () => {
     renderJournal();
     await screen.findByText('BTCUSDT', {}, LOAD);
     expect(screen.queryByText('XAUUSD')).toBeNull();
+  });
+});
+
+describe('Diario: dia so com analise', () => {
+  afterEach(() => {
+    cleanup();
+    getJournal.mockReset();
+  });
+
+  it('marca discreta com a contagem; numeros e Share day continuam so com trade', async () => {
+    const today = new Date().getDate();
+    getJournal.mockResolvedValue({
+      truncated: false,
+      items: [
+        { ...item('w', today, 'BTCUSDT', 'WAIT', null, null, null), signalState: 'WATCH' },
+        { ...item('nt', today, 'EURUSD', 'WAIT', null, null, null), signalState: 'NO_TRADE' },
+      ],
+    });
+    renderJournal();
+    const mark = await screen.findByTestId('journal-other-mark', {}, LOAD);
+    expect(mark.textContent).toContain('2 analyses');
+    // Sem estado vazio do mes: houve analise.
+    expect(screen.queryByText('No trade plans this month yet. Watch and No trade reads are in Watching.')).toBeNull();
+    // Dia escolhido (hoje): lista as analises com link, sem Share day.
+    const list = screen.getByTestId('journal-other-list');
+    expect(list.textContent).toContain('Analyses without a trade plan');
+    expect(list.querySelector('a[href="/dashboard/analysis/w"]')).toBeTruthy();
+    expect(list.querySelector('a[href="/dashboard/analysis/nt"]')).toBeTruthy();
+    expect(screen.queryByText('Share day')).toBeNull();
+    // Trade plans e dias ativos seguem contando so trades.
+    expect(screen.getByText('Trade plans').nextElementSibling?.textContent).toBe('0');
+    expect(screen.getByText('Active days').nextElementSibling?.textContent).toBe('0');
   });
 });

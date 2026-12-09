@@ -11,6 +11,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useUser } from '@clerk/clerk-react';
+import { Link } from 'react-router-dom';
 import { CalendarDays, ChevronLeft, ChevronRight, ExternalLink, ImageOff, Maximize2, NotebookPen } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -311,8 +312,22 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
     refetchOnWindowFocus: false,
   });
 
-  // So operacoes (10/11/2026): WATCH e NO_TRADE moram na aba Watching.
-  const items = useMemo(() => (query.data?.items ?? []).map(asLoggedTrade).filter((a) => isTradeCall(a.recommendation, a.signalState)), [query.data]);
+  // Numeros so de operacoes (10/11/2026): WATCH e NO_TRADE nao entram no P&L,
+  // na taxa nem em "Trade plans". O dia so com essas analises ganha uma marca
+  // discreta com a contagem (09/12/2026), para o mes nao parecer vazio.
+  const all = useMemo(() => (query.data?.items ?? []).map(asLoggedTrade), [query.data]);
+  const items = useMemo(() => all.filter((a) => isTradeCall(a.recommendation, a.signalState)), [all]);
+  const otherByDay = useMemo(() => {
+    const map = new Map<string, AIAnalysisResponse[]>();
+    for (const a of all) {
+      if (isTradeCall(a.recommendation, a.signalState)) continue;
+      const created = new Date(a.createdAt);
+      if (Number.isNaN(created.getTime())) continue;
+      const key = dayKey(created);
+      map.set(key, [...(map.get(key) ?? []), a]);
+    }
+    return map;
+  }, [all]);
   // O Diario so le: o resultado e o do servidor (lib/verdict.ts).
   const verdictOf = (a: AIAnalysisResponse): Verdict => sideOf(a) ? verdictFromOutcome(a.outcome) : null;
   const pnlOf = (a: AIAnalysisResponse): number | null => {
@@ -346,6 +361,9 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
   const decided = totals.wins + totals.losses;
   const todayKey = dayKey(now);
   const selectedDay = selected ? days.get(selected) : undefined;
+  // Dia com trade fica como era; a lista so aparece no dia sem trade.
+  const selectedOther = selected && !selectedDay ? otherByDay.get(selected) ?? [] : [];
+  const countLabel = (n: number) => (n === 1 ? j.dayAnalysis : j.dayAnalyses.replace('{n}', String(n)));
   const selectedClosed = useMemo(
     () => (selectedDay?.items ?? []).map((a) => closedTradeOf(a)).filter((tr): tr is ClosedTrade => tr !== null),
     [selectedDay],
@@ -458,6 +476,7 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
                 if (!date) return <div key={`pad-${index}`} aria-hidden="true" />;
                 const key = dayKey(date);
                 const day = days.get(key);
+                const other = day ? 0 : otherByDay.get(key)?.length ?? 0;
                 const isToday = key === todayKey;
                 const isSelected = key === selected;
                 const isFuture = date.getTime() > now.getTime() && !isToday;
@@ -472,7 +491,7 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
                     disabled={isFuture}
                     aria-pressed={isSelected}
                     aria-label={`${new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(date)}${
-                      day ? `, ${day.count === 1 ? j.dayAnalysis : j.dayAnalyses.replace('{n}', String(day.count))}` : ''
+                      day ? `, ${countLabel(day.count)}` : other > 0 ? `, ${countLabel(other)}` : ''
                     }`}
                     className={`flex min-h-[52px] flex-col items-stretch rounded-xl border p-1 text-left transition-colors sm:min-h-[96px] sm:p-2 ${
                       isSelected
@@ -500,7 +519,7 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
                           </span>
                         )}
                         <span className="hidden truncate tabular-nums text-[10px] text-[var(--text-secondary)] sm:block">
-                          {day.count === 1 ? j.dayAnalysis : j.dayAnalyses.replace('{n}', String(day.count))}
+                          {countLabel(day.count)}
                         </span>
                         {(day.wins > 0 || day.losses > 0) && (
                           <span className="hidden tabular-nums text-[10px] sm:block">
@@ -514,13 +533,20 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
                         )}
                       </span>
                     )}
+                    {other > 0 && (
+                      <span data-testid="journal-other-mark" className="mt-auto inline-flex w-fit max-w-full items-center gap-1 rounded-full bg-[var(--fill-2)] px-1.5 py-0.5 tabular-nums text-[10px] text-[var(--text-secondary)]">
+                        <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--text-faint)]" />
+                        <span className="sm:hidden">{other}</span>
+                        <span className="hidden truncate sm:inline">{countLabel(other)}</span>
+                      </span>
+                    )}
                   </button>
                 );
               })}
             </div>
             </div>
 
-            {!query.isLoading && totals.count === 0 ? (
+            {!query.isLoading && all.length === 0 ? (
               <div className="mt-4">
                 <EmptyState
                   icon={CalendarDays}
@@ -570,7 +596,7 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
                         </span>
                       </div>
                       {!selectedDay ? (
-                        <p className="px-4 py-6 text-center text-sm text-[var(--text-secondary)]">
+                        selectedOther.length > 0 ? null : <p className="px-4 py-6 text-center text-sm text-[var(--text-secondary)]">
                           {query.isLoading ? j.loading : j.emptyDay}
                         </p>
                       ) : (
@@ -681,6 +707,36 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
                               </div>
                             );
                           })}
+                        </div>
+                      )}
+                      {selectedOther.length > 0 && (
+                        <div data-testid="journal-other-list">
+                          <p className="px-4 pt-3 text-xs font-semibold text-[var(--text-secondary)]">{j.otherAnalyses}</p>
+                          <div className="divide-y divide-[var(--border-subtle)]">
+                            {selectedOther.map((a) => {
+                              const state = resolveSignalState(a.signalState, a.recommendation);
+                              const timeframe = a.timeframe && a.timeframe !== 'N/A' ? a.timeframe : '';
+                              return (
+                                <Link
+                                  key={a.id}
+                                  to={`/dashboard/analysis/${encodeURIComponent(a.id)}`}
+                                  className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-[var(--fill-2)]"
+                                >
+                                  <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--text-primary)]">
+                                    {String(a.symbol || 'N/A')}
+                                    {timeframe ? <span className="ml-1.5 font-normal text-[var(--text-secondary)]">{timeframe}</span> : null}
+                                  </span>
+                                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--fill-2)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)]">
+                                    <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--signal-hold)]" />
+                                    {signalStateLabel(t.analysis, state, entrySide(a.fullResponse?.watchPlan, a.recommendation))}
+                                  </span>
+                                  <span className="tabular-nums text-[11px] text-[var(--text-secondary)]">
+                                    {new Date(a.createdAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
+                                  </span>
+                                </Link>
+                              );
+                            })}
+                          </div>
                         </div>
                       )}
                     </>
