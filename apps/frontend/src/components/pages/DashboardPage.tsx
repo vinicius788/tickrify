@@ -1994,7 +1994,7 @@ const DashboardPage = () => {
   }
 
   return (
-    <div className="relative z-10 flex min-h-screen w-full overflow-x-hidden bg-[var(--bg-base)]">
+    <div className="relative z-10 flex min-h-screen w-full overflow-x-clip bg-[var(--bg-base)]">
       {/* Barra lateral (computador), visual novo de 07/12/2026: recolhe para so
           os icones, com o nome em tooltip e os contadores como badge. */}
       <aside
