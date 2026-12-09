@@ -80,7 +80,7 @@ describe('Aba Watching', () => {
     expect(row.textContent).toContain('Invalidation $ 4,150.00');
     expect(row.textContent).toContain(`Valid until ${formatUtcMoment(FUTURE, 'en-US')}`);
     expect(row.textContent).toContain('Alert: watching · Last checked 13:50 UTC · Checked every 5 minutes');
-    expect(within(row).getByText('Watching').className).toContain('--signal-hold');
+    expect(within(row).getByText('Watching').parentElement?.querySelector('[aria-hidden="true"]')?.className).toContain('--signal-hold');
     expect(within(row).queryByTestId('watch-journey')).toBeNull();
     fireEvent.click(within(row).getByText('Re-check now'));
     expect(navigate).toHaveBeenCalledWith('/dashboard/new?setup=s1');

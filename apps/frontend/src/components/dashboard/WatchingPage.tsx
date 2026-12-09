@@ -9,7 +9,6 @@ import { displayAsset } from '@/lib/api';
 import { formatAssetDistance, formatAssetPrice } from '@/lib/trading-ui';
 import { PriceTemplate } from './CopyPrice';
 import {
-  WATCH_TONE_CLASSES,
   alertDistancePct,
   checkFrequencyText,
   formatUtcMoment,
@@ -122,10 +121,20 @@ function WatchRow({ item, now, base }: { item: WatchingItem; now: number; base: 
   return (
     <li data-testid="watching-item" data-state={closed ? 'closed' : review ? 'reached' : 'open'} className="flex flex-col justify-between gap-3 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
       <div className="min-w-0">
-        <Link to={`${base}/analysis/${encodeURIComponent(item.analysisId)}`} className="text-[17px] font-bold tracking-[-0.03em] text-[var(--text-primary)] hover:underline">
-          <span>{displayAsset(item.symbol)}</span>
-          {item.timeframe ? <span key="tf" className="text-sm font-medium text-[var(--text-faint)]">{` ${item.timeframe}`}</span> : null}
-        </Link>
+        <div className="flex items-start justify-between gap-2">
+          <Link to={`${base}/analysis/${encodeURIComponent(item.analysisId)}`} className="min-w-0 text-[17px] font-bold tracking-[-0.03em] text-[var(--text-primary)] hover:underline">
+            <span>{displayAsset(item.symbol)}</span>
+            {item.timeframe ? <span key="tf" className="text-sm font-medium text-[var(--text-faint)]">{` ${item.timeframe}`}</span> : null}
+          </Link>
+          {closed ? (
+            <WatchVerdict key="verdict" watch={watch} tone={tone} caption={false} alignEnd />
+          ) : (
+            <span key="pill" className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--fill-2)] px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)]">
+              <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${review ? 'bg-[var(--signal-buy)]' : 'bg-[var(--signal-hold)]'}`} />
+              <span key={review ? 'reached' : 'watching'}>{review ? w.journey.reached : w.journey.watching}</span>
+            </span>
+          )}
+        </div>
         <p className="mt-1.5 text-[13px] tabular-nums text-[var(--text-primary)]">
           <PriceTemplate template={levelTemplate} prices={{ price: { value: watch.level, text: price(watch.level) } }} />
           {distance ? <span key="distance">{` · ${distance}`}</span> : null}
@@ -142,21 +151,14 @@ function WatchRow({ item, now, base }: { item: WatchingItem; now: number; base: 
         {open ? <NearNote key="near" near={item.alert?.near} /> : null}
         <Journey item={item} base={base} />
       </div>
-      <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border-subtle)] pt-3">
-        {closed ? (
-          <WatchVerdict key="verdict" watch={watch} tone={tone} caption={false} alignEnd />
-        ) : (
-          <span key="pill" className={`mr-auto w-fit rounded-full border px-2.5 py-1 text-xs font-semibold ${WATCH_TONE_CLASSES.watching}`}>
-            {review ? w.journey.reached : w.journey.watching}
-          </span>
-        )}
+      <div className="flex items-center justify-end gap-1.5">
         {open || review ? (
           <button
             key="recheck"
             type="button"
             onClick={recheck}
             disabled={follow.isPending}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--inverse-bg)] px-3.5 py-2.5 text-[13px] font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60"
+            className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-3 text-[13px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-60"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             <span>{w.recheck}</span>
@@ -173,7 +175,7 @@ function WatchRow({ item, now, base }: { item: WatchingItem; now: number; base: 
             track('watch_dismiss_clicked', { count: 1, surface: closed ? 'closed' : review ? 'reached' : 'open' });
             dismiss.mutate([item.analysisId], { onError: () => toast({ title: t.setups.actionFailed, variant: 'destructive' }) });
           }}
-          className="grid h-10 w-10 place-items-center rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)] disabled:opacity-60"
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[var(--text-faint)] transition-colors hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)] disabled:opacity-60"
         >
           <X className="h-3.5 w-3.5" />
         </button>
@@ -209,7 +211,7 @@ function Group({ id, title, note, items, now, base, clearAll = false }: { id: st
         ) : null}
       </div>
       {note ? <p className="mt-1 text-xs text-[var(--text-secondary)]">{note}</p> : null}
-      <ul className="mt-2.5 grid gap-2.5 md:grid-cols-2 xl:grid-cols-3">
+      <ul className="mt-2.5 grid gap-2.5 md:auto-rows-fr md:grid-cols-2 xl:grid-cols-3">
         {items.map((item) => <WatchRow key={item.analysisId} item={item} now={now} base={base} />)}
       </ul>
     </section>
