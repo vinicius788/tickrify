@@ -1060,12 +1060,13 @@
 
 
 /* Ilha de navegacao do celular (MobileNav, 10/11/2026). Com ela na tela
-   (html[data-bottom-nav]), a bolha fechada some no celular: o chat esta no
-   "Mais". O painel aberto sobe para cima da ilha, sem cobrir nenhum item. */
+   (html[data-bottom-nav]), a bolha fechada fica logo acima da ilha, so o
+   icone, como no modelo (08/12/2026; antes sumia e o chat ficava so no
+   "Mais"). O painel aberto sobe para cima da ilha, sem cobrir nenhum item. */
 @media (max-width: 767.98px) {
-  html[data-bottom-nav] .tk-chat-bubble { display: none; }
-  /* Chat da analise (AnalysisQuestions): a bolha fica logo acima da ilha. */
-  html[data-bottom-nav] .tk-ask-dock { bottom: calc(env(safe-area-inset-bottom, 0px) + 6.75rem); }
+  html[data-bottom-nav] .tk-chat-bubble { bottom: calc(env(safe-area-inset-bottom, 0px) + 6rem); right: 14px; }
+  /* Chat da analise (AnalysisQuestions): acima da bolha do suporte. */
+  html[data-bottom-nav] .tk-ask-dock { bottom: calc(env(safe-area-inset-bottom, 0px) + 12.5rem); }
   /* O aviso de cookies cobria a ilha inteira ate ser respondido. */
   html[data-bottom-nav] .site-cookie { bottom: calc(env(safe-area-inset-bottom, 0px) + 6.25rem); }
   html[data-bottom-nav] .tk-chat-panel {

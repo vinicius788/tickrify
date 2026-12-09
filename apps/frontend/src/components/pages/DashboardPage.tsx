@@ -2178,7 +2178,7 @@ const DashboardPage = () => {
         )}
 
         <div className="flex flex-1 overflow-hidden">
-          <main className="min-w-0 flex-1 overflow-y-auto px-3.5 pb-[calc(env(safe-area-inset-bottom,0px)+6.75rem)] pt-3 md:px-[26px] md:pb-9 md:pt-5">
+          <main className="min-w-0 flex-1 overflow-y-auto px-3.5 pb-[calc(env(safe-area-inset-bottom,0px)+9.5rem)] pt-3 md:px-[26px] md:pb-20 md:pt-5">
             <div className="flex flex-col gap-6 md:gap-8">
               {!isDemo && <CheckoutConfirmation hasPaidAccess={!isPlanLoading && isUnlimited} />}
               {user && !isDemo && !isPlanLoading && !isUsageUnavailable && plan === 'free' && (trial || trialBlocked) && (

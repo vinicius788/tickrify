@@ -1071,8 +1071,8 @@ describe('DashboardPage', () => {
       const nav = await screen.findByRole('navigation', { name: 'Navegação do painel' });
       expect(nav.querySelector('[aria-current="page"]')?.getAttribute('data-nav')).toBe('journal');
       expect(document.querySelector('a.flex-auto')).toBeNull();
-      // Folga embaixo para nada ficar atras da ilha (mais a area de seguranca do iPhone).
-      expect(document.querySelector('main')?.className).toContain('pb-[calc(env(safe-area-inset-bottom,0px)+6.75rem)]');
+      // Folga embaixo para nada ficar atras da ilha e da bolha de suporte (mais a area de seguranca do iPhone).
+      expect(document.querySelector('main')?.className).toContain('pb-[calc(env(safe-area-inset-bottom,0px)+9.5rem)]');
     });
 
     it('celular: Mais abre a folha e navega pela URL; a ilha marca o Mais', async () => {
