@@ -16,6 +16,7 @@ const DATE_LOCALES: Record<string, string> = {
 };
 
 type Load = 'loading' | 'ready' | 'failed';
+const SUBSCRIPTION_TIMEOUT_MS = 20_000;
 
 /**
  * Configuracoes (/dashboard/settings, 13/10/2026): conta e plano (status,
@@ -49,19 +50,31 @@ const SettingsPage = ({ eyebrow }: { eyebrow: ReactNode }) => {
         })
       : '';
 
-  const refresh = useCallback(async () => {
-    setLoad('loading');
+  // Teto da tela: a chamada da Stripe espera ate 45 s e tenta 2 vezes (checkout
+  // em cold start); aqui, passou de 20 s, mostra o erro com "Tentar de novo".
+  // Resposta que chega depois de outra leitura (ou do teto) e descartada.
+  const seq = useRef(0);
+  const refresh = useCallback(async (silent = false) => {
+    const mine = ++seq.current;
+    if (!silent) setLoad('loading');
     try {
-      const token = await getToken();
-      if (!token) throw new Error('no token');
-      const result = await getSubscription(token);
+      const result = await Promise.race([
+        (async () => {
+          const token = await getToken();
+          if (!token) throw new Error('no token');
+          return getSubscription(token);
+        })(),
+        new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error('timeout')), SUBSCRIPTION_TIMEOUT_MS)),
+      ]);
+      if (mine !== seq.current) return;
       const manual = result !== null && 'manualAccess' in result;
       setManualAccess(manual);
       setSubscription(manual ? null : result);
       window.dispatchEvent(new Event('tickrify:analysis-created'));
       setLoad('ready');
     } catch {
-      setLoad('failed');
+      // Releitura ao voltar para a aba que falha mantem o que ja esta na tela.
+      if (mine === seq.current && !silent) setLoad('failed');
     }
   }, [getToken]);
 
@@ -70,7 +83,7 @@ const SettingsPage = ({ eyebrow }: { eyebrow: ReactNode }) => {
   }, [refresh]);
 
   useEffect(() => {
-    const onFocus = () => { void refresh(); };
+    const onFocus = () => { void refresh(true); };
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
   }, [refresh]);
@@ -146,7 +159,7 @@ const SettingsPage = ({ eyebrow }: { eyebrow: ReactNode }) => {
   const statusTone = ended || pastDue || subscription?.cancelAtPeriodEnd ? 'var(--signal-hold)' : 'var(--signal-buy)';
 
   const card = 'rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-[18px]';
-  const row = 'flex items-center justify-between gap-4 border-t border-[var(--border-subtle)] py-3 text-sm';
+  const tile = 'rounded-xl bg-[var(--bg-base)] p-3';
 
   return (
     <div className="flex max-w-[880px] flex-col gap-2.5">
@@ -195,24 +208,26 @@ const SettingsPage = ({ eyebrow }: { eyebrow: ReactNode }) => {
               <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: statusTone }} />
               <span>{statusText}</span>
             </p>
-            <div className={row}>
-              <span className="text-[var(--text-secondary)]">{s.planLabel}</span>
-              <span className="text-[var(--text-primary)]">{cycleLabel}</span>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div className={tile}>
+                <div className="text-[11px] text-[var(--text-secondary)]">{s.planLabel}</div>
+                <div className="mt-0.5 text-sm font-semibold text-[var(--text-primary)]">{cycleLabel}</div>
+              </div>
+              {price ? (
+                <div key="price" className={tile}>
+                  <div className="text-[11px] text-[var(--text-secondary)]">{s.priceLabel}</div>
+                  <div className="mt-0.5 tabular-nums text-sm font-semibold text-[var(--text-primary)]">{price}</div>
+                </div>
+              ) : null}
+              {ended ? null : (
+                <div key="next" className={tile}>
+                  <div className="text-[11px] text-[var(--text-secondary)]">{s.nextChargeLabel}</div>
+                  <div className="mt-0.5 text-sm font-semibold text-[var(--text-primary)]">
+                    {subscription.nextChargeAt ? formatDate(subscription.nextChargeAt) : s.nextChargeNone}
+                  </div>
+                </div>
+              )}
             </div>
-            {price ? (
-              <div key="price" className={row}>
-                <span className="text-[var(--text-secondary)]">{s.priceLabel}</span>
-                <span className="tabular-nums text-[var(--text-primary)]">{price}</span>
-              </div>
-            ) : null}
-            {ended ? null : (
-              <div key="next" className={row}>
-                <span className="text-[var(--text-secondary)]">{s.nextChargeLabel}</span>
-                <span className="text-[var(--text-primary)]">
-                  {subscription.nextChargeAt ? formatDate(subscription.nextChargeAt) : s.nextChargeNone}
-                </span>
-              </div>
-            )}
 
             {subscription.pendingPayment ? <p role="status">{s.pendingPayment}</p> : null}
             {subscription.scheduledChange ? <div role="status">

@@ -111,6 +111,29 @@ describe('Configuracoes: assinatura e tema', () => {
     expect(screen.getByText('Your subscription is active again.')).toBeTruthy();
   });
 
+  it('assinatura que nao responde: em 20 s sai do carregando e oferece tentar de novo; voltar para a aba nao pisca o carregando', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      getSubscription.mockReturnValue(new Promise(() => undefined));
+      renderPage();
+      expect(screen.getByText('Loading your subscription')).toBeTruthy();
+      await vi.advanceTimersByTimeAsync(20_000);
+      const failed = await screen.findByText('Could not load your subscription. Try again in a moment.');
+      expect(screen.queryByText('Loading your subscription')).toBeNull();
+
+      getSubscription.mockResolvedValue(sub());
+      (failed.nextElementSibling as HTMLButtonElement).click();
+      expect(await screen.findByText(/Active, renews on/)).toBeTruthy();
+      getSubscription.mockReturnValue(new Promise(() => undefined));
+      window.dispatchEvent(new Event('focus'));
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(screen.getByText(/Active, renews on/)).toBeTruthy();
+      expect(screen.queryByText('Loading your subscription')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('assinante real no mensal: status, $29 e proxima cobranca', async () => {
     getSubscription.mockResolvedValue(sub({ billingCycle: 'monthly', amount: 29 }));
     renderPage();
