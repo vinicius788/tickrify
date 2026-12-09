@@ -4,6 +4,7 @@ import {
   BookOpen,
   CreditCard,
   Eye,
+  Globe,
   Handshake,
   History,
   LayoutGrid,
@@ -18,7 +19,8 @@ import type { ComponentType } from 'react';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { DiscordIcon } from '@/components/ui/DiscordIcon';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
-import { COMMUNITY_URL, trackCommunityClick } from '@/lib/analytics';
+import { LANGUAGES, type Language } from '@/lib/i18n';
+import { COMMUNITY_URL, track, trackCommunityClick } from '@/lib/analytics';
 import { openChat } from '@/lib/support-chat';
 
 /**
@@ -118,7 +120,7 @@ export function MobileNav({
   counts: Record<Counter, number>;
   signedIn: boolean;
 }) {
-  const { t } = useLanguage();
+  const { t, language, setLanguage } = useLanguage();
   const b = t.bottomNav;
   const [moreOpen, setMoreOpen] = useState(false);
   const typing = useTypingFocus();
@@ -278,6 +280,27 @@ export function MobileNav({
               );
             })}
           </ul>
+          {/* Idioma no celular (09/12/2026): a lateral do computador tem o seletor; aqui ele fica no Mais, a um toque de qualquer tela. */}
+          <label className={`${sheetRow} mt-1 border-t border-[var(--border-subtle)] pt-1`}>
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center text-[var(--text-secondary)]">
+              <Globe className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <select
+              data-testid="bottom-nav-language"
+              aria-label={t.language.select}
+              value={language}
+              onChange={(event) => {
+                const next = event.target.value as Language;
+                setLanguage(next);
+                track('language_changed', { language: next, from: language, surface: 'app' });
+              }}
+              className="min-w-0 flex-1 cursor-pointer border-0 bg-transparent text-base text-[var(--text-primary)] outline-none"
+            >
+              {LANGUAGES.map((lang) => (
+                <option key={lang.code} value={lang.code}>{lang.label}</option>
+              ))}
+            </select>
+          </label>
         </SheetContent>
       </Sheet>
     </>
