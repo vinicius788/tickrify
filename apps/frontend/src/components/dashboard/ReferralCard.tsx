@@ -27,7 +27,7 @@ const ReferralCard = ({ getToken, className }: { getToken: () => Promise<string 
       <section className={className} aria-labelledby="settings-referral">
         <h2 id="settings-referral" className="text-[15px] font-bold tracking-[-0.01em] text-[var(--text-primary)] mb-1">{s.title}</h2>
         <p className="text-sm text-[var(--text-secondary)]">
-          <Link to="/affiliate" className="underline underline-offset-2 hover:text-[var(--text-primary)]">{s.affiliate}</Link>
+          <Link to="/dashboard/affiliate" className="underline underline-offset-2 hover:text-[var(--text-primary)]">{s.affiliate}</Link>
         </p>
       </section>
     );

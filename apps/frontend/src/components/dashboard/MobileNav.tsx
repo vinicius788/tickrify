@@ -28,12 +28,11 @@ import { openChat } from '@/lib/support-chat';
  * barra lateral); nada aqui troca de area por estado. Os itens saem das duas
  * listas abaixo: area nova no "Mais" e uma linha em MORE_ITEMS.
  */
-export type MobileNavSection = 'home' | 'new' | 'trades' | 'journal' | 'watching' | 'strategy' | 'plans' | 'settings' | 'news';
+export type MobileNavSection = 'home' | 'new' | 'trades' | 'journal' | 'watching' | 'strategy' | 'plans' | 'settings' | 'news' | 'affiliate';
 type Messages = ReturnType<typeof useLanguage>['t'];
 type Counter = 'alerts' | 'chat' | 'news';
 type Target =
   | { kind: 'section'; section: MobileNavSection }
-  | { kind: 'href'; href: string }
   | { kind: 'chat' }
   | { kind: 'discord' };
 
@@ -58,7 +57,7 @@ export const MORE_ITEMS: NavItem[] = [
   { id: 'plans', icon: CreditCard, label: (t) => t.nav.plans, target: { kind: 'section', section: 'plans' } },
   { id: 'settings', icon: Settings, label: (t) => t.nav.settings, target: { kind: 'section', section: 'settings' } },
   { id: 'news', icon: Sparkles, label: (t) => t.whatsNew.menu, target: { kind: 'section', section: 'news' }, counter: 'news' },
-  { id: 'affiliates', icon: Handshake, label: (t) => t.nav.affiliates, target: { kind: 'href', href: '/affiliate' } },
+  { id: 'affiliates', icon: Handshake, label: (t) => t.nav.affiliates, target: { kind: 'section', section: 'affiliate' } },
   { id: 'chat', icon: MessageCircle, label: (t) => t.chat.menu, target: { kind: 'chat' }, counter: 'chat' },
   { id: 'discord', icon: DiscordIcon, label: (t) => t.community.join, target: { kind: 'discord' } },
 ];
@@ -248,10 +247,6 @@ export function MobileNav({
                       aria-current={activeNav === target.section ? 'page' : undefined}
                       className={`${sheetRow} ${focusRing} ${activeNav === target.section ? 'bg-[var(--fill-3)]' : ''}`}
                     >
-                      {body}
-                    </Link>
-                  ) : target.kind === 'href' ? (
-                    <Link to={target.href} onClick={close} className={`${sheetRow} ${focusRing}`}>
                       {body}
                     </Link>
                   ) : target.kind === 'chat' ? (

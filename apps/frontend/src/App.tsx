@@ -5,7 +5,7 @@ import PricingPage from "@/components/pages/PricingPage";
 import ReportProblemButton from "@/components/ReportProblemButton";
 import ProtectedRoute from "@/components/routing/ProtectedRoute";
 import { RouteAnalytics } from "@/components/providers/RouteAnalytics";
-import { BrowserRouter as Router, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter as Router, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "@/components/ui/toaster";
 import { SignIn, SignUp, GoogleOneTap, SignedOut } from "@clerk/clerk-react";
 import { Suspense, lazy, useEffect, type ReactNode } from "react";
@@ -33,7 +33,6 @@ if (typeof window !== "undefined" && /^\/(dashboard|demo)(\/|$)/.test(window.loc
 const AdminPage = lazy(() => import("@/components/pages/AdminPage"));
 const AccuracyPage = lazy(() => import("@/components/pages/AccuracyPage"));
 const AffiliatesPage = lazy(() => import("@/components/pages/AffiliatesPage"));
-const AffiliateDashboardPage = lazy(() => import("@/components/pages/AffiliateDashboardPage"));
 const TryPage = lazy(() => import("@/components/pages/TryPage"));
 const TermsPage = lazy(() => import("@/components/pages/TermsPage"));
 const CookiePolicyPage = lazy(() => import("@/components/pages/CookiePolicyPage"));
@@ -101,6 +100,15 @@ function OneTapOutsideTry() {
  * Âncora fica de fora: quem chega em /#platform quer justamente parar no meio,
  * e quem cuida disso é o SiteLayout.
  */
+/**
+ * /affiliate (link dos e-mails, da vitrine e da volta do login) abre o painel
+ * do afiliado DENTRO da area logada; o ?code= da previa publica vai junto.
+ */
+function AffiliateRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={`/dashboard/affiliate${search}`} replace />;
+}
+
 function ScrollToTopOnRouteChange() {
   const { pathname, hash } = useLocation();
 
@@ -163,13 +171,13 @@ function App() {
           {/* Pagina publica de acuracia (Fase 5): o scoreboard do motor. */}
           <Route path="/accuracy" element={<AccuracyPage />} />
           {/* Programa de afiliados: /affiliates e a vitrine publica (so as regras
-              padrao); /affiliate e o painel de quem ja participa. */}
+              padrao); /affiliate leva ao painel de quem ja participa, na area logada. */}
           <Route path="/affiliates" element={<AffiliatesPage />} />
           <Route
             path="/affiliate"
             element={
               <ProtectedRoute>
-                <AffiliateDashboardPage />
+                <AffiliateRedirect />
               </ProtectedRoute>
             }
           />

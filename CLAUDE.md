@@ -321,7 +321,7 @@ Detalhe completo de cada item: `_local/CLAUDE-historico-ate-2026-11-23.md`.
 
 - **Rotas por URL** (`parseDashboardPath` em `DashboardPage.tsx`): `/dashboard`,
   `/new`, `/analysis/:id`, `/trades`, `/journal`, `/watching`, `/strategy`,
-  `/plans`, `/settings`, `/news`, `/setups/:id`. `noindex`, fora do sitemap.
+  `/plans`, `/settings`, `/news`, `/affiliate` (o `/affiliate` solto redireciona para ca, com o `?code=`), `/setups/:id`. `noindex`, fora do sitemap.
 - **Gratis esgotado** (`isFreeLocked`): servidor responde 402 em historico,
   diario, resultado, alertas, setups. Paywall unico `Paywall.tsx` (6 idiomas).
 - **Setups e alertas:** seguir (`TrackedSetup`), atualizar = analise nova com

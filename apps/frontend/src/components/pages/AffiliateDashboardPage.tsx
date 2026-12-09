@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useUser } from '@clerk/clerk-react';
-import SiteLayout from '@/components/layout/SiteLayout';
-import { seoFor, useSeo } from '@/hooks/useSeo';
 import { useToast } from '@/hooks/use-toast';
 import { AffiliateShareButton } from '@/components/dashboard/ShareCard';
 import { track } from '@/lib/analytics';
@@ -18,7 +16,8 @@ import {
 } from '@/hooks/useAffiliates';
 
 /**
- * Painel do afiliado (/affiliate, logado, noindex).
+ * Painel do afiliado (/dashboard/affiliate, dentro da area logada: lateral,
+ * tema e ilha do celular vem da casca; /affiliate redireciona para ca).
  *
  * So exibe o que o servidor calculou: saldo, comissoes e saques chegam em
  * centavos de USD de /api/affiliates/me. O pedido de saque manda apenas PARA
@@ -53,7 +52,16 @@ const AUDIENCES: Array<{ value: AffiliateApplication['audience']; label: string 
 ];
 
 const inputClass =
-  'w-full rounded-lg border border-[var(--s-hair)] bg-transparent px-3 py-2 text-base text-[var(--s-ink)]';
+  'w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-3.5 py-2.5 text-base text-[var(--text-primary)] outline-none';
+const card = 'rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)]';
+const inkButton =
+  'inline-flex items-center justify-center rounded-xl bg-[var(--inverse-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-50';
+const smallButton =
+  'inline-flex shrink-0 items-center rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-2 text-[13px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)]';
+const eyebrow = 'mb-2 block text-xs text-[var(--text-secondary)]';
+const note = 'text-sm text-[var(--text-secondary)]';
+const th = 'px-3 py-2.5 text-left text-xs font-medium text-[var(--text-secondary)]';
+const td = 'px-3 py-2.5 tabular-nums text-[var(--text-primary)]';
 
 type CodeState = 'idle' | 'checking' | 'available' | 'taken' | 'invalid' | 'unknown';
 
@@ -134,7 +142,7 @@ function ApplicationForm({
       }}
     >
       <label className="block text-sm">
-        <span className="mb-1 block text-[var(--s-ink)]">Your coupon code</span>
+        <span className="mb-1 block text-[var(--text-primary)]">Your coupon code</span>
         <input
           type="text"
           value={code}
@@ -149,13 +157,13 @@ function ApplicationForm({
           aria-describedby="affiliate-code-hint"
           className={`${inputClass} font-mono uppercase`}
         />
-        <span id="affiliate-code-hint" className="mt-1 block text-xs text-[var(--s-mute)]" aria-live="polite">
+        <span id="affiliate-code-hint" className="mt-1 block text-xs text-[var(--text-secondary)]" aria-live="polite">
           <span key={codeState}>{CODE_HINT[codeState] || 'Letters A to Z and numbers, 4 to 20 characters. It is also your link code.'}</span>
         </span>
       </label>
-      <p className="text-sm text-[var(--s-body)]">Everything below is optional. We already have the email on your account.</p>
+      <p className="text-sm text-[var(--text-secondary)]">Everything below is optional. We already have the email on your account.</p>
       <label className="block text-sm">
-        <span className="mb-1 block text-[var(--s-ink)]">Where is your audience? (optional)</span>
+        <span className="mb-1 block text-[var(--text-primary)]">Where is your audience? (optional)</span>
         <select value={platform} onChange={(e) => setPlatform(e.target.value as AffiliateApplication['platform'] | '')} className={inputClass}>
           <option value="">Not specified</option>
           {PLATFORMS.map((p) => (
@@ -166,7 +174,7 @@ function ApplicationForm({
         </select>
       </label>
       <label className="block text-sm">
-        <span className="mb-1 block text-[var(--s-ink)]">Link to your profile, channel or community (optional)</span>
+        <span className="mb-1 block text-[var(--text-primary)]">Link to your profile, channel or community (optional)</span>
         <input
           type="url"
           value={url}
@@ -175,10 +183,10 @@ function ApplicationForm({
           maxLength={300}
           className={inputClass}
         />
-        {!urlOk ? <span className="mt-1 block text-xs text-[var(--s-mute)]">Use the full link, starting with https://, or leave it empty.</span> : null}
+        {!urlOk ? <span className="mt-1 block text-xs text-[var(--text-secondary)]">Use the full link, starting with https://, or leave it empty.</span> : null}
       </label>
       <label className="block text-sm">
-        <span className="mb-1 block text-[var(--s-ink)]">How many followers or members? (optional)</span>
+        <span className="mb-1 block text-[var(--text-primary)]">How many followers or members? (optional)</span>
         <select value={audience} onChange={(e) => setAudience(e.target.value as AffiliateApplication['audience'] | '')} className={inputClass}>
           <option value="">Not specified</option>
           {AUDIENCES.map((a) => (
@@ -189,7 +197,7 @@ function ApplicationForm({
         </select>
       </label>
       <label className="block text-sm">
-        <span className="mb-1 block text-[var(--s-ink)]">Anything you want to tell us? (optional)</span>
+        <span className="mb-1 block text-[var(--text-primary)]">Anything you want to tell us? (optional)</span>
         <textarea
           value={note}
           onChange={(e) => setNote(e.target.value)}
@@ -199,7 +207,7 @@ function ApplicationForm({
           className={inputClass}
         />
       </label>
-      <button type="submit" disabled={sending || !urlOk || !codeOk} className="site-btn site-btn-primary">
+      <button type="submit" disabled={sending || !urlOk || !codeOk} className={inkButton}>
         {sending ? 'Sending...' : 'Send application'}
       </button>
     </form>
@@ -219,11 +227,11 @@ function CopyField({ label, value }: { label: string; value: string }) {
     }
   };
   return (
-    <div className="rounded-[18px] border border-[var(--s-hair)] bg-white p-4">
-      <div className="text-xs text-[var(--s-mute)]">{label}</div>
+    <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
+      <div className="text-xs text-[var(--text-secondary)]">{label}</div>
       <div className="mt-1.5 flex items-center gap-1.5">
-        <code className="min-w-0 flex-1 truncate rounded-[10px] bg-[var(--s-soft)] px-3 py-2.5 font-mono text-[13px] text-[var(--s-ink)]">{value}</code>
-        <button type="button" onClick={copy} className="site-btn site-btn-sm site-btn-glass">
+        <code className="min-w-0 flex-1 truncate rounded-[10px] bg-[var(--fill-2)] px-3 py-2.5 font-mono text-[13px] text-[var(--text-primary)]">{value}</code>
+        <button type="button" onClick={copy} className={smallButton}>
           Copy
         </button>
       </div>
@@ -255,10 +263,10 @@ function PostKit({ data }: { data: AffiliateShareData }) {
   };
   return (
     <div className="flex flex-col gap-2.5 lg:flex-row">
-      <div className="min-w-0 rounded-[18px] border border-[var(--s-hair)] bg-white p-[18px] lg:flex-[1_1_360px] lg:self-start">
-        <span className="site-eyebrow">Your post kit</span>
-        <h3 className="mt-1 text-[15px] font-semibold text-[var(--s-ink)]">Your code, ready to post</h3>
-        <p className="mt-1 text-[13px] leading-relaxed text-[var(--s-mute)]">
+      <div className="min-w-0 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-[18px] lg:flex-[1_1_360px] lg:self-start">
+        <span className="text-xs text-[var(--text-secondary)]">Your post kit</span>
+        <h3 className="mt-1 text-[15px] font-semibold text-[var(--text-primary)]">Your code, ready to post</h3>
+        <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-secondary)]">
           An image with your coupon code and your link, in the sizes of a post, a feed and a story, plus a short video
           version. Pair it with one of the captions below.
         </p>
@@ -266,24 +274,24 @@ function PostKit({ data }: { data: AffiliateShareData }) {
           <AffiliateShareButton data={data} />
         </div>
       </div>
-      <div className="min-w-0 rounded-[18px] border border-[var(--s-hair)] bg-white p-4 lg:flex-[1_1_320px]">
-        <div className="text-sm font-semibold text-[var(--s-ink)]">Captions</div>
+      <div className="min-w-0 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 lg:flex-[1_1_320px]">
+        <div className="text-sm font-semibold text-[var(--text-primary)]">Captions</div>
         <div className="mt-2.5 flex flex-col gap-2">
           {CAPTIONS.map((c) => (
-            <div key={c.kind} className="flex flex-col rounded-[14px] bg-[var(--s-soft)] p-3">
+            <div key={c.kind} className="flex flex-col rounded-[14px] bg-[var(--fill-2)] p-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="text-[13px] font-semibold text-[var(--s-ink)]">{c.label}</div>
+                <div className="text-[13px] font-semibold text-[var(--text-primary)]">{c.label}</div>
                 <button
                   type="button"
                   onClick={() => copy(c.kind, c.label)}
                   aria-label={`Copy ${c.label.toLowerCase()}`}
-                  className="site-btn site-btn-sm site-btn-glass"
+                  className={smallButton}
                 >
                   Copy
                 </button>
               </div>
-              <p className="mt-0.5 text-xs text-[var(--s-mute)]">{c.hint}</p>
-              <p className="mt-2 whitespace-pre-line text-[13px] text-[var(--s-ink)]">{buildAffiliateCaption(data, c.kind)}</p>
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{c.hint}</p>
+              <p className="mt-2 whitespace-pre-line text-[13px] text-[var(--text-primary)]">{buildAffiliateCaption(data, c.kind)}</p>
             </div>
           ))}
         </div>
@@ -293,7 +301,6 @@ function PostKit({ data }: { data: AffiliateShareData }) {
 }
 
 const AffiliateDashboardPage = () => {
-  useSeo(seoFor('/affiliate'));
   const { toast } = useToast();
   const { query, join, requestPayout, checkCode } = useAffiliateDashboard();
   const { user } = useUser();
@@ -319,27 +326,24 @@ const AffiliateDashboardPage = () => {
     });
 
   return (
-    <SiteLayout>
+    <div className="flex flex-col">
       {data?.affiliate && data.balances && data.stats ? null : (
-      <section className="site-phead">
-        <div className="site-wrap">
-          <span className="site-eyebrow">Affiliate dashboard</span>
-          <h1 className="site-h2 site-h2-52" style={{ marginInline: 'auto' }}>Your referrals and earnings</h1>
-          {query.isLoading ? <p className="site-lead">Loading your dashboard.</p> : null}
-          {query.isError ? <p className="site-lead">Your dashboard is not loading right now. Refresh in a moment.</p> : null}
-        </div>
-      </section>
+      <div>
+        <p className="text-[13px] text-[var(--text-secondary)]">Affiliate dashboard</p>
+        <h1 className="mt-0.5 text-[26px] font-bold tracking-[-0.045em] text-[var(--text-primary)] md:text-[30px]">Your referrals and earnings</h1>
+        {query.isLoading ? <p key="loading" className="mt-2 text-sm text-[var(--text-secondary)]">Loading your dashboard.</p> : null}
+        {query.isError ? <p key="error" className="mt-2 text-sm text-[var(--text-secondary)]">Your dashboard is not loading right now. Refresh in a moment.</p> : null}
+      </div>
       )}
 
       {data && !data.affiliate ? (
-        <section className="site-aff-body">
-          <div className="site-wrap">
-            <div className="site-callout">
-              <h3>You are not in the affiliate program yet</h3>
-              <p>
+        <div className="mt-4">
+            <div className={`${card} p-5`}>
+              <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">You are not in the affiliate program yet</h3>
+              <p className="mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">
                 Tell us about your audience. We review every application by hand and approve partners whose
                 community is a good fit for Tickrify.{' '}
-                <Link to="/affiliates">Read the program details.</Link>
+                <Link to="/affiliates" className="underline underline-offset-2 hover:text-[var(--text-primary)]">Read the program details.</Link>
               </p>
               <ApplicationForm
                 sending={join.isPending}
@@ -352,39 +356,35 @@ const AffiliateDashboardPage = () => {
                 }
               />
             </div>
-          </div>
-        </section>
+        </div>
       ) : null}
 
       {data?.affiliate?.status === 'PENDING' || data?.affiliate?.status === 'REJECTED' ? (
-        <section className="site-aff-body">
-          <div className="site-wrap">
-            <div className="site-callout">
+        <div className="mt-4">
+            <div className={`${card} p-5`}>
               {data.affiliate.status === 'PENDING' ? (
                 <>
-                  <h3>Request received. We'll review it and email you.</h3>
-                  <p>Your coupon code and referral link will appear here once you are approved.</p>
+                  <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">Request received. We'll review it and email you.</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">Your coupon code and referral link will appear here once you are approved.</p>
                 </>
               ) : (
                 <>
-                  <h3>Your application was not approved</h3>
-                  <p>If you think this is a mistake, contact support@tickrify.com.</p>
+                  <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">Your application was not approved</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">If you think this is a mistake, contact support@tickrify.com.</p>
                 </>
               )}
             </div>
-          </div>
-        </section>
+        </div>
       ) : null}
 
       {data?.affiliate && data.balances && data.stats ? (
-        <section className="site-aff-body">
-          <div className="site-wrap">
-            <div className="relative flex flex-wrap items-center gap-5 overflow-hidden rounded-[22px] bg-[var(--s-ink)] p-6 text-white md:p-[26px]">
+        <div className="mt-4">
+            <div className="relative flex flex-wrap items-center gap-5 overflow-hidden rounded-[22px] bg-[var(--panel-bg)] p-6 text-[var(--panel-fg)] shadow-[inset_0_0_0_1px_var(--panel-ring)] md:p-[26px]">
               <span aria-hidden="true" className="pointer-events-none absolute -right-20 -top-[120px] h-[360px] w-[360px] rounded-full bg-[radial-gradient(circle,rgba(46,230,107,.25),rgba(0,102,255,.1)_45%,transparent_70%)]" />
               <div className="relative min-w-0 flex-[1_1_320px]">
-                <span className="text-xs text-[var(--s-night-mute)]">Affiliate dashboard</span>
-                <h1 className="mt-1 text-[28px] font-bold tracking-[-0.045em] md:text-[30px]">Your referrals and earnings</h1>
-                <p className="mt-1.5 text-sm leading-relaxed text-[var(--s-night-mute)]">
+                <span className="text-xs text-[var(--panel-muted)]">Affiliate dashboard</span>
+                <h1 className="mt-1 text-2xl font-bold leading-tight tracking-[-0.045em] md:text-[30px]">Your referrals and earnings</h1>
+                <p className="mt-1.5 text-sm leading-relaxed text-[var(--panel-muted)]">
                   Your commission: {data.affiliate.commissionPercent}% of what each referred customer pays for{' '}
                   {program?.commissionMonths ?? 12} months.
                 </p>
@@ -392,51 +392,51 @@ const AffiliateDashboardPage = () => {
             </div>
 
             {data.affiliate.status === 'SUSPENDED' ? (
-              <div className="site-callout">
-                <h3>Your affiliate account is suspended</h3>
-                <p>New referrals and payouts are paused. Contact support@tickrify.com if you think this is a mistake.</p>
+              <div className={`${card} p-5`}>
+                <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">Your affiliate account is suspended</h3>
+                <p className="mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">New referrals and payouts are paused. Contact support@tickrify.com if you think this is a mistake.</p>
               </div>
             ) : null}
 
-            <div className="mt-2.5 grid gap-2.5 md:grid-cols-2">
+            <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-2.5 md:grid-cols-2">
               <CopyField label="Coupon code" value={data.affiliate.couponCode ?? ""} />
               <CopyField label="Referral link" value={`${window.location.origin}/?ref=${data.affiliate.referralCode}`} />
             </div>
 
             <div className="mt-2.5 grid grid-cols-2 gap-2.5 md:grid-cols-4">
-                <div className="rounded-[18px] border border-[var(--s-hair)] bg-white px-4 py-3.5">
-                  <div className="text-xs text-[var(--s-mute)]">Link clicks</div>
-                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--s-ink)]">{data.stats.clicks}</div>
+                <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
+                  <div className="text-xs text-[var(--text-secondary)]">Link clicks</div>
+                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--text-primary)]">{data.stats.clicks}</div>
                 </div>
-                <div className="rounded-[18px] border border-[var(--s-hair)] bg-white px-4 py-3.5">
-                  <div className="text-xs text-[var(--s-mute)]">Signups</div>
-                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--s-ink)]">{data.stats.signups}</div>
+                <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
+                  <div className="text-xs text-[var(--text-secondary)]">Signups</div>
+                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--text-primary)]">{data.stats.signups}</div>
                 </div>
-                <div className="rounded-[18px] border border-[var(--s-hair)] bg-white px-4 py-3.5">
-                  <div className="text-xs text-[var(--s-mute)]">Paying customers</div>
-                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--s-ink)]">{data.stats.paidCustomers}</div>
+                <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
+                  <div className="text-xs text-[var(--text-secondary)]">Paying customers</div>
+                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--text-primary)]">{data.stats.paidCustomers}</div>
                 </div>
-                <div className="rounded-[18px] border border-[var(--s-hair)] bg-white px-4 py-3.5">
-                  <div className="text-xs text-[var(--s-mute)]">Revenue generated</div>
-                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--s-ink)]">{formatUsd(data.stats.revenueCents)}</div>
+                <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
+                  <div className="text-xs text-[var(--text-secondary)]">Revenue generated</div>
+                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--text-primary)]">{formatUsd(data.stats.revenueCents)}</div>
                 </div>
-                <div className="rounded-[18px] border border-[var(--s-hair)] bg-white px-4 py-3.5">
-                  <div className="text-xs text-[var(--s-mute)]">Total earned</div>
-                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--s-ink)]">{formatUsd(data.balances.totalEarnedCents)}</div>
+                <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
+                  <div className="text-xs text-[var(--text-secondary)]">Total earned</div>
+                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--text-primary)]">{formatUsd(data.balances.totalEarnedCents)}</div>
                 </div>
-                <div className="rounded-[18px] border border-[var(--s-hair)] bg-white px-4 py-3.5">
-                  <div className="text-xs text-[var(--s-mute)]">Pending</div>
-                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--s-ink)]">{formatUsd(data.balances.pendingCents)}</div>
-                  <div className="mt-1 text-[11px] text-[var(--s-mute)]">Clears {program?.holdDays ?? 30} days after payment</div>
+                <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
+                  <div className="text-xs text-[var(--text-secondary)]">Pending</div>
+                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--text-primary)]">{formatUsd(data.balances.pendingCents)}</div>
+                  <div className="mt-1 text-[11px] text-[var(--text-secondary)]">Clears {program?.holdDays ?? 30} days after payment</div>
                 </div>
-                <div className="rounded-[18px] border border-[var(--s-hair)] bg-white px-4 py-3.5">
-                  <div className="text-xs text-[var(--s-mute)]">Available</div>
-                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--s-ink)]">{formatUsd(data.balances.availableCents)}</div>
-                  {data.balances.inPayoutCents > 0 ? (<div className="mt-1 text-[11px] text-[var(--s-mute)]">{formatUsd(data.balances.inPayoutCents)} in a payout request</div>) : null}
+                <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
+                  <div className="text-xs text-[var(--text-secondary)]">Available</div>
+                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--text-primary)]">{formatUsd(data.balances.availableCents)}</div>
+                  {data.balances.inPayoutCents > 0 ? (<div className="mt-1 text-[11px] text-[var(--text-secondary)]">{formatUsd(data.balances.inPayoutCents)} in a payout request</div>) : null}
                 </div>
-                <div className="rounded-[18px] border border-[var(--s-hair)] bg-white px-4 py-3.5">
-                  <div className="text-xs text-[var(--s-mute)]">Paid out</div>
-                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--s-ink)]">{formatUsd(data.balances.paidCents)}</div>
+                <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
+                  <div className="text-xs text-[var(--text-secondary)]">Paid out</div>
+                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--text-primary)]">{formatUsd(data.balances.paidCents)}</div>
                 </div>
             </div>
 
@@ -452,8 +452,8 @@ const AffiliateDashboardPage = () => {
               </div>
             ) : null}
 
-            <div className="mb-12 mt-10">
-              <span className="site-eyebrow">Payout</span>
+            <div className="mt-6">
+              <span className={eyebrow}>Payout</span>
               {data.canRequestPayout ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <input
@@ -463,19 +463,19 @@ const AffiliateDashboardPage = () => {
                     maxLength={200}
                     placeholder="Where to send it, e.g. PayPal: you@email.com"
                     aria-label="Payout destination"
-                    className="min-w-[260px] flex-1 rounded-lg border border-[var(--s-hair)] bg-transparent px-3 py-2 text-base text-[var(--s-ink)]"
+                    className={`${inputClass} min-w-[240px] flex-1`}
                   />
                   <button
                     type="button"
                     onClick={onPayout}
                     disabled={requestPayout.isPending || method.trim().length < 5}
-                    className="site-btn site-btn-primary"
+                    className={inkButton}
                   >
                     {requestPayout.isPending ? 'Requesting...' : `Request ${formatUsd(data.balances.availableCents)}`}
                   </button>
                 </div>
               ) : (
-                <p className="site-note">
+                <p className={note}>
                   {data.payouts?.some((p) => p.status === 'REQUESTED' || p.status === 'APPROVED')
                     ? 'You have a payout in progress. We will contact you when it is sent.'
                     : `You can request a payout once you have ${formatUsd((program?.minPayoutUsd ?? 50) * 100)} available.`}
@@ -483,59 +483,59 @@ const AffiliateDashboardPage = () => {
               )}
             </div>
 
-            <div className="mb-12">
-              <span className="site-eyebrow">Commission history</span>
+            <div className="mt-6">
+              <span className={eyebrow}>Commission history</span>
               {data.commissions && data.commissions.length > 0 ? (
-                <div className="site-tablewrap">
-                  <table className="site-table">
+                <div className={`${card} overflow-x-auto`}>
+                  <table className="w-full text-sm">
                     <thead>
                       <tr>
-                        <th>Date</th>
-                        <th>Customer</th>
-                        <th>Paid</th>
-                        <th>Status</th>
-                        <th>Commission</th>
+                        <th className={th}>Date</th>
+                        <th className={th}>Customer</th>
+                        <th className={th}>Paid</th>
+                        <th className={th}>Status</th>
+                        <th className={th}>Commission</th>
                       </tr>
                     </thead>
                     <tbody>
                       {data.commissions.map((c) => (
-                        <tr key={c.id}>
-                          <td>{date(c.createdAt)}</td>
-                          <td>{c.customer}</td>
-                          <td>{formatUsd(c.amountPaidCents)}</td>
-                          <td>
+                        <tr key={c.id} className="border-t border-[var(--border-subtle)]">
+                          <td className={td}>{date(c.createdAt)}</td>
+                          <td className={td}>{c.customer}</td>
+                          <td className={td}>{formatUsd(c.amountPaidCents)}</td>
+                          <td className={td}>
                             {STATUS_LABEL[c.status]}
                             {c.status === 'PENDING' ? ` until ${date(c.availableAt)}` : ''}
                           </td>
-                          <td>{formatUsd(c.commissionCents)}</td>
+                          <td className={td}>{formatUsd(c.commissionCents)}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
               ) : (
-                <p className="site-note">No commissions yet. They appear here when a referred customer pays.</p>
+                <p className={note}>No commissions yet. They appear here when a referred customer pays.</p>
               )}
             </div>
 
             {data.payouts && data.payouts.length > 0 ? (
-              <div className="mb-12">
-                <span className="site-eyebrow">Payout history</span>
-                <div className="site-tablewrap">
-                  <table className="site-table">
+              <div className="mt-6">
+                <span className={eyebrow}>Payout history</span>
+                <div className={`${card} overflow-x-auto`}>
+                  <table className="w-full text-sm">
                     <thead>
                       <tr>
-                        <th>Requested</th>
-                        <th>Status</th>
-                        <th>Amount</th>
+                        <th className={th}>Requested</th>
+                        <th className={th}>Status</th>
+                        <th className={th}>Amount</th>
                       </tr>
                     </thead>
                     <tbody>
                       {data.payouts.map((p) => (
-                        <tr key={p.id}>
-                          <td>{date(p.requestedAt)}</td>
-                          <td>{p.status.charAt(0) + p.status.slice(1).toLowerCase()}{p.paidAt ? ` on ${date(p.paidAt)}` : ''}</td>
-                          <td>{formatUsd(p.amountCents)}</td>
+                        <tr key={p.id} className="border-t border-[var(--border-subtle)]">
+                          <td className={td}>{date(p.requestedAt)}</td>
+                          <td className={td}>{p.status.charAt(0) + p.status.slice(1).toLowerCase()}{p.paidAt ? ` on ${date(p.paidAt)}` : ''}</td>
+                          <td className={td}>{formatUsd(p.amountCents)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -543,10 +543,9 @@ const AffiliateDashboardPage = () => {
                 </div>
               </div>
             ) : null}
-          </div>
-        </section>
+        </div>
       ) : null}
-    </SiteLayout>
+    </div>
   );
 };
 

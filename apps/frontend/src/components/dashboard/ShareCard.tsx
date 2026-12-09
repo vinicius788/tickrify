@@ -485,7 +485,7 @@ export function AffiliateShareButton({ data }: { data: AffiliateShareData }) {
           setOpen(true);
           onTrack('opened');
         }}
-        className="site-btn site-btn-primary"
+        className="inline-flex items-center justify-center rounded-xl bg-[var(--inverse-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90"
       >
         Open your post
       </button>

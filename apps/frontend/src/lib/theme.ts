@@ -10,8 +10,8 @@ import { buildApiUrl } from './api';
  * pintar o tema certo ANTES do React, sem piscar o escuro). O servidor ganha
  * quando os dois divergem, porque e onde a pessoa escolheu por ultimo.
  *
- * So o painel muda (/dashboard, /demo, /admin): a vitrine, o blog e o
- * /affiliate (feito com o visual da vitrine) continuam escuros, por isso o
+ * So o painel muda (/dashboard, /demo, /admin; o painel do afiliado mora em
+ * /dashboard/affiliate): a vitrine e o blog continuam escuros, por isso o
  * atributo sai ao navegar para fora. O script do index.html usa a mesma lista.
  */
 export type Theme = 'dark' | 'light';

@@ -51,6 +51,7 @@ import { AnalysisProcessingError, analysisFailureTelemetry } from "@/lib/analysi
 import { DiscordIcon } from "@/components/ui/DiscordIcon";
 import { MobileNav } from "@/components/dashboard/MobileNav";
 import WhatsNewPage, { useWhatsNewUnseen } from "@/components/dashboard/WhatsNew";
+import AffiliateDashboardPage from "@/components/pages/AffiliateDashboardPage";
 import { afterNextPaint, asRecord, isPageTranslated, scrollToTop } from "@/lib/utils";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
@@ -138,7 +139,7 @@ const DATE_LOCALES: Record<string, string> = {
   pt: 'pt-BR', en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', ja: 'ja-JP',
 };
 
-type View = 'dashboard' | 'new-analysis' | 'sample' | 'my-trades' | 'journal' | 'watching' | 'strategy' | 'plans' | 'settings' | 'news' | 'setup' | 'analysis-result' | 'loading' | 'error' | 'locked';
+type View = 'dashboard' | 'new-analysis' | 'sample' | 'my-trades' | 'journal' | 'watching' | 'strategy' | 'plans' | 'settings' | 'news' | 'affiliate' | 'setup' | 'analysis-result' | 'loading' | 'error' | 'locked';
 
 /**
  * Rotas do painel (05/10/2026). Antes era UMA rota so e as areas eram estado
@@ -156,11 +157,12 @@ type View = 'dashboard' | 'new-analysis' | 'sample' | 'my-trades' | 'journal' | 
  *   /dashboard/strategy           perfil de estrategia
  *   /dashboard/plans              planos, sem sair do painel
  *   /dashboard/settings           conta, assinatura (portal da Stripe) e tema
+ *   /dashboard/affiliate          painel do afiliado (/affiliate redireciona para ca)
  *   /dashboard/setups/:id         um setup acompanhado e as versoes dele
  *   /dashboard/new?setup=:id      atualizar esse setup (o envio de sempre)
  */
-type Section = 'home' | 'new' | 'sample' | 'analysis' | 'trades' | 'journal' | 'watching' | 'strategy' | 'plans' | 'settings' | 'news' | 'setups';
-type NavSection = 'home' | 'new' | 'trades' | 'journal' | 'watching' | 'strategy' | 'plans' | 'settings' | 'news';
+type Section = 'home' | 'new' | 'sample' | 'analysis' | 'trades' | 'journal' | 'watching' | 'strategy' | 'plans' | 'settings' | 'news' | 'affiliate' | 'setups';
+type NavSection = 'home' | 'new' | 'trades' | 'journal' | 'watching' | 'strategy' | 'plans' | 'settings' | 'news' | 'affiliate';
 const SECTION_PATH: Record<NavSection, string> = {
   home: '',
   new: '/new',
@@ -171,6 +173,7 @@ const SECTION_PATH: Record<NavSection, string> = {
   plans: '/plans',
   settings: '/settings',
   news: '/news',
+  affiliate: '/affiliate',
 };
 
 function parseDashboardPath(pathname: string): { base: string; section: Section | null; param: string | null } {
@@ -182,7 +185,7 @@ function parseDashboardPath(pathname: string): { base: string; section: Section 
   if (first === 'new' && second === 'example' && third && rest.length === 3) return { base, section: 'sample', param: third };
   if (first === 'analysis' && second && rest.length === 2) return { base, section: 'analysis', param: decodeURIComponent(second) };
   if (first === 'setups' && second && rest.length === 2) return { base, section: 'setups', param: decodeURIComponent(second) };
-  if (rest.length === 1 && ['trades', 'journal', 'watching', 'strategy', 'plans', 'settings', 'news'].includes(first)) {
+  if (rest.length === 1 && ['trades', 'journal', 'watching', 'strategy', 'plans', 'settings', 'news', 'affiliate'].includes(first)) {
     return { base, section: first as Section, param: null };
   }
   return { base, section: null, param: null };
@@ -662,6 +665,8 @@ const DashboardPage = () => {
         return 'settings';
       case 'news':
         return 'news';
+      case 'affiliate':
+        return 'affiliate';
       case 'setups':
         return 'setup';
       default:
@@ -1646,6 +1651,8 @@ const DashboardPage = () => {
         return <SettingsPage eyebrow={viewEyebrow()} />;
       case 'news':
         return <WhatsNewPage base={base} eyebrow={viewEyebrow()} />;
+      case 'affiliate':
+        return <AffiliateDashboardPage />;
       case 'plans':
         return (
           <div className="flex flex-col gap-4">
@@ -1924,6 +1931,8 @@ const DashboardPage = () => {
               ? t.nav.settings
               : activeNav === 'news'
               ? t.whatsNew.menu
+              : activeNav === 'affiliate'
+              ? t.nav.affiliates
               : activeNav === 'home'
                 ? t.nav.dashboard
                 : t.nav.newAnalysis;
@@ -2072,7 +2081,7 @@ const DashboardPage = () => {
                 badge={newsUnseen > 0 ? { key: 'news-unseen', value: String(newsUnseen), label: t.whatsNew.badge.replace('{n}', String(newsUnseen)) } : null}
               />
             </Link>
-            <Link to="/affiliate" className={footerItemClass(false)}>
+            <Link to={navLink('affiliate')} aria-current={activeNav === 'affiliate' ? 'page' : undefined} className={footerItemClass(activeNav === 'affiliate')}>
               <SideItemBody collapsed={sidebarCollapsed} icon={<Handshake className="h-4 w-4" />} label={t.nav.affiliates} />
             </Link>
             {/* Chat com o fundador: abre a bolha ja na conversa. */}

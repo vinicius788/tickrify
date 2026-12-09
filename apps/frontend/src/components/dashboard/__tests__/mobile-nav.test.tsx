@@ -14,7 +14,7 @@ vi.mock('@/lib/analytics', async (importOriginal) => ({
 
 const PATHS: Record<MobileNavSection, string> = {
   home: '/dashboard', new: '/dashboard/new', trades: '/dashboard/trades', journal: '/dashboard/journal', watching: '/dashboard/watching',
-  strategy: '/dashboard/strategy', plans: '/dashboard/plans', settings: '/dashboard/settings', news: '/dashboard/news',
+  strategy: '/dashboard/strategy', plans: '/dashboard/plans', settings: '/dashboard/settings', news: '/dashboard/news', affiliate: '/dashboard/affiliate',
 };
 
 function Where() {
