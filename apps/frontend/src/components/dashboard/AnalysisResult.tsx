@@ -7,7 +7,6 @@ import {
   Bookmark,
   AlertCircle,
   AlertTriangle,
-  ChevronDown,
   Lightbulb,
   Info,
   MessageCircle,
@@ -31,7 +30,7 @@ import { ShareComposerButton } from './ShareCard';
 import type { ClosedTrade, ReadShareData } from '@/lib/share-card';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import type { AIAnalysisResponse, WatchEntry, WatchLevels } from '@/lib/api';
 import { buildCodeSummaryText, isCodeSummary, type CodeSummaryTexts } from '@/lib/code-summary';
 import { WhatAISaw } from './WhatAISaw';
@@ -551,7 +550,6 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
     LDN: t.analysis.sessions.london,
     NY: t.analysis.sessions.newYork,
   };
-  const [showInvalidation, setShowInvalidation] = useState(false);
   const [allEvents, setAllEvents] = useState(false);
   const [printTab, setPrintTab] = useState<'current' | 'previous'>('current');
   // Entrada registrada pelo trader neste WATCH; segue a analise aberta na tela.
@@ -2071,31 +2069,30 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
         {/* Card de niveis so em BUY/SELL. No WAIT ele contradizia o veredito
             (entrada, stop e alvos de um trade que a IA manda nao fazer) e alguem
             podia operar esses precos. O plano de gatilhos acima substitui. */}
+        {/* Key levels do Analysis.dc.html, so em BUY/SELL. No WAIT ele contradizia o veredito
+            (entrada, stop e alvos de um trade que a IA manda nao fazer) e alguem podia operar
+            esses precos. Linha sem dado some. */}
         {!isWaitVerdict && (
-        <Card
-          data-testid="levels-card"
-          className="surface-terminal-elevated h-fit w-full rounded-[18px] fade-in-stagger"
-          style={{ animationDelay: '200ms' }}
-        >
-          <CardHeader className="pb-2">
-            <CardTitle className="tk-display text-lg">{t.analysis.levels}</CardTitle>
-            {levelsEstimated && (
-              <p data-testid="levels-estimated" className="text-xs text-[var(--text-secondary)]">{r.levelsEstimated}</p>
-            )}
-            {entryWarnings.length > 0 ? (
-              <ul key="entry-warnings" className="mt-1 space-y-1">
-                {entryWarnings.map((item) => (
-                  <li key={item} data-testid={`entry-warning-${item}`} className="flex items-start gap-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-                    <Info className="mt-0.5 h-3.5 w-3.5 flex-none text-[var(--text-faint)]" aria-hidden="true" />
-                    <span>{item === 2 ? r.entryWarningLocation : item === 7 ? r.entryWarningRoom : item === 8 ? r.entryWarningLate : item === 9 ? r.entryWarningTrend : item === 10 ? r.entryWarningForex : r.entryWarningNextTarget}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </CardHeader>
-          <CardContent className="space-y-3 text-sm">
+        <section data-testid="levels-card" className="h-fit w-full rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">{t.analysis.levels}</h3>
+            {entryType ? <span key="etype" className="text-[11px] text-[var(--text-faint)]">{`${t.analysis.entryType}: ${entryType}`}</span> : null}
+          </div>
+          {levelsEstimated && (
+            <p data-testid="levels-estimated" className="mt-1 text-xs text-[var(--text-secondary)]">{r.levelsEstimated}</p>
+          )}
+          {entryWarnings.length > 0 ? (
+            <ul key="entry-warnings" className="mt-1.5 space-y-1">
+              {entryWarnings.map((item) => (
+                <li key={item} data-testid={`entry-warning-${item}`} className="flex items-start gap-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  <Info className="mt-0.5 h-3.5 w-3.5 flex-none text-[var(--text-faint)]" aria-hidden="true" />
+                  <span>{item === 2 ? r.entryWarningLocation : item === 7 ? r.entryWarningRoom : item === 8 ? r.entryWarningLate : item === 9 ? r.entryWarningTrend : item === 10 ? r.entryWarningForex : r.entryWarningNextTarget}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           {profilesAvailable ? (
-            <div key="profile-tabs" role="tablist" aria-label={t.analysis.levels} className="flex rounded-[10px] bg-[var(--fill-2)] p-[3px]">
+            <div key="profile-tabs" role="tablist" aria-label={t.analysis.levels} className="mt-2.5 flex rounded-[11px] bg-[var(--fill-1)] p-[3px]">
               {ENGINE_PROFILES.map((key) => (
                 <button
                   key={key}
@@ -2110,6 +2107,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
               ))}
             </div>
           ) : null}
+          <div className="mt-1.5">
           {profilesAvailable && activeProfile !== ownProfile ? (() => {
             // Outro perfil: o que o motor decidiu para ele na mesma leitura (so leitura, a decisao da conta nao muda).
             const other = asRecord(profileRecords[activeProfile]);
@@ -2151,125 +2149,101 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
                 </ul>
               </div>
             )}
-            <div className="grid grid-cols-2 gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-overlay)] p-3">
-              <div>
-                <p className="text-xs text-[var(--text-secondary)]">{riskRewardLabel}</p>
-                <p className={`tabular-nums text-base font-semibold ${riskRewardTone}`}>
-                  {riskReward !== null ? `${formatNumber(riskReward, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })} : 1` : 'N/A'}
-                </p>
-                {!invalidTradePlan && tradeTone !== 'hold' && (rrTp1 !== null || rrTp2 !== null) && (
-                  <p className="tabular-nums text-[10px] text-[var(--text-secondary)]">
-                    {[rrTp1 !== null ? `TP1 ${formatNumber(rrTp1, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })}` : null, rrTp2 !== null ? `TP2 ${formatNumber(rrTp2, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })}` : null]
-                      .filter(Boolean)
-                      .join(' · ')}
+
+            <ul className="flex flex-col">
+              {([
+                ['current', t.analysis.currentPrice, currentPrice, null, 'text-[var(--text-secondary)]'],
+                ['entry', t.analysis.entry, entry, null, 'text-[var(--text-primary)]'],
+                ['stop', t.analysis.stopLoss, stopLoss, stopPercent === null ? null : `${formatSignedPercent(stopPercent)}${stopPips !== null ? ` · ${stopPips}p` : ''}`, 'text-[var(--signal-sell)]'],
+                ['tp1', 'TP1', takeProfit1, takeProfit1Percent === null ? null : `${formatPositivePercent(takeProfit1Percent)}${tp1Pips !== null ? ` · ${tp1Pips}p` : ''}`, 'text-[var(--signal-buy)]'],
+                ['tp2', 'TP2', takeProfit2, takeProfit2Percent === null ? null : `${formatPositivePercent(takeProfit2Percent)}${tp2Pips !== null ? ` · ${tp2Pips}p` : ''}`, 'text-[var(--signal-buy)]'],
+              ] as const).map(([field, label, value, note, tone]) => value === null ? null : (
+                <li key={field} className="flex items-center gap-2 border-b border-[var(--border-subtle)] py-2.5">
+                  <span className={`flex-1 text-[13px] ${tone}`}>{label}</span>
+                  <CopyPrice value={value} text={formatPrice(value)} field={field} className={`text-[15px] font-semibold tabular-nums ${tone}`} />
+                  {note ? <span key="note" className="ml-1 text-[11px] tabular-nums text-[var(--text-faint)]">{note}</span> : null}
+                </li>
+              ))}
+            </ul>
+
+            {riskReward !== null ? (
+              <div key="rr-grid" className="mt-2.5 grid grid-cols-2 gap-1.5">
+                <div className="rounded-[10px] bg-[var(--bg-base)] px-3 py-2.5">
+                  <p className="text-[11px] text-[var(--text-secondary)]">{riskRewardLabel}</p>
+                  <p className={`text-base font-semibold tabular-nums ${riskRewardTone}`}>
+                    {`${formatNumber(riskReward, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })} : 1`}
                   </p>
-                )}
-                {riskRewardLow && (
-                  <p className="mt-0.5 tabular-nums text-[10px] font-semibold text-[var(--signal-sell)]">
-                    {r.rrBelowIdeal}
-                  </p>
-                )}
+                  {!invalidTradePlan && tradeTone !== 'hold' && (rrTp1 !== null || rrTp2 !== null) && (
+                    <p className="text-[10px] tabular-nums text-[var(--text-secondary)]">
+                      {[rrTp1 !== null ? `TP1 ${formatNumber(rrTp1, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })}` : null, rrTp2 !== null ? `TP2 ${formatNumber(rrTp2, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })}` : null]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  )}
+                  {riskRewardLow && (
+                    <p className="mt-0.5 text-[10px] font-semibold tabular-nums text-[var(--signal-sell)]">{r.rrBelowIdeal}</p>
+                  )}
+                </div>
+                {riskReward > 0 ? (
+                  <div key="be" className="rounded-[10px] bg-[var(--bg-base)] px-3 py-2.5">
+                    <p className="text-[11px] text-[var(--text-secondary)]">{r.breakEvenAt}</p>
+                    <p className="text-base font-semibold tabular-nums text-[var(--text-primary)]">{`${breakevenWinRate(riskReward)}%`}</p>
+                  </div>
+                ) : null}
               </div>
-              <div>
-                <p className="text-xs text-[var(--text-secondary)]">{t.analysis.confluence}</p>
-                <p className="tabular-nums text-base font-semibold text-[var(--text-primary)]">
-                  {confluence ? confluence.display : 'N/A'}
-                </p>
-              </div>
-            </div>
+            ) : null}
             {/* Empate (02/12/2026): so conta, 1 / (1 + R). Ensina o que o R exige, sem prometer acerto. */}
             {riskReward !== null && riskReward > 0 ? (
-              <p data-testid="breakeven-line" className="text-xs leading-relaxed text-[var(--text-secondary)]">
+              <p data-testid="breakeven-line" className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
                 {r.breakeven
                   .replace('{r}', formatNumber(riskReward, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }))
                   .replace('{p}', String(breakevenWinRate(riskReward)))}
               </p>
             ) : null}
 
-            <div className="space-y-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
-              <div className="flex items-center justify-between gap-3 rounded px-2 py-1">
-                <span className="text-[var(--text-secondary)]">{t.analysis.currentPrice}</span>
-                <CopyPrice value={currentPrice} text={formatPrice(currentPrice)} field="current" className="tabular-nums font-semibold text-[var(--text-primary)] transition-opacity hover:opacity-80" />
-              </div>
-
-              <div className="flex items-center justify-between gap-3 rounded border-t border-[var(--border-subtle)] px-2 py-1">
-                <span className="text-[var(--text-secondary)]">● {t.analysis.entry}</span>
-                <CopyPrice value={entry} text={formatPrice(entry)} field="entry" className="tabular-nums font-semibold text-[var(--text-primary)] transition-opacity hover:opacity-80" />
-              </div>
-
-              <div className="flex items-center justify-between gap-3 rounded border-t border-[var(--border-subtle)] px-2 py-1">
-                <span className="whitespace-nowrap text-[var(--signal-sell)]">▼ {t.analysis.stopLoss}</span>
-                <span className="text-right"><CopyPrice value={stopLoss} text={formatPrice(stopLoss)} field="stop" className="tabular-nums font-semibold text-[var(--signal-sell)] transition-opacity hover:opacity-80" /> <span className="tabular-nums text-xs">{formatSignedPercent(stopPercent)}</span>
-                  {stopPips !== null && <span className="ml-1 tabular-nums text-[10px] text-[var(--signal-sell)]/70">{stopPips}p</span>}</span>
-              </div>
-
-              <div className="flex items-center justify-between gap-3 rounded border-t border-[var(--border-subtle)] px-2 py-1">
-                <span className="text-[var(--signal-buy)]">▲ TP1</span>
-                <span className="text-right"><CopyPrice value={takeProfit1} text={formatPrice(takeProfit1)} field="tp1" className="tabular-nums font-semibold text-[var(--signal-buy)] transition-opacity hover:opacity-80" /> <span className="tabular-nums text-xs">{formatPositivePercent(takeProfit1Percent)}</span>
-                  {tp1Pips !== null && <span className="ml-1 tabular-nums text-[10px] text-[var(--signal-buy)]/70">{tp1Pips}p</span>}</span>
-              </div>
-
-              <div className="flex items-center justify-between gap-3 rounded border-t border-[var(--border-subtle)] px-2 py-1">
-                <span className="text-[var(--signal-buy)]">▲ TP2</span>
-                <span className="text-right"><CopyPrice value={takeProfit2} text={formatPrice(takeProfit2)} field="tp2" className="tabular-nums font-semibold text-[var(--signal-buy)] transition-opacity hover:opacity-80" /> <span className="tabular-nums text-xs">{formatPositivePercent(takeProfit2Percent)}</span>
-                  {tp2Pips !== null && <span className="ml-1 tabular-nums text-[10px] text-[var(--signal-buy)]/70">{tp2Pips}p</span>}</span>
-              </div>
-
-              {entryType && (
-                <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-overlay)] px-2 py-1.5 text-xs">
-                  <span className="text-[var(--text-secondary)]">{t.analysis.entryType}: </span>
-                  <span className="tabular-nums font-medium text-[var(--text-primary)]">{entryType}</span>
-                  {/* Trava de coerência: com R/R abaixo do ideal, não exibir "entrar a
-                      mercado agora" (contradiz o aviso). Mostra orientação de aguardar recuo. */}
-                  {invalidTradePlan ? null : riskRewardLow && entryType.toLowerCase() === 'market' ? (
-                    <p className="mt-0.5 text-[var(--signal-hold)]">{r.entryCautionRRLow}</p>
-                  ) : (
-                    entryCondition && <p className="mt-0.5 text-[var(--text-secondary)]">{entryCondition}</p>
-                  )}
-                </div>
-              )}
-
-              {invalidationLevel !== null && invalidationLevel > 0 && (
-                <div className="rounded border border-[var(--signal-sell)]/30 bg-[var(--signal-sell-bg)] px-2 py-1.5 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setShowInvalidation((v) => !v)}
-                    className="flex w-full items-center justify-between gap-2 text-left"
-                    aria-expanded={showInvalidation}
-                  >
-                    <span>
-                      <span className="text-[var(--signal-sell)]">{t.analysis.invalidation}: </span>
-                      <CopyPrice value={invalidationLevel} text={formatPrice(invalidationLevel)} field="invalidation" className="tabular-nums font-semibold text-[var(--signal-sell)]" />
-                    </span>
-                    {invalidationNote && (
-                      <ChevronDown
-                        className={`h-3.5 w-3.5 flex-shrink-0 text-[var(--signal-sell)] transition-transform ${showInvalidation ? 'rotate-180' : ''}`}
-                      />
-                    )}
-                  </button>
-                  {showInvalidation && invalidationNote && (
-                    <p className="mt-1 text-[var(--signal-sell)]/70">{invalidationNote}</p>
-                  )}
-                </div>
-              )}
-
-              {sessionNote && (
-                <p className="rounded-sm bg-[var(--bg-overlay)] px-2 py-1.5 text-xs text-[var(--text-secondary)]">
-                  {sessionNote}
+            <div className="mt-2.5 flex flex-col gap-1.5 text-[13px] leading-relaxed text-[var(--text-secondary)] empty:hidden">
+              {/* Trava de coerencia: com R/R abaixo do ideal, nao exibir "entrar a mercado agora"
+                  (contradiz o aviso). Mostra orientacao de aguardar recuo. */}
+              {entryType && !invalidTradePlan && riskRewardLow && entryType.toLowerCase() === 'market' ? (
+                <p key="caution" className="text-[var(--signal-hold)]">{r.entryCautionRRLow}</p>
+              ) : entryCondition && !invalidTradePlan ? (
+                <p key="condition">{entryCondition}</p>
+              ) : null}
+              {invalidationLevel !== null && invalidationLevel > 0 ? (
+                <p key="inv">
+                  <b className="font-semibold text-[var(--signal-sell)]">{`${t.analysis.invalidation}: `}</b>
+                  <CopyPrice value={invalidationLevel} text={formatPrice(invalidationLevel)} field="invalidation" className="font-semibold tabular-nums text-[var(--signal-sell)]" />
+                  {invalidationNote ? <span key="note">{` ${invalidationNote}`}</span> : null}
                 </p>
-              )}
+              ) : null}
+              {!proseHidden && (partialExitStrategy || hasStructuredExit) ? (
+                <p key="partial">
+                  <b className="font-semibold text-[var(--text-primary)]">{`${t.analysis.partialExit}: `}</b>
+                  {partialExitStrategy ?? [tp1ClosePercent !== null ? `TP1 ${Math.round(tp1ClosePercent)}%` : null, tp2ClosePercent !== null ? `TP2 ${Math.round(tp2ClosePercent)}%` : null, breakevenTrigger ? `${t.analysis.breakeven}: ${breakevenTrigger}` : null].filter(Boolean).join(' · ')}
+                </p>
+              ) : null}
+              {!proseHidden && alternativeScenario && !watchText?.planBRepeats ? (
+                <p key="planb">
+                  <b className="font-semibold text-[var(--text-primary)]">{`${t.analysis.planB}: `}</b>
+                  {alternativeScenario}
+                </p>
+              ) : null}
+              {sessionNote ? <p key="session" className="text-xs">{sessionNote}</p> : null}
             </div>
-                      </>
+
+            {confluence ? (
+              <div key="confluence" className="mt-2.5">
+                <p className="text-[11px] font-semibold text-[var(--text-secondary)]">{t.analysis.confluence}</p>
+                <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-[var(--fill-2)] px-[9px] py-[5px] text-xs font-semibold tabular-nums text-[var(--text-primary)]">{confluence.display}</span>
+              </div>
+            ) : null}
+            </>
           )}
-</CardContent>
-        </Card>
+          </div>
+        </section>
         )}
           {!isWaitVerdict && !invalidTradePlan && tradeTone !== 'hold' ? (
-            <Card key="sizing" className="surface-terminal-elevated rounded-[18px]">
-              <CardContent className="p-4">
-                <PositionSizingCalculator entry={entry} stopLoss={stopLoss} />
-              </CardContent>
-            </Card>
+            <PositionSizingCalculator key="sizing" entry={entry} stopLoss={stopLoss} variant="card" />
           ) : null}
       {/* NO_TRADE com velas reais: os dois lados do preco, calculados pelo codigo. Analise antiga ou print: nada. */}
       {signalState === 'NO_TRADE' && (analysisData.fullResponse?.aiLevel || (analysisData.fullResponse?.dataMode === 'real_data' && analysisData.fullResponse.levelMap)) ? (

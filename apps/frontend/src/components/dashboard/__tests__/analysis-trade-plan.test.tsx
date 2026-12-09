@@ -99,9 +99,9 @@ describe('stored trade-plan integrity', () => {
     const data = analysis(110);
     Object.assign(data.fullResponse!.analysis!, { confluenceScore: score });
     render(<LanguageProvider><AnalysisResult analysisData={data} uploadedImage={null} /></LanguageProvider>);
-    const label = screen.getByText(getTranslations('pt').analysis.confluence);
-    expect(label.parentElement!.textContent).toContain('N/A');
-    expect(label.parentElement!.textContent).not.toContain('0/100');
+    // Sem dado, o bloco some (nunca N/A nem um zero inventado).
+    expect(screen.queryByText(getTranslations('pt').analysis.confluence)).toBeNull();
+    expect(document.body.textContent).not.toContain('0/100');
   });
 
   it.each([
@@ -113,8 +113,8 @@ describe('stored trade-plan integrity', () => {
     Object.assign(data.fullResponse!.analysis!, levels);
     const before = JSON.stringify(data);
     render(<LanguageProvider><AnalysisResult analysisData={data} uploadedImage={null} /></LanguageProvider>);
-    expect(screen.getByText('10.5p')).toBeTruthy();
-    expect(screen.getByText('20.5p')).toBeTruthy();
+    expect(screen.getByText(/· 10\.5p$/)).toBeTruthy();
+    expect(screen.getByText(/· 20\.5p$/)).toBeTruthy();
     expect(JSON.stringify(data)).toBe(before);
   });
 
@@ -229,7 +229,7 @@ describe('stored trade-plan integrity', () => {
     Object.assign(data.fullResponse!.analysis!, { entryType: 'limit', entryCondition });
     const before = JSON.stringify(data);
     render(<LanguageProvider><AnalysisResult analysisData={data} uploadedImage={null} /></LanguageProvider>);
-    expect(screen.getByText('limit')).toBeTruthy();
+    expect(screen.getByText(`${getTranslations(language as 'en').analysis.entryType}: limit`)).toBeTruthy();
     expect(screen.getByText(entryCondition)).toBeTruthy();
     expect(data.status).toBe('completed'); // Analysis processing, not an executed trade.
     expect(JSON.stringify(data)).toBe(before);
