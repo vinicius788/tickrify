@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowRight, MessageCircle, X } from 'lucide-react';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { track } from '@/lib/analytics';
@@ -161,6 +162,12 @@ export default function AnalysisQuestions({ analysisId, signalState }: { analysi
     void send(text, false);
   };
 
+  // No computador o painel abre por cima do grafico do resultado (Analysis.dc.html, .tka-askc);
+  // no celular, ou fora do resultado, segue a folha de baixo.
+  const chartSlot = open && typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 768px)').matches
+    ? document.querySelector<HTMLElement>('[data-ask-slot]')
+    : null;
+
   const leftText = remaining === 1 ? a.leftOne : a.left.replace('{n}', String(remaining));
   const outText = notice === 'noneDay' ? a.noneDay : a.noneAnalysis;
   const userBubble = 'ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-[var(--inverse-bg)] px-3.5 py-2.5 text-sm text-[var(--inverse-fg)]';
@@ -194,11 +201,14 @@ export default function AnalysisQuestions({ analysisId, signalState }: { analysi
       {open ? (
         <>
           <button type="button" aria-label={a.close} tabIndex={-1} onClick={() => setOpen(false)} className="fixed inset-0 z-[79] bg-black/40 md:hidden" />
+          <AskFrame slot={chartSlot}>
           <section
             role="dialog"
             aria-label={a.title}
             data-testid="analysis-questions"
-            className="fixed inset-x-0 bottom-0 z-[80] flex max-h-[85dvh] flex-col overflow-hidden rounded-t-[22px] border border-[var(--border-subtle)] bg-[var(--bg-card)] pb-[env(safe-area-inset-bottom,0px)] shadow-2xl md:inset-x-auto md:bottom-20 md:right-4 md:max-h-[min(600px,calc(100dvh-7rem))] md:w-[400px] md:rounded-[22px] md:pb-0"
+            className={chartSlot
+              ? 'absolute bottom-3 right-3 top-3 z-[6] flex w-[360px] max-w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)] shadow-[0_30px_70px_rgba(10,10,15,0.22)]'
+              : 'fixed inset-x-0 bottom-0 z-[80] flex max-h-[85dvh] flex-col overflow-hidden rounded-t-[22px] border border-[var(--border-subtle)] bg-[var(--bg-card)] pb-[env(safe-area-inset-bottom,0px)] shadow-2xl md:inset-x-auto md:bottom-20 md:right-4 md:max-h-[min(600px,calc(100dvh-7rem))] md:w-[400px] md:rounded-[22px] md:pb-0'}
           >
             <header className="flex items-center gap-2.5 border-b border-[var(--border-subtle)] px-4 py-3.5">
               <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-[var(--inverse-bg)] text-[var(--inverse-fg)]">
@@ -299,8 +309,14 @@ export default function AnalysisQuestions({ analysisId, signalState }: { analysi
               <p className="tk-meta mt-2 text-[11px] text-[var(--text-faint)]">{a.disclaimer}</p>
             </div>
           </section>
+          </AskFrame>
         </>
       ) : null}
     </div>
   );
+}
+
+/** Leva o painel para dentro do grafico quando ha lugar para ele (portal), senao fica onde esta. */
+function AskFrame({ slot, children }: { slot: HTMLElement | null; children: ReactNode }) {
+  return slot ? createPortal(children, slot) : <>{children}</>;
 }

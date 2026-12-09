@@ -59,6 +59,7 @@ import {
   signalStateLabel,
 } from '@/lib/trading-ui';
 import { asRecord } from '@/lib/utils';
+import { FollowSetupButton } from '@/components/dashboard/SetupAlertBar';
 import { computeDirectionalRiskReward } from '@/lib/trade-plan';
 import { useExpiryClock, watchTone } from '@/lib/setups';
 
@@ -1266,6 +1267,9 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
     : stateTone === 'buy' ? 'var(--on-panel-buy)' : stateTone === 'sell' ? 'var(--on-panel-sell)' : signalState === 'WATCH' ? 'var(--on-panel-warn)' : 'var(--panel-muted)';
   const realCandles = fullResponse.dataMode === 'real_data';
   const showAsk = !sample && alertsEnabled && Boolean(analysisData.id) && analysisData.status === 'completed';
+  // Seguir e "I'm in this trade" so na analise real da conta, com o plano vivo.
+  const followable = alertsEnabled && !sample && !isDemo && !historicalPrint && Boolean(analysisData.id) && analysisData.status === 'completed' && !watchLayout;
+  const tradeAnchor = alertsEnabled && !sample && !isDemo && !historicalPrint && Boolean(analysisData.id) && analysisData.status === 'completed' && (stripEnter || (watchLayout && !watchClosed));
   const actionBtn = 'inline-flex items-center gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-4 py-2.5 text-[13px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)]';
 
   return (
@@ -1311,14 +1315,52 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
         ) : null}
       </header>
 
-      {/* Grafico em cartao escuro nos dois temas (09/12/2026): veredito acima, print inteiro no
-          meio e faixa do plano embaixo, nada por cima das velas nem da regua de preco. Sem linhas
-          do plano no print: nao se sabe onde ficam os precos na imagem da pessoa. */}
-      <section data-testid="result-hero" className="relative rounded-[24px] bg-[var(--media-bg)] p-2.5 text-[var(--panel-fg)] shadow-[0_30px_70px_rgba(10,10,15,0.22)]">
-        <div className="rounded-[18px] border border-white/10 bg-[rgba(255,255,255,0.04)] px-[18px] py-4">
+      {/* Grafico do Analysis.dc.html (09/12/2026): o print inteiro ocupa a area (object-contain,
+          sem corte nem distorcao); veredito em vidro no canto, faixa do plano embaixo e o Ask
+          abre por cima (data-ask-slot). Sem linhas do plano no print: nao se sabe onde ficam
+          os precos na imagem da pessoa. */}
+      <section
+        data-testid="result-hero"
+        data-ask-slot=""
+        className="relative h-[540px] overflow-hidden rounded-[24px] bg-[var(--chart-bg)] text-[var(--panel-fg)] shadow-[0_30px_70px_rgba(10,10,15,0.22)] md:h-[620px]"
+      >
+        {imageUrl ? (
+          <img
+            key={printTab === 'previous' && previousPrint ? 'img-prev' : 'img'}
+            src={String(printTab === 'previous' && previousPrint ? previousPrint.url : imageUrl)}
+            alt={t.analysis.chartAnalyzed}
+            className="absolute inset-0 h-full w-full object-contain"
+          />
+        ) : (
+          <div key="noimg" className="absolute inset-0 flex items-center justify-center text-sm text-[var(--panel-muted)]">
+            {t.analysis.imageUnavailable}
+          </div>
+        )}
+
+        {previousPrint && imageUrl ? (
+          <div key="print-tabs" role="tablist" aria-label={t.analysis.chartAnalyzed} className="absolute right-3.5 top-3.5 z-[3] flex gap-1 rounded-[10px] bg-[var(--chart-chip)] p-[3px]">
+            {(['current', 'previous'] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                aria-selected={printTab === tab}
+                onClick={() => setPrintTab(tab)}
+                className={`rounded-lg px-2.5 py-[5px] text-xs transition-colors ${printTab === tab ? 'bg-[var(--panel-fg)] font-semibold text-[var(--chart-bg)]' : 'text-[var(--panel-muted)] hover:text-[var(--panel-fg)]'}`}
+              >
+                {tab === 'current'
+                  ? <span key="c">{t.analysis.printCurrent}</span>
+                  : <span key="p">{t.analysis.printPrevious.replace('{n}', String(previousPrint.version))}</span>}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
+        <div className={`absolute left-3.5 z-[3] max-w-[360px] rounded-[18px] border border-[var(--chart-glass-ring)] bg-[var(--chart-glass)] px-[18px] py-4 backdrop-blur-[14px] max-md:right-3.5 max-md:max-w-none ${previousPrint && imageUrl ? 'top-14 md:top-3.5' : 'top-3.5'}`}>
           <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--panel-muted)]">
             <span key="sym" className="tabular-nums">{symbol} {timeframe}</span>
-            {strongRead ? <span key="strong" data-testid="strong-read" title={r.codeSummary.strongReadNote} className="rounded-full bg-white/10 px-2 py-0.5 text-[var(--panel-fg)]">{r.codeSummary.strongRead}</span> : null}
+            {strongRead ? <span key="strong-dot" aria-hidden="true">·</span> : null}
+            {strongRead ? <span key="strong" data-testid="strong-read" title={r.codeSummary.strongReadNote}>{r.codeSummary.strongRead}</span> : null}
           </div>
           <div
             data-testid="signal-state"
@@ -1326,35 +1368,35 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
             className="mt-2 flex items-center gap-2.5"
           >
             <span aria-hidden="true" className="h-3 w-3 flex-none rounded-full" style={{ background: verdictDot }} />
-            <span className="text-[28px] font-bold leading-none tracking-[-0.05em] md:text-[32px]">{historicalPrint ? t.analysis.historicalPrintChip : watchClosed ? r.watch.chipClosed : codeSummary ? r.codeSummary.label[codeSummary.action] : watchLayout && breakoutPlan ? (watchPlan?.direction === 'long' ? r.codeSummary.breakoutBuy : r.codeSummary.breakoutSell) : watchLayout ? (watchPlan?.direction === 'long' ? (pendingEntry ? r.watch.pendingBuy : r.watch.chipBuy) : (pendingEntry ? r.watch.pendingSell : r.watch.chipSell)) : signalStateLabel(t.analysis, signalState, entrySide(watchPlan, analysisData.recommendation))}</span>
+            <span className="text-[26px] font-bold leading-none tracking-[-0.05em] md:text-[32px]">{historicalPrint ? t.analysis.historicalPrintChip : watchClosed ? r.watch.chipClosed : codeSummary ? r.codeSummary.label[codeSummary.action] : watchLayout && breakoutPlan ? (watchPlan?.direction === 'long' ? r.codeSummary.breakoutBuy : r.codeSummary.breakoutSell) : watchLayout ? (watchPlan?.direction === 'long' ? (pendingEntry ? r.watch.pendingBuy : r.watch.chipBuy) : (pendingEntry ? r.watch.pendingSell : r.watch.chipSell)) : signalStateLabel(t.analysis, signalState, entrySide(watchPlan, analysisData.recommendation))}</span>
           </div>
-          {watchText && !watchClosed ? <p key="watch" data-testid="watch-headline" className="mt-2 text-[13px] leading-relaxed text-[var(--panel-fg)]">{watchText.headline}</p> : null}
+          {watchText && !watchClosed ? <p key="watch" data-testid="watch-headline" className="mt-1.5 text-[13px] leading-relaxed text-[var(--panel-fg)]">{watchText.headline}</p> : null}
           {isWaitVerdict && !watchLayout ? (
             // Explica o WAIT onde ele aparece: sem isto a pessoa le so a palavra e entende que a ferramenta nao respondeu.
-            <p key="wait" className="mt-2 text-[13px] leading-relaxed text-[var(--panel-muted)]">
+            <p key="wait" className="mt-1.5 text-[13px] leading-relaxed text-[var(--panel-muted)]">
               {signalState === 'WATCH' ? r.watchExplain : r.noTradeExplain}
               {waitFlipItems.length > 0 && <span>{` ${r.waitExplainPlan}`}</span>}
             </p>
           ) : null}
           {stateActive && !invalidTradePlan ? (
-            <p key="active" className="mt-2 text-[13px] leading-relaxed text-[var(--panel-muted)]">
+            <p key="active" className="mt-1.5 text-[13px] leading-relaxed text-[var(--panel-muted)]">
               {signalState === 'ARMED' ? clarity.pendingEntry : clarity.entryNow}
             </p>
           ) : null}
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--panel-fg)]">
+          <div className="mt-2.5 flex flex-wrap items-center gap-[5px] text-[11px] text-[var(--panel-fg)] empty:hidden">
             {!watchLayout ? (
-              <span key="bias" className="rounded-full bg-white/10 px-2 py-[3px]">
+              <span key="bias" className="rounded-full bg-[var(--chart-chip)] px-2 py-[3px]">
                 {t.analysis.bias}: <strong className="font-semibold">{t.scenarioLabels[scenarioMeta.label]}</strong>
               </span>
             ) : null}
             {strategyFit ? (
-              <span key="fit" title={r.strategyFitNote} className="rounded-full bg-white/10 px-2 py-[3px]">
+              <span key="fit" title={r.strategyFitNote} className="rounded-full bg-[var(--chart-chip)] px-2 py-[3px]">
                 {r.strategyFitTitle}: {STRATEGY_FIT_LABEL[strategyFit]}
               </span>
             ) : null}
-            {riskProfileLabel ? <span key="profile" data-testid="risk-profile-label" className="rounded-full bg-white/10 px-2 py-[3px]">{riskProfileLabel}</span> : null}
-            {breakEvenText ? <span key="be" data-testid="risk-breakeven" className="rounded-full bg-white/10 px-2 py-[3px] tabular-nums">{breakEvenText}</span> : null}
-            {detectedSession ? <span key="session" className="rounded-full bg-white/10 px-2 py-[3px] tabular-nums">{detectedSession.replace('_', ' ')}</span> : null}
+            {riskProfileLabel ? <span key="profile" data-testid="risk-profile-label" className="rounded-full bg-[var(--chart-chip)] px-2 py-[3px]">{riskProfileLabel}</span> : null}
+            {breakEvenText ? <span key="be" data-testid="risk-breakeven" className="rounded-full bg-[var(--chart-chip)] px-2 py-[3px] tabular-nums">{breakEvenText}</span> : null}
+            {detectedSession ? <span key="session" className="rounded-full bg-[var(--chart-chip)] px-2 py-[3px] tabular-nums">{detectedSession.replace('_', ' ')}</span> : null}
             {/* Janela encerrada: o desfecho (o que o mercado fez) vem ao lado, pela regra unica. */}
             {watchClosed && analysisData.watch ? (
               <span key="closed-verdict" data-testid="closed-verdict" className="contents">
@@ -1364,64 +1406,27 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
           </div>
         </div>
 
-        {previousPrint && imageUrl ? (
-          <div key="print-tabs" role="tablist" aria-label={t.analysis.chartAnalyzed} className="mt-2.5 flex gap-1.5">
-            {(['current', 'previous'] as const).map((tab) => (
-              <button
-                key={tab}
-                type="button"
-                role="tab"
-                aria-selected={printTab === tab}
-                onClick={() => setPrintTab(tab)}
-                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${printTab === tab ? 'bg-[var(--panel-fg)] text-[var(--media-bg)]' : 'border border-[var(--panel-ring)] text-[var(--panel-muted)] hover:text-[var(--panel-fg)]'}`}
-              >
-                {tab === 'current'
-                  ? <span key="c">{t.analysis.printCurrent}</span>
-                  : <span key="p">{t.analysis.printPrevious.replace('{n}', String(previousPrint.version))}</span>}
-              </button>
-            ))}
+        {/* Embaixo, dentro do grafico: a faixa do plano gravado. Sem plano, sem faixa. */}
+        {stripEnter ? (
+          <div key="strip-enter" data-testid="plan-strip" className="absolute inset-x-3 bottom-3 z-[3] grid grid-cols-[repeat(auto-fit,minmax(96px,1fr))] gap-2.5 rounded-2xl border border-[var(--chart-glass-ring)] bg-[var(--chart-glass)] px-3.5 py-3 tabular-nums backdrop-blur-[14px]">
+            <div key="entry"><div className="text-[11px] font-medium text-[var(--panel-muted)]">{t.analysis.entry}</div><CopyPrice value={entry} text={formatPrice(entry)} field="entry" className="text-base font-semibold" /></div>
+            <div key="stop"><div className="text-[11px] font-medium text-[var(--on-panel-sell)]">{t.analysis.stopLoss}</div><CopyPrice value={stopLoss} text={formatPrice(stopLoss)} field="stop" className="text-base font-semibold" /></div>
+            <div key="tp1"><div className="text-[11px] font-medium text-[var(--on-panel-buy)]">TP1</div><CopyPrice value={takeProfit1} text={formatPrice(takeProfit1)} field="tp1" className="text-base font-semibold" /></div>
+            {takeProfit2 !== null ? <div key="tp2"><div className="text-[11px] font-medium text-[var(--on-panel-buy)]">TP2</div><CopyPrice value={takeProfit2} text={formatPrice(takeProfit2)} field="tp2" className="text-base font-semibold" /></div> : null}
+            {rr1 !== null ? <div key="rr"><div className="text-[11px] font-medium text-[var(--panel-muted)]">{r.rrTp1}</div><div className="text-base font-semibold">{fmt1(rr1)}</div></div> : null}
+            {rr1 !== null ? <div key="be"><div className="text-[11px] font-medium text-[var(--panel-muted)]">{r.breakEvenAt}</div><div className="text-base font-semibold">{`${Math.ceil(100 / (1 + rr1))}%`}</div></div> : null}
+          </div>
+        ) : stripWatch ? (
+          <div key="strip-watch" data-testid="plan-strip" className="absolute inset-x-3 bottom-3 z-[3] flex flex-wrap items-center gap-[18px] rounded-2xl border border-[var(--chart-glass-ring)] bg-[var(--chart-glass)] px-3.5 py-3 tabular-nums backdrop-blur-[14px]">
+            <div><div className="text-[11px] text-[var(--panel-muted)]">{r.watchLevel}</div><CopyPrice value={stripWatch.entry} text={formatPrice(stripWatch.entry)} field="watch_level" className="text-lg font-semibold" /></div>
           </div>
         ) : null}
-        <div className="relative mt-2.5 overflow-hidden rounded-[18px] bg-black/30">
-          {imageUrl ? (
-            <img
-              key={printTab === 'previous' && previousPrint ? 'img-prev' : 'img'}
-              src={String(printTab === 'previous' && previousPrint ? previousPrint.url : imageUrl)}
-              alt={t.analysis.chartAnalyzed}
-              className="block h-auto max-h-[78vh] w-full object-contain"
-            />
-          ) : (
-            <div key="noimg" className="flex h-40 items-center justify-center text-sm text-[var(--panel-muted)]">
-              {t.analysis.imageUnavailable}
-            </div>
-          )}
-        </div>
-
-        {/* Embaixo: a faixa do plano, fora do print. */}
-        <div>
-          {stripEnter ? (
-            <div key="strip-enter" data-testid="plan-strip" className="mt-2.5 grid grid-cols-[repeat(auto-fit,minmax(96px,1fr))] gap-2.5 rounded-2xl border border-white/10 bg-[rgba(255,255,255,0.04)] px-3.5 py-3 tabular-nums">
-              <div key="entry"><div className="text-[11px] font-medium text-[var(--panel-muted)]">{t.analysis.entry}</div><CopyPrice value={entry} text={formatPrice(entry)} field="entry" className="text-base font-semibold" /></div>
-              <div key="stop"><div className="text-[11px] font-medium text-[var(--on-panel-sell)]">{t.analysis.stopLoss}</div><CopyPrice value={stopLoss} text={formatPrice(stopLoss)} field="stop" className="text-base font-semibold" /></div>
-              <div key="tp1"><div className="text-[11px] font-medium text-[var(--on-panel-buy)]">TP1</div><CopyPrice value={takeProfit1} text={formatPrice(takeProfit1)} field="tp1" className="text-base font-semibold" /></div>
-              {takeProfit2 !== null ? <div key="tp2"><div className="text-[11px] font-medium text-[var(--on-panel-buy)]">TP2</div><CopyPrice value={takeProfit2} text={formatPrice(takeProfit2)} field="tp2" className="text-base font-semibold" /></div> : null}
-              {rr1 !== null ? <div key="rr"><div className="text-[11px] font-medium text-[var(--panel-muted)]">{r.rrTp1}</div><div className="text-base font-semibold">{fmt1(rr1)}</div></div> : null}
-              {rr1 !== null ? <div key="be"><div className="text-[11px] font-medium text-[var(--panel-muted)]">{r.breakEvenAt}</div><div className="text-base font-semibold">{`${Math.ceil(100 / (1 + rr1))}%`}</div></div> : null}
-            </div>
-          ) : stripWatch ? (
-            <div key="strip-watch" data-testid="plan-strip" className="mt-2.5 flex flex-wrap items-center gap-[18px] rounded-2xl border border-white/10 bg-[rgba(255,255,255,0.04)] px-3.5 py-3 tabular-nums">
-              <div><div className="text-[11px] text-[var(--panel-muted)]">{r.watchLevel}</div><CopyPrice value={stripWatch.entry} text={formatPrice(stripWatch.entry)} field="watch_level" className="text-lg font-semibold" /></div>
-            </div>
-          ) : null}
-        </div>
       </section>
 
+      {/* Fileira de acoes do modelo: Follow setup, Save setup, I'm in this trade, Ask, Share card; "Read at" a direita. */}
       <div className="flex flex-wrap items-center gap-2">
-        {showAsk ? (
-          <button key="ask" type="button" data-testid="ask-chart-button" onClick={() => window.dispatchEvent(new Event(ASK_ANALYSIS_EVENT))} className={actionBtn}>
-            <MessageCircle className="h-3.5 w-3.5" />
-            <span>{t.askAnalysis.title}</span>
-          </button>
+        {followable ? (
+          <FollowSetupButton key="follow" analysisId={String(analysisData.id)} recommendation={tradeTone === 'buy' ? 'BUY' : tradeTone === 'sell' ? 'SELL' : 'WAIT'} className={actionBtn} />
         ) : null}
         {favorite ? (
           <button key="save" type="button" data-testid="favorite-button" aria-pressed={favorite.on} title={favorite.on ? t.trades.unfavorite : t.trades.favorite} onClick={favorite.toggle} className={actionBtn}>
@@ -1429,7 +1434,23 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
             {favorite.on ? <span key="on">{r.saved}</span> : <span key="off">{r.save}</span>}
           </button>
         ) : null}
-        {/* Demo anonima nao compartilha: o card leva a marca e o link da /accuracy. */}
+        {tradeAnchor ? (
+          <button
+            key="in"
+            type="button"
+            data-testid="in-trade-button"
+            onClick={() => document.getElementById('your-trade')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+            className={actionBtn}
+          >
+            <span>{t.trade.markIn}</span>
+          </button>
+        ) : null}
+        {showAsk ? (
+          <button key="ask" type="button" data-testid="ask-chart-button" aria-label={t.askAnalysis.title} onClick={() => window.dispatchEvent(new Event(ASK_ANALYSIS_EVENT))} className={actionBtn}>
+            <MessageCircle className="h-3.5 w-3.5" />
+            <span>{r.askShort}</span>
+          </button>
+        ) : null}
         {/* Um composer so (09/12/2026): Read com a leitura; com o trade fechado, abre em One trade. Demo anonima nao compartilha. */}
         {!isDemo && !sample && (closedTrade || !invalidTradePlan) ? (
           <ShareComposerButton
@@ -1438,10 +1459,11 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
             seed={closedTrade ? [closedTrade] : []}
             start={closedTrade ? { mode: 'single', id: closedTrade.id } : { mode: 'read' }}
             read={invalidTradePlan ? null : shareData}
-            label={closedTrade ? t.analysis.share.shareResult : t.analysis.share.cta}
+            label={closedTrade ? t.analysis.share.shareResult : r.shareCard}
+            className={actionBtn}
           />
         ) : null}
-        <span key="time" className="ml-auto whitespace-nowrap text-xs tabular-nums text-[var(--text-faint)]">{formattedTimestamp}</span>
+        <span key="time" className="ml-auto whitespace-nowrap text-xs tabular-nums text-[var(--text-faint)]">{r.readAt.replace('{time}', formattedTimestamp)}</span>
       </div>
 
       {invalidTradePlan && (
@@ -1484,7 +1506,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
             closed={watchClosed}
             now={now}
             footer={entryLogFor && isWatchLevels(watchLevels) ? (
-              <WatchEntryLog analysisId={entryLogFor} plan="level" levels={watchLevels} entry={watchEntry} onChange={setWatchEntry} formatPrice={formatPrice} base={base} closed={watchClosed} />
+              <div id="your-trade" className="scroll-mt-4"><WatchEntryLog analysisId={entryLogFor} plan="level" levels={watchLevels} entry={watchEntry} onChange={setWatchEntry} formatPrice={formatPrice} base={base} closed={watchClosed} /></div>
             ) : null}
           />
             </span>

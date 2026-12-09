@@ -899,7 +899,8 @@ export function ShareComposerButton({
   start,
   read = null,
   label,
-}: ComposerProps & { label: string }) {
+  className,
+}: ComposerProps & { label: string; className?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -911,7 +912,7 @@ export function ShareComposerButton({
           setOpen(true);
           track('share_card_opened', { source, mode: start.mode });
         }}
-        className={triggerClass}
+        className={className ?? triggerClass}
       >
         <Share2 className="h-3.5 w-3.5" />
         {label}

@@ -1764,7 +1764,7 @@ const DashboardPage = () => {
               closedTrade={!isDemo && !freeLocked && analysisData?.status === 'completed' ? closedTradeOf(asLoggedTrade(analysisData), { verdict: resolveVerdict(analysisData, verdicts) }) : null}
               aside={
                 <>
-                  {tradeAnalysisId ? <TradePanel key={`trade-${tradeAnalysisId}`} analysisId={tradeAnalysisId} /> : null}
+                  {tradeAnalysisId ? <div key={`trade-${tradeAnalysisId}`} id="your-trade" className="scroll-mt-4"><TradePanel analysisId={tradeAnalysisId} /></div> : null}
                   {/* Seguir o setup: ao lado das acoes de sempre, nunca no lugar delas. */}
                   {!isDemo && !freeLocked && analysisData?.id && analysisData.status === 'completed' && !(analysisData.fullResponse?.signalState === 'WATCH' && isWatchPlan(analysisData.fullResponse.watchPlan)) && !historicalPrintOf(analysisData.fullResponse) ? (
                     <SetupAlertBar

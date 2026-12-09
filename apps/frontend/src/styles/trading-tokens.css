@@ -115,6 +115,11 @@
   --scrim: rgba(0, 0, 0, 0.6);
   --scrim-strong: rgba(0, 0, 0, 0.8);
   --on-scrim: #ffffff;
+  /* Grafico do resultado (escuro nos dois temas, 09/12/2026): veredito e faixa do plano em vidro por cima do print. */
+  --chart-bg: #0b0b0f;
+  --chart-glass: rgba(12, 12, 16, 0.8);
+  --chart-glass-ring: rgba(255, 255, 255, 0.1);
+  --chart-chip: rgba(255, 255, 255, 0.1);
   --tone-up-1: #6ee7b7;
   --tone-up-2: #34d399;
   --tone-warn-1: #fcd34d;

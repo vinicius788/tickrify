@@ -309,4 +309,47 @@ const SetupAlertBar = ({ analysisId, recommendation, base, readHasLevels = false
   );
 };
 
+/**
+ * "Follow setup" da fileira de acoes do resultado (Analysis.dc.html): a mesma acao e o mesmo
+ * evento do cartao de alertas; seguindo, o clique para de seguir.
+ */
+export function FollowSetupButton({ analysisId, recommendation, className }: { analysisId: string; recommendation: SetupVerdict; className: string }) {
+  const { t } = useLanguage();
+  const s = t.setups;
+  const { toast } = useToast();
+  const setupQuery = useSetupForAnalysis(analysisId);
+  const { follow, setStatus } = useSetupActions();
+  const setup = setupQuery.data?.setup ?? null;
+  const following = setup?.status === 'tracking';
+  const busy = follow.isPending || setStatus.isPending;
+  const onClick = () => {
+    if (following && setup) {
+      setStatus.mutate(
+        { setupId: setup.id, status: 'untracked' },
+        {
+          onSuccess: () => toast({ title: s.unfollowed }),
+          onError: () => toast({ title: s.actionFailed, variant: 'destructive' }),
+        },
+      );
+      return;
+    }
+    track('setup_follow_clicked', { surface: 'result', recommendation });
+    follow.mutate(analysisId, {
+      onError: (error) => {
+        if (error instanceof APIError && error.code === 'setup_limit') {
+          toast({ title: s.limitTitle, description: s.limitDesc });
+          return;
+        }
+        toast({ title: s.followFailed, variant: 'destructive' });
+      },
+    });
+  };
+  return (
+    <button type="button" data-testid="follow-setup" aria-pressed={following} onClick={onClick} disabled={busy || setupQuery.isLoading} className={className}>
+      {following ? <BookmarkCheck key="on" className="h-3.5 w-3.5" /> : <BookmarkPlus key="off" className="h-3.5 w-3.5" />}
+      <span key={following ? 'on' : 'off'}>{following ? s.following : s.follow}</span>
+    </button>
+  );
+}
+
 export default SetupAlertBar;

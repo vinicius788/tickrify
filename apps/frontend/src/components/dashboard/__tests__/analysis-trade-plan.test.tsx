@@ -9,6 +9,11 @@ import { openTechnicalPanel } from './technical-panel';
 vi.mock('@/hooks/useEconomicCalendar', () => ({
   useEconomicCalendar: () => ({ events: [], loading: false, error: false, unreliable: true }),
 }));
+vi.mock('@/lib/setups', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/setups')>()),
+  useSetupForAnalysis: () => ({ data: { setup: null }, isLoading: false }),
+  useSetupActions: () => ({ follow: { mutate: vi.fn(), isPending: false }, setStatus: { mutate: vi.fn(), isPending: false } }),
+}));
 vi.mock('@/hooks/useMarketContext', () => ({
   useMarketContext: () => ({ data: null, loading: false, error: false }),
 }));
@@ -65,7 +70,9 @@ describe('stored trade-plan integrity', () => {
     expect(screen.getByTestId('breakeven-line').textContent).toContain('33%');
     fireEvent.click(screen.getByTestId('ask-chart-button'));
     expect(listener).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('ask-chart-button').textContent).toBe(getTranslations('pt').askAnalysis.title);
+    // Rotulo curto do modelo (Ask); o nome acessivel segue o titulo inteiro.
+    expect(screen.getByTestId('ask-chart-button').textContent).toBe(getTranslations('pt').analysis.result.askShort);
+    expect(screen.getByTestId('ask-chart-button').getAttribute('aria-label')).toBe(getTranslations('pt').askAnalysis.title);
     window.removeEventListener('tk:ask-analysis', listener);
   });
 

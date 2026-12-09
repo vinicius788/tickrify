@@ -29,6 +29,8 @@ vi.mock('react-router-dom', async (importOriginal) => ({
 vi.mock('@/lib/setups', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/setups')>()),
   useAlertOptions: () => ({ data: { available: priceAvailable, setupId: 's1' } }),
+  useSetupForAnalysis: () => ({ data: { setup: null }, isLoading: false }),
+  useSetupActions: () => ({ follow: { mutate: vi.fn(), isPending: false }, setStatus: { mutate: vi.fn(), isPending: false } }),
   useSetupAlerts: () => ({ data: { paused: false, pausedSymbol: null, items: alertItems, unseen: 0, emailEnabled: false } }),
   useAlertActions: () => ({ create: { mutate, isPending: false }, cancel: { mutate: vi.fn() }, seen: { mutate: seenMutate } }),
 }));
