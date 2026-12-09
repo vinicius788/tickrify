@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { plainPrice } from '@/lib/trading-ui';
+import { track } from '@/lib/analytics';
 
 interface CopyPriceProps {
   /** Valor do preco; copia com as casas do texto da tela, sem milhar nem moeda. */
@@ -8,6 +9,8 @@ interface CopyPriceProps {
   /** Preco ja formatado para a tela. */
   text: string;
   className?: string;
+  /** Qual preco e (entry, stop, tp1...): vai no evento price_copied, nunca o valor. */
+  field?: string;
 }
 
 const FEEDBACK_MS = 1400;
@@ -16,7 +19,7 @@ const FEEDBACK_MS = 1400;
  * Preco de plano que copia o numero da tela com um clique (ou Enter/Espaco).
  * Sem valor numerico valido, vira so texto.
  */
-export function CopyPrice({ value, text, className = '' }: CopyPriceProps) {
+export function CopyPrice({ value, text, className = '', field = 'price' }: CopyPriceProps) {
   const { t } = useLanguage();
   const r = t.analysis.result;
   const [copied, setCopied] = useState(false);
@@ -36,6 +39,7 @@ export function CopyPrice({ value, text, className = '' }: CopyPriceProps) {
     } catch {
       return;
     }
+    track('price_copied', { field });
     setCopied(true);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => setCopied(false), FEEDBACK_MS);
@@ -82,7 +86,7 @@ export function PriceTemplate({ template, prices }: PriceTemplateProps) {
       {parts.map((part, i) => {
         const hit = part.startsWith('{') ? prices[part.slice(1, -1)] : undefined;
         return hit
-          ? <CopyPrice key={`p${i}`} value={hit.value} text={hit.text} />
+          ? <CopyPrice key={`p${i}`} value={hit.value} text={hit.text} field={part.slice(1, -1)} />
           : <span key={`t${i}`}>{part}</span>;
       })}
     </>

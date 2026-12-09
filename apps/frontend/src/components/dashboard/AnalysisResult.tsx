@@ -1380,16 +1380,16 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
         <div>
           {stripEnter ? (
             <div key="strip-enter" data-testid="plan-strip" className="mt-2.5 grid grid-cols-[repeat(auto-fit,minmax(96px,1fr))] gap-2.5 rounded-2xl border border-white/10 bg-[rgba(255,255,255,0.04)] px-3.5 py-3 tabular-nums">
-              <div key="entry"><div className="text-[11px] font-medium text-[var(--panel-muted)]">{t.analysis.entry}</div><div className="text-base font-semibold">{formatPrice(entry)}</div></div>
-              <div key="stop"><div className="text-[11px] font-medium text-[var(--on-panel-sell)]">{t.analysis.stopLoss}</div><div className="text-base font-semibold">{formatPrice(stopLoss)}</div></div>
-              <div key="tp1"><div className="text-[11px] font-medium text-[var(--on-panel-buy)]">TP1</div><div className="text-base font-semibold">{formatPrice(takeProfit1)}</div></div>
-              {takeProfit2 !== null ? <div key="tp2"><div className="text-[11px] font-medium text-[var(--on-panel-buy)]">TP2</div><div className="text-base font-semibold">{formatPrice(takeProfit2)}</div></div> : null}
+              <div key="entry"><div className="text-[11px] font-medium text-[var(--panel-muted)]">{t.analysis.entry}</div><CopyPrice value={entry} text={formatPrice(entry)} field="entry" className="text-base font-semibold" /></div>
+              <div key="stop"><div className="text-[11px] font-medium text-[var(--on-panel-sell)]">{t.analysis.stopLoss}</div><CopyPrice value={stopLoss} text={formatPrice(stopLoss)} field="stop" className="text-base font-semibold" /></div>
+              <div key="tp1"><div className="text-[11px] font-medium text-[var(--on-panel-buy)]">TP1</div><CopyPrice value={takeProfit1} text={formatPrice(takeProfit1)} field="tp1" className="text-base font-semibold" /></div>
+              {takeProfit2 !== null ? <div key="tp2"><div className="text-[11px] font-medium text-[var(--on-panel-buy)]">TP2</div><CopyPrice value={takeProfit2} text={formatPrice(takeProfit2)} field="tp2" className="text-base font-semibold" /></div> : null}
               {rr1 !== null ? <div key="rr"><div className="text-[11px] font-medium text-[var(--panel-muted)]">{r.rrTp1}</div><div className="text-base font-semibold">{fmt1(rr1)}</div></div> : null}
               {rr1 !== null ? <div key="be"><div className="text-[11px] font-medium text-[var(--panel-muted)]">{r.breakEvenAt}</div><div className="text-base font-semibold">{`${Math.ceil(100 / (1 + rr1))}%`}</div></div> : null}
             </div>
           ) : stripWatch ? (
             <div key="strip-watch" data-testid="plan-strip" className="mt-2.5 flex flex-wrap items-center gap-[18px] rounded-2xl border border-white/10 bg-[rgba(255,255,255,0.04)] px-3.5 py-3 tabular-nums">
-              <div><div className="text-[11px] text-[var(--panel-muted)]">{r.watchLevel}</div><div className="text-lg font-semibold">{formatPrice(stripWatch.entry)}</div></div>
+              <div><div className="text-[11px] text-[var(--panel-muted)]">{r.watchLevel}</div><CopyPrice value={stripWatch.entry} text={formatPrice(stripWatch.entry)} field="watch_level" className="text-lg font-semibold" /></div>
             </div>
           ) : null}
         </div>
@@ -2109,7 +2109,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
                   return price === null ? null : (
                     <div key={label} className="flex items-center justify-between gap-3 border-t border-[var(--border-subtle)] px-1 pt-1.5">
                       <span className="text-[var(--text-secondary)]">{label}</span>
-                      <span className="tabular-nums font-semibold text-[var(--text-primary)]">{formatPrice(price)}</span>
+                      <CopyPrice value={price} text={formatPrice(price)} field={label === 'TP1' ? 'tp1' : label === 'TP2' ? 'tp2' : label === t.analysis.entry ? 'entry' : 'stop'} className="tabular-nums font-semibold text-[var(--text-primary)]" />
                     </div>
                   );
                 })}
@@ -2171,29 +2171,29 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
             <div className="space-y-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
               <div className="flex items-center justify-between gap-3 rounded px-2 py-1">
                 <span className="text-[var(--text-secondary)]">{t.analysis.currentPrice}</span>
-                <CopyPrice value={currentPrice} text={formatPrice(currentPrice)} className="tabular-nums font-semibold text-[var(--text-primary)] transition-opacity hover:opacity-80" />
+                <CopyPrice value={currentPrice} text={formatPrice(currentPrice)} field="current" className="tabular-nums font-semibold text-[var(--text-primary)] transition-opacity hover:opacity-80" />
               </div>
 
               <div className="flex items-center justify-between gap-3 rounded border-t border-[var(--border-subtle)] px-2 py-1">
                 <span className="text-[var(--text-secondary)]">● {t.analysis.entry}</span>
-                <CopyPrice value={entry} text={formatPrice(entry)} className="tabular-nums font-semibold text-[var(--text-primary)] transition-opacity hover:opacity-80" />
+                <CopyPrice value={entry} text={formatPrice(entry)} field="entry" className="tabular-nums font-semibold text-[var(--text-primary)] transition-opacity hover:opacity-80" />
               </div>
 
               <div className="flex items-center justify-between gap-3 rounded border-t border-[var(--border-subtle)] px-2 py-1">
                 <span className="whitespace-nowrap text-[var(--signal-sell)]">▼ {t.analysis.stopLoss}</span>
-                <span className="text-right"><CopyPrice value={stopLoss} text={formatPrice(stopLoss)} className="tabular-nums font-semibold text-[var(--signal-sell)] transition-opacity hover:opacity-80" /> <span className="tabular-nums text-xs">{formatSignedPercent(stopPercent)}</span>
+                <span className="text-right"><CopyPrice value={stopLoss} text={formatPrice(stopLoss)} field="stop" className="tabular-nums font-semibold text-[var(--signal-sell)] transition-opacity hover:opacity-80" /> <span className="tabular-nums text-xs">{formatSignedPercent(stopPercent)}</span>
                   {stopPips !== null && <span className="ml-1 tabular-nums text-[10px] text-[var(--signal-sell)]/70">{stopPips}p</span>}</span>
               </div>
 
               <div className="flex items-center justify-between gap-3 rounded border-t border-[var(--border-subtle)] px-2 py-1">
                 <span className="text-[var(--signal-buy)]">▲ TP1</span>
-                <span className="text-right"><CopyPrice value={takeProfit1} text={formatPrice(takeProfit1)} className="tabular-nums font-semibold text-[var(--signal-buy)] transition-opacity hover:opacity-80" /> <span className="tabular-nums text-xs">{formatPositivePercent(takeProfit1Percent)}</span>
+                <span className="text-right"><CopyPrice value={takeProfit1} text={formatPrice(takeProfit1)} field="tp1" className="tabular-nums font-semibold text-[var(--signal-buy)] transition-opacity hover:opacity-80" /> <span className="tabular-nums text-xs">{formatPositivePercent(takeProfit1Percent)}</span>
                   {tp1Pips !== null && <span className="ml-1 tabular-nums text-[10px] text-[var(--signal-buy)]/70">{tp1Pips}p</span>}</span>
               </div>
 
               <div className="flex items-center justify-between gap-3 rounded border-t border-[var(--border-subtle)] px-2 py-1">
                 <span className="text-[var(--signal-buy)]">▲ TP2</span>
-                <span className="text-right"><CopyPrice value={takeProfit2} text={formatPrice(takeProfit2)} className="tabular-nums font-semibold text-[var(--signal-buy)] transition-opacity hover:opacity-80" /> <span className="tabular-nums text-xs">{formatPositivePercent(takeProfit2Percent)}</span>
+                <span className="text-right"><CopyPrice value={takeProfit2} text={formatPrice(takeProfit2)} field="tp2" className="tabular-nums font-semibold text-[var(--signal-buy)] transition-opacity hover:opacity-80" /> <span className="tabular-nums text-xs">{formatPositivePercent(takeProfit2Percent)}</span>
                   {tp2Pips !== null && <span className="ml-1 tabular-nums text-[10px] text-[var(--signal-buy)]/70">{tp2Pips}p</span>}</span>
               </div>
 
@@ -2221,7 +2221,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
                   >
                     <span>
                       <span className="text-[var(--signal-sell)]">{t.analysis.invalidation}: </span>
-                      <span className="tabular-nums font-semibold text-[var(--signal-sell)]">{formatPrice(invalidationLevel)}</span>
+                      <CopyPrice value={invalidationLevel} text={formatPrice(invalidationLevel)} field="invalidation" className="tabular-nums font-semibold text-[var(--signal-sell)]" />
                     </span>
                     {invalidationNote && (
                       <ChevronDown

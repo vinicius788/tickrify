@@ -6,10 +6,14 @@ import { parsePriceInput, plainPrice } from '@/lib/trading-ui';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import en from '@/lib/i18n/en';
 
+const track = vi.fn();
+vi.mock('@/lib/analytics', () => ({ track: (...args: unknown[]) => track(...args) }));
+
 const writeText = vi.fn();
 
 beforeEach(() => {
   writeText.mockReset().mockResolvedValue(undefined);
+  track.mockReset();
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
 });
 
@@ -24,6 +28,14 @@ describe('CopyPrice', () => {
     await userEvent.click(button);
     expect(writeText).toHaveBeenCalledWith('74470.50');
     expect((await screen.findByRole('status')).textContent).toBe(en.analysis.result.copied);
+  });
+
+  it('manda price_copied so com o campo, nunca o valor', async () => {
+    render(<LanguageProvider><CopyPrice value={3778.97} text="$3,778.97" field="tp1" /></LanguageProvider>);
+    await userEvent.click(screen.getByRole('button'));
+    expect(writeText).toHaveBeenCalledWith('3778.97');
+    expect(track).toHaveBeenCalledWith('price_copied', { field: 'tp1' });
+    expect(JSON.stringify(track.mock.calls)).not.toContain('3778');
   });
 
   it('funciona pelo teclado com Enter e Espaco', async () => {

@@ -71,7 +71,7 @@ export function WhatAISaw({ fullResponse, formatPrice }: Props) {
           {rows.map((row) => (
             <div key={row.key} className="flex justify-between gap-3">
               <dt className="tk-meta">{row.label}</dt>
-              <dd className="tabular-nums text-right text-[var(--text-primary)]"><CopyPrice value={row.raw} text={row.value} /></dd>
+              <dd className="tabular-nums text-right text-[var(--text-primary)]"><CopyPrice value={row.raw} text={row.value} field={row.key === 't1' ? 'tp1' : row.key === 't2' ? 'tp2' : row.key === 'price' ? 'current' : row.key} /></dd>
             </div>
           ))}
         </dl>

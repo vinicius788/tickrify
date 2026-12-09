@@ -388,6 +388,8 @@ export type FunnelEvent =
   | 'share_card_opened'
   | 'share_card_background_set'
   | 'share_card_shared'
+  // Preco do resultado copiado com um clique (09/12/2026): so o campo (entry, stop, tp1...), nunca o valor.
+  | 'price_copied'
   // Kit do afiliado (/affiliate): mesmos `step` do card acima.
   | 'affiliate_kit_shared'
   // Legenda pronta copiada no kit: `kind` = post | bio | dm.

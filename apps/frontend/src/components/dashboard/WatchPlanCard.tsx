@@ -324,7 +324,7 @@ export function WatchPlanCard({
                 <div key={tile.key} className="min-w-0">
                   <dt className="tabular-nums text-xs font-medium text-[var(--text-secondary)]">{tile.label}</dt>
                   <dd className="mt-1 tabular-nums text-[17px] font-semibold leading-tight text-[var(--text-primary)]">
-                    <CopyPrice value={tile.raw} text={tile.value} />
+                    <CopyPrice value={tile.raw} text={tile.value} field={tile.key === 't1' ? 'tp1' : tile.key === 't2' ? 'tp2' : tile.key} />
                     {tile.note ? <span key="note" className="mt-0.5 block text-xs font-normal text-[var(--text-secondary)]">{`(${tile.note})`}</span> : null}
                   </dd>
                 </div>
@@ -353,7 +353,7 @@ export function WatchPlanCard({
                 <span className="flex w-[15px] shrink-0 justify-center"><LadderMarker kind={row.kind} /></span>
                 <span className={`shrink-0 ${row.kind === 'price' ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'}`}>{row.label}</span>
                 <span className="ml-auto whitespace-nowrap text-right tabular-nums text-[var(--text-primary)]">
-                  <CopyPrice value={row.raw} text={row.value} />
+                  <CopyPrice value={row.raw} text={row.value} field={row.key === 't1' ? 'tp1' : row.key === 't2' ? 'tp2' : row.key === 'price' ? 'current' : row.key} />
                   {row.r ? <span key="r" className="ml-1.5 text-[var(--text-secondary)]">{row.r}</span> : null}
                 </span>
               </div>

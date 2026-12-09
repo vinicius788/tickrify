@@ -664,22 +664,22 @@ const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
                       <div className="flex flex-wrap gap-x-4 gap-y-0.5 tabular-nums text-xs">
                         {entry !== null && (
                           <span className="text-[var(--text-secondary)]">
-                            {t.analysis.entry} <span className="text-[var(--text-primary)]"><CopyPrice value={entry} text={fmt(entry, language)} /></span>
+                            {t.analysis.entry} <span className="text-[var(--text-primary)]"><CopyPrice value={entry} text={fmt(entry, language)} field="entry" /></span>
                           </span>
                         )}
                         {stopLoss !== null && (
                           <span className="text-[var(--text-secondary)]">
-                            SL <span className="text-[var(--signal-sell)]"><CopyPrice value={stopLoss} text={fmt(stopLoss, language)} /></span>
+                            SL <span className="text-[var(--signal-sell)]"><CopyPrice value={stopLoss} text={fmt(stopLoss, language)} field="stop" /></span>
                           </span>
                         )}
                         {takeProfit1 !== null && (
                           <span className="text-[var(--text-secondary)]">
-                            TP1 <span className="text-[var(--signal-buy)]"><CopyPrice value={takeProfit1} text={fmt(takeProfit1, language)} /></span>
+                            TP1 <span className="text-[var(--signal-buy)]"><CopyPrice value={takeProfit1} text={fmt(takeProfit1, language)} field="tp1" /></span>
                           </span>
                         )}
                         {takeProfit2 !== null && (
                           <span className="text-[var(--text-secondary)]">
-                            TP2 <span className="text-[var(--signal-buy)]"><CopyPrice value={takeProfit2} text={fmt(takeProfit2, language)} /></span>
+                            TP2 <span className="text-[var(--signal-buy)]"><CopyPrice value={takeProfit2} text={fmt(takeProfit2, language)} field="tp2" /></span>
                           </span>
                         )}
                       </div>
