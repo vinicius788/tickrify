@@ -1026,18 +1026,44 @@
   .tk-phase.is-now i { animation: none; }
 }
 
+/* Laser do modelo (tkaScan, 09/12/2026): faixa verde que desce sozinha, em loop,
+   sobre o grafico em leitura. Forte no carregamento, suave na area de soltar. */
+@keyframes tk-laser { 0% { top: -12%; } 100% { top: 100%; } }
+.tk-scanwrap--app .tk-scan::before { content: none; }
+.tk-scanwrap--app .tk-scan::after,
+.tk-drop-scan {
+  content: ''; position: absolute; left: 0; right: 0; pointer-events: none;
+}
+.tk-scanwrap--app .tk-scan::after {
+  height: 14%;
+  background: linear-gradient(180deg, var(--laser-clear), var(--laser-mid) 70%, var(--laser) 100%);
+  box-shadow: 0 2px 18px var(--laser-glow);
+  animation: tk-laser 2.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.tk-drop-scan {
+  height: 18%;
+  background: linear-gradient(180deg, var(--laser-clear), var(--laser-soft-mid) 80%, var(--laser-soft));
+  animation: tk-laser 3.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tk-scanwrap--app .tk-scan::after, .tk-drop-scan { animation: none; display: none; }
+}
+
 /* Carregamento no painel (visual de 07/12/2026): cartao escuro e etapas em pilulas. */
 .tk-scanwrap--app { max-width: 760px; margin-top: 10px; }
-.tk-scanwrap--app .tk-scanbox { border-radius: 22px; border: 0; background: var(--media-bg); }
+.tk-scanwrap--app .tk-scanbox { border-radius: 22px; border: 0; background: var(--media-bg); aspect-ratio: 16 / 9; }
+.tk-scanwrap--app .tk-scanbox img { height: 100%; object-fit: contain; }
 .tk-scanwrap--app .tk-scan-meta { margin-top: 14px; font-size: 14px; color: var(--text-faint); }
 .tk-scanwrap--app .tk-scan-meta span:first-child { font-weight: 700; color: var(--text-primary); }
 .tk-scanwrap--app .tk-phases { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; border-top: 0; }
 .tk-scanwrap--app .tk-phase {
-  padding: 6px 11px; border: 1px solid var(--border-subtle); border-radius: 999px;
-  background: var(--bg-card); font-size: 12px; color: var(--text-faint);
+  gap: 8px; padding: 8px 12px; border: 1px solid var(--border-subtle); border-radius: 999px;
+  background: var(--bg-card); font-size: 13px; color: var(--text-faint);
 }
-.tk-scanwrap--app .tk-phase.is-done { color: var(--text-secondary); }
-.tk-scanwrap--app .tk-phase.is-now { color: var(--text-primary); border-color: var(--border-default); }
+.tk-scanwrap--app .tk-phase i { width: 7px; height: 7px; }
+.tk-scanwrap--app .tk-phase.is-done { border-color: transparent; background: var(--fill-2); color: var(--text-primary); }
+.tk-scanwrap--app .tk-phase.is-done i { background: var(--signal-buy); }
+.tk-scanwrap--app .tk-phase.is-now { border-color: transparent; background: var(--inverse-bg); color: var(--inverse-fg); font-weight: 600; }
 
 /* ── My Trades: botoes de resultado (TP1 / TP2 / Stop) ──────────────────────
    Classes tk-verdict-* so existem no painel, fora do bloco .tk-site, entao nao

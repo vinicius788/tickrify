@@ -139,6 +139,13 @@
   --scan-sweep: rgba(255, 255, 255, 0.5);
   --scan-sweep-soft: rgba(255, 255, 255, 0.1);
   --scan-sweep-faint: rgba(255, 255, 255, 0.04);
+  /* Laser verde do modelo (tkaScan): o grafico fica sempre em fundo escuro. */
+  --laser: rgba(46, 230, 107, 0.9);
+  --laser-mid: rgba(46, 230, 107, 0.22);
+  --laser-glow: rgba(46, 230, 107, 0.6);
+  --laser-soft: rgba(46, 230, 107, 0.35);
+  --laser-soft-mid: rgba(46, 230, 107, 0.08);
+  --laser-clear: rgba(46, 230, 107, 0);
   --scan-meta: rgba(255, 255, 255, 0.34);
   --scan-line: rgba(255, 255, 255, 0.07);
   --scan-phase: rgba(255, 255, 255, 0.3);
@@ -240,6 +247,13 @@
   --scan-sweep: rgba(6, 132, 74, 0.45);
   --scan-sweep-soft: rgba(6, 132, 74, 0.12);
   --scan-sweep-faint: rgba(6, 132, 74, 0.04);
+  /* Laser verde do modelo (tkaScan): o grafico fica sempre em fundo escuro. */
+  --laser: rgba(46, 230, 107, 0.9);
+  --laser-mid: rgba(46, 230, 107, 0.22);
+  --laser-glow: rgba(46, 230, 107, 0.6);
+  --laser-soft: rgba(46, 230, 107, 0.35);
+  --laser-soft-mid: rgba(46, 230, 107, 0.08);
+  --laser-clear: rgba(46, 230, 107, 0);
   --scan-meta: rgba(15, 17, 22, 0.5);
   --scan-line: rgba(15, 17, 22, 0.08);
   --scan-phase: rgba(15, 17, 22, 0.38);
