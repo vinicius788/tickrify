@@ -168,7 +168,7 @@ const SetupAlertBar = ({ analysisId, recommendation, base, readHasLevels = false
   if (data.watchAlert) {
     const { id, level } = data.watchAlert;
     return (
-      <div key="watch-alert" className="flex flex-col gap-3 rounded-2xl border border-[var(--border-accent)] bg-[var(--bg-card)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <div key="watch-alert" className="flex flex-col gap-3 rounded-[18px] border border-[var(--border-accent)] bg-[var(--bg-card)] p-4 sm:flex-row sm:items-center sm:justify-between">
         <p className="flex min-w-0 items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
           <BellRing className="h-4 w-4 shrink-0" />
           <span>{(data.emailEnabled ? a.watchingEmail : a.watchingScreen).replace('{level}', formatAlertLevel(level, locale))}</span>
@@ -192,7 +192,7 @@ const SetupAlertBar = ({ analysisId, recommendation, base, readHasLevels = false
 
   if (!data.available) {
     return (
-      <div key="unavailable" className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-5 py-4">
+      <div key="unavailable" className="flex flex-col gap-3 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
         {followingLine}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
@@ -218,7 +218,7 @@ const SetupAlertBar = ({ analysisId, recommendation, base, readHasLevels = false
   return (
     <div
       key="alerts"
-      className={`flex flex-col gap-4 rounded-2xl border bg-[var(--bg-card)] px-5 py-4 ${
+      className={`flex flex-col gap-3.5 rounded-[18px] border bg-[var(--bg-card)] p-4 ${
         recommendation === 'WAIT' || !following ? 'border-[var(--border-accent)]' : 'border-[var(--border-subtle)]'
       }`}
     >

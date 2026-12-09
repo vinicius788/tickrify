@@ -137,7 +137,7 @@ const TradePanel = ({ analysisId }: { analysisId: string }) => {
     'h-10 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-base)] px-3 text-base text-[var(--text-primary)] sm:w-44';
 
   return (
-    <div className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5">
+    <div className="flex flex-col gap-3.5 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-semibold text-[var(--text-primary)]">
           <span>{`${tr.title} · ${displayAsset(view.symbol)} ${view.direction}`}</span>
