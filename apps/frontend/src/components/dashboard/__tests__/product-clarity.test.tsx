@@ -107,7 +107,7 @@ describe('product clarity without changing the stored decision', () => {
     expect(screen.queryByText(c.pendingEntry)).toBeNull();
   });
 
-  it.each(['WATCH', 'NO_TRADE'] as const)('keeps explanation, plan and technical reading before the clarity guide for %s', state => {
+  it.each(['WATCH', 'NO_TRADE'] as const)('Analysis.dc.html order for %s: explanation, technical reading and clarity guide, then the plan', state => {
     const data = fixture(state, 'WAIT');
     const a = data.fullResponse!.analysis!;
     a.executiveSummary = 'Stored complete technical reading.';
@@ -122,9 +122,9 @@ describe('product clarity without changing the stored decision', () => {
     const reading = screen.getAllByText('Stored complete technical reading.').find(el => !guide.contains(el) && !readMode.contains(el))!;
     const follows = (first: Element, second: Element) =>
       expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    follows(explanation, plan);
-    follows(plan, reading);
+    follows(explanation, reading);
     follows(reading, guide);
+    follows(guide, plan);
     expect(within(guide).getByText('Stored invalidation note.')).toBeTruthy();
     expect(screen.queryByTestId('levels-card')).toBeNull();
     expect(JSON.stringify(data)).toBe(before);

@@ -17,6 +17,8 @@ import {
   MessageCircle,
   Minus,
   ShieldAlert,
+  History,
+  SlidersHorizontal,
   SlidersVertical,
   Target,
   Zap,
@@ -818,12 +820,6 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
     poor: r.strategyFitPoor,
     conflict: r.strategyFitConflict,
   };
-  const STRATEGY_FIT_TONE: Record<'ideal' | 'good' | 'poor' | 'conflict', string> = {
-    ideal: 'bg-[var(--signal-buy-bg)] border-[var(--signal-buy-border)] text-[var(--signal-buy)]',
-    good: 'border-[var(--border-accent)] text-[var(--text-primary)]',
-    poor: 'bg-[var(--signal-hold-bg)] border-[var(--signal-hold-border)] text-[var(--signal-hold)]',
-    conflict: 'bg-[var(--signal-sell-bg)] border-[var(--signal-sell-border)] text-[var(--signal-sell)]',
-  };
 
   // O validador rebaixou para NO_TRADE: a prosa do modelo ainda fala do plano recusado.
   const downgradeNote = signalState === 'NO_TRADE'
@@ -959,23 +955,23 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
     if (side === null) return fallback;
     return side === 'buy' ? r.planBuyTrigger : side === 'sell' ? r.planSellTrigger : r.planTrigger;
   };
-  const waitFlipItems: Array<{ label: string; text: string }> = [];
   const waitHasPlan =
     isWaitVerdict && !downgradedToNoTrade && (classifyWaitTrigger(entryCondition) !== null || classifyWaitTrigger(alternativeScenario) !== null);
-  if (isWaitVerdict) {
+  // Cartao "What would change my mind" do modelo, em todo veredito fora do layout do Watch
+  // (que tem o proprio): entrada, onde a leitura morre, alternativo, por que nao o outro lado.
+  const changeItems: Array<{ key: 'entry' | 'dies' | 'alt' | 'why'; label: string; text: string }> = [];
+  if (!invalidTradePlan) {
     const entryShown = entryCondition ? modelProse(entryCondition) : null;
     const alternativeShown = alternativeScenario ? modelProse(alternativeScenario) : null;
-    if (entryShown) waitFlipItems.push({ label: triggerLabel(entryShown, r.flipEntry), text: entryShown });
-    if (alternativeShown) waitFlipItems.push({ label: triggerLabel(alternativeShown, r.flipAlt), text: alternativeShown });
+    // Com entrada ativa, a condicao ja aparece nos niveis-chave: aqui so no WAIT.
+    if (entryShown && isWaitVerdict) changeItems.push({ key: 'entry', label: triggerLabel(entryShown, r.flipEntry), text: entryShown });
     if (invalidationLevel !== null && invalidationLevel > 0) {
-      waitFlipItems.push({
-        label: r.flipInvalidation,
-        text: `${formatPrice(invalidationLevel)}${invalidationNote ? `: ${invalidationNote}` : ''}`,
-      });
+      changeItems.push({ key: 'dies', label: r.flipInvalidation, text: `${formatPrice(invalidationLevel)}${invalidationNote ? `: ${invalidationNote}` : ''}` });
     } else if (invalidationNote) {
-      waitFlipItems.push({ label: r.flipInvalidation, text: invalidationNote });
+      changeItems.push({ key: 'dies', label: r.flipInvalidation, text: invalidationNote });
     }
-    if (whyNotOpposite) waitFlipItems.push({ label: r.flipWhyNot, text: whyNotOpposite });
+    if (alternativeShown) changeItems.push({ key: 'alt', label: isWaitVerdict ? triggerLabel(alternativeShown, r.flipAlt) : r.flipAlt, text: alternativeShown });
+    if (whyNotOpposite) changeItems.push({ key: 'why', label: r.flipWhyNot, text: whyNotOpposite });
   }
 
   /**
@@ -988,8 +984,6 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
    *
    * NÃO reaproveita a variável `technicalAnalysis`: ela já embute o fallback
    * traduzido (`r.noAnalysis`), e o card não deve exibir texto de interface.
-   * O card escolhe uma frase inteira sem preço; vazio ou fora do inglês, usa a
-   * frase fixa do estado (`buildReadCard` em lib/share-card.ts).
    *
    * O card existe para TODO veredito, WAIT incluído.
    */
@@ -1193,13 +1187,13 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
     ) : null}
     <div>
       {finalDecision && <p data-testid="final-decision" className="mb-2 text-sm font-semibold leading-relaxed text-[var(--text-primary)]">{finalDecision}</p>}
-      <h4 className="mb-1.5 text-[13px] font-semibold text-[var(--text-faint)]">{t.analysis.executiveSummary}</h4>
+      <h4 className="mb-1.5 text-xs font-semibold text-[var(--text-secondary)]">{t.analysis.executiveSummary}</h4>
       {(() => {
         const { blocks, footer } = parseSummaryBlocks(executiveSummary);
         if (blocks.length < 2) {
           // Texto corrido (análise quick ou formato antigo) — render original.
           return (
-            <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-[var(--text-primary)]">
+            <p className="whitespace-pre-wrap text-base font-medium leading-relaxed text-[var(--text-primary)]">
               {executiveSummary || r.noSummary}
             </p>
           );
@@ -1375,7 +1369,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
             // Explica o WAIT onde ele aparece: sem isto a pessoa le so a palavra e entende que a ferramenta nao respondeu.
             <p key="wait" className="mt-1.5 text-[13px] leading-relaxed text-[var(--panel-muted)]">
               {signalState === 'WATCH' ? r.watchExplain : r.noTradeExplain}
-              {waitFlipItems.length > 0 && <span>{` ${r.waitExplainPlan}`}</span>}
+              {changeItems.length > 0 && <span>{` ${r.waitExplainPlan}`}</span>}
             </p>
           ) : null}
           {stateActive && !invalidTradePlan ? (
@@ -1511,97 +1505,94 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
           />
             </span>
           ) : null}
-          {/* WAIT: o que mudaria vem logo abaixo do veredito (set/26: quem via so o WAIT nao voltava). */}
-      {isWaitVerdict && !watchLayout && waitFlipItems.length > 0 && (
-        // O bloco usava borda + fundo ambar. Problema: o badge HOLD ja e ambar
-        // (--signal-hold), entao a tela tinha duas coisas ambar significando
-        // coisas diferentes, e em UI de trading ambar le como ALERTA. Isto aqui
-        // nao e alerta, e o raciocinio. Superficie neutra, igual aos outros cards.
-        <Card
-          className={`surface-terminal rounded-[18px] fade-in-stagger ${waitHasPlan ? 'border border-[var(--border-accent)]' : ''}`}
-          style={{ animationDelay: '40ms' }}
-        >
-          <CardContent className="p-5 md:p-6">
-            <p className="tk-display mb-3 flex items-center gap-2 text-[15px]">
-              <Lightbulb className="h-4 w-4 text-[var(--tone-warn-2)]" />
-              {waitHasPlan ? r.planTitle : r.flipTitle}
-            </p>
-            <div className="space-y-3 text-sm">
-              {waitFlipItems.map((item, idx) => (
-                <div key={`${idx}-${item.label}`}>
-                  <p className="tabular-nums text-xs font-medium text-[var(--text-secondary)]">
-                    {item.label}
-                  </p>
-                  <p className="mt-0.5 leading-relaxed text-[var(--text-primary)]/85">{item.text}</p>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-          <Card className="surface-terminal-elevated rounded-[18px]">
-            <CardContent className="p-5 md:p-6">
-              {summaryBlock}
-          {continuationLine && (
-            <p data-testid="setup-continuation" className="mt-3 text-sm leading-relaxed text-[var(--text-primary)]">
-              {continuationLine}
-              {typeof continuation?.reason === 'string' && continuation.reason.trim() ? ` · ${continuation.reason.trim().slice(0, 180)}` : ''}
-            </p>
-          )}
-          {strategyFit && (
-            // Bloco visível (não só tooltip): a nota anti-claim precisa ser
-            // lida, não descoberta em hover. Nunca reescreve nem substitui o
-            // veredito acima — só complementa.
-            <div className="mt-3 flex flex-wrap items-start gap-x-2 gap-y-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-overlay)] px-3 py-2 text-xs">
-              <span
-                className={`whitespace-nowrap rounded-sm border px-2 py-0.5 tabular-nums text-xs font-medium ${STRATEGY_FIT_TONE[strategyFit]}`}
-              >
-                {r.strategyFitTitle}: {STRATEGY_FIT_LABEL[strategyFit]}
-              </span>
-              {strategyFitReason && <span className="text-[var(--text-secondary)]">{strategyFitReason}</span>}
-              <span className="w-full text-xs text-[var(--text-tertiary)]">{r.strategyFitNote}</span>
-            </div>
-          )}
-            </CardContent>
-          </Card>
-          {readingGuide ? (
-            <Card key="why" data-testid="why-card" className="surface-terminal-elevated rounded-[18px]">
-              <CardContent className="p-5 md:p-6">{readingGuide}</CardContent>
-            </Card>
-          ) : null}
-          {readerRows.length > 1 ? (
-            <Card key="readers" data-testid="readers-card" className="surface-terminal-elevated rounded-[18px]">
-              <CardContent className="p-5 md:p-6">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">{r.readersTitle}</h3>
-                  {agreementMatch ? (
-                    <span key="agreed" className="text-xs tabular-nums text-[var(--text-faint)]">
-                      {r.readersAgreed.replace('{agree}', agreementMatch[1]).replace('{total}', agreementMatch[2])}
+          {/* Resumo executivo do Analysis.dc.html: a leitura, a linha do codigo e os chips do plano
+              anterior e da estrategia; o guia de leitura fecha o cartao. */}
+          <section data-testid="summary-card" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-[18px]">
+            {summaryBlock}
+            {continuationLine || strategyFit ? (
+              <div key="chips" className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+                {continuationLine ? (
+                  <span key="cont" className="inline-flex items-center gap-1.5 rounded-[12px] bg-[var(--fill-2)] px-2.5 py-[5px]">
+                    <History className="h-[13px] w-[13px] flex-none" aria-hidden="true" />
+                    <span data-testid="setup-continuation">
+                      {continuationLine}
+                      {typeof continuation?.reason === 'string' && continuation.reason.trim() ? ` · ${continuation.reason.trim().slice(0, 180)}` : ''}
                     </span>
-                  ) : null}
-                </div>
-                <ul className="mt-3 space-y-2">
-                  {readerRows.map((row, index) => {
-                    const state = canonicalState(row.state);
-                    const side = sideOf(row.direction);
-                    const veto = vetoText(row.veto);
-                    return (
-                      <li key={index} className="flex items-start gap-3 rounded-xl bg-[var(--fill-2)] px-3 py-2.5">
-                        <span aria-hidden="true" className="mt-1.5 h-2 w-2 flex-none rounded-full" style={{ background: stateDotColor(state, side) }} />
-                        <div className="min-w-0">
-                          <div className="text-[13px] font-semibold text-[var(--text-primary)]">
-                            {r.readerN.replace('{n}', String(index + 1))}
-                            {state ? <span key="state" className="font-normal text-[var(--text-secondary)]">{` · ${signalStateLabel(t.analysis, state, side)}`}</span> : null}
-                          </div>
-                          {veto ? <p key="veto" className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">{veto}</p> : null}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </CardContent>
-            </Card>
+                  </span>
+                ) : null}
+                {strategyFit ? (
+                  <span key="fit" className="inline-flex items-center gap-1.5 rounded-full bg-[var(--fill-2)] px-2.5 py-[5px]">
+                    <SlidersHorizontal className="h-[13px] w-[13px]" aria-hidden="true" />
+                    {r.strategyFitTitle}
+                    <span aria-hidden="true">·</span>
+                    <b className="font-semibold text-[var(--text-primary)]">{STRATEGY_FIT_LABEL[strategyFit]}</b>
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+            {/* A nota da estrategia precisa ser lida, nao descoberta no hover. */}
+            {strategyFit ? (
+              <p key="fit-note" className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+                {strategyFitReason ? <span key="reason">{`${strategyFitReason} `}</span> : null}
+                <span key="note">{r.strategyFitNote}</span>
+              </p>
+            ) : null}
+            {readingGuide ? (
+              <div key="why" data-testid="why-card" className="mt-3.5 border-t border-[var(--border-subtle)] pt-3.5">{readingGuide}</div>
+            ) : null}
+          </section>
+
+          {readerRows.length > 1 ? (
+            <section key="readers" data-testid="readers-card" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="text-sm font-semibold text-[var(--text-primary)]">{r.readersTitle}</h3>
+                {agreementMatch ? (
+                  <span key="agreed" className="text-xs tabular-nums text-[var(--text-faint)]">
+                    {r.readersAgreed.replace('{agree}', agreementMatch[1]).replace('{total}', agreementMatch[2])}
+                  </span>
+                ) : null}
+              </div>
+              <ul className="mt-2.5 flex flex-col gap-1.5">
+                {readerRows.map((row, index) => {
+                  const state = canonicalState(row.state);
+                  const side = sideOf(row.direction);
+                  const veto = vetoText(row.veto);
+                  return (
+                    <li key={index} className="flex items-start gap-3 rounded-[12px] bg-[var(--bg-base)] p-3">
+                      <span className="inline-flex flex-none items-center gap-1.5 rounded-full bg-[var(--bg-card)] px-[9px] py-1 text-xs font-semibold text-[var(--text-primary)]">
+                        <span aria-hidden="true" className="h-[7px] w-[7px] rounded-full" style={{ background: stateDotColor(state, side) }} />
+                        {r.readerN.replace('{n}', String(index + 1))}
+                        {state ? <span key="state" className="font-normal text-[var(--text-secondary)]">{signalStateLabel(t.analysis, state, side)}</span> : null}
+                      </span>
+                      {veto ? <span key="veto" className="text-[13px] leading-relaxed text-[var(--text-secondary)]">{veto}</span> : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ) : null}
+
+          {/* What would change my mind: entrada, onde a leitura morre, cenario alternativo e
+              por que nao o outro lado, so com o que o motor gravou. Sem campo, sem cartao. */}
+          {!watchLayout && changeItems.length > 0 ? (
+            <section
+              key="change"
+              data-testid="change-mind"
+              className={`rounded-[18px] border bg-[var(--bg-card)] p-[18px] ${waitHasPlan ? 'border-[var(--border-accent)]' : 'border-[var(--border-subtle)]'}`}
+            >
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+                {waitHasPlan ? <Lightbulb key="bulb" className="h-4 w-4 text-[var(--tone-warn-2)]" aria-hidden="true" /> : null}
+                <span key={waitHasPlan ? 'plan' : 'flip'}>{waitHasPlan ? r.planTitle : r.flipTitle}</span>
+              </h3>
+              <div className="mt-2.5 grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-2">
+                {changeItems.map((item) => (
+                  <div key={item.key} className="rounded-[12px] bg-[var(--bg-base)] p-3">
+                    <p className={`text-[11px] font-semibold ${item.key === 'dies' ? 'text-[var(--signal-sell)]' : 'text-[var(--text-secondary)]'}`}>{item.label}</p>
+                    <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-primary)]">{item.text}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
           ) : null}
       {!watchLayout && <ReadModePanel data={readMode} formatPrice={formatPrice} merged summary={executiveSummary} />}
 
