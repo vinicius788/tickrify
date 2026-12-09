@@ -75,9 +75,9 @@ describe('Aba Watching', () => {
     const row = within(group).getByTestId('watching-item');
     expect(row.getAttribute('data-state')).toBe('open');
     expect(row.textContent).toContain('XAUUSD 15m');
-    expect(row.textContent).toContain('Watch for a buy at $ 4,180.00');
-    expect(row.textContent).toContain('0.48% away ($ 20.00)');
-    expect(row.textContent).toContain('Invalidation $ 4,150.00');
+    expect(row.textContent).toContain('Watch for a buy at $4,180.00');
+    expect(row.textContent).toContain('0.48% away ($20.00)');
+    expect(row.textContent).toContain('Invalidation $4,150.00');
     expect(row.textContent).toContain(`Valid until ${formatUtcMoment(FUTURE, 'en-US')}`);
     expect(row.textContent).toContain('Alert: watching · Last checked 13:50 UTC · Checked every 5 minutes');
     expect(within(row).getByText('Watching').parentElement?.querySelector('[aria-hidden="true"]')?.className).toContain('--signal-hold');
@@ -127,7 +127,7 @@ describe('Aba Watching', () => {
     expect(row.getAttribute('data-state')).toBe('closed');
     expect(screen.getByTestId('watch-outcome').getAttribute('data-tone')).toBe(tone);
     expect(row.textContent).toContain(label);
-    expect(row.textContent).toContain('Buy level $ 4,180.00');
+    expect(row.textContent).toContain('Buy level $4,180.00');
     expect(row.textContent).not.toMatch(/\b(win|loss|profit|filled|hit rate|P&L)\b/i);
     expect(row.textContent).not.toContain('away');
     expect(within(row).queryByText('Re-check now')).toBeNull();

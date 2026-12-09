@@ -122,7 +122,7 @@ describe('paineis novos do admin', () => {
     expect(screen.getByText('timeout')).toBeTruthy();
     expect(screen.getByText('failed')).toBeTruthy();
     // Texto do resumo pelo codigo, em ingles, com o preco formatado como na tela.
-    expect(screen.getByText(/\$ 90,000\.00/)).toBeTruthy();
+    expect(screen.getByText(/\$90,000\.00/)).toBeTruthy();
     expect(screen.getByTestId('what-ai-saw')).toBeTruthy();
   });
 });

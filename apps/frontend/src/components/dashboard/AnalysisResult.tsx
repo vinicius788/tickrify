@@ -671,7 +671,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
     cleanModelText(analysis.sessionNote) || cleanModelText(fullResponse.sessionNote) || null;
 
   // Preço 0/negativo nunca é válido — significa "não informado" (ex.: HOLD sem
-  // plano de trade). Trata como ausente para exibir "N/A" em vez de "$ 0.00000".
+  // plano de trade). Trata como ausente para exibir "N/A" em vez de "$0.00000".
   const positivePriceOrNull = (v: number | null): number | null =>
     v !== null && v > 0 ? v : null;
   const currentPrice = positivePriceOrNull(toNumber(analysis.currentPrice));
@@ -1067,7 +1067,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, sample = false, alertsEna
     if (!watchLayout || !watchPlan) return null;
     const w = r.watch;
     const long = watchPlan.direction === 'long';
-    // "$ 4,260.00" nunca quebra entre o simbolo e o numero.
+    // "$4,260.00" (e o milhar com espaco de alguns idiomas) nunca quebra.
     const money = (value: number) => formatPrice(value).replace(/ /g, '\u00a0');
     const zone = watchPlan.zoneLow === watchPlan.zoneHigh
       ? money(watchPlan.zoneLow)

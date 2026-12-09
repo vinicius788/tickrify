@@ -100,10 +100,10 @@ const Paywall = ({ surface, onWeekly, onMonthly, unlockPending = false, plansHre
             : areaDescription[surface];
   const preview: Array<{ label: string; value: string }> = [
     { label: p.previewScenario, value: '•••••••' },
-    { label: p.previewEntry, value: '$ 4,261.40' },
-    { label: p.previewStop, value: '$ 4,240.00' },
-    { label: p.previewTp1, value: '$ 4,300.00' },
-    { label: p.previewTp2, value: '$ 4,320.00' },
+    { label: p.previewEntry, value: '$4,261.40' },
+    { label: p.previewStop, value: '$4,240.00' },
+    { label: p.previewTp1, value: '$4,300.00' },
+    { label: p.previewTp2, value: '$4,320.00' },
     { label: p.previewRr, value: '1.8 : 1' },
   ];
 

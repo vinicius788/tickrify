@@ -246,12 +246,12 @@ describe('NO_TRADE: mapa dos dois lados', () => {
     const card = screen.getByTestId('level-map');
     expect(card.textContent).toContain('Levels to watch');
     // Mesmo formato de preco do "Where price is" da tela do resultado.
-    expect(card.textContent).toMatch(/Above \$\s104\.0+: next level \$\s108\.0+ \(4\.0 ATR away\)/);
-    expect(card.textContent).toMatch(/Below \$\s97\.0+: no lower level in the recent candles/);
+    expect(card.textContent).toMatch(/Above \$104\.0+: next level \$108\.0+ \(4\.0 ATR away\)/);
+    expect(card.textContent).toMatch(/Below \$97\.0+: no lower level in the recent candles/);
     expect(card.textContent).toContain('These are levels to watch, not signals. Run a new analysis if price gets there.');
-    fireEvent.click(screen.getByRole('button', { name: /^Alert me at \$\s97\.0+$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Alert me at \$97\.0+$/ }));
     expect(mutate).toHaveBeenCalledWith({ analysisId: 'n1', label: 'custom', level: 97 }, expect.anything());
-    expect(screen.getByRole('button', { name: /^Alert me at \$\s104\.0+$/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Alert me at \$104\.0+$/ })).toBeTruthy();
   });
 
   it('PETR4 com mapa real mas sem fonte no SetupAlert mostra os dois niveis sem botoes', () => {

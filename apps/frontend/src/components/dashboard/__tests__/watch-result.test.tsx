@@ -314,9 +314,9 @@ describe('unidade do ativo', () => {
     ['EURUSD', 1.1605, '1.16050'],
     ['USDJPY', 149.85, '149.850'],
     ['EURUSDm', 1.1605, '1.16050'],
-    ['XAUUSD', 4133.7, '$ 4,133.70'],
-    ['BTCUSDT', 78310, '$ 78,310.00'],
-    ['EURUSDT', 1.16, '$ 1.1600'],
+    ['XAUUSD', 4133.7, '$4,133.70'],
+    ['BTCUSDT', 78310, '$78,310.00'],
+    ['EURUSDT', 1.16, '$1.1600'],
   ])('%s', (symbol, value, expected) => {
     expect(formatAssetPrice(value, symbol, 'en-US')).toBe(expected);
   });
@@ -325,7 +325,7 @@ describe('unidade do ativo', () => {
     const units = { points: '{n} points', pips: '{n} pips' };
     expect(formatAssetDistance(102, 'NAS100', 'en-US', units)).toBe('102 points');
     expect(formatAssetDistance(0.0035, 'EURUSD', 'en-US', units)).toBe('35 pips');
-    expect(formatAssetDistance(12.4, 'XAUUSD', 'en-US', units)).toBe('$ 12.40');
+    expect(formatAssetDistance(12.4, 'XAUUSD', 'en-US', units)).toBe('$12.40');
   });
 });
 

@@ -268,7 +268,7 @@ export function LevelMapCard({
 }) {
   const { t, language } = useLanguage();
   const p = t.pending;
-  // "$ 78,310.00" nunca quebra entre o simbolo e o numero.
+  // "$78,310.00" (e o milhar com espaco de alguns idiomas) nunca quebra.
   const price = (v: number) => formatPrice(v).replace(/ /g, '\u00a0');
   const line = (side: LevelMapSide, up: boolean) =>
     side.next !== null && side.nextAtr !== null

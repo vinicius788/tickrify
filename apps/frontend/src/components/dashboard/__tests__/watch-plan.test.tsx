@@ -80,9 +80,9 @@ describe('plano do WATCH (v10.1)', () => {
     renderResult('ARMED', plan);
     expect(screen.getByTestId('signal-state').textContent).toBe('Pending order');
     const order = screen.getByTestId('pending-order').textContent ?? '';
-    expect(order).toContain('Limit order at $ 2,345.00');
-    expect(order).toContain('a candle closes beyond $ 2,336.00');
-    expect(order).toContain('price reaches $ 2,362.00 before the order fills');
+    expect(order).toContain('Limit order at $2,345.00');
+    expect(order).toContain('a candle closes beyond $2,336.00');
+    expect(order).toContain('price reaches $2,362.00 before the order fills');
     expect(order).toContain('it does not fill within 12 candles');
     expect(screen.queryByTestId('watch-plan')).toBeNull();
   });
@@ -141,7 +141,7 @@ describe('continuacao do setup', () => {
     ['short', 'INVALIDATED', 'Sell', 'Invalidated'],
   ])('%s %s', (direction, status, side, label) => {
     renderResult('WATCH', plan, { continuation: { setupId: 's', priorAnalysisId: 'p', status, direction, level: 2345 } });
-    expect(line()).toBe(`Earlier plan: ${side} at $ 2,345.00. Now: ${label}`);
+    expect(line()).toBe(`Earlier plan: ${side} at $2,345.00. Now: ${label}`);
   });
 
   it('sem status ou sem continuacao, a linha nao aparece', () => {
@@ -154,7 +154,7 @@ describe('continuacao do setup', () => {
 
   it('mostra o motivo salvo na mesma linha, como texto, sem exigir nova analise', () => {
     renderResult('WATCH', plan, { continuation: { status: 'CHANGED', direction: 'long', level: 2345, reason: 'Price closed below prior support.' } });
-    expect(line()).toBe('Earlier plan: Buy at $ 2,345.00. Now: Changed · Price closed below prior support.');
+    expect(line()).toBe('Earlier plan: Buy at $2,345.00. Now: Changed · Price closed below prior support.');
   });
 });
 
@@ -176,7 +176,7 @@ describe('modo leitura: Read, Where price is e Action em toda analise', () => {
     expect(text).toContain('72% of the recent range');
     expect(text).toContain('3.8 ATR away');
     expect(text).toContain('4h trend');
-    expect(text).toContain('Idea invalid if a candle closes below $ 2,336.00');
+    expect(text).toContain('Idea invalid if a candle closes below $2,336.00');
     expect(screen.queryByTestId('read-mode-estimated')).toBeNull();
   });
 
@@ -200,7 +200,7 @@ describe('modo leitura: Read, Where price is e Action em toda analise', () => {
     renderResult('ARMED', plan, { dataMode: 'real_data' });
     const text = screen.getByTestId('read-mode').textContent ?? '';
     expect(text).toContain('Pending order');
-    expect(text).toContain('$ 2,345.00');
+    expect(text).toContain('$2,345.00');
     cleanup();
     // NO_TRADE sem contrato do motor: a primeira frase da leitura.
     renderResult('NO_TRADE', null, { dataMode: 'real_data' });
@@ -230,11 +230,11 @@ describe('modo leitura: Read, Where price is e Action em toda analise', () => {
       },
     });
     const card = screen.getByTestId('watch-plan').textContent ?? '';
-    expect(card).toContain('Target 1$\u00a02,360.75(1.5R)');
-    expect(card).not.toContain('$ 2,362.00');
+    expect(card).toContain('Target 1$2,360.75(1.5R)');
+    expect(card).not.toContain('$2,362.00');
     fireEvent.click(screen.getByRole('button', { name: 'Technical Panel' }));
     const body = document.body.textContent ?? '';
-    expect(body).toContain('If price reaches $ 2,345.00: stop $ 2,334.50, TP1 $ 2,360.75 (1.5R).');
+    expect(body).toContain('If price reaches $2,345.00: stop $2,334.50, TP1 $2,360.75 (1.5R).');
     expect(body).not.toContain('Rk48');
     expect(body).not.toContain('3.4R');
   });
@@ -263,7 +263,7 @@ describe('modo leitura: Read, Where price is e Action em toda analise', () => {
         structureValidation: 'C1 PASS: a. C2 PASS: b. C3 PASS: c. C4 PASS: d. C5 PASS: e. C6 PASS: limit 2345, Rk48, TP1 2362 gives 3.4R. C7 FAIL: f. 6/7, WATCH.',
       },
     });
-    expect(screen.getByTestId('watch-plan').textContent).toContain('Target 1$ 2,362.00');
+    expect(screen.getByTestId('watch-plan').textContent).toContain('Target 1$2,362.00');
     fireEvent.click(screen.getByRole('button', { name: 'Technical Panel' }));
     expect(document.body.textContent).toContain('Rk48');
   });
@@ -381,11 +381,11 @@ describe('modo leitura: Read, Where price is e Action em toda analise', () => {
 
   it('campo ausente (analise antiga) e WATCH sem velas reais seguem com os alvos do modelo', () => {
     renderResult('WATCH', plan, { dataMode: 'real_data' });
-    expect(screen.getByTestId('watch-plan').textContent).toContain('Target 1$ 2,362.00');
+    expect(screen.getByTestId('watch-plan').textContent).toContain('Target 1$2,362.00');
     expect(screen.queryByTestId('targets-rejected')).toBeNull();
     cleanup();
     renderResult('WATCH', plan, { dataMode: 'print', watchLevels: null });
-    expect(screen.getByTestId('watch-plan').textContent).toContain('Target 1$ 2,362.00');
+    expect(screen.getByTestId('watch-plan').textContent).toContain('Target 1$2,362.00');
     expect(screen.queryByTestId('targets-rejected')).toBeNull();
   });
 

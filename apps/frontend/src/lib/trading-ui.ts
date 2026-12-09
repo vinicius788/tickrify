@@ -111,10 +111,10 @@ export function formatAssetPrice(value: number | null, symbol: unknown, locale: 
   if (isIndexSymbol(symbol)) return format(0, 2);
   const pip = forexPipSize(symbol);
   if (pip !== null) return format(pip === 0.01 ? 3 : 5, pip === 0.01 ? 3 : 5);
-  if (value < 1) return `$ ${format(5, 5)}`;
-  if (value >= 500) return `$ ${format(2, 2)}`;
+  if (value < 1) return `$${format(5, 5)}`;
+  if (value >= 500) return `$${format(2, 2)}`;
   const decimals = Math.min(Math.max((value.toString().split('.')[1] ?? '').length, 4), 5);
-  return `$ ${format(decimals, decimals)}`;
+  return `$${format(decimals, decimals)}`;
 }
 
 /**
@@ -135,7 +135,7 @@ export function plainPrice(value: number, shown: string): string {
 
 /**
  * Le um preco digitado ou colado: aceita "3642.43", "3.642,43", "3,642.43",
- * "$ 3.642,43". Com os dois separadores, o ultimo e o decimal; so virgula e
+ * "$3.642,43". Com os dois separadores, o ultimo e o decimal; so virgula e
  * decimal; varios pontos sao milhar. NaN quando nao e numero.
  */
 export function parsePriceInput(raw: string): number {
@@ -166,7 +166,7 @@ export function formatAssetDistance(
   const pip = forexPipSize(symbol);
   if (pip !== null) return units.pips.replace('{n}', n(distance / pip, 1));
   const digits = distance < 1 ? 5 : 2;
-  return `$ ${new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(distance)}`;
+  return `$${new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(distance)}`;
 }
 
 export function calcStopPercent(entry: number, stop: number): number {
