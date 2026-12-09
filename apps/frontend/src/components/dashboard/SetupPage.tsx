@@ -117,26 +117,27 @@ const SetupPage = ({
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <div className="text-[13px] text-[var(--text-faint)]">{s.pageEyebrow}</div>
+    <div className="flex flex-col gap-3.5">
+      <div className="flex flex-wrap items-end gap-3">
+      <div className="mr-auto min-w-0">
+        <div className="text-[13px] text-[var(--text-secondary)]">{s.pageEyebrow}</div>
         <h1 className="mt-0.5 text-[26px] font-bold tracking-[-0.045em] text-[var(--text-primary)] md:text-[30px]">
           {`${setup.symbol ?? 'N/A'} `}
           <span className="tabular-nums text-lg text-[var(--text-secondary)]">{setup.timeframe ?? ''}</span>
         </h1>
-        <p className="mt-2 tabular-nums text-xs text-[var(--text-secondary)]">
+        <p className="mt-1 tabular-nums text-xs text-[var(--text-secondary)]">
           {tracking ? s.followingSince.replace('{date}', formatSetupDay(setup.createdAt, locale)) : s.notFollowing}
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1.5">
         {tracking ? (
           <>
             <button
               key="update"
               type="button"
               onClick={() => onUpdate(setup.id)}
-              className="inline-flex items-center gap-2 rounded-xl bg-[var(--inverse-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90"
+              className="inline-flex h-10 items-center gap-2 rounded-[12px] bg-[var(--inverse-bg)] px-4 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90"
             >
               <RefreshCw className="h-4 w-4" /> {s.update}
             </button>
@@ -145,7 +146,7 @@ const SetupPage = ({
               type="button"
               onClick={() => changeStatus('untracked')}
               disabled={busy}
-              className="rounded-xl border border-[var(--border-default)] px-4 py-2.5 text-sm text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-50"
+              className="inline-flex h-10 items-center rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3.5 text-[13px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-50"
             >
               {s.unfollow}
             </button>
@@ -154,7 +155,7 @@ const SetupPage = ({
               type="button"
               onClick={() => changeStatus('archived')}
               disabled={busy}
-              className="rounded-xl px-3 py-2.5 text-sm text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] disabled:opacity-50"
+              className="inline-flex h-10 items-center rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3.5 text-[13px] font-semibold text-[var(--text-secondary)] transition-colors hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)] disabled:opacity-50"
             >
               {s.archive}
             </button>
@@ -165,11 +166,12 @@ const SetupPage = ({
             type="button"
             onClick={followAgain}
             disabled={busy}
-            className="rounded-xl bg-[var(--inverse-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60"
+            className="inline-flex h-10 items-center rounded-[12px] bg-[var(--inverse-bg)] px-4 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60"
           >
             {s.followAgain}
           </button>
         )}
+      </div>
       </div>
 
       <SetupMonitoring
@@ -181,7 +183,7 @@ const SetupPage = ({
       />
 
       <section>
-        <h2 className="text-sm font-semibold text-[var(--text-primary)]">{s.versionsTitle}</h2>
+        <h2 className="mt-1 text-sm font-semibold text-[var(--text-primary)]">{s.versionsTitle}</h2>
         <ol className="relative mt-2.5 flex flex-col">
           <span aria-hidden="true" className="absolute bottom-2.5 left-[7px] top-2.5 w-0.5 bg-[var(--border-subtle)]" />
           {versions.map((v, i) => (
@@ -190,7 +192,7 @@ const SetupPage = ({
                 aria-hidden="true"
                 className={`absolute left-0 top-[18px] h-4 w-4 rounded-full border-[3px] border-[var(--bg-base)] ${i === 0 ? 'bg-[var(--text-primary)]' : 'bg-[var(--border-default)]'}`}
               />
-              <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
+              <div className="rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
               <Link
                 to={`${base}/analysis/${encodeURIComponent(v.analysisId)}`}
                 className="group flex flex-col gap-2 transition-colors"
@@ -199,9 +201,11 @@ const SetupPage = ({
                   <p className="text-[15px] font-bold tracking-[-0.01em] text-[var(--text-primary)] group-hover:underline">
                     {s.analysisFrom.replace('{date}', formatSetupMoment(v.createdAt, locale))}
                   </p>
-                  <p className="tabular-nums text-[11px] text-[var(--text-secondary)]">
-                    {`${s.version.replace('{n}', String(v.version))} · `}
-                    <span className={`font-semibold ${verdictTone(v)}`}>{verdictLabel(v)}</span>
+                  <p className="flex items-center gap-2 tabular-nums text-[11px] text-[var(--text-secondary)]">
+                    <span>{s.version.replace('{n}', String(v.version))}</span>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--fill-2)] px-2.5 py-1 font-semibold">
+                      <span className={verdictTone(v)}>{verdictLabel(v)}</span>
+                    </span>
                   </p>
                 </div>
                 {v.recommendation === 'WAIT' ? (
@@ -218,9 +222,9 @@ const SetupPage = ({
                       [s.tp1, v.takeProfit1],
                       [s.tp2, v.takeProfit2],
                     ] as const).map(([label, value]) => (
-                      <div key={label} className="rounded-xl bg-[var(--fill-2)] px-3 py-2">
-                        <dt className="text-[var(--text-secondary)]">{label}</dt>
-                        <dd className="mt-0.5 text-[var(--text-primary)]"><CopyPrice value={value} text={price(value)} /></dd>
+                      <div key={label} className="rounded-xl bg-[var(--fill-2)] px-3 py-2.5">
+                        <dt className="text-[11px] text-[var(--text-secondary)]">{label}</dt>
+                        <dd className="mt-0.5 text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]"><CopyPrice value={value} text={price(value)} /></dd>
                       </div>
                     ))}
                   </dl>
@@ -241,7 +245,7 @@ const SetupPage = ({
             type="button"
             onClick={() => void query.fetchNextPage()}
             disabled={query.isFetchingNextPage}
-            className="mt-4 tabular-nums text-xs text-[var(--accent-green)] underline-offset-2 hover:underline disabled:opacity-50"
+            className="mt-2 inline-flex h-9 items-center rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3.5 text-[13px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-50"
           >
             {s.loadMore}
           </button>

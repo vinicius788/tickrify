@@ -56,47 +56,63 @@ export default function SetupMonitoring({ versions, alerts, paused, loading, err
     [t.setups.stop, latest.watch.plan?.stopLoss], [t.setups.tp1, latest.watch.plan?.takeProfit1],
   ] : [[m.planLevel, latest?.entry], [t.setups.stop, latest?.stopLoss], [t.setups.tp1, latest?.takeProfit1], [t.setups.tp2, latest?.takeProfit2]];
 
+  const card = 'rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-4 sm:px-[18px]';
+  const chip = 'inline-flex items-center gap-1.5 rounded-full bg-[var(--fill-2)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)]';
+  const statusDot = (status: SetupAlert['status']) =>
+    status === 'active' ? 'bg-[var(--signal-hold)]' : status === 'triggered' ? 'bg-[var(--signal-buy)]' : 'bg-[var(--text-faint)]';
+
   return (
-    <section data-testid="setup-monitoring" aria-label={m.title} className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="tk-stat-label">{m.title}</h2>
-        {latest ? <span className="text-xs text-[var(--text-secondary)]">{versionLabel(latest.analysisId)}</span> : null}
+    <section data-testid="setup-monitoring" aria-label={m.title} className="flex flex-col gap-2.5">
+      <div className={card}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-[var(--text-primary)]">{m.title}</h2>
+          {latest ? <span className={chip}>{versionLabel(latest.analysisId)}</span> : null}
+        </div>
+        <p className="mt-1 text-xs text-[var(--text-secondary)]">{m.priceOnly}</p>
+        <dl className="mt-3 grid grid-cols-2 gap-2 tabular-nums sm:grid-cols-4">
+          {levels.map(([name, value]) => (
+            <div key={name} className="rounded-xl bg-[var(--fill-2)] px-3 py-2.5">
+              <dt className="text-[11px] text-[var(--text-secondary)]">{name}</dt>
+              <dd className="mt-0.5 text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]"><CopyPrice value={value} text={price(value)} /></dd>
+            </div>
+          ))}
+        </dl>
+        {Number.isFinite(expires) ? <p className="mt-3 text-xs text-[var(--text-secondary)]">{ended ? m.validityEnded : m.validUntil.replace('{time}', moment(latest!.watch!.expiresAt!))}</p> : null}
+        <div className="mt-3 rounded-xl border border-dashed border-[var(--border-default)] px-3 py-2.5 text-xs text-[var(--text-primary)]">
+          {paused ? <p>{m.paused}</p> : error ? <p role="status">{m.unavailable}</p> : loading ? <p>{t.common.loading}</p> : quote ? (
+            <>
+              <p className="tabular-nums font-semibold">{m.lastPrice}: {price(quote.lastPrice)}</p>
+              <p className="mt-1 text-[var(--text-secondary)]">{t.alerts.lastChecked.replace('{time}', moment(quote.checkedAt!))}</p>
+              {checkFrequencyText(t.alerts, quote) ? <p className="mt-1 text-[var(--text-secondary)]">{checkFrequencyText(t.alerts, quote)}</p> : null}
+              {!recent ? <p className="mt-1 text-[var(--text-secondary)]">{m.stale}</p> : null}
+              {distance !== null ? <p data-testid="setup-monitoring-distance" className="mt-2 tabular-nums">{m.distance}: {distance.toLocaleString(locale, { maximumFractionDigits: 2 })}%</p> : null}
+            </>
+          ) : <p className="text-[var(--text-secondary)]">{m.noPrice}</p>}
+          {!loading && !error && !paused && !active ? <p className="mt-1 text-[var(--text-secondary)]">{m.noActive}</p> : null}
+        </div>
       </div>
-      <p className="mt-2 text-xs text-[var(--text-secondary)]">{m.priceOnly}</p>
-      <dl className="mt-4 grid grid-cols-2 gap-3 tabular-nums text-xs sm:grid-cols-4">
-        {levels.map(([name, value]) => (
-          <div key={name}><dt className="text-[var(--text-secondary)]">{name}</dt><dd className="mt-1 text-[var(--text-primary)]"><CopyPrice value={value} text={price(value)} /></dd></div>
-        ))}
-      </dl>
-      {Number.isFinite(expires) ? <p className="mt-3 text-xs text-[var(--text-secondary)]">{ended ? m.validityEnded : m.validUntil.replace('{time}', moment(latest!.watch!.expiresAt!))}</p> : null}
-      <div className="mt-4 border-t border-[var(--border-subtle)] pt-4 text-xs">
-        {paused ? <p>{m.paused}</p> : error ? <p role="status">{m.unavailable}</p> : loading ? <p>{t.common.loading}</p> : quote ? (
-          <>
-            <p className="tabular-nums">{m.lastPrice}: {price(quote.lastPrice)}</p>
-            <p className="mt-1 text-[var(--text-secondary)]">{t.alerts.lastChecked.replace('{time}', moment(quote.checkedAt!))}</p>
-            {checkFrequencyText(t.alerts, quote) ? <p className="mt-1 text-[var(--text-secondary)]">{checkFrequencyText(t.alerts, quote)}</p> : null}
-            {!recent ? <p className="mt-1 text-[var(--text-secondary)]">{m.stale}</p> : null}
-            {distance !== null ? <p data-testid="setup-monitoring-distance" className="mt-2 tabular-nums">{m.distance}: {distance.toLocaleString(locale, { maximumFractionDigits: 2 })}%</p> : null}
-          </>
-        ) : <p className="text-[var(--text-secondary)]">{m.noPrice}</p>}
-        {!loading && !error && !paused && !active ? <p className="mt-2 text-[var(--text-secondary)]">{m.noActive}</p> : null}
+      <div className="grid gap-2.5 md:grid-cols-2">
+        <div className={card}>
+          <h3 className="text-sm font-semibold text-[var(--text-primary)]">{m.alerts}</h3>
+          {alerts.length ? <ul className="mt-2 divide-y divide-[var(--border-subtle)]">
+            {alerts.map((a) => <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
+              <span className="min-w-0 tabular-nums text-[var(--text-primary)]">{label[a.label]} {price(a.level)} · {versionLabel(a.analysisId)} · <span className={chip}><span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${statusDot(a.status)}`} />{a.status === 'active' ? m.active : a.status === 'triggered' ? m.triggered : t.alerts.cancelled}</span></span>
+              {a.status === 'active' ? <button type="button" disabled={cancelling} onClick={() => onCancel(a.id)} className="rounded-[10px] border border-[var(--border-default)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-50">{t.alerts.cancel}</button> : null}
+            </li>)}
+          </ul> : <p className="mt-2 text-xs text-[var(--text-secondary)]">{m.noAlerts}</p>}
+        </div>
+        <div className={card}>
+          <h3 className="text-sm font-semibold text-[var(--text-primary)]">{m.timeline}</h3>
+          <p className="mt-1 text-xs text-[var(--text-secondary)]">{m.history}</p>
+          <ol className="mt-2 divide-y divide-[var(--border-subtle)]">
+            {events.map((event) => <li key={event.key} className="py-2.5 text-xs">
+              <Link to={`${base}/analysis/${encodeURIComponent(event.analysisId)}`} className="font-medium text-[var(--text-primary)] hover:underline">{event.text}</Link>
+              <time dateTime={event.at} className="mt-0.5 block tabular-nums text-[var(--text-faint)]">{moment(event.at)}</time>
+            </li>)}
+          </ol>
+          <p className="mt-2 text-[11px] text-[var(--text-faint)]">{m.candleTime}</p>
+        </div>
       </div>
-      <h3 className="tk-stat-label mt-5">{m.alerts}</h3>
-      {alerts.length ? <ul className="mt-2 divide-y divide-[var(--border-subtle)]">
-        {alerts.map((a) => <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
-          <span>{label[a.label]} {price(a.level)} · {versionLabel(a.analysisId)} · {a.status === 'active' ? m.active : a.status === 'triggered' ? m.triggered : t.alerts.cancelled}</span>
-          {a.status === 'active' ? <button type="button" disabled={cancelling} onClick={() => onCancel(a.id)} className="text-[var(--text-secondary)] underline underline-offset-2 disabled:opacity-50">{t.alerts.cancel}</button> : null}
-        </li>)}
-      </ul> : <p className="mt-2 text-xs text-[var(--text-secondary)]">{m.noAlerts}</p>}
-      <h3 className="tk-stat-label mt-5">{m.timeline}</h3>
-      <p className="mt-2 text-xs text-[var(--text-secondary)]">{m.history}</p>
-      <ol className="mt-3 divide-y divide-[var(--border-subtle)]">
-        {events.map((event) => <li key={event.key} className="py-2 text-xs">
-          <Link to={`${base}/analysis/${encodeURIComponent(event.analysisId)}`} className="text-[var(--text-primary)] hover:underline">{event.text}</Link>
-          <time dateTime={event.at} className="mt-1 block tabular-nums text-[var(--text-secondary)]">{moment(event.at)}</time>
-        </li>)}
-      </ol>
-      <p className="mt-3 text-xs text-[var(--text-secondary)]">{m.candleTime}</p>
     </section>
   );
 }
