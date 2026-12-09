@@ -1250,7 +1250,7 @@ const DashboardPage = () => {
         {/* My assets: niveis do dia dos ativos da pessoa, so codigo e velas reais. */}
         {!isDemo && !freeLocked && <MyAssets base={base} newAccount={!loadingAnalyses && rawAnalyses.length === 0} />}
 
-        <div className="flex flex-wrap items-start gap-2.5">
+        <div className="flex flex-wrap items-start gap-3">
           <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-2.5">
             {!isDemo && <HomePerformance stats={homeStats} />}
             {!isDemo && !freeLocked ? (
@@ -1262,11 +1262,11 @@ const DashboardPage = () => {
             ) : null}
             {!isDemo && <HomeRecent stats={homeStats} base={base} verdicts={verdicts} seeAllTo={navLink('trades')} />}
           </div>
-          <div className="order-first flex min-w-0 flex-[1_1_100%] flex-col gap-2.5 md:order-none md:max-w-[350px] md:flex-[1_1_300px]">
+          <div className="order-first flex min-w-0 flex-[1_1_100%] flex-col gap-2.5 min-[1180px]:order-none min-[1180px]:max-w-[350px] min-[1180px]:flex-[1_1_300px]">
             <Link
               to={navLink('new')}
               onClick={onNewAnalysisLink}
-              className="relative block overflow-hidden rounded-[18px] bg-[var(--panel-bg)] p-4 text-[var(--panel-fg)] shadow-[inset_0_0_0_1px_var(--panel-ring)]"
+              className="relative isolate block overflow-hidden rounded-[18px] bg-[var(--panel-bg)] p-4 text-[var(--panel-fg)] shadow-[inset_0_0_0_1px_var(--panel-ring)]"
             >
               <img src="/mark-white.png" alt="" aria-hidden="true" className="absolute -right-[18px] -top-3.5 w-24 rotate-12 opacity-90" />
               <div className="relative text-[15px] font-semibold">{t.nav.dropTitle}</div>
