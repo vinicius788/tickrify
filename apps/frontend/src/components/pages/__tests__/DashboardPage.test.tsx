@@ -85,10 +85,11 @@ vi.mock('@/components/dashboard/AnalysisLoading', () => ({
 }));
 
 vi.mock('@/components/dashboard/AnalysisResult', () => ({
-  default: ({ sample, favorite }: { sample?: boolean; favorite?: { on: boolean; toggle: () => void } | null }) => (
+  default: ({ sample, favorite, leftFooter }: { sample?: boolean; favorite?: { on: boolean; toggle: () => void } | null; leftFooter?: import('react').ReactNode }) => (
     <div>
       {sample ? 'Analysis result (sample)' : 'Analysis result'}
       {favorite ? <button type="button" data-testid="favorite-button" aria-pressed={favorite.on} onClick={favorite.toggle}>save</button> : null}
+      {leftFooter}
     </div>
   ),
 }));

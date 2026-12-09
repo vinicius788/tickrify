@@ -5,22 +5,14 @@ import { useState, useEffect, type ReactNode } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import {
   Bookmark,
-  Activity,
   AlertCircle,
   AlertTriangle,
-  CalendarClock,
-  CheckCircle2,
   ChevronDown,
-  CircleHelp,
   Lightbulb,
   Info,
   MessageCircle,
-  Minus,
-  ShieldAlert,
   History,
   SlidersHorizontal,
-  SlidersVertical,
-  Target,
   Zap,
 } from 'lucide-react';
 import { useEconomicCalendar } from '@/hooks/useEconomicCalendar';
@@ -89,6 +81,8 @@ interface AnalysisResultProps {
   base?: string;
   /** Coluna da direita (visual de 07/12/2026): operacao e alertas, montados pelo DashboardPage. */
   aside?: ReactNode;
+  /** Fim da coluna esquerda ("Was this read useful?", Analysis.dc.html). */
+  leftFooter?: ReactNode;
   /** "Save" do modelo = o favorito de sempre (mesmo endpoint da estrela do My Trades). */
   favorite?: { on: boolean; toggle: () => void } | null;
   /** Trade da analise fechado (TP/Stop marcado): o composer abre em One trade; senao, em Read. */
@@ -538,7 +532,7 @@ export function parseStructureChecklist(text: string): StructureChecklist {
   return { items, score: scoreMismatch ? null : score, scoreMismatch };
 }
 
-const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sample = false, alertsEnabled = false, base = '/dashboard', aside = null, favorite = null, closedTrade = null }: AnalysisResultProps) => {
+const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sample = false, alertsEnabled = false, base = '/dashboard', aside = null, leftFooter = null, favorite = null, closedTrade = null }: AnalysisResultProps) => {
   // Diz ao botão de reportar problema qual análise está na tela. Sem isto o
   // relato chega sem o id e vira caça ao tesouro no histórico do usuário.
   useEffect(() => {
@@ -1633,34 +1627,204 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
 
             </span>
           ) : null}
-      {/* O que o mercado fez com o plano 48h depois (sweeper). So plano real
-          da pessoa: exemplo fixo tem o proprio "depois" e demo nao e medida. */}
-      {!sample && !isDemo && !isWaitVerdict && !invalidTradePlan && analysisData.id && analysisData.createdAt && (
-        <MarketResultCard
-          analysisId={analysisData.id}
-          createdAt={analysisData.createdAt}
-          marketOutcome={analysisData.marketOutcome}
-          marketTp1R={analysisData.marketTp1R}
-          marketTp2Hit={analysisData.marketTp2Hit}
-        />
-      )}
-
-      <Card data-testid="technical-panel" className="surface-terminal rounded-[18px]">
-            <div className="px-5 pb-5 pt-4 md:px-6 md:pb-6">
-              <h3 className="tk-display flex items-center gap-2 pb-1 text-lg">
-                <Zap className="h-4 w-4 text-[var(--text-secondary)]" />
-                {t.analysis.technicalPanel}
-              </h3>
-              <Accordion
-                type="multiple"
-                defaultValue={[!proseHidden ? 'market-structure' : !sample ? 'calendar' : 'sessions']}
-                className="w-full"
-              >
-                {!proseHidden && (<>
-                <AccordionItem value="market-structure" className="border-[var(--border-subtle)]">
-                  <AccordionTrigger className="tk-display text-[15px] hover:no-underline">
+      {/* Painel tecnico na ordem do Analysis.dc.html; cada secao some sem dado. */}
+      <section data-testid="technical-panel" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 pb-1 pt-1.5">
+        <h3 className="flex items-center gap-2 px-1 pb-2.5 pt-3 text-base font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+          <Zap className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
+          {t.analysis.technicalPanel}
+        </h3>
+        <Accordion
+          type="multiple"
+          defaultValue={['live-market', 'calendar', ...(!proseHidden ? ['market-structure'] : sample ? ['sessions'] : [])]}
+          className="w-full border-t border-[var(--border-subtle)]"
+        >
+                {hasLiveMarket && liveMarket && (
+                <AccordionItem value="live-market" className="border-[var(--border-subtle)]">
+                    <AccordionTrigger className="text-sm font-semibold hover:no-underline">
+                      <span className="flex items-center gap-2">
+                      {t.analysis.liveMarket.title}
+                      </span>
+                    </AccordionTrigger>
+                    <AccordionContent>
+                      <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+                        {liveMarket.fundingRatePercent !== null && (
+                          <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-overlay)] p-2">
+                            <p className="text-[var(--text-secondary)]">{t.analysis.liveMarket.fundingRate}</p>
+                            <p className={`tabular-nums font-semibold ${liveMarket.fundingRatePercent >= 0 ? 'text-[var(--signal-buy)]' : 'text-[var(--signal-sell)]'}`}>
+                              {`${liveMarket.fundingRatePercent >= 0 ? '+' : ''}${formatNumber(liveMarket.fundingRatePercent, language, { minimumFractionDigits: 4, maximumFractionDigits: 4, useGrouping: false })}%`}
+                            </p>
+                          </div>
+                        )}
+                        {liveMarket.longShortRatio !== null && (
+                          <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-overlay)] p-2">
+                            <p className="text-[var(--text-secondary)]">{t.analysis.liveMarket.longShort}</p>
+                            <p className="tabular-nums font-semibold text-[var(--text-primary)]">
+                              {formatNumber(liveMarket.longShortRatio, language, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false })}
+                              {liveMarket.longAccountPercent !== null && liveMarket.shortAccountPercent !== null && (
+                                <span className="ml-1 text-[10px] text-[var(--text-secondary)]">
+                                  ({liveMarket.longAccountPercent}% / {liveMarket.shortAccountPercent}%)
+                                </span>
+                              )}
+                            </p>
+                          </div>
+                        )}
+                        {liveMarket.openInterest !== null && (
+                          <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-overlay)] p-2">
+                            <p className="text-[var(--text-secondary)]">{t.analysis.liveMarket.openInterest}</p>
+                            <p className="tabular-nums font-semibold text-[var(--text-primary)]">
+                              {liveMarket.openInterest.toLocaleString(LOCALES[language], { maximumFractionDigits: 0 })}
+                            </p>
+                          </div>
+                        )}
+                        {liveMarket.fearGreedValue !== null && (
+                          <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-overlay)] p-2">
+                            <p className="text-[var(--text-secondary)]">{t.analysis.liveMarket.fearGreed}</p>
+                            <p className={`tabular-nums font-semibold ${liveMarket.fearGreedValue >= 55 ? 'text-[var(--signal-buy)]' : liveMarket.fearGreedValue <= 45 ? 'text-[var(--signal-sell)]' : 'text-[var(--signal-hold)]'}`}>
+                              {liveMarket.fearGreedValue}
+                              {liveMarket.fearGreedClassification && (
+                                <span className="ml-1 text-[10px] text-[var(--text-secondary)]">{liveMarket.fearGreedClassification}</span>
+                              )}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                      {liveReadings.length > 0 && (
+                        <ul className="mt-2 space-y-1 border-t border-[var(--border-subtle)] pt-2">
+                          {liveReadings.map((r, i) => (
+                            <li key={i} className="flex items-start gap-1.5 text-[11px] text-[var(--text-secondary)]">
+                              <span className="mt-0.5 flex-shrink-0 text-[var(--signal-hold)]">▸</span>
+                              <span>{r}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {liveMarket.binanceSymbol && (
+                        <p className="mt-2 text-[10px] text-[var(--text-secondary)]">
+                          Binance {liveMarket.binanceSymbol} · alternative.me
+                        </p>
+                      )}
+                    </AccordionContent>
+                  </AccordionItem>
+                )}
+                {!sample && (
+                <AccordionItem value="calendar" className="border-[var(--border-subtle)]">
+                    <AccordionTrigger className="text-sm font-semibold hover:no-underline">
+                      <span className="flex items-center gap-2">
+                      {t.analysis.economicEvents}
+                        {calEvents.some((e) => e.impact === 'High' && (e.minutesUntil ?? 999) <= 60 && eventInPlan(e.minutesUntil)) && (
+                          <span className="rounded bg-amber-500/20 px-1.5 py-0.5 tabular-nums text-xs font-medium text-[var(--tone-warn-2)]">
+                            {r.calHighImpactBadge}
+                          </span>
+                        )}
+                      </span>
+                    </AccordionTrigger>
+                    <AccordionContent>
+                      {calLoading ? (
+                        <p className="text-xs text-[var(--text-secondary)]">{r.calChecking}</p>
+                      ) : calUnreliable ? (
+                        // NUNCA mostrar o "✅ limpo" aqui: quando a fonte falhou,
+                        // events==[] não significa "sem notícia", significa "não
+                        // sabemos". Bug real encontrado em 25/08/2026 — a tela
+                        // afirmava tranquilidade que o backend não tinha checado.
+                        <p className="text-xs text-[var(--tone-warn-2)]">{r.calUnavailable}</p>
+                      ) : calEvents.length === 0 ? (
+                        <p className="text-xs text-[var(--text-secondary)] opacity-60">
+                          {t.analysis.noHighImpactEvents}
+                        </p>
+                      ) : (
+                        <div>
+                          {/* Uma linha por evento (09/12/2026): nome, moeda, impacto e tempo; 3 visiveis. */}
+                          <ul data-testid="calendar-events" className="divide-y divide-[var(--border-subtle)] rounded-xl bg-[var(--fill-2)] px-3">
+                          {(allEvents ? calEvents : calEvents.slice(0, 3)).map((ev, i) => {
+                            const isHigh = ev.impact === 'High';
+                            const isJustHappened = (ev.minutesUntil ?? 0) < 0;
+                            let timeLabel = '';
+                            if (isJustHappened) {
+                              timeLabel = r.calAgo.replace('{t}', `${Math.abs(ev.minutesUntil ?? 0)}min`);
+                            } else if ((ev.minutesUntil ?? 0) < 60) {
+                              timeLabel = r.calIn.replace('{t}', `${ev.minutesUntil}min`);
+                            } else {
+                              const h = Math.floor((ev.minutesUntil ?? 0) / 60);
+                              const m = (ev.minutesUntil ?? 0) % 60;
+                              timeLabel = r.calIn.replace('{t}', `${h}h${m > 0 ? ` ${m}min` : ''}`);
+                            }
+                            const affects = isHigh && !isJustHappened && eventInPlan(ev.minutesUntil);
+                            return (
+                              <li key={i} className="flex items-center gap-2.5 py-2.5 text-[13px]" title={affects ? r.calMayAffect : undefined}>
+                                <span className="w-8 flex-none tabular-nums text-xs font-semibold text-[var(--text-faint)]">{ev.country}</span>
+                                <span className="min-w-0 flex-1 truncate font-medium text-[var(--text-primary)]">{ev.title}</span>
+                                {affects ? (
+                                  <span key="affects" className="flex-none text-[var(--signal-hold)]">
+                                    <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span className="sr-only">{r.calMayAffect}</span>
+                                  </span>
+                                ) : null}
+                                <span className={`flex-none rounded-full px-2 py-0.5 text-[11px] font-semibold ${isHigh ? 'bg-[var(--signal-sell-bg)] text-[var(--signal-sell)]' : 'bg-[var(--bg-card)] text-[var(--text-secondary)]'}`}>
+                                  {isHigh ? r.highImpact : r.medImpact}
+                                </span>
+                                <span className="w-[72px] flex-none text-right tabular-nums text-xs text-[var(--text-secondary)]">{timeLabel}</span>
+                              </li>
+                            );
+                          })}
+                          </ul>
+                          {calEvents.length > 3 && !allEvents ? (
+                            <button
+                              key="all-events"
+                              type="button"
+                              onClick={() => setAllEvents(true)}
+                              className="mt-2 text-xs font-semibold text-[var(--text-primary)] underline-offset-2 hover:underline"
+                            >
+                              {r.calShowAll.replace('{n}', String(calEvents.length))}
+                            </button>
+                          ) : null}
+                        </div>
+                      )}
+                    </AccordionContent>
+                  </AccordionItem>
+                )}
+                {watchLayout && readMode.location && (
+                <AccordionItem value="where-price" className="border-[var(--border-subtle)]">
+                    <AccordionTrigger className="text-sm font-semibold hover:no-underline">
+                      <span className="flex items-center gap-2">
+                      {r.readMode.whereTitle}
+                      </span>
+                    </AccordionTrigger>
+                    <AccordionContent>
+                      <WherePriceIs data={readMode} formatPrice={formatPrice} />
+                    </AccordionContent>
+                  </AccordionItem>
+                )}
+                <AccordionItem value="sessions" className="border-[var(--border-subtle)]">
+                  <AccordionTrigger className="text-sm font-semibold hover:no-underline">
                     <span className="flex items-center gap-2">
-                      <Target className="h-4 w-4 text-[var(--text-secondary)]" />
+                      {t.analysis.marketSessions}
+                    </span>
+                  </AccordionTrigger>
+                  <AccordionContent>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {openSessions.map((s) => (
+                        <span
+                          key={s.abbr}
+                          className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 tabular-nums text-xs ${
+                            s.open
+                              ? 'border-[var(--signal-buy-border)] bg-[var(--signal-buy-bg)] text-[var(--signal-buy)]'
+                              : 'border-[var(--border-subtle)] text-[var(--text-secondary)] opacity-40'
+                          }`}
+                        >
+                          <span className={`h-1.5 w-1.5 rounded-full ${s.open ? 'bg-[var(--signal-buy)]' : 'bg-[var(--text-secondary)]'}`} />
+                          {s.abbr} · {sessionLabels[s.abbr] ?? s.name}
+                        </span>
+                      ))}
+                    </div>
+                    <p className="mt-2 text-xs text-[var(--text-secondary)] opacity-50">
+                      {t.analysis.sessionNote}
+                    </p>
+                  </AccordionContent>
+                </AccordionItem>
+                {!proseHidden && (
+                <AccordionItem value="market-structure" className="border-[var(--border-subtle)]">
+                  <AccordionTrigger className="text-sm font-semibold hover:no-underline">
+                    <span className="flex items-center gap-2">
                       {t.analysis.marketStructure}
                     </span>
                   </AccordionTrigger>
@@ -1740,11 +1904,11 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
                     ) : null}
                   </AccordionContent>
                 </AccordionItem>
-
+                )}
+                {!proseHidden && (
                 <AccordionItem value="technical-analysis" className="border-[var(--border-subtle)]">
-                  <AccordionTrigger className="tk-display text-[15px] hover:no-underline">
+                  <AccordionTrigger className="text-sm font-semibold hover:no-underline">
                     <span className="flex items-center gap-2">
-                      <Zap className="h-4 w-4 text-[var(--text-secondary)]" />
                       {t.analysis.technicalAnalysis}
                     </span>
                   </AccordionTrigger>
@@ -1752,11 +1916,11 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
                     {codeSummaryView && modelSummary ? `${modelSummary}\n\n` : ''}{technicalAnalysis}
                   </AccordionContent>
                 </AccordionItem>
-
+                )}
+                {!proseHidden && (
                 <AccordionItem value="patterns" className="border-[var(--border-subtle)]">
-                  <AccordionTrigger className="tk-display text-[15px] hover:no-underline">
+                  <AccordionTrigger className="text-sm font-semibold hover:no-underline">
                     <span className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 text-[var(--text-secondary)]" />
                       {t.analysis.identifiedPatterns}
                     </span>
                   </AccordionTrigger>
@@ -1778,11 +1942,11 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
                     )}
                   </AccordionContent>
                 </AccordionItem>
-
+                )}
+                {!proseHidden && (
                 <AccordionItem value="indicators" className="border-[var(--border-subtle)]">
-                  <AccordionTrigger className="tk-display text-[15px] hover:no-underline">
+                  <AccordionTrigger className="text-sm font-semibold hover:no-underline">
                     <span className="flex items-center gap-2">
-                      <SlidersVertical className="h-4 w-4 text-[var(--text-secondary)]" />
                       {t.analysis.keyIndicators}
                     </span>
                   </AccordionTrigger>
@@ -1794,11 +1958,11 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
                     )}
                   </AccordionContent>
                 </AccordionItem>
-
+                )}
+                {!proseHidden && (
                 <AccordionItem value="risk-factors" className="border-[var(--border-subtle)]">
-                  <AccordionTrigger className="tk-display text-[15px] hover:no-underline">
+                  <AccordionTrigger className="text-sm font-semibold hover:no-underline">
                     <span className="flex items-center gap-2">
-                      <ShieldAlert className="h-4 w-4 text-[var(--signal-sell)]" />
                       {t.analysis.riskFactors}
                     </span>
                   </AccordionTrigger>
@@ -1817,207 +1981,12 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
                     )}
                   </AccordionContent>
                 </AccordionItem>
-                </>)}
-
-                {/* ── Eventos Econômicos ─────────────────────────────── */}
-                {!sample && (
-                <AccordionItem value="calendar" className="border-[var(--border-subtle)]">
-                    <AccordionTrigger className="tk-display text-[15px] hover:no-underline">
-                      <span className="flex items-center gap-2">
-                        <CalendarClock className="h-4 w-4 text-[var(--tone-warn-2)]" />
-                        {t.analysis.economicEvents}
-                        {calEvents.some((e) => e.impact === 'High' && (e.minutesUntil ?? 999) <= 60 && eventInPlan(e.minutesUntil)) && (
-                          <span className="rounded bg-amber-500/20 px-1.5 py-0.5 tabular-nums text-xs font-medium text-[var(--tone-warn-2)]">
-                            {r.calHighImpactBadge}
-                          </span>
-                        )}
-                      </span>
-                    </AccordionTrigger>
-                    <AccordionContent>
-                      {calLoading ? (
-                        <p className="text-xs text-[var(--text-secondary)]">{r.calChecking}</p>
-                      ) : calUnreliable ? (
-                        // NUNCA mostrar o "✅ limpo" aqui: quando a fonte falhou,
-                        // events==[] não significa "sem notícia", significa "não
-                        // sabemos". Bug real encontrado em 25/08/2026 — a tela
-                        // afirmava tranquilidade que o backend não tinha checado.
-                        <p className="text-xs text-[var(--tone-warn-2)]">{r.calUnavailable}</p>
-                      ) : calEvents.length === 0 ? (
-                        <p className="text-xs text-[var(--text-secondary)] opacity-60">
-                          {t.analysis.noHighImpactEvents}
-                        </p>
-                      ) : (
-                        <div>
-                          {/* Uma linha por evento (09/12/2026): nome, moeda, impacto e tempo; 3 visiveis. */}
-                          <ul data-testid="calendar-events" className="divide-y divide-[var(--border-subtle)] rounded-xl bg-[var(--fill-2)] px-3">
-                          {(allEvents ? calEvents : calEvents.slice(0, 3)).map((ev, i) => {
-                            const isHigh = ev.impact === 'High';
-                            const isJustHappened = (ev.minutesUntil ?? 0) < 0;
-                            let timeLabel = '';
-                            if (isJustHappened) {
-                              timeLabel = r.calAgo.replace('{t}', `${Math.abs(ev.minutesUntil ?? 0)}min`);
-                            } else if ((ev.minutesUntil ?? 0) < 60) {
-                              timeLabel = r.calIn.replace('{t}', `${ev.minutesUntil}min`);
-                            } else {
-                              const h = Math.floor((ev.minutesUntil ?? 0) / 60);
-                              const m = (ev.minutesUntil ?? 0) % 60;
-                              timeLabel = r.calIn.replace('{t}', `${h}h${m > 0 ? ` ${m}min` : ''}`);
-                            }
-                            const affects = isHigh && !isJustHappened && eventInPlan(ev.minutesUntil);
-                            return (
-                              <li key={i} className="flex items-center gap-2.5 py-2.5 text-[13px]" title={affects ? r.calMayAffect : undefined}>
-                                <span className="w-8 flex-none tabular-nums text-xs font-semibold text-[var(--text-faint)]">{ev.country}</span>
-                                <span className="min-w-0 flex-1 truncate font-medium text-[var(--text-primary)]">{ev.title}</span>
-                                {affects ? (
-                                  <span key="affects" className="flex-none text-[var(--signal-hold)]">
-                                    <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                                    <span className="sr-only">{r.calMayAffect}</span>
-                                  </span>
-                                ) : null}
-                                <span className={`flex-none rounded-full px-2 py-0.5 text-[11px] font-semibold ${isHigh ? 'bg-[var(--signal-sell-bg)] text-[var(--signal-sell)]' : 'bg-[var(--bg-card)] text-[var(--text-secondary)]'}`}>
-                                  {isHigh ? r.highImpact : r.medImpact}
-                                </span>
-                                <span className="w-[72px] flex-none text-right tabular-nums text-xs text-[var(--text-secondary)]">{timeLabel}</span>
-                              </li>
-                            );
-                          })}
-                          </ul>
-                          {calEvents.length > 3 && !allEvents ? (
-                            <button
-                              key="all-events"
-                              type="button"
-                              onClick={() => setAllEvents(true)}
-                              className="mt-2 text-xs font-semibold text-[var(--text-primary)] underline-offset-2 hover:underline"
-                            >
-                              {r.calShowAll.replace('{n}', String(calEvents.length))}
-                            </button>
-                          ) : null}
-                        </div>
-                      )}
-                    </AccordionContent>
-                  </AccordionItem>
                 )}
-
-                {watchLayout && readMode.location && (
-                  <AccordionItem value="where-price" className="border-[var(--border-subtle)]">
-                    <AccordionTrigger className="tk-display text-[15px] hover:no-underline">
-                      <span className="flex items-center gap-2">
-                        <Target className="h-4 w-4 text-[var(--text-secondary)]" />
-                        {r.readMode.whereTitle}
-                      </span>
-                    </AccordionTrigger>
-                    <AccordionContent>
-                      <WherePriceIs data={readMode} formatPrice={formatPrice} />
-                    </AccordionContent>
-                  </AccordionItem>
-                )}
-
-                {/* ── Contexto ao vivo (cripto) ──────────────────────── */}
-                {hasLiveMarket && liveMarket && (
-                  <AccordionItem value="live-market" className="border-[var(--border-subtle)]">
-                    <AccordionTrigger className="tk-display text-[15px] hover:no-underline">
-                      <span className="flex items-center gap-2">
-                        <Activity className="h-4 w-4 text-[var(--signal-buy)]" />
-                        {t.analysis.liveMarket.title}
-                      </span>
-                    </AccordionTrigger>
-                    <AccordionContent>
-                      <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
-                        {liveMarket.fundingRatePercent !== null && (
-                          <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-overlay)] p-2">
-                            <p className="text-[var(--text-secondary)]">{t.analysis.liveMarket.fundingRate}</p>
-                            <p className={`tabular-nums font-semibold ${liveMarket.fundingRatePercent >= 0 ? 'text-[var(--signal-buy)]' : 'text-[var(--signal-sell)]'}`}>
-                              {`${liveMarket.fundingRatePercent >= 0 ? '+' : ''}${formatNumber(liveMarket.fundingRatePercent, language, { minimumFractionDigits: 4, maximumFractionDigits: 4, useGrouping: false })}%`}
-                            </p>
-                          </div>
-                        )}
-                        {liveMarket.longShortRatio !== null && (
-                          <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-overlay)] p-2">
-                            <p className="text-[var(--text-secondary)]">{t.analysis.liveMarket.longShort}</p>
-                            <p className="tabular-nums font-semibold text-[var(--text-primary)]">
-                              {formatNumber(liveMarket.longShortRatio, language, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false })}
-                              {liveMarket.longAccountPercent !== null && liveMarket.shortAccountPercent !== null && (
-                                <span className="ml-1 text-[10px] text-[var(--text-secondary)]">
-                                  ({liveMarket.longAccountPercent}% / {liveMarket.shortAccountPercent}%)
-                                </span>
-                              )}
-                            </p>
-                          </div>
-                        )}
-                        {liveMarket.openInterest !== null && (
-                          <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-overlay)] p-2">
-                            <p className="text-[var(--text-secondary)]">{t.analysis.liveMarket.openInterest}</p>
-                            <p className="tabular-nums font-semibold text-[var(--text-primary)]">
-                              {liveMarket.openInterest.toLocaleString(LOCALES[language], { maximumFractionDigits: 0 })}
-                            </p>
-                          </div>
-                        )}
-                        {liveMarket.fearGreedValue !== null && (
-                          <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-overlay)] p-2">
-                            <p className="text-[var(--text-secondary)]">{t.analysis.liveMarket.fearGreed}</p>
-                            <p className={`tabular-nums font-semibold ${liveMarket.fearGreedValue >= 55 ? 'text-[var(--signal-buy)]' : liveMarket.fearGreedValue <= 45 ? 'text-[var(--signal-sell)]' : 'text-[var(--signal-hold)]'}`}>
-                              {liveMarket.fearGreedValue}
-                              {liveMarket.fearGreedClassification && (
-                                <span className="ml-1 text-[10px] text-[var(--text-secondary)]">{liveMarket.fearGreedClassification}</span>
-                              )}
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                      {liveReadings.length > 0 && (
-                        <ul className="mt-2 space-y-1 border-t border-[var(--border-subtle)] pt-2">
-                          {liveReadings.map((r, i) => (
-                            <li key={i} className="flex items-start gap-1.5 text-[11px] text-[var(--text-secondary)]">
-                              <span className="mt-0.5 flex-shrink-0 text-[var(--signal-hold)]">▸</span>
-                              <span>{r}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                      {liveMarket.binanceSymbol && (
-                        <p className="mt-2 text-[10px] text-[var(--text-secondary)]">
-                          Binance {liveMarket.binanceSymbol} · alternative.me
-                        </p>
-                      )}
-                    </AccordionContent>
-                  </AccordionItem>
-                )}
-
-                <AccordionItem value="sessions" className="border-[var(--border-subtle)]">
-                  <AccordionTrigger className="tk-display text-[15px] hover:no-underline">
-                    <span className="flex items-center gap-2">
-                      <Minus className="h-4 w-4 text-[var(--text-secondary)]" />
-                      {t.analysis.marketSessions}
-                    </span>
-                  </AccordionTrigger>
-                  <AccordionContent>
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      {openSessions.map((s) => (
-                        <span
-                          key={s.abbr}
-                          className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 tabular-nums text-xs ${
-                            s.open
-                              ? 'border-[var(--signal-buy-border)] bg-[var(--signal-buy-bg)] text-[var(--signal-buy)]'
-                              : 'border-[var(--border-subtle)] text-[var(--text-secondary)] opacity-40'
-                          }`}
-                        >
-                          <span className={`h-1.5 w-1.5 rounded-full ${s.open ? 'bg-[var(--signal-buy)]' : 'bg-[var(--text-secondary)]'}`} />
-                          {s.abbr} · {sessionLabels[s.abbr] ?? s.name}
-                        </span>
-                      ))}
-                    </div>
-                    <p className="mt-2 text-xs text-[var(--text-secondary)] opacity-50">
-                      {t.analysis.sessionNote}
-                    </p>
-                  </AccordionContent>
-                </AccordionItem>
-
                 {!proseHidden && (partialExitStrategy || hasStructuredExit) && (
-                  <AccordionItem value="exit-plan" className="border-[var(--border-subtle)]">
-                    <AccordionTrigger className="tk-display text-[15px] hover:no-underline">
+                <AccordionItem value="exit-plan" className="border-[var(--border-subtle)]">
+                    <AccordionTrigger className="text-sm font-semibold hover:no-underline">
                       <span className="flex items-center gap-2">
-                        <Target className="h-4 w-4 text-[var(--signal-buy)]" />
-                        {t.analysis.partialExit}
+                      {t.analysis.partialExit}
                       </span>
                     </AccordionTrigger>
                     <AccordionContent className="text-sm leading-relaxed text-[var(--text-secondary)]">
@@ -2051,13 +2020,11 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
                     </AccordionContent>
                   </AccordionItem>
                 )}
-
                 {!proseHidden && alternativeScenario && !watchText?.planBRepeats && (
-                  <AccordionItem value="plan-b" className="border-[var(--border-subtle)]">
-                    <AccordionTrigger className="tk-display text-[15px] hover:no-underline">
+                <AccordionItem value="plan-b" className="border-[var(--border-subtle)]">
+                    <AccordionTrigger className="text-sm font-semibold hover:no-underline">
                       <span className="flex items-center gap-2">
-                        <AlertTriangle className="h-4 w-4 text-[var(--tone-warn-2)]" />
-                        {t.analysis.planB}
+                      {t.analysis.planB}
                       </span>
                     </AccordionTrigger>
                     <AccordionContent className="text-sm leading-relaxed text-[var(--text-secondary)]">
@@ -2067,13 +2034,11 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
                     </AccordionContent>
                   </AccordionItem>
                 )}
-
                 {!proseHidden && whyNotOpposite && (
-                  <AccordionItem value="opposite" className="border-[var(--border-subtle)]">
-                    <AccordionTrigger className="tk-display text-[15px] hover:no-underline">
+                <AccordionItem value="opposite" className="border-[var(--border-subtle)]">
+                    <AccordionTrigger className="text-sm font-semibold hover:no-underline">
                       <span className="flex items-center gap-2">
-                        <CircleHelp className="h-4 w-4 text-[var(--text-secondary)]" />
-                        {t.analysis.whyNotOpposite}
+                      {t.analysis.whyNotOpposite}
                       </span>
                     </AccordionTrigger>
                     <AccordionContent className="text-sm leading-relaxed text-[var(--text-secondary)]">
@@ -2081,15 +2046,25 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
                     </AccordionContent>
                   </AccordionItem>
                 )}
-                <AccordionItem value="inputs" className="border-[var(--border-subtle)]">
-                  <AccordionTrigger className="tk-display text-[15px] hover:no-underline">{t.analysis.evidenceTitle}</AccordionTrigger>
-                  <AccordionContent>
-                    <AnalysisEvidencePanel evidence={fullResponse.evidence} />
-                  </AccordionContent>
-                </AccordionItem>
-              </Accordion>
-            </div>
-      </Card>
+        </Accordion>
+      </section>
+      {/* O que o mercado fez com o plano 48h depois (sweeper). So plano real
+          da pessoa: exemplo fixo tem o proprio "depois" e demo nao e medida. */}
+      {!sample && !isDemo && !isWaitVerdict && !invalidTradePlan && analysisData.id && analysisData.createdAt && (
+        <MarketResultCard
+          analysisId={analysisData.id}
+          createdAt={analysisData.createdAt}
+          marketOutcome={analysisData.marketOutcome}
+          marketTp1R={analysisData.marketTp1R}
+          marketTp2Hit={analysisData.marketTp2Hit}
+        />
+      )}
+
+      <section data-testid="inputs-card" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-[18px]">
+        <h3 className="text-sm font-semibold text-[var(--text-primary)]">{t.analysis.evidenceTitle}</h3>
+        <div className="mt-2.5"><AnalysisEvidencePanel evidence={fullResponse.evidence} /></div>
+      </section>
+      {leftFooter}
         </div>
 
         <div data-testid="result-aside" className="flex w-full min-w-0 flex-col gap-3.5 empty:hidden lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:w-[360px] lg:flex-none lg:overflow-y-auto lg:overscroll-contain">

@@ -1762,6 +1762,12 @@ const DashboardPage = () => {
                 toggle: () => toggleFavorite(analysisData.id, analysisData.isFavorite),
               } : null}
               closedTrade={!isDemo && !freeLocked && analysisData?.status === 'completed' ? closedTradeOf(asLoggedTrade(analysisData), { verdict: resolveVerdict(analysisData, verdicts) }) : null}
+              leftFooter={
+                // Pagantes mantem as estrelas; gratuitos autenticados avaliam utilidade.
+                !isDemo && !isPlanLoading && !isUsageUnavailable && user?.id && analysisData?.id && analysisData.status === 'completed' ? (
+                  <RatingCard key={`${user.id}:${analysisData.id}:${isUnlimited}`} analysisId={analysisData.id} userId={user.id} usefulnessUserId={isUnlimited ? undefined : user.id} />
+                ) : null
+              }
               aside={
                 <>
                   {tradeAnalysisId ? <div key={`trade-${tradeAnalysisId}`} id="your-trade" className="scroll-mt-4"><TradePanel analysisId={tradeAnalysisId} /></div> : null}
@@ -1787,10 +1793,6 @@ const DashboardPage = () => {
                 analysisId={analysisData.id}
                 signalState={resolveSignalState(analysisData.fullResponse?.signalState ?? analysisData.signalState, analysisData.recommendation, analysisData.fullResponse?.analysis?.entryType, analysisData.fullResponse?.analysis?.alternativeScenario)}
               />
-            ) : null}
-            {/* Pagantes mantêm as estrelas; gratuitos autenticados avaliam utilidade. */}
-            {!isDemo && !isPlanLoading && !isUsageUnavailable && user?.id && analysisData?.id && analysisData.status === 'completed' ? (
-              <RatingCard key={`${user.id}:${analysisData.id}:${isUnlimited}`} analysisId={analysisData.id} userId={user.id} usefulnessUserId={isUnlimited ? undefined : user.id} />
             ) : null}
             {!isDemo && (
               <div className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5">
