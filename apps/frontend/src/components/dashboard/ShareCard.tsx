@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Copy, Download, Film, ImagePlus, Loader2, RotateCcw, Share2 } from 'lucide-react';
+import { ArrowLeft, Copy, Download, Film, ImagePlus, Loader2, RotateCcw, Share2 } from 'lucide-react';
+import { useInRouterContext, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
@@ -562,6 +563,8 @@ export function RecapShareButton({ data, label, title, note, className }: { data
 export type ComposerSource = 'trades' | 'journal' | 'analysis';
 export type ComposerStart = { mode: 'single'; id: string } | { mode: 'day'; day: string } | { mode: 'read' };
 
+const SHARE_HASH = '#share';
+
 /** Nomes do `share_card_shared.kind`. */
 const SHARED_KIND: Record<string, string> = {
   copied: 'copy',
@@ -621,7 +624,7 @@ interface ComposerProps {
   read?: ReadShareData | null;
 }
 
-function ShareComposer({ source, seed, start, read = null }: ComposerProps) {
+function ShareComposer({ source, seed, start, read = null, onBack }: ComposerProps & { onBack: () => void }) {
   const { t, language } = useLanguage();
   const s = t.analysis.share;
   const locale = LOCALES[language] ?? 'en-US';
@@ -729,6 +732,14 @@ function ShareComposer({ source, seed, start, read = null }: ComposerProps) {
     <div className="min-w-0 space-y-4">
       <div className="flex flex-wrap items-end gap-3">
         <DialogHeader className="mr-auto space-y-0 text-left">
+          <button
+            type="button"
+            onClick={onBack}
+            className="-ml-1 mb-2 inline-flex w-fit items-center gap-1.5 rounded-lg px-1 py-0.5 text-[13px] font-medium text-[var(--text-secondary)] outline-none transition-colors hover:text-[var(--text-primary)] focus-visible:ring-2 focus-visible:ring-[var(--border-heavy)]"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            {t.common.back}
+          </button>
           <DialogDescription className="text-[13px] text-[var(--text-secondary)]">{s.cta}</DialogDescription>
           <DialogTitle className="mt-0.5 text-[26px] font-bold tracking-[-0.045em] text-[var(--text-primary)]">
             {mode === 'read' ? <span key="t-read">{s.title}</span> : <span key="t-trade">{s.titleTrade}</span>}
@@ -953,7 +964,47 @@ function ComposerAction({ onClick, disabled, icon, label }: { onClick: () => voi
  * Abre o composer. My Trades (um trade), Diario (o dia) e resultado da analise
  * (a leitura, ou o trade dela se fechou) usam este mesmo botao; so mudam `start`, `seed` e `read`.
  */
-export function ShareComposerButton({
+type ComposerButtonProps = ComposerProps & {
+  label: string;
+  className?: string;
+  /** So o icone (linha do My Trades); o rotulo fica para leitor de tela. */
+  iconOnly?: boolean;
+};
+
+export function ShareComposerButton(props: ComposerButtonProps) {
+  // Fora de um Router (testes de componente solto) a pagina abre sem o passo no historico.
+  return useInRouterContext() ? <RoutedComposerButton {...props} /> : <ComposerButtonView {...props} open={false} onOpen={() => undefined} onClose={() => undefined} local />;
+}
+
+/**
+ * Pagina "Share this result" (ShareCards.dc.html, 10/12/2026): tela cheia por cima da tela de origem,
+ * com um passo no historico (#share). Voltar (botao ou navegador) fecha e devolve a mesma tela.
+ */
+function RoutedComposerButton(props: ComposerButtonProps) {
+  const [open, setOpen] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const onPage = location.hash === SHARE_HASH;
+  // Fecha so quando o #share sai do endereco (a navegacao do Router chega depois do clique).
+  const wasOnPage = useRef(false);
+  useEffect(() => {
+    if (wasOnPage.current && !onPage) setOpen(false);
+    wasOnPage.current = onPage;
+  }, [onPage]);
+  return (
+    <ComposerButtonView
+      {...props}
+      open={open && onPage}
+      onOpen={() => {
+        setOpen(true);
+        navigate({ pathname: location.pathname, search: location.search, hash: SHARE_HASH }, { state: location.state });
+      }}
+      onClose={() => (onPage ? navigate(-1) : setOpen(false))}
+    />
+  );
+}
+
+function ComposerButtonView({
   source,
   seed,
   start,
@@ -961,8 +1012,14 @@ export function ShareComposerButton({
   label,
   className,
   iconOnly = false,
-}: ComposerProps & { label: string; className?: string; /** So o icone (linha do My Trades); o rotulo fica para leitor de tela. */ iconOnly?: boolean }) {
-  const [open, setOpen] = useState(false);
+  open: routedOpen,
+  onOpen,
+  onClose,
+  local = false,
+}: ComposerButtonProps & { open: boolean; onOpen: () => void; onClose: () => void; local?: boolean }) {
+  const [localOpen, setLocalOpen] = useState(false);
+  const open = local ? localOpen : routedOpen;
+  const close = local ? () => setLocalOpen(false) : onClose;
   return (
     <>
       <Button
@@ -970,7 +1027,8 @@ export function ShareComposerButton({
         variant="ghost"
         size="sm"
         onClick={() => {
-          setOpen(true);
+          if (local) setLocalOpen(true);
+          else onOpen();
           track('share_card_opened', { source, mode: start.mode });
         }}
         className={className ?? triggerClass}
@@ -978,10 +1036,14 @@ export function ShareComposerButton({
         <Share2 className="h-3.5 w-3.5" />
         {iconOnly ? <span className="sr-only">{label}</span> : label}
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-[1100px] overflow-y-auto overflow-x-hidden p-4 sm:p-6">
+      <Dialog open={open} onOpenChange={(next) => (next ? undefined : close())}>
+        <DialogContent className="left-0 top-0 h-[100dvh] max-h-none w-screen max-w-none translate-x-0 translate-y-0 overflow-y-auto overflow-x-hidden rounded-none border-0 bg-[var(--bg-base)] p-4 data-[state=closed]:slide-out-to-left-0 data-[state=closed]:slide-out-to-top-0 data-[state=open]:slide-in-from-left-0 data-[state=open]:slide-in-from-top-0 data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 sm:rounded-none sm:p-6 lg:px-10 [&>button:last-child]:hidden">
           {/* So monta aberto: fechar desmonta, para a animacao, cancela o video e esquece a foto. */}
-          {open && <ShareComposer source={source} seed={seed} start={start} read={read} />}
+          {open ? (
+            <div className="mx-auto w-full max-w-[1180px]">
+              <ShareComposer source={source} seed={seed} start={start} read={read} onBack={close} />
+            </div>
+          ) : null}
         </DialogContent>
       </Dialog>
     </>

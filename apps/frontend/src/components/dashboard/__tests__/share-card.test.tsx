@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import type { AIAnalysisResponse } from '@/lib/api';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import {
@@ -346,6 +347,40 @@ describe('composer aberto do resultado', () => {
     for (const name of [/show headline/i, /show my code/i]) expect(screen.getByRole('switch', { name })).toBeTruthy();
     expect(screen.queryByRole('switch', { name: /hide amount/i })).toBeNull();
     expect(screen.getByRole('button', { name: /post on x/i })).toBeTruthy();
+  });
+});
+
+describe('pagina Share this result (ShareCards.dc.html)', () => {
+  afterEach(() => {
+    cleanup();
+    vi.mocked(track).mockClear();
+  });
+
+  function Where() {
+    const location = useLocation();
+    return <span data-testid="where">{`${location.pathname}${location.hash}`}</span>;
+  }
+
+  it('abre em tela cheia com #share; Back e o voltar do navegador devolvem a tela de origem', async () => {
+    const { ShareComposerButton } = await import('@/components/dashboard/ShareCard');
+    analyses = [];
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LanguageProvider>
+          <MemoryRouter initialEntries={['/dashboard/analysis/a1']}>
+            <ShareComposerButton source="analysis" seed={[]} start={{ mode: 'read' }} read={read} label="Share" />
+            <Where />
+          </MemoryRouter>
+        </LanguageProvider>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Share' }));
+    expect(screen.getByTestId('where').textContent).toBe('/dashboard/analysis/a1#share');
+    expect(screen.getByText('Share this read')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/dashboard/analysis/a1'));
+    expect(screen.queryByText('Share this read')).toBeNull();
   });
 });
 
