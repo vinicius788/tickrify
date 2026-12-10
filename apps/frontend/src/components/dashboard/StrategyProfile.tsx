@@ -4,6 +4,7 @@ import { Sliders } from 'lucide-react';
 import EmptyState from '@/components/dashboard/EmptyState';
 import { APIError, useAPIClient, type RiskProfile, type StrategyProfileDto } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
+import { formatNumber } from '@/lib/i18n';
 
 /**
  * Tela do perfil de estratégia (Tarefa 6 do plano de perfil).
@@ -89,7 +90,7 @@ const ChipGroup = ({ label, values, selected, labelFor, onToggle }: ChipGroupPro
 
 const StrategyProfile = () => {
   const navigate = useNavigate();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const st = t.strategy;
   const { getStrategy, saveStrategy } = useAPIClient();
 
@@ -289,24 +290,27 @@ const StrategyProfile = () => {
         </div>
 
         <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
-          <label htmlFor="strategy-min-rr" className="text-sm font-semibold text-[var(--text-primary)]">{st.minRiskRewardLabel}</label>
-          <div className="mt-2.5 flex items-center gap-3">
-            <input
-              id="strategy-min-rr"
-              type="number"
-              min={MIN_RR}
-              max={MAX_RR}
-              step={0.1}
-              value={profile.minRiskReward}
-              onChange={(e) => {
-                const raw = Number(e.target.value);
-                const clamped = Number.isFinite(raw) ? Math.min(MAX_RR, Math.max(MIN_RR, raw)) : MIN_RR;
-                setProfile((p) => ({ ...p, minRiskReward: clamped }));
-              }}
-              className="w-28 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-2.5 tabular-nums text-base text-[var(--text-primary)] outline-none"
-            />
-            <span className="tabular-nums text-sm text-[var(--text-secondary)]">:1</span>
+          {/* Controle do Strategy.dc.html (09/12): slider de 1 a 10, passo 0,1; o valor salvo e o mesmo. */}
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor="strategy-min-rr" className="text-sm font-semibold text-[var(--text-primary)]">{st.minRiskRewardLabel}</label>
+            <span data-testid="strategy-min-rr-value" className="tabular-nums text-sm font-semibold text-[var(--text-primary)]">
+              {`1:${formatNumber(profile.minRiskReward, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })}`}
+            </span>
           </div>
+          <input
+            id="strategy-min-rr"
+            type="range"
+            min={MIN_RR}
+            max={MAX_RR}
+            step={0.1}
+            value={profile.minRiskReward}
+            onChange={(e) => {
+              const raw = Number(e.target.value);
+              const clamped = Number.isFinite(raw) ? Math.min(MAX_RR, Math.max(MIN_RR, Math.round(raw * 10) / 10)) : MIN_RR;
+              setProfile((p) => ({ ...p, minRiskReward: clamped }));
+            }}
+            className="mt-3 w-full cursor-pointer accent-[var(--text-primary)]"
+          />
           <p className="mt-1.5 text-xs text-[var(--text-secondary)]">{st.minRrHint}</p>
         </div>
       </div>
