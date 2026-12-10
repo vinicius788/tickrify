@@ -278,7 +278,7 @@ describe('resultado do WATCH', () => {
     expect([...screen.getByTestId('watch-why').querySelectorAll('li')].map((li) => li.textContent)).toEqual([
       'From 27,832 there is little room to 27,880.', 'H1/H4 bearish alignment', 'M5 move is late',
     ]);
-    expect(text('watch-changes')).toBe('What changes the planCancelled if:a M5 candle closes below 27,650Opposite case:a clean close above 27910 would reopen upside continuation after a hold');
+    expect(text('watch-changes')).toBe('What would change itCancelled if:a M5 candle closes below 27,650Opposite case:a clean close above 27910 would reopen upside continuation after a hold');
     const body = document.body.textContent ?? '';
     expect(body.split(executiveSummary)).toHaveLength(2);
     expect(body).not.toContain('Why this read');

@@ -65,11 +65,10 @@ describe('resultado WAIT', () => {
     expect(text).toContain('No trade means the AI found no clean setup on this chart right now.');
     expect(text).toContain('A close above 2365 would set up a long.');
     expect(text).toContain('Price is stuck mid range with no confirmation.');
-    // Ordem: explicacao, depois plano, depois leitura, tudo antes do grafico.
-    // (a leitura tambem abre o painel do modo leitura, no topo: vale a ultima ocorrencia).
+    // Ordem: explicacao no veredito, leitura na coluna larga; o gatilho mora na coluna direita (09/12).
     const at = (s: string) => text.lastIndexOf(s);
-    expect(at('No trade means')).toBeLessThan(at('A close above 2365'));
-    expect(at('A close above 2365')).toBeLessThan(at('Price is stuck mid range'));
+    expect(at('No trade means')).toBeLessThan(at('Price is stuck mid range'));
+    expect(screen.getByTestId('side-change').textContent).toContain('A close above 2365 would set up a long.');
   });
 
   it('BUY continua com o card de niveis', () => {

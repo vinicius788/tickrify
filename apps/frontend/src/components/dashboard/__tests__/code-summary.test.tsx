@@ -12,6 +12,7 @@ import de from '@/lib/i18n/de';
 import ja from '@/lib/i18n/ja';
 import type { AIAnalysisResponse, CodeSummary } from '@/lib/api';
 import { openTechnicalPanel } from './technical-panel';
+import { WhatAISaw } from '@/components/dashboard/WhatAISaw';
 
 vi.mock('@/hooks/useEconomicCalendar', () => ({ useEconomicCalendar: () => ({ events: [], loading: false, unreliable: false }) }));
 vi.mock('@/hooks/useMarketContext', () => ({ useMarketContext: () => ({ data: undefined, isLoading: false }) }));
@@ -89,6 +90,8 @@ function fixture(extra: Record<string, unknown>, state = 'NO_TRADE'): AIAnalysis
     } as unknown as AIAnalysisResponse['fullResponse'],
   };
 }
+// "What the AI saw" saiu do resultado (09/12) e segue so no Inspetor do /admin.
+const showSaw = (d: AIAnalysisResponse) => render(<LanguageProvider><WhatAISaw fullResponse={d.fullResponse!} formatPrice={(v) => (v === null ? '' : String(v))} /></LanguageProvider>);
 const show = (d: AIAnalysisResponse) => render(<LanguageProvider><MemoryRouter><AnalysisResult analysisData={d} uploadedImage={null} /></MemoryRouter></LanguageProvider>);
 
 describe('tela com codeSummary', () => {
@@ -147,7 +150,7 @@ describe('tela com codeSummary', () => {
   });
 
   it('"What the AI saw": so dados presentes; volume so com dado; colunas por lado', () => {
-    show(fixture({
+    showSaw(fixture({
       candleBias: { direction: 'long', score: 2, structure: 'up', htfTrend: 'uptrend', vsEma50: 'below', htfVsEma50: null, stretched: false, rsi14: 41.2, relVolumeLast: null },
       evidence: { version: 1, additionalChartsDelivered: 0, candleFeedAttached: true, marketContextAttached: true, calendar: 'not_attached' },
       codeSummary: base,
@@ -163,7 +166,7 @@ describe('tela com codeSummary', () => {
 
   it('"What the AI saw": usa o tempo grafico da direcao e mostra a escada', () => {
     const bias = { direction: 'long', score: 2, structure: 'up', htfTrend: 'uptrend', vsEma50: 'above', htfVsEma50: 'above', stretched: false } as const;
-    show(fixture({ candleBias: { ...bias, timeframes: { chart: '5m', direction: '1h', setup: '15m' } }, codeSummary: base }));
+    showSaw(fixture({ candleBias: { ...bias, timeframes: { chart: '5m', direction: '1h', setup: '15m' } }, codeSummary: base }));
     const box = screen.getByTestId('what-ai-saw').textContent ?? '';
     expect(box).toContain('1h trend');
     expect(box).not.toContain('4h');
@@ -171,14 +174,17 @@ describe('tela com codeSummary', () => {
     expect(screen.getByTestId('ai-saw-buy').textContent).toContain('The 1h trend is up.');
     expect(box).toContain('above it on the 1h');
     cleanup();
-    show(fixture({ candleBias: { ...bias }, codeSummary: base }));
+    showSaw(fixture({ candleBias: { ...bias }, codeSummary: base }));
     const old = screen.getByTestId('what-ai-saw').textContent ?? '';
     expect(old).toContain('4h trend');
     expect(old).not.toContain('Timeframes');
   });
 
-  it('sem velas reais o bloco nao aparece', () => {
-    show(fixture({ dataMode: 'print', candleBias: { direction: 'long', score: 2, structure: 'up', htfTrend: 'uptrend', vsEma50: 'above', htfVsEma50: null, stretched: false }, codeSummary: base }));
+  it('o resultado nao mostra mais o bloco; sem velas reais ele tambem nao aparece', () => {
+    show(fixture({ candleBias: { direction: 'long', score: 2, structure: 'up', htfTrend: 'uptrend', vsEma50: 'above', htfVsEma50: null, stretched: false }, codeSummary: base }));
+    expect(screen.queryByTestId('what-ai-saw')).toBeNull();
+    cleanup();
+    showSaw(fixture({ dataMode: 'print', candleBias: { direction: 'long', score: 2, structure: 'up', htfTrend: 'uptrend', vsEma50: 'above', htfVsEma50: null, stretched: false }, codeSummary: base }));
     expect(screen.queryByTestId('what-ai-saw')).toBeNull();
   });
 });

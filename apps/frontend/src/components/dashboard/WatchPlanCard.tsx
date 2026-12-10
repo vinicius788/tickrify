@@ -98,7 +98,7 @@ function LadderMarker({ kind }: { kind: LadderKind }) {
   return <span className={`block h-px w-3 ${kind === 'stop' ? 'bg-[var(--tone-warn-2)]' : 'bg-[var(--text-secondary)]'}`} />;
 }
 
-function WatchPlanActions({
+export function WatchPlanActions({
   analysisId,
   level,
   price,
@@ -138,7 +138,7 @@ function WatchPlanActions({
   };
 
   return (
-    <div data-testid="watch-actions" className="mt-5 flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+    <div data-testid="watch-actions" className="mt-3 flex flex-col gap-3">
       {!data.available ? (
         <p key="broker" data-testid="watch-broker" className="min-w-0 text-sm leading-relaxed text-[var(--text-secondary)]">{w.brokerAlert.replace('{price}', price)}</p>
       ) : alertOn ? (
@@ -216,9 +216,6 @@ interface WatchPlanCardProps {
   reach?: WatchReach | null;
   /** Condicao em uma linha, escrita pelo modelo. */
   condition: string | null;
-  /** null: sem botoes (conta travada, exemplo). */
-  actionsFor: string | null;
-  base: string;
   /** Janela encerrada: so o nivel e o desfecho, nunca o plano nem o alerta. */
   closed: boolean;
   now: number;
@@ -238,8 +235,6 @@ export function WatchPlanCard({
   watch,
   reach,
   condition,
-  actionsFor,
-  base,
   closed,
   now,
   footer = null,
@@ -361,9 +356,6 @@ export function WatchPlanCard({
           </div>
         </div>
 
-        {actionsFor ? (
-          <WatchPlanActions analysisId={actionsFor} level={alertLevel} price={money(alertLevel)} base={base} />
-        ) : null}
         {footer}
       </CardContent>
     </Card>

@@ -218,15 +218,15 @@ const SetupAlertBar = ({ analysisId, recommendation, base, readHasLevels = false
   return (
     <div
       key="alerts"
-      className={`flex flex-col gap-3.5 rounded-[18px] border bg-[var(--bg-card)] p-4 ${
-        recommendation === 'WAIT' || !following ? 'border-[var(--border-accent)]' : 'border-[var(--border-subtle)]'
-      }`}
+      className="flex flex-col gap-3.5 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4"
     >
       {followingLine}
 
+      {/* Cabecalho do Analysis.dc.html ("Alerts for this setup"); o alerta por preco segue logo abaixo. */}
       <div>
-        <p className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-          <BellPlus className="h-4 w-4" />
+        <p className="text-sm font-semibold text-[var(--text-primary)]">{a.setupTitle}</p>
+        <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-[var(--text-primary)]">
+          <BellPlus className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{a.title}</span>
         </p>
         <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
@@ -245,7 +245,7 @@ const SetupAlertBar = ({ analysisId, recommendation, base, readHasLevels = false
               role="radio"
               aria-checked={active}
               onClick={() => choose(label)}
-              className={`rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${
+              className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
                 active
                   ? 'border-[var(--inverse-bg)] bg-[var(--inverse-bg)] text-[var(--inverse-fg)]'
                   : 'border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'

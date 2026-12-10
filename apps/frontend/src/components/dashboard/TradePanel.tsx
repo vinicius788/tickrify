@@ -8,7 +8,6 @@ import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { useToast } from '@/hooks/use-toast';
 import { useIncrementAnalysis } from '@/hooks/useAnalysisLimit';
 import {
-  displayAsset,
   tradeQueryKey,
   useAPIClient,
   type TradeAction,
@@ -135,12 +134,14 @@ const TradePanel = ({ analysisId }: { analysisId: string }) => {
   }
   const inputClass =
     'h-10 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-base)] px-3 text-base text-[var(--text-primary)] sm:w-44';
+  const choiceClass =
+    'h-[38px] rounded-[11px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3 text-[13px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-1)] disabled:opacity-50 aria-pressed:border-[var(--text-primary)]';
 
   return (
     <div className="flex flex-col gap-3.5 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-semibold text-[var(--text-primary)]">
-          <span>{`${tr.title} · ${displayAsset(view.symbol)} ${view.direction}`}</span>
+          <span>{tr.title}</span>
         </p>
         <span className="rounded-full border border-[var(--border-default)] px-3 py-1 tabular-nums text-xs text-[var(--text-secondary)]">
           <span key={view.status}>
@@ -154,20 +155,20 @@ const TradePanel = ({ analysisId }: { analysisId: string }) => {
       {/* Marcar estado */}
       {view.status === 'suggested' || view.status === 'pending_order' ? (
         <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap gap-2">
-            {view.status === 'suggested' ? (
-              <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => mark.mutate({ status: 'pending_order' })}>
-                {tr.markPending}
-              </Button>
-            ) : null}
-            <Button type="button" size="sm" disabled={busy} onClick={() => setAskEntry(true)}>
+          {/* Botoes do Analysis.dc.html: dois iguais, contorno e tinta do texto (sem verde). */}
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" className={choiceClass} aria-pressed={askEntry} disabled={busy} onClick={() => setAskEntry(true)}>
               {tr.markIn}
-            </Button>
-            {view.status === 'pending_order' ? (
-              <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => mark.mutate({ status: 'cancelled' })}>
+            </button>
+            {view.status === 'suggested' ? (
+              <button type="button" className={choiceClass} disabled={busy} onClick={() => mark.mutate({ status: 'pending_order' })}>
+                {tr.markPending}
+              </button>
+            ) : (
+              <button type="button" className={choiceClass} disabled={busy} onClick={() => mark.mutate({ status: 'cancelled' })}>
                 {tr.cancelOrder}
-              </Button>
-            ) : null}
+              </button>
+            )}
           </div>
           {askEntry ? (
             <div className="flex flex-col gap-2 sm:flex-row sm:items-end">

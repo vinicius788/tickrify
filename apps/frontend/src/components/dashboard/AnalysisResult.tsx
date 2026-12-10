@@ -19,12 +19,12 @@ import { useMarketContext } from '@/hooks/useMarketContext';
 import { PositionSizingCalculator } from './PositionSizingCalculator';
 import { AnalysisEvidencePanel } from './AnalysisEvidencePanel';
 import { MarketResultCard } from './MarketResult';
-import { WatchPlanCard, isWatchLevels, isWatchPlan, watchWindowOpen } from './WatchPlanCard';
+import { WatchPlanActions, WatchPlanCard, isWatchLevels, isWatchPlan, watchPlanLevel, watchWindowOpen } from './WatchPlanCard';
 import { WatchEntryLog } from './WatchEntryLog';
 import { CopyPrice } from './CopyPrice';
 import { ASK_ANALYSIS_EVENT } from './AnalysisQuestions';
 import { breakevenWinRate } from '@/lib/trading-ui';
-import { ReadModePanel, WherePriceIs, type ReadModeData } from './ReadModePanel';
+import { WherePriceIs, type ReadModeData } from './ReadModePanel';
 import { LevelMapCard, WatchVerdict } from './PendingLevels';
 import { ShareComposerButton } from './ShareCard';
 import type { ClosedTrade, ReadShareData } from '@/lib/share-card';
@@ -33,7 +33,6 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Card, CardContent } from '@/components/ui/card';
 import type { AIAnalysisResponse, WatchEntry, WatchLevels } from '@/lib/api';
 import { buildCodeSummaryText, isCodeSummary, type CodeSummaryTexts } from '@/lib/code-summary';
-import { WhatAISaw } from './WhatAISaw';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import {
   calcStopPercent,
@@ -1162,7 +1161,11 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
       )}
       <div>
         <dt className="tabular-nums text-xs font-medium text-[var(--text-secondary)]">{clarity.next}</dt>
-        <dd className="mt-1 leading-relaxed text-[var(--text-secondary)]">{clarity.reviewConditions}</dd>
+        <dd className="mt-1 leading-relaxed text-[var(--text-secondary)]">
+          {/* O aviso da entrada saiu do cartao do veredito (compacto como o modelo, 09/12) e mora aqui. */}
+          {stateActive ? <span key="state" className="block">{signalState === 'ARMED' ? clarity.pendingEntry : clarity.entryNow}</span> : null}
+          <span key="review" className={stateActive ? 'mt-1 block' : 'block'}>{clarity.reviewConditions}</span>
+        </dd>
       </div>
     </dl>
   ) : null;
@@ -1217,7 +1220,6 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
         <span>{r.codeSummary.readersDisagreed}</span>
       </p>
     ) : null}
-    <WhatAISaw fullResponse={fullResponse as NonNullable<AIAnalysisResponse['fullResponse']>} formatPrice={formatPrice} />
     </div>
   );
 
@@ -1256,6 +1258,14 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
   // Seguir e "I'm in this trade" so na analise real da conta, com o plano vivo.
   const followable = alertsEnabled && !sample && !isDemo && !historicalPrint && Boolean(analysisData.id) && analysisData.status === 'completed' && !watchLayout;
   const tradeAnchor = alertsEnabled && !sample && !isDemo && !historicalPrint && Boolean(analysisData.id) && analysisData.status === 'completed' && (stripEnter || (watchLayout && !watchClosed));
+  // O gatilho do lado (entrada valida quando / cenario alternativo); sem gatilho, o cartao nao aparece.
+  const sideItem = !watchLayout && isWaitVerdict && !watchClosed && !historicalPrint
+    ? changeItems.find((item) => item.key === 'entry') ?? changeItems.find((item) => item.key === 'alt') ?? null
+    : null;
+  const sideChange = sideItem?.text ?? null;
+  // O gatilho vai para a coluna direita; o bloco da esquerda fica com o resto, sem repetir.
+  const leftChangeItems = sideItem ? changeItems.filter((item) => item !== sideItem) : changeItems;
+  const watchActionsFor = alertsEnabled && !sample && !isDemo && !historicalPrint && analysisData.id ? String(analysisData.id) : null;
   const actionBtn = 'inline-flex items-center gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-4 py-2.5 text-[13px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)]';
 
   return (
@@ -1356,17 +1366,14 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
             <span aria-hidden="true" className="h-3 w-3 flex-none rounded-full" style={{ background: verdictDot }} />
             <span className="text-[26px] font-bold leading-none tracking-[-0.05em] md:text-[32px]">{historicalPrint ? t.analysis.historicalPrintChip : watchClosed ? r.watch.chipClosed : codeSummary ? r.codeSummary.label[codeSummary.action] : watchLayout && breakoutPlan ? (watchPlan?.direction === 'long' ? r.codeSummary.breakoutBuy : r.codeSummary.breakoutSell) : watchLayout ? (watchPlan?.direction === 'long' ? (pendingEntry ? r.watch.pendingBuy : r.watch.chipBuy) : (pendingEntry ? r.watch.pendingSell : r.watch.chipSell)) : signalStateLabel(t.analysis, signalState, entrySide(watchPlan, analysisData.recommendation))}</span>
           </div>
-          {watchText && !watchClosed ? <p key="watch" data-testid="watch-headline" className="mt-1.5 text-[13px] leading-relaxed text-[var(--panel-fg)]">{watchText.headline}</p> : null}
+          {watchText && !watchClosed ? <p key="watch" data-testid="watch-headline" className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-[var(--panel-fg)]">{watchText.headline}</p> : null}
           {isWaitVerdict && !watchLayout ? (
             // Explica o WAIT onde ele aparece: sem isto a pessoa le so a palavra e entende que a ferramenta nao respondeu.
-            <p key="wait" className="mt-1.5 text-[13px] leading-relaxed text-[var(--panel-muted)]">
-              {signalState === 'WATCH' ? r.watchExplain : r.noTradeExplain}
-              {changeItems.length > 0 && <span>{` ${r.waitExplainPlan}`}</span>}
-            </p>
-          ) : null}
-          {stateActive && !invalidTradePlan ? (
-            <p key="active" className="mt-1.5 text-[13px] leading-relaxed text-[var(--panel-muted)]">
-              {signalState === 'ARMED' ? clarity.pendingEntry : clarity.entryNow}
+            <p key="wait" className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-[var(--panel-muted)]">
+              {/* No trade: o motivo do motor em uma linha (como "Readers disagreed" no modelo); sem motivo, a explicacao de sempre. */}
+              {signalState === 'NO_TRADE' && typeof engineContract.no_trade_reason === 'string' && readMode.noTradeReason
+                ? <span key="reason">{readMode.noTradeReason}</span>
+                : <span key="explain">{signalState === 'WATCH' ? r.watchExplain : r.noTradeExplain}{changeItems.length > 0 ? ` ${r.waitExplainPlan}` : ''}</span>}
             </p>
           ) : null}
           <div className="mt-2.5 flex flex-wrap items-center gap-[5px] text-[11px] text-[var(--panel-fg)] empty:hidden">
@@ -1487,8 +1494,6 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
             watch={analysisData.watch}
             reach={analysisData.fullResponse?.watchReach ?? null}
             condition={watchText.condition}
-            actionsFor={alertsEnabled && !sample && !isDemo && !historicalPrint && analysisData.id ? analysisData.id : null}
-            base={base}
             closed={watchClosed}
             now={now}
             footer={entryLogFor && isWatchLevels(watchLevels) ? (
@@ -1566,7 +1571,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
 
           {/* What would change my mind: entrada, onde a leitura morre, cenario alternativo e
               por que nao o outro lado, so com o que o motor gravou. Sem campo, sem cartao. */}
-          {!watchLayout && changeItems.length > 0 ? (
+          {!watchLayout && leftChangeItems.length > 0 ? (
             <section
               key="change"
               data-testid="change-mind"
@@ -1577,7 +1582,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
                 <span key={waitHasPlan ? 'plan' : 'flip'}>{waitHasPlan ? r.planTitle : r.flipTitle}</span>
               </h3>
               <div className="mt-2.5 grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-2">
-                {changeItems.map((item) => (
+                {leftChangeItems.map((item) => (
                   <div key={item.key} className="rounded-[12px] bg-[var(--bg-base)] p-3">
                     <p className={`text-[11px] font-semibold ${item.key === 'dies' ? 'text-[var(--signal-sell)]' : 'text-[var(--text-secondary)]'}`}>{item.label}</p>
                     <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-primary)]">{item.text}</p>
@@ -1586,12 +1591,11 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
               </div>
             </section>
           ) : null}
-      {!watchLayout && <ReadModePanel data={readMode} formatPrice={formatPrice} merged summary={executiveSummary} />}
 
           {watchLayout && watchPlan && watchText ? (
             <span key="why" className="contents">
-          {!watchClosed && <Card data-testid="watch-why-changes" className="surface-terminal rounded-[18px] fade-in-stagger" style={{ animationDelay: '50ms' }}>
-            <CardContent className="grid gap-5 p-5 md:grid-cols-2 md:gap-8 md:p-6">
+          {!watchClosed && watchText.whyWait.length > 0 && <Card data-testid="watch-why-changes" className="surface-terminal rounded-[18px] fade-in-stagger" style={{ animationDelay: '50ms' }}>
+            <CardContent className="p-5 md:p-6">
               {watchText.whyWait.length > 0 ? (
                 <section key="why" data-testid="watch-why">
                   <h4 className="tk-display text-[15px] text-[var(--text-primary)]">{r.watch.whyWaitTitle}</h4>
@@ -1605,21 +1609,6 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
                   </ul>
                 </section>
               ) : null}
-              <section key="changes" data-testid="watch-changes">
-                <h4 className="tk-display text-[15px] text-[var(--text-primary)]">{r.watch.changesTitle}</h4>
-                <dl className="mt-2 space-y-1.5 text-sm leading-relaxed">
-                  <div key="cancel">
-                    <dt className="inline font-semibold text-[var(--text-primary)]">{r.watch.cancelledIf}</dt>
-                    <dd className="ml-1 inline text-[var(--text-primary)]/85">{watchText.cancelled}</dd>
-                  </div>
-                  {watchText.oppositeLine ? (
-                    <div key="opposite">
-                      <dt className="inline font-semibold text-[var(--text-primary)]">{r.watch.opposite}</dt>
-                      <dd className="ml-1 inline text-[var(--text-primary)]/85">{watchText.oppositeLine}</dd>
-                    </div>
-                  ) : null}
-                </dl>
-              </section>
             </CardContent>
           </Card>}
 
@@ -1780,7 +1769,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
                     </AccordionContent>
                   </AccordionItem>
                 )}
-                {watchLayout && readMode.location && (
+                {readMode.location && (
                 <AccordionItem value="where-price" className="border-[var(--border-subtle)]">
                     <AccordionTrigger className="text-sm font-semibold hover:no-underline">
                       <span className="flex items-center gap-2">
@@ -2066,6 +2055,43 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
         </div>
 
         <div data-testid="result-aside" className="flex w-full min-w-0 flex-col gap-3.5 empty:hidden lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:w-[360px] lg:flex-none lg:overflow-y-auto lg:overscroll-contain">
+        {/* Coluna direita do No trade e do Watch (Analysis.dc.html): o gatilho que mudaria a leitura e,
+            no lugar do "Send a new chart later" do modelo, o Follow setup que ja existe (09/12). */}
+        {isWaitVerdict && !watchClosed && !historicalPrint && sideChange ? (
+          <section key="side-change" data-testid="side-change" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
+            <p className="text-[11px] font-medium text-[var(--text-secondary)]">{r.sideChangeTitle}</p>
+            <p className="mt-1.5 text-sm font-semibold leading-relaxed text-[var(--text-primary)]">{sideChange}</p>
+            {signalState === 'NO_TRADE' ? <p key="note" className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">{r.sideNoTradeNote}</p> : null}
+            {followable ? (
+              <FollowSetupButton key="follow" analysisId={String(analysisData.id)} recommendation="WAIT" className="mt-3.5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--inverse-bg)] px-4 py-2.5 text-[13px] font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60" />
+            ) : null}
+          </section>
+        ) : null}
+        {/* Watch: "What changes the plan" vira o "What would change it" da coluna direita (Analysis.dc.html). */}
+        {watchLayout && watchText && !watchClosed ? (
+          <section key="watch-changes" data-testid="watch-changes" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
+                <p className="text-[11px] font-medium text-[var(--text-secondary)]">{r.sideChangeTitle}</p>
+                <dl className="mt-1.5 space-y-1.5 text-sm leading-relaxed">
+                  <div key="cancel">
+                    <dt className="inline font-semibold text-[var(--text-primary)]">{r.watch.cancelledIf}</dt>
+                    <dd className="ml-1 inline text-[var(--text-primary)]/85">{watchText.cancelled}</dd>
+                  </div>
+                  {watchText.oppositeLine ? (
+                    <div key="opposite">
+                      <dt className="inline font-semibold text-[var(--text-primary)]">{r.watch.opposite}</dt>
+                      <dd className="ml-1 inline text-[var(--text-primary)]/85">{watchText.oppositeLine}</dd>
+                    </div>
+                  ) : null}
+                </dl>
+              </section>
+        ) : null}
+        {/* Alerta do nivel do Watch na coluna direita, como o "Alerts for this setup" do modelo (09/12). */}
+        {watchLayout && watchPlan && !watchClosed && watchActionsFor ? (
+          <section key="watch-alerts" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
+            <p className="text-sm font-semibold text-[var(--text-primary)]">{t.alerts.setupTitle}</p>
+            <WatchPlanActions analysisId={watchActionsFor} level={watchPlanLevel(watchPlan)} price={formatPrice(watchPlanLevel(watchPlan))} base={base} />
+          </section>
+        ) : null}
         {/* Card de niveis so em BUY/SELL. No WAIT ele contradizia o veredito
             (entrada, stop e alvos de um trade que a IA manda nao fazer) e alguem
             podia operar esses precos. O plano de gatilhos acima substitui. */}
@@ -2123,9 +2149,10 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
                 {rows.map(([label, value]) => {
                   const price = positivePriceOrNull(toNumber(value));
                   return price === null ? null : (
-                    <div key={label} className="flex items-center justify-between gap-3 border-t border-[var(--border-subtle)] px-1 pt-1.5">
+                    <div key={label} className="flex items-center gap-2 border-t border-[var(--border-subtle)] px-1 pt-1.5">
                       <span className="text-[var(--text-secondary)]">{label}</span>
-                      <CopyPrice value={price} text={formatPrice(price)} field={label === 'TP1' ? 'tp1' : label === 'TP2' ? 'tp2' : label === t.analysis.entry ? 'entry' : 'stop'} className="tabular-nums font-semibold text-[var(--text-primary)]" />
+                      <span className="ml-auto tabular-nums font-semibold text-[var(--text-primary)]">{formatPrice(price)}</span>
+                      <CopyPrice variant="icon" value={price} text={formatPrice(price)} field={label === 'TP1' ? 'tp1' : label === 'TP2' ? 'tp2' : label === t.analysis.entry ? 'entry' : 'stop'} />
                     </div>
                   );
                 })}
@@ -2160,8 +2187,9 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
               ] as const).map(([field, label, value, note, tone]) => value === null ? null : (
                 <li key={field} className="flex items-center gap-2 border-b border-[var(--border-subtle)] py-2.5">
                   <span className={`flex-1 text-[13px] ${tone}`}>{label}</span>
-                  <CopyPrice value={value} text={formatPrice(value)} field={field} className={`text-[15px] font-semibold tabular-nums ${tone}`} />
+                  <span className={`text-[15px] font-semibold tabular-nums ${tone}`}>{formatPrice(value)}</span>
                   {note ? <span key="note" className="ml-1 text-[11px] tabular-nums text-[var(--text-faint)]">{note}</span> : null}
+                  <CopyPrice variant="icon" value={value} text={formatPrice(value)} field={field} className="ml-1" />
                 </li>
               ))}
             </ul>

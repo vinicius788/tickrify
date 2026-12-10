@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Check, Copy } from 'lucide-react';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { plainPrice } from '@/lib/trading-ui';
 import { track } from '@/lib/analytics';
@@ -11,6 +12,8 @@ interface CopyPriceProps {
   className?: string;
   /** Qual preco e (entry, stop, tp1...): vai no evento price_copied, nunca o valor. */
   field?: string;
+  /** 'icon': so o botao quadrado de copiar, visivel (Key levels do Analysis.dc.html); o preco fica ao lado como texto. */
+  variant?: 'text' | 'icon';
 }
 
 const FEEDBACK_MS = 1400;
@@ -19,7 +22,7 @@ const FEEDBACK_MS = 1400;
  * Preco de plano que copia o numero da tela com um clique (ou Enter/Espaco).
  * Sem valor numerico valido, vira so texto.
  */
-export function CopyPrice({ value, text, className = '', field = 'price' }: CopyPriceProps) {
+export function CopyPrice({ value, text, className = '', field = 'price', variant = 'text' }: CopyPriceProps) {
   const { t } = useLanguage();
   const r = t.analysis.result;
   const [copied, setCopied] = useState(false);
@@ -30,7 +33,7 @@ export function CopyPrice({ value, text, className = '', field = 'price' }: Copy
   }, []);
 
   if (typeof value !== 'number' || !Number.isFinite(value)) {
-    return <span className={className}>{text}</span>;
+    return variant === 'icon' ? null : <span className={className}>{text}</span>;
   }
 
   const copy = async () => {
@@ -55,9 +58,13 @@ export function CopyPrice({ value, text, className = '', field = 'price' }: Copy
           event.stopPropagation();
           void copy();
         }}
-        className={`cursor-pointer rounded-sm text-inherit tabular-nums transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--text-secondary)] ${className}`}
+        className={variant === 'icon'
+          ? `inline-flex h-[22px] w-[22px] cursor-pointer items-center justify-center rounded-md border border-[var(--border-subtle)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--fill-1)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--text-secondary)] ${className}`
+          : `cursor-pointer rounded-sm text-inherit tabular-nums transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--text-secondary)] ${className}`}
       >
-        <span key="price">{text}</span>
+        {variant === 'icon'
+          ? (copied ? <Check key="done" className="h-3 w-3" aria-hidden="true" /> : <Copy key="copy" className="h-3 w-3" aria-hidden="true" />)
+          : <span key="price">{text}</span>}
       </button>
       {copied ? (
         <span

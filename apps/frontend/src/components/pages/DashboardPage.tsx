@@ -1857,7 +1857,9 @@ const DashboardPage = () => {
                 signalState={resolveSignalState(analysisData.fullResponse?.signalState ?? analysisData.signalState, analysisData.recommendation, analysisData.fullResponse?.analysis?.entryType, analysisData.fullResponse?.analysis?.alternativeScenario)}
               />
             ) : null}
-            {!isDemo && (
+            {/* Rodape do resultado so com saldo gratis ou fim da cota; para quem assina ficaria so o
+                "New analysis", que ja esta na lateral e na ilha (09/12). */}
+            {!isDemo && (freeLeftKnown || exhausted) && (
               <div className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5">
                 {/* Onda 2.2 — pergunta no único momento em que o usuário ainda
                     está olhando pro setup. NÃO perguntamos TP1/TP2/SL aqui: o

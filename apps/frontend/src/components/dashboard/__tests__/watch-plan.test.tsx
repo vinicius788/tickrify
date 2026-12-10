@@ -159,26 +159,24 @@ describe('continuacao do setup', () => {
   });
 });
 
-describe('modo leitura: Read, Where price is e Action em toda analise', () => {
+describe('modo leitura: onde esta o preco e o motivo do No trade', () => {
   afterEach(cleanup);
   const location = {
     price: 2351, atr: 4, rangePosPct: 72, htfTrend: 'uptrend',
     invalidation: { price: 2336, atr: 3.75 }, support: { price: 2345, atr: 1.5 }, resistance: { price: 2362, atr: 2.75 }, planLevel: { price: 2345, atr: 1.5 },
   };
 
-  it('ENTER_NOW: leitura, distancias em ATR, niveis e a invalidacao estrutural em linha propria', () => {
+  it('ENTER_NOW: sem o bloco Read/Where/Action (09/12); onde esta o preco fica no painel tecnico', () => {
     renderResult('ENTER_NOW', plan, { location, dataMode: 'real_data', analysis: {
       symbol: 'XAUUSD', timeframe: '15m', currentPrice: 2351, trendStrength: 'strong',
       executiveSummary: 'Bullish and strong: buyers defend 2345. Enter now.', entry: 2351, stopLoss: 2335, takeProfit1: 2362, entryType: 'market',
     } });
-    const text = screen.getByTestId('read-mode').textContent ?? '';
-    expect(text).toContain('Bullish, strong');
-    // A frase ja esta no resumo: o bloco de leitura nao repete (09/12/2026).
-    expect(text).not.toContain('Bullish and strong: buyers defend 2345.');
+    expect(screen.queryByTestId('read-mode')).toBeNull();
+    openTechnicalPanel();
+    const text = screen.getByTestId('technical-panel').textContent ?? '';
     expect(text).toContain('72% of the recent range');
     expect(text).toContain('3.8 ATR away');
     expect(text).toContain('4h trend');
-    expect(text).toContain('Idea invalid if a candle closes below $2,336.00');
     expect(screen.queryByTestId('read-mode-estimated')).toBeNull();
   });
 
@@ -200,25 +198,21 @@ describe('modo leitura: Read, Where price is e Action em toda analise', () => {
     cleanup();
     // ARMED do v10.3 continua mostrando os niveis gravados.
     renderResult('ARMED', plan, { dataMode: 'real_data' });
-    const text = screen.getByTestId('read-mode').textContent ?? '';
-    expect(text).toContain('Pending order');
-    // Niveis so na faixa do plano e nos niveis da operacao (09/12/2026).
-    expect(text).not.toContain('$2,345.00');
     expect(screen.getByTestId('levels-card').textContent).toContain('$2,345.00');
     cleanup();
-    // NO_TRADE sem contrato do motor: a primeira frase da leitura.
+    // NO_TRADE sem contrato do motor: a explicacao de sempre no cartao do veredito, sem inventar motivo.
     renderResult('NO_TRADE', null, { dataMode: 'real_data' });
-    expect(screen.getByTestId('read-mode').textContent).toContain('Watch 2340-2345.');
+    expect(screen.getByTestId('signal-state').parentElement!.textContent).toContain('No trade means');
     cleanup();
     // Historico de antes do estado e do dataMode.
     renderResult('ENTER_NOW', null, { signalState: undefined, dataMode: undefined });
-    expect(screen.getByTestId('read-mode')).toBeTruthy();
+    expect(screen.getByTestId('signal-state')).toBeTruthy();
     expect(screen.queryByTestId('read-mode-estimated')).toBeNull();
   });
 
-  it('NO_TRADE: o motivo em uma linha, do contrato do motor', () => {
+  it('NO_TRADE: o motivo em uma linha, do contrato do motor, no cartao do veredito', () => {
     renderResult('NO_TRADE', null, { engine: { contract: { no_trade_reason: 'There is no complete setup.' } } });
-    const text = screen.getByTestId('read-mode').textContent ?? '';
+    const text = screen.getByTestId('signal-state').parentElement!.textContent ?? '';
     expect(text).toContain('No trade');
     expect(text).toContain('There is no complete setup.');
     expect(text).not.toMatch(/hit rate|win rate|high probability/i);
@@ -349,14 +343,13 @@ describe('modo leitura: Read, Where price is e Action em toda analise', () => {
   it.each([
     ['long', 'BUY', 'Buy now', { entry: 2345, stopLoss: 2335, takeProfit1: 2360 }],
     ['short', 'SELL', 'Sell now', { entry: 2345, stopLoss: 2355, takeProfit1: 2330 }],
-  ] as const)('ENTER_NOW %s: "%s" vira "%s" no titulo e no bloco Action', (direction, recommendation, label, levels) => {
+  ] as const)('ENTER_NOW %s: "%s" vira "%s" no titulo', (direction, recommendation, label, levels) => {
     const sellPlan: WatchPlan = { ...plan, direction, invalidation: direction === 'long' ? 2336 : 2354, target1: direction === 'long' ? 2362 : 2328, target2: null };
     const data = analysis('ENTER_NOW', sellPlan);
     Object.assign(data, { recommendation });
     Object.assign(data.fullResponse!, { recommendation, analysis: { ...data.fullResponse!.analysis, ...levels, entryType: 'market' } });
     render(<LanguageProvider><AnalysisResult analysisData={data} uploadedImage={null} /></LanguageProvider>);
     expect(screen.getByTestId('signal-state').textContent).toBe(label);
-    expect(screen.getByTestId('read-mode-action').textContent).toBe(label);
     expect(document.body.textContent).not.toContain('Enter now');
   });
 
