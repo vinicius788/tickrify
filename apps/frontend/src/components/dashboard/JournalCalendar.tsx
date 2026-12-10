@@ -32,6 +32,11 @@ const DATE_LOCALES: Record<string, string> = {
   pt: 'pt-BR', en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', ja: 'ja-JP',
 };
 
+function signedR(n: number, locale: string): string {
+  const abs = Math.abs(n).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return `${n > 0 ? '+' : n < 0 ? '−' : ''}${abs}R`;
+}
+
 function fmtPnl(n: number, locale: string, compact = false): string {
   const abs = new Intl.NumberFormat(locale, compact
     ? { notation: 'compact', maximumFractionDigits: 1 }
@@ -50,6 +55,8 @@ const pnlColor = (n: number | null) =>
   n === null || n === 0 ? 'var(--text-secondary)' : n > 0 ? 'var(--signal-buy)' : 'var(--signal-sell)';
 
 type JournalCopy = ReturnType<typeof useLanguage>['t']['journal'];
+
+const card = 'min-w-0 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-4';
 
 function sideOf(a: AIAnalysisResponse): 'BUY' | 'SELL' | null {
   if (!isTradeCall(a.recommendation, a.signalState)) return null;
@@ -87,7 +94,7 @@ function GroupCard({ title, rows, label, j }: { title: string; rows: GroupRow[];
   const locale = LOCALES[language];
   if (rows.length === 0) return null;
   return (
-    <div className="min-w-0 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
+    <div className="min-w-0 rounded-[14px] bg-[var(--fill-2)] px-3.5 py-3">
       <p className="mb-2 text-xs text-[var(--text-secondary)]">{title}</p>
       <div className="flex flex-col gap-1.5">
         {rows.slice(0, 6).map((row) => (
@@ -95,8 +102,8 @@ function GroupCard({ title, rows, label, j }: { title: string; rows: GroupRow[];
             <span className="truncate tabular-nums text-[var(--text-primary)]">{label(row.key)}</span>
             <span className="flex shrink-0 items-center gap-3 tabular-nums">
               <span className="text-[var(--text-secondary)]">{j.closedTrades.replace('{n}', String(row.closed))}</span>
-              <span className="w-10 text-right text-[var(--text-primary)]">{`${Math.round((row.wins / row.closed) * 100)}%`}</span>
-              <span className="w-20 text-right font-semibold" style={{ color: pnlColor(row.pnl) }}>
+              <span className="w-9 text-right text-[var(--text-primary)]">{`${Math.round((row.wins / row.closed) * 100)}%`}</span>
+              <span className="w-[68px] text-right font-semibold" style={{ color: pnlColor(row.pnl) }}>
                 {row.pnl !== null ? fmtPnl(row.pnl, locale) : '·'}
               </span>
             </span>
@@ -116,46 +123,46 @@ function OutcomesCard({ o, j, locale }: { o: OutcomeStats; j: JournalCopy; local
   const decided = o.targetFirst + o.stopFirst;
   if (decided === 0 && o.open === 0) return null;
   const pct = (v: number) => String(Math.round(v * 100));
-  const tile = 'rounded-[14px] bg-[var(--fill-2)] px-3.5 py-3';
+  const tile = 'rounded-[12px] bg-[var(--fill-2)] px-2.5 py-2';
   return (
-    <section className="mt-3 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-[18px] py-4" aria-labelledby="journal-outcomes-title" data-testid="journal-outcomes">
+    <section className={card} aria-labelledby="journal-outcomes-title" data-testid="journal-outcomes">
       <h3 id="journal-outcomes-title" className="text-sm font-semibold text-[var(--text-primary)]">{j.outcomesTitle}</h3>
       <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">{j.outcomesSub}</p>
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <div className={tile}>
-          <p className="text-xs text-[var(--text-secondary)]">{j.targetFirst}</p>
-          <p className="tabular-nums text-lg font-semibold text-[var(--signal-buy)]">{o.targetFirst}</p>
-        </div>
-        <div className={tile}>
-          <p className="text-xs text-[var(--text-secondary)]">{j.stopFirst}</p>
-          <p className="tabular-nums text-lg font-semibold text-[var(--signal-sell)]">{o.stopFirst}</p>
-        </div>
-        <div className={tile}>
-          <p className="text-xs text-[var(--text-secondary)]">{j.stillOpen}</p>
-          <p className="tabular-nums text-lg font-semibold text-[var(--text-primary)]">{o.open}</p>
-        </div>
-        <div className={tile}>
-          <p className="text-xs text-[var(--text-secondary)]">{j.hitRate}</p>
-          <p className="tabular-nums text-lg font-semibold text-[var(--text-primary)]">
-            <span key={o.winRate === null ? 'none' : 'rate'}>{o.winRate === null ? '·' : `${pct(o.winRate)}%`}</span>
-          </p>
-          {o.interval ? (
-            <p data-testid="journal-hit-range" className="tabular-nums text-[10px] text-[var(--text-secondary)]">
-              {j.hitRateRange.replace('{low}', pct(o.interval.low)).replace('{high}', pct(o.interval.high)).replace('{n}', String(decided))}
-            </p>
-          ) : null}
-        </div>
-      </div>
+      <p className="mt-3 flex items-baseline gap-2">
+        <span key={o.winRate === null ? 'none' : 'rate'} className="tabular-nums text-[34px] font-bold leading-none tracking-[-0.05em] text-[var(--text-primary)]">
+          {o.winRate === null ? '·' : `${pct(o.winRate)}%`}
+        </span>
+        <span className="text-xs text-[var(--text-secondary)]">{j.hitRate}</span>
+      </p>
+      {o.interval ? (
+        <p data-testid="journal-hit-range" className="mt-1.5 tabular-nums text-[11px] text-[var(--text-secondary)]">
+          {j.hitRateRange.replace('{low}', pct(o.interval.low)).replace('{high}', pct(o.interval.high)).replace('{n}', String(decided))}
+        </p>
+      ) : null}
       {o.breakeven !== null && o.avgWinR !== null ? (
-        <p data-testid="journal-breakeven" className="mt-2 text-xs text-[var(--text-secondary)]">
+        <p data-testid="journal-breakeven" className="mt-2 text-[13px] leading-relaxed text-[var(--text-primary)]">
           {j.breakevenLine
             .replace('{r}', o.avgWinR.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }))
             .replace('{p}', pct(o.breakeven))}
         </p>
       ) : null}
+      <div className="mt-3 grid grid-cols-3 gap-1.5">
+        <div className={tile}>
+          <p className="truncate text-[11px] text-[var(--text-secondary)]">{j.targetFirst}</p>
+          <p className="tabular-nums text-base font-semibold text-[var(--signal-buy)]">{o.targetFirst}</p>
+        </div>
+        <div className={tile}>
+          <p className="truncate text-[11px] text-[var(--text-secondary)]">{j.stopFirst}</p>
+          <p className="tabular-nums text-base font-semibold text-[var(--signal-sell)]">{o.stopFirst}</p>
+        </div>
+        <div className={tile}>
+          <p className="truncate text-[11px] text-[var(--text-secondary)]">{j.stillOpen}</p>
+          <p className="tabular-nums text-base font-semibold text-[var(--text-primary)]">{o.open}</p>
+        </div>
+      </div>
       {o.rCurve.length > 1 ? (
         <div className="mt-3">
-          <p className="mb-1 text-xs text-[var(--text-secondary)]">{j.rCurve}</p>
+          <p className="mb-1 text-xs font-medium text-[var(--text-secondary)]">{j.rCurve}</p>
           <EquityCurve points={o.rCurve} />
         </div>
       ) : null}
@@ -166,7 +173,7 @@ function OutcomesCard({ o, j, locale }: { o: OutcomeStats; j: JournalCopy; local
 /** Desempenho do mes (05/10/2026). A conta mora em `computeMonthStats` (testada). */
 function JournalStats({ stats, j, locale }: { stats: MonthStats; j: JournalCopy; locale: string }) {
   if (stats.closed === 0) {
-    return <p className="mt-3 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-4 text-center text-xs text-[var(--text-secondary)]">{j.statsEmpty}</p>;
+    return <p className={`${card} text-center text-xs text-[var(--text-secondary)]`}>{j.statsEmpty}</p>;
   }
   const dayLabel = (key: string) =>
     upperFirst(new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(new Date(`${key}T12:00:00`)), locale);
@@ -176,9 +183,9 @@ function JournalStats({ stats, j, locale }: { stats: MonthStats; j: JournalCopy;
   const sideLabel = (key: string) => getRecommendationMeta(key).label;
   const tile = 'rounded-[14px] bg-[var(--fill-2)] px-3.5 py-3';
   return (
-    <section className="mt-3 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-[18px] py-4" aria-labelledby="journal-stats-title">
+    <section className={card} aria-labelledby="journal-stats-title">
       <h3 id="journal-stats-title" className="mb-2 text-sm font-semibold text-[var(--text-primary)]">{j.statsTitle}</h3>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2">
         <div className={tile}>
           <p className="text-xs text-[var(--text-secondary)]">{j.avgR}</p>
           <p className="tabular-nums text-lg font-semibold" style={{ color: pnlColor(stats.avgR) }}>
@@ -221,7 +228,7 @@ function JournalStats({ stats, j, locale }: { stats: MonthStats; j: JournalCopy;
         )}
       </div>
 
-      <div className="mt-3 grid gap-3 md:grid-cols-2">
+      <div className="mt-3 grid gap-2">
         <GroupCard title={j.byAsset} rows={stats.bySymbol} label={(k) => k} j={j} />
         <GroupCard title={j.byTimeframe} rows={stats.byTimeframe} label={(k) => k} j={j} />
         <GroupCard title={j.bySide} rows={stats.bySide} label={sideLabel} j={j} />
@@ -243,7 +250,7 @@ function AiComparisonCard({ c, j }: { c: AiComparison; j: JournalCopy }) {
     Object.entries(values).reduce((acc, [k, v]) => acc.replace(`{${k}}`, String(v)), text);
   const row = 'flex items-start justify-between gap-3 text-xs';
   return (
-    <section className="mt-3 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-[18px] py-4" aria-labelledby="journal-vs-title">
+    <section className={card} aria-labelledby="journal-vs-title">
       <h3 id="journal-vs-title" className="text-sm font-semibold text-[var(--text-primary)]">{j.vsTitle}</h3>
       <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">{j.vsSub}</p>
       <div className="mt-3 flex flex-col gap-2">
@@ -359,6 +366,28 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
   };
 
   const decided = totals.wins + totals.losses;
+  // R planejado por dia (sem valor marcado o topo e as celulas mostram R; nunca um valor inventado).
+  const rByDay = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const a of items) {
+      const v = verdictOf(a);
+      const r = v === 'SL' ? -1 : v === 'TP1' || v === 'TP2' ? plannedRr(a, v) : null;
+      const created = new Date(a.createdAt);
+      if (r === null || Number.isNaN(created.getTime())) continue;
+      const key = dayKey(created);
+      map.set(key, (map.get(key) ?? 0) + r);
+    }
+    return map;
+  }, [items]);
+  const monthR = totals.pnl === null && rByDay.size > 0 ? [...rByDay.values()].reduce((x, y) => x + y, 0) : null;
+  const monthValue = totals.pnl ?? monthR;
+  const isEmpty = !query.isLoading && all.length === 0;
+  const dayTone = (day: { pnl: number | null; wins: number; losses: number } | undefined): 'win' | 'loss' | null => {
+    if (!day) return null;
+    if (day.pnl !== null && day.pnl !== 0) return day.pnl > 0 ? 'win' : 'loss';
+    if (day.wins === 0 && day.losses === 0) return null;
+    return day.wins >= day.losses ? 'win' : 'loss';
+  };
   const todayKey = dayKey(now);
   const selectedDay = selected ? days.get(selected) : undefined;
   // Dia com trade fica como era; a lista so aparece no dia sem trade.
@@ -413,15 +442,17 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
         )}
       </div>
 
-      {/* ── Resumo do mes ─────────────────────────────────────── */}
+      {/* ── Topo do Journal.dc.html: P&L marcado (em R sem valor), planos, dias ativos e acerto ── */}
       <div className="mt-3 grid grid-cols-2 gap-2.5 md:grid-cols-4">
-        <div className="rounded-[18px] bg-[var(--panel-bg)] px-4 py-3.5 text-[var(--panel-fg)] shadow-[inset_0_0_0_1px_var(--panel-ring)]">
-          <p className="text-xs text-[var(--panel-muted)]">{j.pnl}</p>
+        <div data-testid="journal-pnl" className="rounded-[18px] bg-[var(--panel-bg)] px-4 py-3.5 text-[var(--panel-fg)] shadow-[inset_0_0_0_1px_var(--panel-ring)]">
+          <p className="text-xs text-[var(--panel-muted)]">
+            <span key={monthR !== null ? 'r' : 'pnl'}>{monthR !== null ? j.pnlR : j.pnl}</span>
+          </p>
           <p
             className="mt-1 tabular-nums text-[26px] font-bold leading-none tracking-[-0.05em]"
-            style={{ color: totals.pnl === null ? 'var(--panel-muted)' : totals.pnl < 0 ? 'var(--on-panel-sell)' : 'var(--panel-fg)' }}
+            style={{ color: monthValue === null ? 'var(--panel-muted)' : monthValue < 0 ? 'var(--on-panel-sell)' : 'var(--panel-fg)' }}
           >
-            {totals.pnl !== null ? fmtPnl(totals.pnl, locale) : '-'}
+            <span key={monthR !== null ? 'r' : 'pnl'}>{totals.pnl !== null ? fmtPnl(totals.pnl, locale) : monthR !== null ? signedR(monthR, locale) : '-'}</span>
           </p>
         </div>
         <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
@@ -442,7 +473,6 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
           </p>
         </div>
       </div>
-      <p className="mt-2 max-w-2xl text-[11px] leading-relaxed text-[var(--text-faint)]">{t.productClarity.personalMetrics}</p>
 
         {query.data?.truncated && (
           <p className="mt-2 text-xs text-[var(--tone-warn-3)]">{j.truncated}</p>
@@ -460,8 +490,9 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
             </button>
           </div>
         ) : (
-          <div className="mt-2.5">
-            {/* ── Grade ─────────────────────────────────────────── */}
+          <div className={`mt-2.5 grid items-start gap-2.5 ${isEmpty ? '' : 'lg:grid-cols-[minmax(0,1fr)_320px]'}`}>
+            {/* ── Calendario com a legenda do modelo ───────────────── */}
+            <div className="min-w-0">
             <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-2.5 sm:p-3.5">
             <div className="grid grid-cols-7 gap-1 sm:gap-1.5" aria-busy={query.isLoading}>
               {weekdayLabels.map((label) => (
@@ -480,9 +511,9 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
                 const isToday = key === todayKey;
                 const isSelected = key === selected;
                 const isFuture = date.getTime() > now.getTime() && !isToday;
-                const tint = day?.pnl
-                  ? day.pnl > 0 ? 'var(--signal-buy-bg)' : 'var(--signal-sell-bg)'
-                  : day ? 'var(--bg-overlay)' : 'transparent';
+                const tone = dayTone(day);
+                const tint = tone === 'win' ? 'var(--signal-buy-bg)' : tone === 'loss' ? 'var(--signal-sell-bg)' : day || other > 0 ? 'var(--fill-2)' : 'transparent';
+                const dayR = day && day.pnl === null ? rByDay.get(key) ?? null : null;
                 return (
                   <button
                     key={key}
@@ -493,10 +524,10 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
                     aria-label={`${new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(date)}${
                       day ? `, ${countLabel(day.count)}` : other > 0 ? `, ${countLabel(other)}` : ''
                     }`}
-                    className={`flex min-h-[52px] flex-col items-stretch rounded-xl border p-1 text-left transition-colors sm:min-h-[96px] sm:p-2 ${
+                    className={`flex min-h-[52px] flex-col items-stretch rounded-xl border p-1 text-left transition-colors sm:min-h-[84px] sm:p-2 ${
                       isSelected
-                        ? 'border-[var(--text-primary)]'
-                        : 'border-[var(--border-subtle)] hover:border-[var(--text-secondary)]'
+                        ? 'border-[var(--text-primary)] ring-1 ring-[var(--text-primary)]'
+                        : tone === 'win' ? 'border-[var(--signal-buy-border)]' : tone === 'loss' ? 'border-[var(--signal-sell-border)]' : 'border-[var(--border-subtle)] hover:border-[var(--text-secondary)]'
                     } ${isFuture ? 'opacity-35' : ''} ${query.isLoading ? 'animate-pulse' : ''}`}
                     style={{ background: tint }}
                   >
@@ -509,6 +540,11 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
                     </span>
                     {day && (
                       <span className="mt-auto flex flex-col gap-0.5">
+                        {dayR !== null && (
+                          <span key="r" className="truncate tabular-nums text-[10px] font-semibold sm:text-sm" style={{ color: pnlColor(dayR) }}>
+                            {signedR(dayR, locale)}
+                          </span>
+                        )}
                         {day.pnl !== null && (
                           <span
                             className="truncate tabular-nums text-[10px] font-semibold sm:text-sm"
@@ -544,10 +580,17 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
                 );
               })}
             </div>
+            <div data-testid="journal-legend" className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-[11px] text-[var(--text-secondary)]">
+              <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-[3px] border border-[var(--signal-buy-border)] bg-[var(--signal-buy-bg)]" />{j.targetFirst}</span>
+              <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-[3px] border border-[var(--signal-sell-border)] bg-[var(--signal-sell-bg)]" />{j.stopFirst}</span>
+              <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-[3px] border border-[var(--border-subtle)] bg-[var(--fill-2)]" />{j.analysesOnly}</span>
             </div>
-
-            {!query.isLoading && all.length === 0 ? (
-              <div className="mt-4">
+            </div>
+            <p className="mt-2 px-1 text-[11px] text-[var(--text-secondary)]">
+              {j.byDateNote} {totals.pnl === null && totals.count > 0 ? j.pnlHint : ''}
+            </p>
+            {isEmpty ? (
+              <div className="mt-2.5">
                 <EmptyState
                   icon={CalendarDays}
                   title={j.emptyMonth}
@@ -556,44 +599,48 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
                   onCta={() => onStartAnalysis?.()}
                 />
               </div>
-            ) : (
-              <>
-                <p className="mt-3 text-[11px] text-[var(--text-secondary)]">
-                  {j.byDateNote} {totals.pnl === null && totals.count > 0 ? j.pnlHint : ''}
-                </p>
+            ) : null}
+            </div>
 
+            {isEmpty ? null : (
+              <aside className="flex min-w-0 flex-col gap-2.5" data-testid="journal-aside">
                 {/* ── Dia escolhido ─────────────────────────────── */}
-                <div className="mt-3 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)]">
+                <section className="min-w-0 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)]" data-testid="journal-day">
                   {!selected ? (
                     <p className="px-4 py-6 text-center text-sm text-[var(--text-secondary)]">{j.selectDay}</p>
                   ) : (
                     <>
-                      <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4 py-3">
-                        <span className="text-sm font-semibold text-[var(--text-primary)]">
-                          {upperFirst(
-                            new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(
-                              new Date(`${selected}T12:00:00`),
-                            ),
-                            locale,
-                          )}
-                        </span>
-                        <span className="flex items-center gap-2">
-                          {selectedDay?.pnl != null && (
-                            <span className="tabular-nums text-sm font-semibold" style={{ color: pnlColor(selectedDay.pnl) }}>
+                      <div className="flex items-start justify-between gap-3 px-4 pb-2 pt-4">
+                        <div className="min-w-0">
+                          <p className="text-[11px] text-[var(--text-secondary)]">{j.dayDetail}</p>
+                          <p className="text-[17px] font-bold tracking-[-0.03em] text-[var(--text-primary)]">
+                            {upperFirst(
+                              new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'short' }).format(
+                                new Date(`${selected}T12:00:00`),
+                              ),
+                              locale,
+                            )}
+                          </p>
+                          {selectedDay?.pnl != null ? (
+                            <p key="pnl" className="tabular-nums text-sm font-semibold" style={{ color: pnlColor(selectedDay.pnl) }}>
                               {fmtPnl(selectedDay.pnl, locale)}
-                            </span>
-                          )}
-                          {/* Resumo do dia: so com trade fechado (TP/Stop) no dia. */}
-                          {selectedClosed.length > 0 && (
-                            <ShareComposerButton
-                              key={selected}
-                              source="journal"
-                              seed={selectedClosed}
-                              start={{ mode: 'day', day: selected }}
-                              label={t.analysis.share.shareDay}
-                            />
-                          )}
-                        </span>
+                            </p>
+                          ) : rByDay.has(selected) ? (
+                            <p key="r" className="tabular-nums text-sm font-semibold" style={{ color: pnlColor(rByDay.get(selected) ?? 0) }}>
+                              {signedR(rByDay.get(selected) ?? 0, locale)}
+                            </p>
+                          ) : null}
+                        </div>
+                        {/* Resumo do dia: so com trade fechado (TP/Stop) no dia. */}
+                        {selectedClosed.length > 0 && (
+                          <ShareComposerButton
+                            key={selected}
+                            source="journal"
+                            seed={selectedClosed}
+                            start={{ mode: 'day', day: selected }}
+                            label={t.analysis.share.shareDay}
+                          />
+                        )}
                       </div>
                       {!selectedDay ? (
                         selectedOther.length > 0 ? null : <p className="px-4 py-6 text-center text-sm text-[var(--text-secondary)]">
@@ -741,12 +788,13 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
                       )}
                     </>
                   )}
-                </div>
+                </section>
 
                 <OutcomesCard o={outcomes} j={j} locale={locale} />
                 <JournalStats stats={stats} j={j} locale={locale} />
                 <AiComparisonCard c={comparison} j={j} />
-              </>
+                <p className="px-1 text-[11px] leading-relaxed text-[var(--text-faint)]">{t.productClarity.personalMetrics}</p>
+              </aside>
             )}
           </div>
         )}
