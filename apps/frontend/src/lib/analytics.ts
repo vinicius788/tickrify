@@ -482,6 +482,9 @@ export type FunnelEvent =
   | 'agenda_filter_changed'
   | 'agenda_event_expanded'
   | 'whats_new_item_clicked'
+  // Guia "How to use Tickrify" no topo das Novidades (10/12/2026).
+  | 'guide_step_clicked'
+  | 'guide_toggled'
   // Grafico novo com operacao aberta ou analise recente do mesmo ativo (01/12/2026).
   | 'followup_prompt_shown'
   | 'followup_choice'

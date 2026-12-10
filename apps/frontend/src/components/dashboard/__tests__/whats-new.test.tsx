@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import WhatsNewPage, { WHATS_NEW, unseenCount, useWhatsNewUnseen } from '@/components/dashboard/WhatsNew';
+import WhatsNewPage, { GUIDE_STEPS, WHATS_NEW, unseenCount, useWhatsNewUnseen } from '@/components/dashboard/WhatsNew';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import { getTranslations } from '@/lib/i18n';
 
@@ -77,5 +77,54 @@ describe('novidades do painel', () => {
     expect(link.getAttribute('href')).toBe('/dashboard/trades');
     fireEvent.click(link);
     expect(track).toHaveBeenCalledWith('whats_new_item_clicked', { id: 'openTradeAlerts' });
+  });
+
+  it('blocos do "The new Tickrify" e passos do guia nos 6 idiomas, sem travessao, com "a second opinion, not a signal"', () => {
+    const item = WHATS_NEW.find((i) => i.id === 'newTickrify');
+    expect(item?.date).toBe(WHATS_NEW[0].date);
+    expect(item?.blocks?.length).toBe(8);
+    expect(GUIDE_STEPS.length).toBeGreaterThanOrEqual(8);
+    expect(GUIDE_STEPS.length).toBeLessThanOrEqual(10);
+    for (const language of ['pt', 'en', 'es', 'fr', 'de', 'ja'] as const) {
+      const w = getTranslations(language).whatsNew;
+      const texts = [w.open, w.guide.title, w.guide.sub, w.guide.show, w.guide.hide, w.guide.when];
+      for (const block of item!.blocks!) texts.push(w.blocks[block.id].title, w.blocks[block.id].body);
+      for (const step of GUIDE_STEPS) texts.push(w.guide.steps[step.id].title, w.guide.steps[step.id].what, w.guide.steps[step.id].when);
+      for (const text of texts) {
+        expect(text).toBeTruthy();
+        expect(text).not.toMatch(/[—–]/);
+      }
+    }
+    expect(getTranslations('en').whatsNew.guide.sub).toContain('a second opinion, not a signal');
+  });
+
+  it('bloco abre a tela e registra o clique com o bloco', () => {
+    renderPage();
+    const list = screen.getByTestId('whats-new-list');
+    const first = within(list).getAllByRole('listitem')[0];
+    const links = within(first).getAllByRole('link', { name: 'Open' });
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(WHATS_NEW[0].blocks!.map((b) => `/dashboard${b.to}`));
+    fireEvent.click(links[2]);
+    expect(track).toHaveBeenCalledWith('whats_new_item_clicked', { id: 'newTickrify', block: 'calendar' });
+  });
+
+  it('guia: aberto na primeira visita, fechado nas seguintes, lembra a escolha e registra os eventos', () => {
+    const guide = () => screen.getByTestId('whats-new-guide');
+    renderPage();
+    expect(within(guide()).getAllByRole('listitem')).toHaveLength(GUIDE_STEPS.length);
+    fireEvent.click(within(guide()).getAllByRole('link', { name: 'Open' })[0]);
+    expect(track).toHaveBeenCalledWith('guide_step_clicked', { step: 'send' });
+    cleanup();
+    renderPage();
+    expect(within(guide()).queryAllByRole('listitem')).toHaveLength(0);
+    fireEvent.click(within(guide()).getByRole('button', { name: /How to use Tickrify/ }));
+    expect(track).toHaveBeenCalledWith('guide_toggled', { open: true });
+    expect(within(guide()).getAllByRole('listitem')).toHaveLength(GUIDE_STEPS.length);
+    cleanup();
+    renderPage();
+    expect(within(guide()).getAllByRole('listitem')).toHaveLength(GUIDE_STEPS.length);
+    fireEvent.click(within(guide()).getByRole('button', { name: /How to use Tickrify/ }));
+    expect(track).toHaveBeenCalledWith('guide_toggled', { open: false });
+    expect(window.localStorage.getItem('tk.guideOpen')).toBe('0');
   });
 });
