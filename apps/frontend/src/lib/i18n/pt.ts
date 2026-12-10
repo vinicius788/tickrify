@@ -1773,6 +1773,7 @@ export default {
     open: "Abrir",
     badge: "{n} novidades",
     items: {
+      assetSymbols: { title: "Símbolo real do ativo", body: "Os ativos agora mostram o símbolo do mercado: as duas bandeiras do par de forex, o logo da moeda na cripto, uma barra de ouro ou prata nos metais e a bandeira do país nos índices. Os outros ativos seguem com as iniciais. Ele aparece nos cards de compartilhar e nas linhas de My Trades, Vigiando e do painel." },
       shareRead: { title: "Compartilhe a leitura do gráfico", body: "Em qualquer análise, compartilhe a leitura como imagem ou vídeo curto: ativo, tempo gráfico, a leitura e o horário em que foi feita, com seu fundo e seu título. Nunca mostra entrada, stop ou alvos." },
       newLook: { title: "Visual novo e um lugar só para compartilhar seus trades", body: "A área logada ganhou um visual novo. Compartilhe um trade fechado ou o dia inteiro pelo My Trades, pelo Diário ou pela análise: escolha um fundo ou uma foto do seu aparelho, edite o título e baixe como story, post ou feed, em imagem ou vídeo curto." },
       indexCandles: { title: "Velas de mercado para Nasdaq-100 e S&P 500", body: "Gráficos de Nasdaq-100 e S&P 500 agora são analisados com velas de mercado enquanto o mercado futuro da CME estiver aberto, ajustadas ao preço do seu print. Alertas de preço e Meus ativos funcionam para os dois." },

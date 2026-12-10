@@ -1755,6 +1755,7 @@ export default {
     open: "Öffnen",
     badge: "{n} neu",
     items: {
+      assetSymbols: { title: "Echte Marktsymbole für Assets", body: "Assets zeigen jetzt ihr Marktsymbol: die zwei Flaggen eines Forex-Paars, das Coin-Logo bei Krypto, einen Gold- oder Silberbarren bei Metallen und die Landesflagge bei Indizes. Andere Assets behalten ihre Initialen. Es erscheint auf deinen Share-Karten und in den Zeilen von My Trades, Watching und dem Dashboard." },
       shareRead: { title: "Teile die Chart-Analyse", body: "Teile aus jeder Analyse die Einschätzung als Bild oder kurzes Video: Asset, Zeitrahmen, die Einschätzung und die Uhrzeit, mit deinem Hintergrund und deiner Überschrift. Einstieg, Stop und Ziele werden nie gezeigt." },
       newLook: { title: "Neues Design und ein Ort, um deine Trades zu teilen", body: "Der eingeloggte Bereich hat ein neues Design. Teile einen geschlossenen Trade oder den ganzen Tag aus My Trades, dem Journal oder der Analyse: Wähle einen Hintergrund oder ein Foto von deinem Gerät, bearbeite die Überschrift und lade es als Story, Post oder Feed herunter, als Bild oder kurzes Video." },
       indexCandles: { title: "Marktkerzen für Nasdaq-100 und S&P 500", body: "Charts von Nasdaq-100 und S&P 500 werden jetzt mit Marktkerzen analysiert, solange der CME-Terminmarkt geöffnet ist, angepasst an den Kurs auf deinem Screenshot. Kursalarme und Meine Assets funktionieren für beide." },
