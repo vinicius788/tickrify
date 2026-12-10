@@ -89,6 +89,7 @@
   --panel-fg: #ffffff;
   --panel-muted: #a1a1ad;
   --panel-ring: rgba(255, 255, 255, 0.07);
+  --panel-chip: rgba(255, 255, 255, 0.12);
   --on-panel-buy: #4ade80;
   --on-panel-sell: #f87171;
   --on-panel-warn: #fbbf24;

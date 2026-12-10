@@ -1731,11 +1731,9 @@ const DashboardPage = () => {
               <h1 className="tk-display mt-0.5 text-2xl md:text-[30px]">{dc.plansTitle}</h1>
               <p className="mt-2 text-sm text-[var(--text-secondary)]">{dc.plansSub}</p>
             </div>
-            {/* Os MESMOS cards da /pricing (checkout, ciclos, codigo de
-                parceiro e retomada depois do login), dentro do painel. */}
-            <div className="tk-site tk-site-dash max-w-[1000px] py-2">
-              <PricingCards />
-            </div>
+            {/* Plans.dc.html: mesmo checkout, ciclos, oferta de Natal, codigo de
+                parceiro e retomada depois do login da /pricing. */}
+            <PricingCards layout="dash" />
           </div>
         );
       case 'analysis-result': {

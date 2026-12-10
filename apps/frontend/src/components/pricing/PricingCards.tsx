@@ -1,7 +1,9 @@
 import { errorText } from '@/lib/i18n/messages';
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@clerk/clerk-react";
-import { CheckoutError, createCheckoutSession, getCheckoutStatus, type BillingCycle, type Currency, type PlanType } from "../../lib/stripe";
+import { CheckoutError, createCheckoutSession, getCheckoutStatus, getSubscription, type BillingCycle, type Currency, type PlanType } from "../../lib/stripe";
+import { Link } from "react-router-dom";
+import { Check as CheckIcon } from "lucide-react";
 import { buildApiUrl, warmupPaymentsApi } from "../../lib/api";
 import { getReferralCoupon, isAffiliateCode, saveReferralCoupon } from "../../lib/attribution";
 import { track } from "../../lib/analytics";
@@ -33,7 +35,7 @@ const Check = () => (
  * afiliado. Fica guardado e vai junto no pedido de checkout, inclusive depois
  * do login.
  */
-function PartnerCode({ copy }: { copy: Translations["pricingChrome"] }) {
+function PartnerCode({ copy, dash = false }: { copy: Translations["pricingChrome"]; dash?: boolean }) {
   const [applied, setApplied] = useState<string | null>(() => getReferralCoupon());
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
@@ -65,6 +67,43 @@ function PartnerCode({ copy }: { copy: Translations["pricingChrome"] }) {
     }
   };
 
+  if (dash) {
+    // Painel (Plans.dc.html): card com o campo sempre aberto; mesma validacao.
+    return (
+      <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
+        <div className="text-sm font-semibold text-[var(--text-primary)]">{copy.partnerAsk}</div>
+        {applied ? (
+          <p className="mt-2 text-sm text-[var(--text-secondary)]">{interpolate(copy.partnerApplied, { code: applied })}</p>
+        ) : (
+          <div key="form">
+            <div className="mt-3 flex gap-2">
+              <input
+                type="text"
+                value={value}
+                onChange={(e) => {
+                  setValue(e.target.value);
+                  setStatus("idle");
+                }}
+                maxLength={20}
+                placeholder={copy.partnerPlaceholder}
+                aria-label={copy.partnerAsk}
+                className="h-11 min-w-0 flex-1 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3 text-base uppercase text-[var(--text-primary)] outline-none placeholder:text-[var(--text-faint)]"
+              />
+              <button
+                type="button"
+                onClick={apply}
+                disabled={status === "checking"}
+                className="h-11 shrink-0 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-60"
+              >
+                {copy.partnerApply}
+              </button>
+            </div>
+            {status === "invalid" ? <p className="mt-2 text-xs text-[var(--signal-sell)]">{copy.partnerInvalid}</p> : null}
+          </div>
+        )}
+      </div>
+    );
+  }
   if (applied) return <p className="site-note">{interpolate(copy.partnerApplied, { code: applied })}</p>;
   if (!open) {
     return (
@@ -126,7 +165,11 @@ function formatOfferDate(seconds: number, lang: Language): string {
   return new Date(seconds * 1000).toLocaleDateString(LOCALES[lang], { month: "long", day: "numeric" });
 }
 
-export function PricingCards() {
+/**
+ * `layout="dash"`: a tela Planos do painel (Plans.dc.html). Mesmos precos,
+ * checkout, oferta de Natal e codigo de parceiro da /pricing; so muda o desenho.
+ */
+export function PricingCards({ layout = "site" }: { layout?: "site" | "dash" } = {}) {
   const { getToken, isSignedIn, isLoaded } = useAuth();
   const { toast } = useToast();
   const { language, t } = useLanguage();
@@ -156,6 +199,26 @@ export function PricingCards() {
   // clique duplo ou o useEffect de retomada chegavam juntos e abriam duas
   // sessoes (visto na Stripe: pares no mesmo segundo).
   const checkoutInFlight = useRef(false);
+  // Painel: ciclo da assinatura viva, para o selo "Current plan". So le.
+  const [currentCycle, setCurrentCycle] = useState<BillingCycle | null>(null);
+  useEffect(() => {
+    if (layout !== "dash" || !isLoaded || !isSignedIn) return;
+    let alive = true;
+    void (async () => {
+      try {
+        const token = await getToken();
+        if (!token) return;
+        const sub = await getSubscription(token);
+        const live = sub && "status" in sub && ["active", "trialing", "past_due"].includes(sub.status);
+        if (alive && live && "billingCycle" in sub) setCurrentCycle(sub.billingCycle);
+      } catch {
+        // Sem leitura da assinatura a tela fica como a de quem nao assina.
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [layout, isLoaded, isSignedIn, getToken]);
 
   // Voltar da Stripe pelo botao do navegador restaura a pagina do bfcache com
   // a trava ligada e o botao girando para sempre. Destrava nesse caso.
@@ -347,6 +410,116 @@ export function PricingCards() {
     { id: "monthly", label: copy.monthly },
     { id: "yearly", label: `${copy.yearly} · ${copy.yearlyBadge}` },
   ];
+
+  if (layout === "dash") {
+    const isCurrent = currentCycle === billingCycle;
+    const subscribed = currentCycle !== null;
+    const tabs: { id: BillingCycle; label: string }[] = [
+      { id: "weekly", label: copy.weekly },
+      { id: "monthly", label: copy.monthly },
+      { id: "yearly", label: copy.yearly },
+    ];
+    return (
+      <div className="flex flex-col gap-4">
+        <div ref={cycleRef} className="flex flex-wrap items-center gap-3" style={{ scrollMarginTop: 84 }}>
+          <div className="inline-flex rounded-[14px] bg-[var(--fill-2)] p-1" role="group" aria-label={copy.billingCycle}>
+            {tabs.map((cycle) => (
+              <button
+                key={cycle.id}
+                type="button"
+                aria-pressed={billingCycle === cycle.id}
+                onClick={() => setBillingCycle(cycle.id)}
+                className={
+                  billingCycle === cycle.id
+                    ? "rounded-[10px] bg-[var(--bg-card)] px-4 py-2 text-sm font-semibold text-[var(--text-primary)] shadow-sm"
+                    : "rounded-[10px] px-4 py-2 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                }
+              >
+                {cycle.label}
+              </button>
+            ))}
+          </div>
+          {billingCycle === "yearly" ? (
+            <span key="yearly-badge" className="rounded-full bg-[var(--fill-2)] px-3 py-1 text-xs font-semibold text-[var(--text-secondary)]">{copy.yearlyBadge}</span>
+          ) : null}
+        </div>
+
+        <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,548px)_minmax(0,440px)]">
+          <div className="rounded-[22px] bg-[var(--panel-bg)] p-6 text-[var(--panel-fg)] shadow-[inset_0_0_0_1px_var(--panel-ring)]">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-base font-bold">Tickrify</span>
+              <span className="rounded-full bg-[var(--panel-chip)] px-2.5 py-1 text-xs font-semibold">
+                <span key={isCurrent ? "current" : "badge"}>{isCurrent ? copy.currentPlan : cardCopy.badge}</span>
+              </span>
+            </div>
+            <div className="mt-4 flex items-baseline gap-2">
+              <b className="tk-display text-[52px] leading-none tabular-nums">{price}</b>
+              <span className="text-base text-[var(--panel-muted)]">{perCycle}</span>
+            </div>
+            <ul className="mt-5 flex flex-col gap-2.5">
+              {cardCopy.features.map((feature) => (
+                <li key={feature} className="flex items-start gap-2.5 text-sm">
+                  <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--on-panel-buy)]" aria-hidden="true" />
+                  <span>{interpolate(feature, local.params)}</span>
+                </li>
+              ))}
+            </ul>
+            {subscribed ? (
+              <Link
+                key="manage"
+                to="/dashboard/settings"
+                className="mt-6 flex h-12 w-full items-center justify-center rounded-[14px] bg-[var(--panel-fg)] text-sm font-semibold text-[var(--panel-bg)] transition-opacity hover:opacity-90"
+              >
+                {copy.manageCta}
+              </Link>
+            ) : (
+              <button
+                key="subscribe"
+                type="button"
+                onClick={() => handleUpgrade(plan.id)}
+                disabled={loadingPlan !== null}
+                className="mt-6 h-12 w-full rounded-[14px] bg-[var(--panel-fg)] text-sm font-semibold text-[var(--panel-bg)] transition-opacity hover:opacity-90 disabled:opacity-60"
+              >
+                <span key={loadingPlan === plan.id ? "busy" : "idle"}>{loadingPlan === plan.id ? copy.processing : copy.subscribe}</span>
+              </button>
+            )}
+            <p className="mt-3 text-[11px] leading-relaxed text-[var(--panel-muted)]">{renewalNote}</p>
+          </div>
+
+          <div className="flex flex-col gap-3">
+            {founder && !subscribed ? (
+              <div className="rounded-[18px] border-[1.5px] border-[var(--text-primary)] bg-[var(--bg-card)] p-5">
+                <div className="text-xs font-semibold text-[var(--text-secondary)]">{copy.founderEyebrow}</div>
+                <div className="mt-2 flex items-baseline gap-1.5">
+                  <b className="tk-display text-[38px] leading-none tabular-nums text-[var(--text-primary)]">{`$${founder.priceUsd}`}</b>
+                  <span className="text-sm text-[var(--text-secondary)]">{copy.perMonth}</span>
+                </div>
+                <p className="mt-2 text-sm text-[var(--text-secondary)]">{copy.founderSub}</p>
+                <p className="mt-2 flex items-start gap-2 text-sm text-[var(--text-primary)]">
+                  <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--signal-buy)]" aria-hidden="true" />
+                  <span>{copy.founderPoint}</span>
+                </p>
+                <button
+                  type="button"
+                  onClick={() => handleUpgrade(plan.id, { offer: offerCode })}
+                  disabled={loadingPlan !== null}
+                  className="mt-4 h-11 w-full rounded-[12px] bg-[var(--inverse-bg)] text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60"
+                >
+                  <span key={loadingPlan === plan.id ? "busy" : "idle"}>{loadingPlan === plan.id ? copy.processing : copy.founderCta}</span>
+                </button>
+                {founder.expiresAt ? (
+                  <p className="mt-2 text-xs text-[var(--text-secondary)]">{interpolate(copy.founderUntil, { date: formatOfferDate(founder.expiresAt, language) })}</p>
+                ) : null}
+                <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-faint)]">{copy.founderNote}</p>
+              </div>
+            ) : null}
+            {subscribed ? null : <PartnerCode copy={copy} dash />}
+            <p className="px-1 text-xs text-[var(--text-secondary)]">{t.pricingPage.trust.join(" · ")}</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div>

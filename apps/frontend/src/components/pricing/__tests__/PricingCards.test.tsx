@@ -1,14 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 
 const auth = { isSignedIn: false, isLoaded: true, getToken: vi.fn() };
 vi.mock('@clerk/clerk-react', () => ({ useAuth: () => auth }));
 
 const createCheckoutSession = vi.fn();
+const getSubscription = vi.fn().mockResolvedValue(null);
 vi.mock('@/lib/stripe', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/stripe')>();
-  return { ...actual, createCheckoutSession: (...args: unknown[]) => createCheckoutSession(...args) };
+  return {
+    ...actual,
+    createCheckoutSession: (...args: unknown[]) => createCheckoutSession(...args),
+    getSubscription: (...args: unknown[]) => getSubscription(...args),
+  };
 });
 vi.mock('../../../lib/api', () => ({ warmupPaymentsApi: vi.fn() }));
 vi.mock('../../../lib/analytics', () => ({ track: vi.fn() }));
@@ -290,5 +296,43 @@ describe('PricingCards: oferta Founding Member de Natal (codigo CHRISTMAS)', () 
 
     await waitFor(() => expect(createCheckoutSession).toHaveBeenCalledTimes(1));
     expect(location.assigned).toBe('');
+  });
+});
+
+describe('PricingCards no painel (layout dash, Plans.dc.html)', () => {
+  beforeEach(() => {
+    createCheckoutSession.mockReset();
+  });
+
+  afterEach(() => {
+    cleanup();
+    founder.current = null;
+    getSubscription.mockReset().mockResolvedValue(null);
+  });
+
+  it('quem nao assina: Subscribe, codigo de parceiro aberto e cartao de Natal so com a oferta valendo', async () => {
+    auth.isSignedIn = true;
+    auth.getToken.mockReset().mockResolvedValue('tok');
+    founder.current = { active: true, priceUsd: 14.99, seatsLeft: null, expiresAt: null };
+    render(<MemoryRouter><PricingCards layout="dash" /></MemoryRouter>);
+    expect(screen.getByRole('button', { name: 'Subscribe' })).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: /partner code/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /claim my christmas price/i })).toBeTruthy();
+    expect(screen.queryByText('Current plan')).toBeNull();
+  });
+
+  it('assinante: selo Current plan no ciclo dele e Manage subscription leva a Configuracoes', async () => {
+    auth.isSignedIn = true;
+    auth.getToken.mockReset().mockResolvedValue('tok');
+    founder.current = { active: true, priceUsd: 14.99, seatsLeft: null, expiresAt: null };
+    getSubscription.mockResolvedValue({ id: 'sub_1', status: 'active', plan: 'starter', billingCycle: 'yearly', currentPeriodEnd: null, cancelAtPeriodEnd: false, accessEndsAt: null, nextChargeAt: null, amount: 290, currency: 'usd', manageable: true, canReactivate: false });
+    render(<MemoryRouter><PricingCards layout="dash" /></MemoryRouter>);
+    const manage = await screen.findByRole('link', { name: 'Manage subscription' });
+    expect(manage.getAttribute('href')).toBe('/dashboard/settings');
+    expect(screen.queryByText('Current plan')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Yearly' }));
+    expect(screen.getByText('Current plan')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /claim my christmas price/i })).toBeNull();
+    expect(createCheckoutSession).not.toHaveBeenCalled();
   });
 });
