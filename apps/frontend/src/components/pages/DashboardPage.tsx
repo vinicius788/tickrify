@@ -45,13 +45,14 @@ import { loadOwnReferral } from "@/lib/referral";
 import { AnalysisProcessingError, analysisFailureTelemetry } from "@/lib/analysis-failure";
 import { DiscordIcon } from "@/components/ui/DiscordIcon";
 import { MobileNav } from "@/components/dashboard/MobileNav";
+import AssetMark from "@/components/dashboard/AssetMark";
 import WhatsNewPage, { useWhatsNewUnseen } from "@/components/dashboard/WhatsNew";
 import { SupportChatPage } from "@/components/SupportChat";
 import AffiliateDashboardPage from "@/components/pages/AffiliateDashboardPage";
 import { afterNextPaint, asRecord, isPageTranslated, scrollToTop } from "@/lib/utils";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
-import { entrySide, getRecommendationMeta, historicalPrintOf, resolveSignalState, signalStateLabel } from "@/lib/trading-ui";
+import { entrySide, getRecommendationMeta, historicalPrintOf, resolveSignalState, signalStateLabel, signalStateTone } from "@/lib/trading-ui";
 import { useAnalyses } from "@/hooks/useAnalyses";
 import { useTicks } from "@/hooks/useTicks";
 import { COMMUNITY_URL, track, trackCommunityClick } from "@/lib/analytics";
@@ -1656,19 +1657,24 @@ const DashboardPage = () => {
                   <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-[18px] py-4">
                     <p className="tk-stat-label mb-2">{trial ? t.paywall.recentTitleTrial : t.paywall.recentTitle}</p>
                     {readable.map((a) => {
-                      const actionLabel = signalStateLabel(t.analysis, resolveSignalState(a.signalState ?? a.fullResponse?.signalState, a.recommendation), entrySide(a.fullResponse?.watchPlan, a.recommendation));
+                      const state = resolveSignalState(a.signalState ?? a.fullResponse?.signalState, a.recommendation);
+                      const actionLabel = signalStateLabel(t.analysis, state, entrySide(a.fullResponse?.watchPlan, a.recommendation));
+                      const tone = signalStateTone(state, a.recommendation);
+                      const dot = tone === 'buy' ? 'var(--signal-buy)' : tone === 'sell' ? 'var(--signal-sell)' : state === 'WATCH' ? 'var(--tone-warn-2)' : 'var(--fill-5)';
                       return (
                         <Link
                           key={a.id}
                           to={`${base}/analysis/${encodeURIComponent(a.id)}`}
-                          className="flex items-center justify-between gap-3 border-t border-[var(--border-subtle)] py-2.5 text-sm first:border-t-0 hover:text-[var(--text-primary)]"
+                          className="flex items-center gap-2.5 border-t border-[var(--border-subtle)] py-2.5 text-sm first:border-t-0 hover:text-[var(--text-primary)]"
                         >
-                          <span className="tabular-nums text-[var(--text-primary)]">
-                            {`${String(a.symbol || 'N/A')} `}
-                            <span className="text-xs text-[var(--text-secondary)]">{String(a.timeframe || '')}</span>
+                          <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: dot }} />
+                          <AssetMark symbol={String(a.symbol || '')} size={18} />
+                          <span className="min-w-0 truncate tabular-nums text-[var(--text-primary)]">
+                            <span className="font-semibold">{`${displayAsset(String(a.symbol || 'N/A'))} `}</span>
+                            <span className="text-xs text-[var(--text-secondary)]">{`${String(a.timeframe || '')}  ${actionLabel}`}</span>
                           </span>
-                          <span className="tabular-nums text-xs text-[var(--text-secondary)]">
-                            {`${actionLabel} · ${a.createdAt ? new Date(a.createdAt).toLocaleDateString(DATE_LOCALES[language] ?? 'en-US') : ''}`}
+                          <span className="ml-auto shrink-0 tabular-nums text-xs text-[var(--text-secondary)]">
+                            {a.createdAt ? new Date(a.createdAt).toLocaleDateString(DATE_LOCALES[language] ?? 'en-US', { month: 'short', day: 'numeric' }) : ''}
                           </span>
                         </Link>
                       );

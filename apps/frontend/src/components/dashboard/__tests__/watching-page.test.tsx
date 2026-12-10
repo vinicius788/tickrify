@@ -17,6 +17,8 @@ vi.mock('@/lib/analytics', async (importOriginal) => ({
   track: (...a: unknown[]) => track(...a),
 }));
 let watchingItems: WatchingItem[] = [];
+let watchingState: { isLoading?: boolean; isError?: boolean } = {};
+const refetch = vi.fn();
 const seenMutate = vi.fn();
 const followMutate = vi.fn();
 const dismissMutate = vi.fn();
@@ -27,7 +29,7 @@ vi.mock('react-router-dom', async (importOriginal) => ({
 }));
 vi.mock('@/lib/setups', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/setups')>()),
-  useWatching: () => ({ data: { items: watchingItems }, isLoading: false }),
+  useWatching: () => ({ data: watchingState.isError || watchingState.isLoading ? undefined : { items: watchingItems }, isLoading: Boolean(watchingState.isLoading), isError: Boolean(watchingState.isError), refetch }),
   useAlertActions: () => ({ seen: { mutate: seenMutate } }),
   useSetupActions: () => ({ follow: { mutate: followMutate, isPending: false } }),
   useDismissWatching: () => ({ mutate: dismissMutate, isPending: false }),
@@ -62,6 +64,8 @@ const page = (language = 'en') => {
 afterEach(() => {
   cleanup();
   watchingItems = [];
+  watchingState = {};
+  refetch.mockClear();
   navigate.mockClear();
   seenMutate.mockClear();
   followMutate.mockClear();
@@ -70,6 +74,20 @@ afterEach(() => {
 });
 
 describe('Aba Watching', () => {
+  it('carregando e erro (AppStates): nunca a frase de lista vazia; erro tem Try again', () => {
+    watchingState = { isLoading: true };
+    page();
+    expect(screen.getByRole('status')).toBeTruthy();
+    expect(screen.queryByTestId('watching-empty')).toBeNull();
+    cleanup();
+    watchingState = { isError: true };
+    page();
+    expect(screen.queryByTestId('watching-empty')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain('This did not load');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(refetch).toHaveBeenCalled();
+  });
+
   it('vazia: frase e botao de nova analise', () => {
     page();
     expect(screen.getByTestId('watching-empty').textContent).toContain('Nothing being watched right now');

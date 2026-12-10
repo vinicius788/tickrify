@@ -14,7 +14,7 @@ import { asRecord } from '@/lib/utils';
 import { useAPIClient } from '@/lib/api';
 import type { AIAnalysisResponse } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
-import EmptyState from '@/components/dashboard/EmptyState';
+import EmptyState, { ErrorState, LoadingState } from '@/components/dashboard/EmptyState';
 import { PositionSizingCalculator } from '@/components/dashboard/PositionSizingCalculator';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
@@ -285,7 +285,7 @@ const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
   // Mesmo limite do Dashboard (40) → as três telas compartilham UM único cache
   // do React Query. Assim esta aba abre na hora (reaproveita o que já foi
   // carregado) em vez de disparar uma nova busca de 100 registros no servidor.
-  const { analyses, loading, hasMore, loadingMore, loadMore, refetch } = useAnalyses(40);
+  const { analyses, loading, failed, hasMore, loadingMore, loadMore, refetch } = useAnalyses(40);
   const { setOutcome, setFavorite } = useAPIClient();
   const { t, language } = useLanguage();
   const tr = t.trades;
@@ -608,7 +608,9 @@ const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
 
       <div className="mt-2.5 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-1.5">
         {loading ? (
-          <p className="py-12 text-center text-sm text-[var(--text-secondary)]">{tr.loadingAnalyses}</p>
+          <LoadingState key="loading" label={tr.loadingAnalyses} rows={4} />
+        ) : failed ? (
+          <ErrorState key="failed" title={t.common.loadFailedTitle} description={t.common.loadFailedBody} retryLabel={t.common.retry} onRetry={() => void refetch()} />
         ) : rows.length === 0 ? (
           <EmptyState
             icon={TrendingUp}

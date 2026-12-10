@@ -1,6 +1,7 @@
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ImageOff, RefreshCw } from 'lucide-react';
+import { ErrorState, LoadingState } from './EmptyState';
 import { Alert, AlertTitle } from '@/components/ui/alert';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { useToast } from '@/hooks/use-toast';
@@ -69,15 +70,31 @@ const SetupPage = ({
   }, [unseenIds]);
 
   if (query.isLoading) {
-    return <p className="py-8 text-center text-sm text-[var(--text-secondary)]">{t.common.loading}</p>;
+    return (
+      <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)]">
+        <LoadingState label={t.common.loading} />
+      </div>
+    );
   }
   if (query.isError) {
     if (isFreeQuotaExhausted(query.error)) return <>{paywall()}</>;
     const notFound = query.error instanceof APIError && query.error.status === 404;
+    if (!notFound) {
+      return (
+        <div className="space-y-3">
+          <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)]">
+            <ErrorState title={s.loadFailed} description={t.common.loadFailedBody} retryLabel={t.common.retry} onRetry={() => void query.refetch()} />
+          </div>
+          <Link to={base} className="text-sm text-[var(--text-secondary)] underline underline-offset-2 hover:text-[var(--text-primary)]">
+            {s.back}
+          </Link>
+        </div>
+      );
+    }
     return (
       <div className="space-y-4">
         <Alert variant="destructive">
-          <AlertTitle>{notFound ? s.notFound : s.loadFailed}</AlertTitle>
+          <AlertTitle>{s.notFound}</AlertTitle>
         </Alert>
         <Link to={base} className="text-sm text-[var(--text-secondary)] underline underline-offset-2 hover:text-[var(--text-primary)]">
           {s.back}

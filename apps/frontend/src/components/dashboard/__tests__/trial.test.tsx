@@ -14,6 +14,8 @@ vi.mock('@/hooks/useFoundingOffer', async (importOriginal) => {
   return {
     ...mod,
     useLocalPrices: (language: Parameters<typeof mod.localPricesFrom>[1]) => mod.localPricesFrom(null, language),
+    // Sem oferta de Natal no ar: o paywall fica sem o card dela.
+    useFounderOffer: () => null,
   };
 });
 vi.mock('@/lib/ratings', () => ({ useTestimonials: () => [] }));

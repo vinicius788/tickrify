@@ -4,6 +4,7 @@ import { useUser } from '@clerk/clerk-react';
 import { useToast } from '@/hooks/use-toast';
 import { Copy } from 'lucide-react';
 import { AffiliateKit } from '@/components/dashboard/ShareCard';
+import { ErrorState, LoadingState } from '@/components/dashboard/EmptyState';
 import { track } from '@/lib/analytics';
 import { buildAffiliateCaption, type AffiliateCaption, type AffiliateShareData } from '@/lib/share-card';
 import {
@@ -325,8 +326,16 @@ const AffiliateDashboardPage = () => {
       <div>
         <p className="text-[13px] text-[var(--text-secondary)]">Affiliate dashboard</p>
         <h1 className="mt-0.5 text-[26px] font-bold tracking-[-0.045em] text-[var(--text-primary)] md:text-[30px]">Your referrals and earnings</h1>
-        {query.isLoading ? <p key="loading" className="mt-2 text-sm text-[var(--text-secondary)]">Loading your dashboard.</p> : null}
-        {query.isError ? <p key="error" className="mt-2 text-sm text-[var(--text-secondary)]">Your dashboard is not loading right now. Refresh in a moment.</p> : null}
+        {query.isLoading ? (
+          <div key="loading" className={`${card} mt-4`}>
+            <LoadingState label="Loading your dashboard." />
+          </div>
+        ) : null}
+        {query.isError && !data ? (
+          <div key="error" className={`${card} mt-4`}>
+            <ErrorState title="Your dashboard did not load" description="Check your connection and try again." retryLabel="Try again" onRetry={() => void query.refetch()} />
+          </div>
+        ) : null}
       </div>
       )}
 

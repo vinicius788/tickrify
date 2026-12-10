@@ -47,6 +47,8 @@ export function useAnalyses(limit = 40) {
   return {
     analyses: (query.data?.pages ?? []).flat(),
     loading: query.isLoading,
+    /** Falhou e nao ha nada em cache: a tela mostra o erro, nunca a lista vazia. */
+    failed: query.isError && !query.data,
     hasMore: Boolean(query.hasNextPage),
     loadingMore: query.isFetchingNextPage,
     loadMore: () => {

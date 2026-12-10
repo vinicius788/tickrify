@@ -10,7 +10,7 @@ import { track } from '@/lib/analytics';
 import { buildApiUrl, displayAsset } from '@/lib/api';
 import { useAnalyses } from '@/hooks/useAnalyses';
 import { usePush } from '@/lib/push';
-import EmptyState from './EmptyState';
+import EmptyState, { ErrorState, LoadingState } from './EmptyState';
 import { formatAssetDistance, formatAssetPrice } from '@/lib/trading-ui';
 import { PriceTemplate } from './CopyPrice';
 import {
@@ -313,7 +313,15 @@ const WatchingPage = ({ base, eyebrow, onStartAnalysis }: { base: string; eyebro
         <h1 className="mt-0.5 text-[26px] font-bold tracking-[-0.045em] text-[var(--text-primary)] md:text-[30px]">{w.title}</h1>
         <p className="mt-1.5 max-w-2xl text-[13px] text-[var(--text-secondary)]">{w.subtitle}</p>
       </div>
-      {!query.isLoading && items.length === 0 ? (
+      {query.isLoading ? (
+        <div key="loading" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)]">
+          <LoadingState label={t.common.loading} />
+        </div>
+      ) : query.isError && items.length === 0 ? (
+        <div key="failed" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)]">
+          <ErrorState title={t.common.loadFailedTitle} description={t.common.loadFailedBody} retryLabel={t.common.retry} onRetry={() => void query.refetch()} />
+        </div>
+      ) : items.length === 0 ? (
         <div key="empty" data-testid="watching-empty">
           <EmptyState icon={Eye} title={w.title} description={w.empty} ctaLabel={t.nav.newAnalysis} onCta={onStartAnalysis} />
         </div>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Sliders } from 'lucide-react';
-import EmptyState from '@/components/dashboard/EmptyState';
+import EmptyState, { ErrorState, LoadingState } from '@/components/dashboard/EmptyState';
 import { APIError, useAPIClient, type RiskProfile, type StrategyProfileDto } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { formatNumber } from '@/lib/i18n';
@@ -97,6 +97,7 @@ const StrategyProfile = () => {
   const [loading, setLoading] = useState(true);
   const [paid, setPaid] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [profile, setProfile] = useState<StrategyProfileDto>(EMPTY_PROFILE);
   const [riskProfile, setRiskProfile] = useState<RiskProfile>('balanced');
   const [saving, setSaving] = useState(false);
@@ -124,7 +125,7 @@ const StrategyProfile = () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [attempt]);
 
   const sessionLabel = (v: string): string => {
     switch (v) {
@@ -200,8 +201,20 @@ const StrategyProfile = () => {
     return (
       <div className="flex flex-col gap-4">
         {header}
-        <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] py-14 text-center text-sm text-[var(--text-secondary)]">
-          {st.loading}
+        <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)]">
+          <LoadingState label={st.loading} />
+        </div>
+      </div>
+    );
+  }
+
+  // Sem carregar o perfil, o formulario nao aparece: salvar os valores padrao apagaria o que a pessoa ja tinha.
+  if (loadError) {
+    return (
+      <div className="flex flex-col gap-4">
+        {header}
+        <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)]">
+          <ErrorState title={t.common.loadFailedTitle} description={st.loadError} retryLabel={t.common.retry} onRetry={() => setAttempt((n) => n + 1)} />
         </div>
       </div>
     );
@@ -229,9 +242,6 @@ const StrategyProfile = () => {
       {header}
       <p className="mt-2.5 max-w-[720px] text-sm leading-relaxed text-[var(--text-secondary)]">{st.subtitle}</p>
 
-      {loadError && (
-        <p className="mt-3 text-xs text-[var(--tone-warn-3)]">{st.loadError}</p>
-      )}
 
       <div className="mt-4 grid gap-2.5 md:grid-cols-2">
         <ChipGroup

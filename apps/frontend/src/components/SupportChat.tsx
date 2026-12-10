@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ErrorState, LoadingState } from '@/components/dashboard/EmptyState';
 import { LOCALES } from '@/lib/i18n';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { track } from '@/lib/analytics';
@@ -109,7 +110,11 @@ const SupportChat = ({ thread, page = false }: { thread: ChatThread | null; page
           {c.loadEarlier}
         </button>
       ) : null}
-      {items.length === 0 && !messages.isLoading ? (
+      {page && messages.isLoading ? <LoadingState key="loading" label={t.common.loading} rows={2} /> : null}
+      {page && messages.isError && items.length === 0 ? (
+        <ErrorState key="failed" title={t.common.loadFailedTitle} description={t.common.loadFailedBody} retryLabel={t.common.retry} onRetry={() => void messages.refetch()} />
+      ) : null}
+      {items.length === 0 && !messages.isLoading && !(page && messages.isError) ? (
         page ? (
           <div key="welcome" className="flex max-w-[78%] flex-col items-start self-start">
             <p className="mb-1 px-1 text-[11px] text-[var(--text-faint)]">{c.founder}</p>
