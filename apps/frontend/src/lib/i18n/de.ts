@@ -398,7 +398,7 @@ export default {
     myTrades: 'Meine Trades',
     journal: 'Journal',
     watching: "Beobachtet",
-    agenda: "Agenda",
+    agenda: "Kalender",
     // Rotulos curtos usados SO na barra de abas do celular. Os longos
     // truncam antes da palavra que identifica a aba, em 5 abas numa tela de 375px.
     strategy: 'Strategie',
@@ -1754,7 +1754,7 @@ export default {
   // Chat com o fundador (12/10/2026), dentro da bolha "Chat, feedback or problem".
   // Novidades do painel (01/12/2026): o que entrou nas ultimas semanas (WhatsNew.tsx).
   agenda: {
-    title: "Agenda",
+    title: "Wirtschaftskalender",
     subtitle: "Wirtschaftstermine dieser Woche, die deine Werte oft bewegen, in deiner Zeitzone. Eine zweite Meinung, kein Signal.",
     onlyMine: "Nur meine Werte",
     allAssets: 'Alle',
@@ -1790,13 +1790,13 @@ export default {
     move1h: "{symbol}: {move} Pkt. in der 1. Stunde ({pct})",
     measuring: "Reaktion wird gemessen",
     history: "Die letzten {n} Male bewegte sich {symbol} in der 1. Stunde im Schnitt um {avg} Pkt. (größte: {max}).",
-    degradedTitle: "Die Agenda lässt sich gerade nicht bestätigen",
+    degradedTitle: "Der Kalender lässt sich gerade nicht bestätigen",
     degradedBody: "Die Kalenderquelle hat nicht geantwortet. Das heißt nicht, dass keine Termine anstehen: versuche es in ein paar Minuten erneut.",
     emptyMine: "Keine Termine mit hoher Wirkung für deine Werte diese Woche",
     emptyAll: "Keine Termine mit hoher Wirkung diese Woche",
-    noAssets: "Wähle deine Werte auf der Startseite, um die Agenda danach zu filtern.",
+    noAssets: "Wähle deine Werte auf der Startseite, um den Kalender danach zu filtern.",
     nextStrong: "Nächster starker Termin: {title}, {when}",
-    open: "Agenda öffnen",
+    open: "Kalender öffnen",
     badge: "{title} in {time}",
     hm: "{h} Std. {m} Min.",
     min: "{m} Min.",
@@ -1808,7 +1808,7 @@ export default {
     newTag: "Neu",
     badge: "{n} neu",
     items: {
-      agenda: { title: "Agenda: die Wirtschaftstermine der Woche", body: "Sieh die Termine mit hoher Wirkung für deine Werte in deiner Zeitzone, mit dem, was über oder unter der Prognose tendenziell passiert, und wie Krypto und Indizes reagiert haben." },
+      agenda: { title: "Wirtschaftskalender: die Termine der Woche", body: "Sieh die Termine mit hoher Wirkung für deine Werte in deiner Zeitzone, mit dem, was über oder unter der Prognose tendenziell passiert, und wie Krypto und Indizes reagiert haben." },
       chatPage: { title: "Eine ganze Seite für den Chat mit Vinícius", body: "Der Chat mit Vinícius öffnet jetzt eine ganze Seite über das Seitenmenü oder über Mehr auf dem Handy. Die Chatblase behält Chat, Feedback und Problemmeldung." },
       assetSymbols: { title: "Echte Marktsymbole für Assets", body: "Assets zeigen jetzt ihr Marktsymbol: die zwei Flaggen eines Forex-Paars, das Coin-Logo bei Krypto, einen Gold- oder Silberbarren bei Metallen und die Landesflagge bei Indizes. Andere Assets behalten ihre Initialen. Es erscheint auf deinen Share-Karten und in den Zeilen von My Trades, Watching und dem Dashboard." },
       shareRead: { title: "Teile die Chart-Analyse", body: "Teile aus jeder Analyse die Einschätzung als Bild oder kurzes Video: Asset, Zeitrahmen, die Einschätzung und die Uhrzeit, mit deinem Hintergrund und deiner Überschrift. Einstieg, Stop und Ziele werden nie gezeigt." },

@@ -398,7 +398,7 @@ export default {
     myTrades: 'Mis Trades',
     journal: 'Diario',
     watching: "Vigilando",
-    agenda: "Agenda",
+    agenda: "Calendario",
     // Rotulos curtos usados SO na barra de abas do celular. Os longos
     // truncam antes da palavra que identifica a aba, em 5 abas numa tela de 375px.
     strategy: 'Estrategia',
@@ -1754,7 +1754,7 @@ export default {
   // Chat com o fundador (12/10/2026), dentro da bolha "Chat, feedback or problem".
   // Novidades do painel (01/12/2026): o que entrou nas ultimas semanas (WhatsNew.tsx).
   agenda: {
-    title: "Agenda",
+    title: "Calendario económico",
     subtitle: "Eventos económicos de la semana que suelen mover tus activos, en tu zona horaria. Una segunda opinión, no una señal.",
     onlyMine: "Solo mis activos",
     allAssets: 'Todos',
@@ -1790,13 +1790,13 @@ export default {
     move1h: "{symbol}: {move} pts en la 1.ª hora ({pct})",
     measuring: "Midiendo la reacción",
     history: "Las últimas {n} veces, {symbol} se movió en promedio {avg} pts en la 1.ª hora (mayor: {max}).",
-    degradedTitle: "No fue posible confirmar la agenda ahora",
+    degradedTitle: "No fue posible confirmar el calendario ahora",
     degradedBody: "La fuente del calendario no respondió. Eso no significa que no haya eventos: inténtalo de nuevo en unos minutos.",
     emptyMine: "Ningún evento de alto impacto para tus activos esta semana",
     emptyAll: "Ningún evento de alto impacto esta semana",
-    noAssets: "Elige tus activos en el inicio para filtrar la agenda por ellos.",
+    noAssets: "Elige tus activos en el inicio para filtrar el calendario por ellos.",
     nextStrong: "Próximo evento fuerte: {title}, {when}",
-    open: "Abrir agenda",
+    open: "Abrir calendario",
     badge: "{title} en {time}",
     hm: "{h} h {m} min",
     min: "{m} min",
@@ -1808,7 +1808,7 @@ export default {
     newTag: "Nuevo",
     badge: "{n} novedades",
     items: {
-      agenda: { title: "Agenda: los eventos económicos de la semana", body: "Mira los eventos de alto impacto de la semana para tus activos, en tu zona horaria, con lo que tiende a pasar por encima o por debajo de la previsión y cómo reaccionaron cripto e índices." },
+      agenda: { title: "Calendario económico: los eventos de la semana", body: "Mira los eventos de alto impacto de la semana para tus activos, en tu zona horaria, con lo que tiende a pasar por encima o por debajo de la previsión y cómo reaccionaron cripto e índices." },
       chatPage: { title: "Una página completa para hablar con Vinícius", body: "Hablar con Vinícius ahora abre una página completa desde el menú lateral, o desde Más en el móvil. La burbuja sigue con el chat, la opinión y el reporte de problemas." },
       assetSymbols: { title: "Símbolo real del activo", body: "Los activos ahora muestran su símbolo de mercado: las dos banderas del par de forex, el logo de la moneda en cripto, una barra de oro o plata en los metales y la bandera del país en los índices. Los demás activos siguen con sus iniciales. Aparece en las tarjetas para compartir y en las filas de My Trades, Watching y el panel." },
       shareRead: { title: "Comparte la lectura del gráfico", body: "Desde cualquier análisis, comparte la lectura como imagen o video corto: activo, temporalidad, la lectura y la hora en que se hizo, con tu fondo y tu título. Nunca muestra entrada, stop ni objetivos." },

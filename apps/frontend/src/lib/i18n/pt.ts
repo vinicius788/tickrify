@@ -1772,7 +1772,7 @@ export default {
   // Chat com o fundador (12/10/2026), dentro da bolha "Chat, feedback or problem".
   // Novidades do painel (01/12/2026): o que entrou nas ultimas semanas (WhatsNew.tsx).
   agenda: {
-    title: "Agenda",
+    title: "Agenda econômica",
     subtitle: "Eventos econômicos da semana que costumam mexer nos seus ativos, no seu fuso. Uma segunda opinião, não um sinal.",
     onlyMine: "Só meus ativos",
     allAssets: 'Todos',
@@ -1826,7 +1826,7 @@ export default {
     newTag: "Novo",
     badge: "{n} novidades",
     items: {
-      agenda: { title: "Agenda: os eventos econômicos da semana", body: "Veja os eventos de alto impacto da semana para seus ativos, no seu fuso, com o que tende a acontecer acima ou abaixo da previsão e como cripto e índices reagiram." },
+      agenda: { title: "Agenda econômica: os eventos da semana", body: "Veja os eventos de alto impacto da semana para seus ativos, no seu fuso, com o que tende a acontecer acima ou abaixo da previsão e como cripto e índices reagiram." },
       chatPage: { title: "Uma página inteira para conversar com o Vinícius", body: "Conversar com o Vinícius agora abre uma página inteira pelo menu lateral, ou pelo Mais no celular. A bolha continua com o chat, a opinião e o relato de problema." },
       assetSymbols: { title: "Símbolo real do ativo", body: "Os ativos agora mostram o símbolo do mercado: as duas bandeiras do par de forex, o logo da moeda na cripto, uma barra de ouro ou prata nos metais e a bandeira do país nos índices. Os outros ativos seguem com as iniciais. Ele aparece nos cards de compartilhar e nas linhas de My Trades, Vigiando e do painel." },
       shareRead: { title: "Compartilhe a leitura do gráfico", body: "Em qualquer análise, compartilhe a leitura como imagem ou vídeo curto: ativo, tempo gráfico, a leitura e o horário em que foi feita, com seu fundo e seu título. Nunca mostra entrada, stop ou alvos." },

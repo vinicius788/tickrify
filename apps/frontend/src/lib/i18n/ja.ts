@@ -398,7 +398,7 @@ export default {
     myTrades: 'マイトレード',
     journal: 'ジャーナル',
     watching: "監視中",
-    agenda: "アジェンダ",
+    agenda: "経済カレンダー",
     // Rotulos curtos usados SO na barra de abas do celular. Os longos
     // truncam antes da palavra que identifica a aba, em 5 abas numa tela de 375px.
     strategy: '戦略',
@@ -1754,7 +1754,7 @@ export default {
   // Chat com o fundador (12/10/2026), dentro da bolha "Chat, feedback or problem".
   // Novidades do painel (01/12/2026): o que entrou nas ultimas semanas (WhatsNew.tsx).
   agenda: {
-    title: "アジェンダ",
+    title: "経済カレンダー",
     subtitle: "今週、あなたの銘柄を動かしやすい経済指標を、あなたのタイムゾーンで表示します。シグナルではなく、セカンドオピニオンです。",
     onlyMine: "自分の銘柄のみ",
     allAssets: 'すべて',
@@ -1790,13 +1790,13 @@ export default {
     move1h: "{symbol}: 最初の1時間で {move} pts ({pct})",
     measuring: "反応を測定中",
     history: "過去{n}回、{symbol}は最初の1時間で平均 {avg} pts 動きました (最大: {max})。",
-    degradedTitle: "今はアジェンダを確認できません",
+    degradedTitle: "今は経済カレンダーを確認できません",
     degradedBody: "カレンダーの取得元が応答しませんでした。イベントがないという意味ではありません。数分後にもう一度お試しください。",
     emptyMine: "今週、あなたの銘柄に影響の大きいイベントはありません",
     emptyAll: "今週、影響の大きいイベントはありません",
-    noAssets: "ホームで銘柄を選ぶと、アジェンダを絞り込めます。",
+    noAssets: "ホームで銘柄を選ぶと、経済カレンダーを絞り込めます。",
     nextStrong: "次の重要イベント: {title}、{when}",
-    open: "アジェンダを開く",
+    open: "経済カレンダーを開く",
     badge: "{title} まで {time}",
     hm: "{h}時間{m}分",
     min: "{m}分",
@@ -1808,7 +1808,7 @@ export default {
     newTag: "新着",
     badge: "新着{n}件",
     items: {
-      agenda: { title: "アジェンダ: 今週の経済指標", body: "あなたの銘柄に影響の大きい今週のイベントを、あなたのタイムゾーンで確認できます。予想を上回った場合と下回った場合に起こりやすいこと、暗号資産と指数の反応も表示します。" },
+      agenda: { title: "経済カレンダー: 今週の経済指標", body: "あなたの銘柄に影響の大きい今週のイベントを、あなたのタイムゾーンで確認できます。予想を上回った場合と下回った場合に起こりやすいこと、暗号資産と指数の反応も表示します。" },
       chatPage: { title: "Vinícius とのチャットを1ページで", body: "Vinícius とのチャットは、サイドメニュー(スマートフォンでは「その他」)から1ページで開くようになりました。チャットの吹き出しには、チャット、意見、問題の報告がそのまま残ります。" },
       assetSymbols: { title: "銘柄の実際のシンボル", body: "銘柄に市場のシンボルが表示されるようになりました。FXペアは2つの国旗、暗号資産はコインのロゴ、貴金属は金または銀の延べ棒、指数は国の国旗です。その他の銘柄は頭文字のままです。シェアカードと、My Trades、Watching、ダッシュボードの各行に表示されます。" },
       shareRead: { title: "チャートの分析をシェア", body: "どの分析からでも、分析を画像または短い動画でシェアできます。銘柄、時間足、分析内容と作成時刻を、好きな背景と見出しで。エントリー、ストップ、目標は表示されません。" },

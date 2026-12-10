@@ -47,7 +47,7 @@ describe('Agenda', () => {
   it('fonte degradada: avisa que nao confirmou, nunca "sem eventos"', () => {
     state = { data: week([], { degraded: true }) };
     show(<AgendaPage onStartAnalysis={vi.fn()} />);
-    expect(screen.getByTestId('agenda-degraded').textContent).toContain('Could not confirm the agenda right now');
+    expect(screen.getByTestId('agenda-degraded').textContent).toContain('Could not confirm the calendar right now');
     expect(screen.queryByTestId('agenda-empty')).toBeNull();
     expect(document.body.textContent).not.toContain('No high-impact events');
   });

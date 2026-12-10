@@ -398,7 +398,7 @@ export default {
     myTrades: 'My Trades',
     journal: 'Journal',
     watching: "Watching",
-    agenda: "Agenda",
+    agenda: "Calendar",
     // Rotulos curtos usados SO na barra de abas do celular. Os longos
     // truncam antes da palavra que identifica a aba, em 5 abas numa tela de 375px.
     strategy: 'Strategy',
@@ -1754,7 +1754,7 @@ export default {
   // Chat com o fundador (12/10/2026), dentro da bolha "Chat, feedback or problem".
   // Novidades do painel (01/12/2026): o que entrou nas ultimas semanas (WhatsNew.tsx).
   agenda: {
-    title: "Agenda",
+    title: "Economic calendar",
     subtitle: "Economic events this week that tend to move your assets, in your time zone. A second opinion, not a signal.",
     onlyMine: "Only my assets",
     allAssets: 'All',
@@ -1790,13 +1790,13 @@ export default {
     move1h: "{symbol}: {move} pts in the first hour ({pct})",
     measuring: "Measuring the reaction",
     history: "The last {n} times, {symbol} moved {avg} pts on average in the first hour (largest: {max}).",
-    degradedTitle: "Could not confirm the agenda right now",
+    degradedTitle: "Could not confirm the calendar right now",
     degradedBody: "The calendar source did not answer. This does not mean there are no events: try again in a few minutes.",
     emptyMine: "No high-impact events for your assets this week",
     emptyAll: "No high-impact events this week",
-    noAssets: "Pick your assets on the home page to filter the agenda by them.",
+    noAssets: "Pick your assets on the home page to filter the calendar by them.",
     nextStrong: "Next strong event: {title}, {when}",
-    open: "Open agenda",
+    open: "Open calendar",
     badge: "{title} in {time}",
     hm: "{h}h {m}m",
     min: "{m} min",
@@ -1808,7 +1808,7 @@ export default {
     newTag: "New",
     badge: "{n} new",
     items: {
-      agenda: { title: "Agenda: the week's economic events", body: "See the week's high-impact events for your assets in your time zone, with what tends to happen above or below the forecast and how crypto and indices reacted." },
+      agenda: { title: "Economic calendar: the week's events", body: "See the week's high-impact events for your assets in your time zone, with what tends to happen above or below the forecast and how crypto and indices reacted." },
       chatPage: { title: "A full page to chat with Vinícius", body: "Chat with Vinícius now opens a full page from the side menu, or from More on your phone. The chat bubble still has the chat, feedback and problem report." },
       assetSymbols: { title: "Real asset symbols", body: "Assets now show their market symbol: the two flags of a forex pair, the coin logo for crypto, a gold or silver bar for metals and the country flag for indices. Other assets keep their initials. It shows on your share cards and in the rows of My Trades, Watching and the dashboard." },
       shareRead: { title: "Share your chart read", body: "From any analysis, share the read as an image or a short video: asset, timeframe, the read and the time it was made, with your background and headline. It never shows entry, stop or targets." },
