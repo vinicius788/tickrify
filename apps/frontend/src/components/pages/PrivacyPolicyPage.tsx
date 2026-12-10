@@ -23,7 +23,7 @@ import { seoFor, useSeo } from '@/hooks/useSeo';
  * dizia um endereço, os Termos outro e o rodapé um terceiro. Ao trocar, trocar
  * no rodapé e nas quatro páginas legais.
  */
-const LAST_UPDATED = 'October 12, 2026';
+const LAST_UPDATED = 'December 10, 2026';
 
 const SECTIONS: LegalSection[] = [
   {
@@ -50,6 +50,14 @@ const SECTIONS: LegalSection[] = [
           <li><strong>Chat messages:</strong> the messages you send in the in-app chat. We keep them so we can answer you and see the conversation history.</li>
           <li><strong>Technical data:</strong> IP address, device type and browser, collected automatically for security and diagnostics.</li>
         </ul>
+        <p>
+          <strong>Phone notifications.</strong> If you turn on phone notifications, your browser gives us a delivery
+          address for that device (a push subscription). We use it only to send the notifications you turned on, such
+          as a price reaching a level you are watching, an analysis being ready, or your weekly summary. They are
+          delivered through your browser's own push service (Apple, Google, Mozilla or Microsoft). We do not share this
+          address with anyone else. It is deleted when you turn notifications off on that device, or when the push
+          service tells us it is no longer valid.
+        </p>
       </>
     ),
   },
