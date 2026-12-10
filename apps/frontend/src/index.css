@@ -1064,6 +1064,7 @@
 .tk-scanwrap--app .tk-phase.is-done { border-color: transparent; background: var(--fill-2); color: var(--text-primary); }
 .tk-scanwrap--app .tk-phase.is-done i { background: var(--signal-buy); }
 .tk-scanwrap--app .tk-phase.is-now { border-color: transparent; background: var(--inverse-bg); color: var(--inverse-fg); font-weight: 600; }
+.tk-scanwrap--app .tk-phase.is-now i { background: var(--signal-buy); }
 
 /* ── My Trades: botoes de resultado (TP1 / TP2 / Stop) ──────────────────────
    Classes tk-verdict-* so existem no painel, fora do bloco .tk-site, entao nao

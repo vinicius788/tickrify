@@ -1,6 +1,6 @@
 import { useDropzone } from 'react-dropzone';
 import { Card } from '@/components/ui/card';
-import { UploadCloud, X, Plus, Layers, Info, ChevronDown, Check, ArrowRight } from 'lucide-react';
+import { UploadCloud, X, Plus, Layers, ChevronDown, Check, ArrowRight, ClipboardPaste, ImageIcon, Eye } from 'lucide-react';
 import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { track } from '@/lib/analytics';
@@ -207,6 +207,30 @@ const NewAnalysis = ({ onStartAnalysis, allowHigherTimeframes = true, setupUpdat
     return () => window.removeEventListener('paste', onPaste);
   });
 
+  // Botao "Paste" do modelo (09/12): le a imagem da area de transferencia e segue o mesmo
+  // caminho do Ctrl/Cmd+V (mesmo evento). Sem imagem ou sem permissao: aviso curto.
+  const [pasteEmpty, setPasteEmpty] = useState(false);
+  const pasteFromButton = async (e: { preventDefault: () => void; stopPropagation: () => void }) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setPasteEmpty(false);
+    try {
+      const items = await navigator.clipboard.read();
+      for (const item of items) {
+        const type = item.types.find((x) => x.startsWith('image/'));
+        if (!type) continue;
+        const blob = await item.getType(type);
+        const file = new File([blob], `pasted.${type.split('/')[1] || 'png'}`, { type });
+        track('chart_pasted', { surface: 'dashboard', slot: 'main', fileType: type });
+        void onDrop([file]);
+        return;
+      }
+      setPasteEmpty(true);
+    } catch {
+      setPasteEmpty(true);
+    }
+  };
+
   const toggleGuide = () => {
     if (!guideOpen) track('upload_guide_opened');
     setGuideOpen(!guideOpen);
@@ -337,9 +361,22 @@ const NewAnalysis = ({ onStartAnalysis, allowHigherTimeframes = true, setupUpdat
             ))}
           </div>
 
-          <span className="relative mt-5 inline-flex items-center gap-2 rounded-[14px] bg-[var(--inverse-bg)] px-[26px] py-[15px] text-[15px] font-semibold text-[var(--inverse-fg)]">
-            <UploadCloud className="h-4 w-4" /> {u.chooseFile}
-          </span>
+          <div className="relative mt-5 flex flex-wrap items-center justify-center gap-2.5">
+            <span className="inline-flex items-center gap-2 rounded-[14px] bg-[var(--inverse-bg)] px-[26px] py-[15px] text-[15px] font-semibold text-[var(--inverse-fg)]">
+              <ImageIcon className="h-4 w-4" aria-hidden /> {u.chooseFile}
+            </span>
+            {typeof navigator !== 'undefined' && typeof navigator.clipboard?.read === 'function' ? (
+              <button
+                key="paste"
+                type="button"
+                onClick={pasteFromButton}
+                data-testid="paste-button"
+                className="inline-flex items-center gap-2 rounded-[14px] border border-[var(--border-default)] bg-[var(--bg-card)] px-[26px] py-[14px] text-[15px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)]"
+              >
+                <ClipboardPaste className="h-4 w-4" aria-hidden /> {u.pasteButton}
+              </button>
+            ) : null}
+          </div>
           <p className="relative mt-3.5 text-[13px] text-[var(--text-faint)]">
             {`${u.pasteHint.replace('⌘V', PASTE_KEY)} · ${u.mobileCamera}`}
           </p>
@@ -350,6 +387,9 @@ const NewAnalysis = ({ onStartAnalysis, allowHigherTimeframes = true, setupUpdat
             {u.readError}
           </p>
         )}
+        {pasteEmpty ? (
+          <p key="paste-empty" role="alert" className="text-sm leading-relaxed text-[var(--text-secondary)]">{u.pasteEmpty.replace('⌘V', PASTE_KEY)}</p>
+        ) : null}
         {fileError && <p role="alert" className="text-sm leading-relaxed text-[var(--signal-sell)]">{t.commercial[fileError]}</p>}
 
         <div className="grid gap-2.5 md:grid-cols-2">
@@ -357,7 +397,7 @@ const NewAnalysis = ({ onStartAnalysis, allowHigherTimeframes = true, setupUpdat
               primeiro WAIT como "nao funcionou" e vai embora (medido 21 a 27/09:
               40% fazem uma 2a analise depois de um WAIT, 75% depois de um SELL). */}
           <div className="flex gap-2.5 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-[18px]">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-faint)]" />
+            <Check className="mt-0.5 h-4 w-4 shrink-0 text-[var(--signal-buy)]" aria-hidden />
             <div>
               <p className="text-sm font-bold leading-snug text-[var(--text-primary)]">{u.outcomesTitle}</p>
               <p className="mt-1.5 text-[13px] leading-[1.55] text-[var(--text-dim)]">{u.outcomesText}</p>
@@ -377,7 +417,7 @@ const NewAnalysis = ({ onStartAnalysis, allowHigherTimeframes = true, setupUpdat
           </div>
           {/* O simbolo e lido automaticamente */}
           <div className="flex gap-2.5 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-[18px]">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-faint)]" />
+            <Eye className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-primary)]" aria-hidden />
             <div>
               <p className="text-sm font-bold text-[var(--text-primary)]">{u.symbolAutoTitle}</p>
               <p className="mt-1.5 text-[13px] leading-[1.55] text-[var(--text-dim)]">{u.symbolAutoText}</p>
