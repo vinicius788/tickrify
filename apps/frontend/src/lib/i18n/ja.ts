@@ -955,6 +955,8 @@ export default {
     breakevenLine: "平均目標{r}Rなら、損益ゼロの勝率は{p}%です。",
     rCurve: "累積R",
     dayDetail: '日別の詳細',
+    moreStats: 'その他の統計',
+    moreStatsSub: 'ドローダウン、最良日と最悪日、資産曲線、内訳、あなたとAIプランの比較、自動レビュー',
     analysesOnly: '分析のみ',
     avgR: '平均R',
     avgRSub: '決済済みトレードあたりの計画R（{n}件）',

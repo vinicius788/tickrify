@@ -955,6 +955,8 @@ export default {
     breakevenLine: "Bei einem durchschnittlichen Ziel von {r}R liegt der Break-even bei {p} % Trefferquote.",
     rCurve: "Kumuliertes R",
     dayDetail: 'Tagesdetail',
+    moreStats: 'Mehr Statistiken',
+    moreStatsSub: 'Drawdown, bester und schlechtester Tag, Kapitalkurve, Aufschlüsselungen, du vs. KI-Plan und die automatische Auswertung',
     analysesOnly: 'Nur Analysen',
     avgR: 'Durchschnittliches R',
     avgRSub: 'geplantes R pro geschlossenem Trade ({n})',

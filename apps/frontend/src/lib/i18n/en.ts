@@ -955,6 +955,8 @@ export default {
     breakevenLine: "With an average target of {r}R, break even is a {p}% hit rate.",
     rCurve: "Cumulative R",
     dayDetail: 'Day detail',
+    moreStats: 'More stats',
+    moreStatsSub: 'Drawdown, best and worst day, equity curve, breakdowns, you vs the AI plan and the automatic review',
     analysesOnly: 'Analyses only',
     avgR: 'Avg R',
     avgRSub: 'planned R per closed trade ({n})',

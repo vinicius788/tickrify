@@ -955,6 +955,8 @@ export default {
     breakevenLine: "Avec un objectif moyen de {r}R, l'équilibre est à {p} % de réussite.",
     rCurve: "R cumulé",
     dayDetail: 'Détail du jour',
+    moreStats: 'Plus de statistiques',
+    moreStatsSub: 'Drawdown, meilleur et pire jour, courbe de capital, répartitions, vous vs le plan de l’IA et la revue automatique',
     analysesOnly: 'Analyses seules',
     avgR: 'R moyen',
     avgRSub: 'R prévu par trade clôturé ({n})',

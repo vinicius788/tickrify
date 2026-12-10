@@ -968,6 +968,8 @@ export default {
     breakevenLine: "Com alvo médio de {r}R, o empate fica em {p}% de acerto.",
     rCurve: "R acumulado",
     dayDetail: 'Detalhe do dia',
+    moreStats: 'Mais estatísticas',
+    moreStatsSub: 'Drawdown, melhor e pior dia, curva de capital, recortes, você x o plano da IA e a revisão automática',
     analysesOnly: 'Só análises',
     avgR: 'R médio',
     avgRSub: 'R planejado por trade fechado ({n})',

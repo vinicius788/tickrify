@@ -12,7 +12,7 @@ import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useUser } from '@clerk/clerk-react';
 import { Link } from 'react-router-dom';
-import { CalendarDays, ChevronLeft, ChevronRight, ExternalLink, ImageOff, Maximize2, NotebookPen } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, ImageOff, Maximize2, NotebookPen } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import EmptyState from '@/components/dashboard/EmptyState';
@@ -66,7 +66,7 @@ function sideOf(a: AIAnalysisResponse): 'BUY' | 'SELL' | null {
 }
 
 /** Curva do P&L acumulado: linha simples com o zero tracejado. */
-function EquityCurve({ points }: { points: Array<{ at: string; value: number }> }) {
+function EquityCurve({ points, className = 'h-28' }: { points: Array<{ at: string; value: number }>; className?: string }) {
   const values = [0, ...points.map((p) => p.value)];
   const min = Math.min(...values);
   const max = Math.max(...values);
@@ -77,7 +77,7 @@ function EquityCurve({ points }: { points: Array<{ at: string; value: number }> 
   const y = (v: number) => 8 + (1 - (v - min) / span) * (H - 16);
   const last = values[values.length - 1];
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-28 w-full" preserveAspectRatio="none" aria-hidden="true">
+    <svg viewBox={`0 0 ${W} ${H}`} className={`${className} w-full`} preserveAspectRatio="none" aria-hidden="true">
       <line x1={0} x2={W} y1={y(0)} y2={y(0)} stroke="var(--border-subtle)" strokeDasharray="4 5" />
       <polyline
         fill="none"
@@ -129,7 +129,7 @@ function OutcomesCard({ o, j, locale }: { o: OutcomeStats; j: JournalCopy; local
     <section className={card} aria-labelledby="journal-outcomes-title" data-testid="journal-outcomes">
       <h3 id="journal-outcomes-title" className="text-sm font-semibold text-[var(--text-primary)]">{j.outcomesTitle}</h3>
       <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">{j.outcomesSub}</p>
-      <p className="mt-3 flex items-baseline gap-2">
+      <p className="mt-2 flex items-baseline gap-2">
         <span key={o.winRate === null ? 'none' : 'rate'} className="tabular-nums text-[34px] font-bold leading-none tracking-[-0.05em] text-[var(--text-primary)]">
           {o.winRate === null ? '·' : `${pct(o.winRate)}%`}
         </span>
@@ -141,13 +141,13 @@ function OutcomesCard({ o, j, locale }: { o: OutcomeStats; j: JournalCopy; local
         </p>
       ) : null}
       {o.breakeven !== null && o.avgWinR !== null ? (
-        <p data-testid="journal-breakeven" className="mt-2 text-[13px] leading-relaxed text-[var(--text-primary)]">
+        <p data-testid="journal-breakeven" className="mt-1.5 text-xs leading-relaxed text-[var(--text-primary)]">
           {j.breakevenLine
             .replace('{r}', o.avgWinR.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }))
             .replace('{p}', pct(o.breakeven))}
         </p>
       ) : null}
-      <div className="mt-3 grid grid-cols-3 gap-1.5">
+      <div className="mt-2.5 grid grid-cols-3 gap-1.5">
         <div className={tile}>
           <p className="truncate text-[11px] text-[var(--text-secondary)]">{j.targetFirst}</p>
           <p className="tabular-nums text-base font-semibold text-[var(--signal-buy)]">{o.targetFirst}</p>
@@ -162,9 +162,9 @@ function OutcomesCard({ o, j, locale }: { o: OutcomeStats; j: JournalCopy; local
         </div>
       </div>
       {o.rCurve.length > 1 ? (
-        <div className="mt-3">
+        <div className="mt-2.5">
           <p className="mb-1 text-xs font-medium text-[var(--text-secondary)]">{j.rCurve}</p>
-          <EquityCurve points={o.rCurve} />
+          <EquityCurve points={o.rCurve} className="h-14" />
         </div>
       ) : null}
     </section>
@@ -303,6 +303,7 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
   const [cursor, setCursor] = useState({ year: now.getFullYear(), month: now.getMonth() });
   const [selected, setSelected] = useState<string | null>(dayKey(now));
   const [viewer, setViewer] = useState<{ url: string; title: string } | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const [noteFor, setNoteFor] = useState<{ id: string; title: string; note: TradeNote | null } | null>(null);
   const queryClient = useQueryClient();
@@ -604,7 +605,10 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
             </div>
 
             {isEmpty ? null : (
-              <aside className="flex min-w-0 flex-col gap-2.5" data-testid="journal-aside">
+              /* Coluna direita com a altura do calendario (09/12): no computador ela rola por dentro,
+                 nunca passa do calendario. */
+              <div className="relative min-w-0 lg:self-stretch">
+              <aside className="flex min-w-0 flex-col gap-2.5 lg:absolute lg:inset-0 lg:overflow-y-auto lg:pr-0.5" data-testid="journal-aside">
                 {/* ── Dia escolhido ─────────────────────────────── */}
                 <section className="min-w-0 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)]" data-testid="journal-day">
                   {!selected ? (
@@ -792,13 +796,38 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
                 </section>
 
                 <OutcomesCard o={outcomes} j={j} locale={locale} />
-                <JournalStats stats={stats} j={j} locale={locale} />
-                <AiComparisonCard c={comparison} j={j} />
-                {/* Revisao automatica dos planos (30 dias): saiu do inicio em 09/12, mesmos dados. */}
-                <TrackRecordCard />
-                <p className="px-1 text-[11px] leading-relaxed text-[var(--text-faint)]">{t.productClarity.personalMetrics}</p>
               </aside>
+              </div>
             )}
+
+            {/* More stats (09/12): fechado por padrao, abaixo do calendario e na largura dele.
+                Mesmos blocos de antes, nada some. */}
+            <section className="min-w-0 lg:col-start-1" data-testid="journal-more">
+              <button
+                type="button"
+                aria-expanded={moreOpen}
+                aria-controls="journal-more-body"
+                onClick={() => setMoreOpen((v) => !v)}
+                className="flex w-full items-center justify-between gap-3 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5 text-left transition-colors hover:bg-[var(--fill-1)]"
+              >
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-[var(--text-primary)]">{j.moreStats}</span>
+                  <span className="block text-xs text-[var(--text-secondary)]">{j.moreStatsSub}</span>
+                </span>
+                <ChevronDown className={`h-4 w-4 shrink-0 text-[var(--text-secondary)] transition-transform ${moreOpen ? 'rotate-180' : ''}`} aria-hidden />
+              </button>
+              {moreOpen ? (
+                <div key="body" id="journal-more-body" className="mt-2.5 grid items-start gap-2.5 md:grid-cols-2">
+                  <JournalStats stats={stats} j={j} locale={locale} />
+                  <div className="flex min-w-0 flex-col gap-2.5">
+                    <AiComparisonCard c={comparison} j={j} />
+                    {/* Revisao automatica dos planos (30 dias): saiu do inicio em 09/12, mesmos dados. */}
+                    <TrackRecordCard />
+                  </div>
+                  <p className="px-1 text-[11px] leading-relaxed text-[var(--text-faint)] md:col-span-2">{t.productClarity.personalMetrics}</p>
+                </div>
+              ) : null}
+            </section>
           </div>
         )}
 

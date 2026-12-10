@@ -14,6 +14,11 @@ vi.mock('@/components/dashboard/WatchingPage', () => ({ WatchingLink: () => <p d
 // O pre-push roda tudo de uma vez e a primeira carga da query passa de 1 s
 // (padrao do findBy) com a maquina cheia: o teste quebrava no push da noite.
 const LOAD = { timeout: 5000 };
+// Desde 09/12 as estatisticas extras ficam no card "More stats", fechado por padrao.
+const openMoreStats = async () => {
+  const button = await screen.findByRole('button', { name: /More stats/ }, LOAD);
+  await userEvent.setup().click(button);
+};
 
 const now = new Date();
 const at = (day: number, hour: number) => new Date(now.getFullYear(), now.getMonth(), day, hour).toISOString();
@@ -51,6 +56,7 @@ describe('Diario: desempenho do mes', () => {
       ],
     });
     renderJournal();
+    await openMoreStats();
 
     expect(await screen.findByText('Your logged trading results', {}, LOAD)).toBeTruthy();
     // (2 - 1) / 2 = +0.50R
@@ -67,6 +73,7 @@ describe('Diario: desempenho do mes', () => {
   it('mes sem trade fechado: explica como preencher, sem numero inventado', async () => {
     getJournal.mockResolvedValue({ truncated: false, items: [item('w', 1, 'XAUUSD', 'WAIT', null, null, null)] });
     renderJournal();
+    await openMoreStats();
     expect(await screen.findByText('Mark TP or Stop on your trades in My Trades and your stats for the month show up here.', {}, LOAD)).toBeTruthy();
     expect(screen.queryByText('Your logged trading results')).toBeNull();
   });
@@ -113,6 +120,7 @@ describe('Diario: voce x o plano da IA', () => {
       ],
     });
     renderJournal();
+    await openMoreStats();
     expect(await screen.findByText('You vs the AI plan', {}, LOAD)).toBeTruthy();
     expect(screen.getByText('2 of 3 reached TP1 before the stop')).toBeTruthy();
     expect(screen.getByText('1 of 2 trades you logged')).toBeTruthy();
@@ -152,6 +160,7 @@ describe('Diario: anotacao do trade', () => {
     expect(setTradeNote).toHaveBeenCalledWith('a', { note: 'Moved my stop', setup: 'pullback', emotion: 'fomo', mistakes: ['moved_stop'] });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Edit note' })).toBeTruthy());
     expect(screen.getByText('Moved my stop')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /More stats/ }));
     expect(screen.getByText('Mistakes')).toBeTruthy();
     expect(screen.getAllByText('Moved the stop').length).toBeGreaterThanOrEqual(2);
     // Muitos cliques e digitacao: com a maquina cheia (pre-push) 5 s nao bastam.
