@@ -514,9 +514,10 @@ export function PricingCards({ layout = "site" }: { layout?: "site" | "dash" } =
               </div>
             ) : null}
             {subscribed ? null : <PartnerCode copy={copy} dash />}
-            <p className="px-1 text-xs text-[var(--text-secondary)]">{t.pricingPage.trust.join(" · ")}</p>
           </div>
         </div>
+        {/* Plans.dc.html: a nota de seguranca fica abaixo dos cards, nunca sozinha na coluna da direita. */}
+        <p className="px-1 text-xs text-[var(--text-secondary)]">{t.pricingPage.trust.join(" · ")}</p>
       </div>
     );
   }

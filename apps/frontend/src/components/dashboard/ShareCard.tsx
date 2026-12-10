@@ -90,7 +90,11 @@ type OnTrack = (step: string, props?: Record<string, unknown>) => void;
  * tamanho do card e no "replay"; mudanca de texto ou fundo redesenha parado.
  * O desenho anterior fica na tela ate o novo carregar (sem piscar).
  */
-function useScenePreview(scene: ShareScene | null, maxHeight: number) {
+/**
+ * `still`: a previa abre ja no quadro final e so anima no Replay (kit do afiliado na pagina,
+ * 10/12/2026: o card entrava vela a vela e ficava quase preto nos primeiros segundos).
+ */
+function useScenePreview(scene: ShareScene | null, maxHeight: number, still = false) {
   const [drawer, setDrawer] = useState<{ key: string; draw: DrawFrame } | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [replayN, setReplayN] = useState(0);
@@ -166,8 +170,9 @@ function useScenePreview(scene: ShareScene | null, maxHeight: number) {
   useEffect(() => {
     if (!ready || !hasBox) return;
     const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduce) {
+    if (reduce || (still && replayN === 0)) {
       timeRef.current = ANIMATION_MS;
+      paintRef.current(ANIMATION_MS);
       return;
     }
     timeRef.current = 0;
@@ -181,7 +186,7 @@ function useScenePreview(scene: ShareScene | null, maxHeight: number) {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [ready, hasBox, sizeKey, replayN]);
+  }, [ready, hasBox, sizeKey, replayN, still]);
 
   return { wrapRef, canvasRef, ready, loadFailed, displayW, displayH, replay: () => setReplayN((n) => n + 1) };
 }
@@ -437,7 +442,7 @@ export function AffiliateKit({ data, className }: { data: AffiliateShareData; cl
   const onTrack = useCallback<OnTrack>((step, props) => track('affiliate_kit_shared', { step, ...props }), []);
   const [format, setFormat] = useState<ShareFormat>('story');
   const scene = useMemo(() => cardScene(model, format), [model, format]);
-  const preview = useScenePreview(scene, 500);
+  const preview = useScenePreview(scene, 500, true);
   const actions = useShareActions(scene, preview.ready, buildAffiliateCaption(data, 'post'), `tickrify-${slugify(data.couponCode)}-${format}`, (step, props) =>
     onTrack(step, { format, ...props }),
   );
@@ -1037,7 +1042,7 @@ function ComposerButtonView({
         {iconOnly ? <span className="sr-only">{label}</span> : label}
       </Button>
       <Dialog open={open} onOpenChange={(next) => (next ? undefined : close())}>
-        <DialogContent className="left-0 top-0 h-[100dvh] max-h-none w-screen max-w-none translate-x-0 translate-y-0 overflow-y-auto overflow-x-hidden rounded-none border-0 bg-[var(--bg-base)] p-4 data-[state=closed]:slide-out-to-left-0 data-[state=closed]:slide-out-to-top-0 data-[state=open]:slide-in-from-left-0 data-[state=open]:slide-in-from-top-0 data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 sm:rounded-none sm:p-6 lg:px-10 [&>button:last-child]:hidden">
+        <DialogContent className="inset-0 left-0 top-0 h-auto max-h-none w-auto max-w-none translate-x-0 translate-y-0 overflow-y-auto overflow-x-hidden rounded-none border-0 bg-[var(--bg-base)] p-4 data-[state=closed]:slide-out-to-left-0 data-[state=closed]:slide-out-to-top-0 data-[state=open]:slide-in-from-left-0 data-[state=open]:slide-in-from-top-0 data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 sm:rounded-none sm:p-6 lg:px-10 [&>button:last-child]:hidden">
           {/* So monta aberto: fechar desmonta, para a animacao, cancela o video e esquece a foto. */}
           {open ? (
             <div className="mx-auto w-full max-w-[1180px]">

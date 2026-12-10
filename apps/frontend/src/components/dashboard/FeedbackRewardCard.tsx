@@ -136,11 +136,11 @@ const FeedbackRewardCard = ({ source, prominent = false }: { source: FeedbackRew
   return (
     <section
       aria-labelledby={`feedback-reward-${source}`}
-      className={`rounded-xl border bg-[var(--bg-card)] px-4 py-4 ${prominent ? 'border-[var(--signal-buy)] md:px-6 md:py-5' : 'border-[var(--border-subtle)]'}`}
+      className={`border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-4 ${prominent ? 'rounded-[18px] md:px-6 md:py-5' : 'rounded-xl'}`}
     >
       {prominent ? <p className="tk-eyebrow mb-1">{f.limitLead}</p> : null}
       <h2 id={`feedback-reward-${source}`} className={`flex items-center gap-2 font-semibold text-[var(--text-primary)] ${prominent ? 'text-lg' : 'text-sm'}`}>
-        <Gift className="h-4 w-4 shrink-0 text-[var(--signal-buy)]" aria-hidden />
+        <Gift className="h-4 w-4 shrink-0 text-[var(--text-primary)]" aria-hidden />
         <span>{f.title}</span>
       </h2>
       <p className={`mt-1 text-[var(--text-secondary)] ${prominent ? 'text-sm' : 'text-xs'}`}>{f.subtitle}</p>
@@ -158,7 +158,7 @@ const FeedbackRewardCard = ({ source, prominent = false }: { source: FeedbackRew
           rows={prominent ? 3 : 2}
           placeholder={f.placeholder}
           aria-label={f.title}
-          className="w-full resize-y rounded-lg border border-[var(--border-subtle)] bg-transparent px-3 py-2 text-base text-[var(--text-primary)] outline-none focus:border-[var(--accent-green)] md:text-sm"
+          className="w-full resize-y rounded-lg border border-[var(--border-subtle)] bg-transparent px-3 py-2 text-base text-[var(--text-primary)] outline-none focus:border-[var(--border-heavy)] md:text-sm"
         />
         {error ? (
           <p key="error" role="alert" className="text-xs text-[var(--signal-sell)]">
@@ -170,7 +170,7 @@ const FeedbackRewardCard = ({ source, prominent = false }: { source: FeedbackRew
           <button
             type="submit"
             disabled={sending}
-            className={`rounded-lg px-4 py-2.5 text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-60 ${prominent ? 'bg-[var(--signal-buy)] text-[var(--on-accent)]' : 'bg-[var(--inverse-bg)] text-[var(--inverse-fg)]'}`}
+            className="rounded-xl bg-[var(--inverse-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60"
           >
             {sending ? f.sending : f.send}
           </button>

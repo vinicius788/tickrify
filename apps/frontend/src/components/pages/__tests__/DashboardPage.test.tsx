@@ -909,7 +909,8 @@ describe('DashboardPage', () => {
       mockUseAnalysisLimit.mockReturnValue(newFreeUser);
 
       renderDashboard();
-      await user.click(await screen.findByRole('button', { name: /Pessimista/ }));
+      // Folga de 5 s: com a suite inteira em paralelo, o painel passava de 1 s para montar.
+      await user.click(await screen.findByRole('button', { name: /Pessimista/ }, { timeout: 5000 }));
       await user.click(screen.getByRole('button', { name: /Voltar aos exemplos/ }));
 
       expect(screen.getByRole('button', { name: 'start-with-image' })).toBeTruthy();
