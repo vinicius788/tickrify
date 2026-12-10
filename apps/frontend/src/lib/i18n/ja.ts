@@ -1248,6 +1248,8 @@ export default {
     open: '開く',
     update: '更新',
     archive: 'アーカイブ',
+    showAll: 'すべて表示 ({n})',
+    showLess: '表示を減らす',
     archived: 'セットアップをアーカイブしました。',
     unfollowed: 'このセットアップのフォローを解除しました。',
     actionFailed: 'うまくいきませんでした。もう一度お試しください。',

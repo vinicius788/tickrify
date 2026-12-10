@@ -73,6 +73,9 @@ export function useStrategySummary(enabled: boolean): string {
  * preco atual. Setup que ja aparece num WATCH da aba sai daqui
  * (`hiddenSetupIds`), para nao repetir.
  */
+/** Linhas visiveis na aba Watching antes do "Show all (N)". */
+const WATCHING_VISIBLE = 5;
+
 const SetupsSection = ({
   base,
   hiddenSetupIds,
@@ -99,7 +102,9 @@ const SetupsSection = ({
 
   const all = (data?.items ?? []).filter((setup) => !hiddenSetupIds?.has(setup.id));
   const compact = limit !== undefined;
-  const items = compact ? all.slice(0, limit) : all;
+  // Aba Watching (09/12): ate 5 linhas e "Show all (N)" no lugar; nunca a pagina inteira.
+  const [expanded, setExpanded] = useState(false);
+  const items = compact ? all.slice(0, limit) : expanded ? all : all.slice(0, WATCHING_VISIBLE);
   // Estado do copiloto pelo servidor; cor de direcao so em ordem/entrada.
   const verdictLabel = (v: { recommendation: string; signalState?: SignalState }) =>
     signalStateLabel(t.analysis, resolveSignalState(v.signalState, v.recommendation), entrySide(null, v.recommendation));
@@ -196,7 +201,7 @@ const SetupsSection = ({
                     </button>
                   </div>
                   {!compact && latest && !latest.watch && latest.recommendation === 'WAIT' && latest.entryCondition ? (
-                    <p key="cond" className="mt-1.5 text-xs leading-relaxed text-[var(--text-primary)]">
+                    <p key="cond" className="mt-1 truncate text-xs text-[var(--text-primary)]">
                       {s.waitingFor
                         .replace('{condition}', latest.entryCondition)
                         .replace('{date}', formatSetupDay(latest.createdAt, locale))}
@@ -212,6 +217,18 @@ const SetupsSection = ({
               );
             })}
           </ul>
+          {!compact && all.length > WATCHING_VISIBLE ? (
+            <button
+              key="more"
+              type="button"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((v) => !v)}
+              data-testid="setups-show-all"
+              className="mt-1.5 text-xs tabular-nums text-[var(--text-secondary)] underline underline-offset-2 hover:text-[var(--text-primary)]"
+            >
+              {expanded ? s.showLess : s.showAll.replace('{n}', String(all.length))}
+            </button>
+          ) : null}
         </div>
       )}
     </section>

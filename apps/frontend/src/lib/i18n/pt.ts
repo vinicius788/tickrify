@@ -1261,6 +1261,8 @@ export default {
     open: 'Abrir',
     update: 'Atualizar',
     archive: 'Arquivar',
+    showAll: 'Mostrar todos ({n})',
+    showLess: 'Mostrar menos',
     archived: 'Setup arquivado.',
     unfollowed: 'Você deixou de seguir este setup.',
     actionFailed: 'Não deu certo. Tente de novo.',

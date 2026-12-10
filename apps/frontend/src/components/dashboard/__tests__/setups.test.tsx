@@ -427,6 +427,18 @@ describe('Setups: linha do perfil no inicio, lista na aba Watching', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     expect(screen.queryByText("Setups you're following")).toBeNull();
   });
+
+  it('aba Watching: ate 5 linhas e "Show all (N)" mostra o resto no lugar', async () => {
+    const user = userEvent.setup();
+    const many = Array.from({ length: 8 }, (_, i) => ({ ...listed, id: `setup-${i}`, symbol: `SYM${i}USD` }));
+    serve({ 'GET /api/setups': () => json(200, { items: many, nextCursor: null }) });
+    wrap(<SetupsSection base="/dashboard" part="list" />);
+    expect(await screen.findByText('SYM4USD 1H')).toBeTruthy();
+    expect(screen.queryByText('SYM5USD 1H')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Show all (8)' }));
+    expect(screen.getByText('SYM7USD 1H')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Show less' })).toBeTruthy();
+  });
 });
 
 describe('Pagina do setup', () => {

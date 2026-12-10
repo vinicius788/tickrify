@@ -1248,6 +1248,8 @@ export default {
     open: 'Öffnen',
     update: 'Aktualisieren',
     archive: 'Archivieren',
+    showAll: 'Alle anzeigen ({n})',
+    showLess: 'Weniger anzeigen',
     archived: 'Setup archiviert.',
     unfollowed: 'Du folgst diesem Setup nicht mehr.',
     actionFailed: 'Das hat nicht geklappt. Versuch es noch einmal.',
