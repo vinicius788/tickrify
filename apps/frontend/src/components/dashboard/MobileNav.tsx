@@ -18,9 +18,10 @@ import {
 } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { DiscordIcon } from '@/components/ui/DiscordIcon';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { LANGUAGES, type Language } from '@/lib/i18n';
-import { track } from '@/lib/analytics';
+import { COMMUNITY_URL, track, trackCommunityClick } from '@/lib/analytics';
 
 /**
  * Ilha de navegacao do painel no celular (abaixo de md), 10/11/2026.
@@ -43,10 +44,13 @@ interface NavItem {
   counter?: Counter;
 }
 
+/** Linha do Mais: area do painel ou o link externo do Discord (o mesmo da lateral). */
+type MoreItem = NavItem | { id: 'discord'; icon: NavItem['icon']; label: (t: Messages) => string; href: string; section?: undefined; counter?: undefined };
+
 interface NavGroup {
   id: 'trading' | 'account' | 'help';
   title: (t: Messages) => string;
-  items: NavItem[];
+  items: MoreItem[];
 }
 
 export const BAR_ITEMS: NavItem[] = [
@@ -81,11 +85,12 @@ export const MORE_GROUPS: NavGroup[] = [
     items: [
       { id: 'news', icon: Sparkles, label: (t) => t.whatsNew.menu, section: 'news', counter: 'news' },
       { id: 'chat', icon: MessageCircle, label: (t) => t.chat.menu, section: 'chat', counter: 'chat' },
+      { id: 'discord', icon: DiscordIcon, label: (t) => t.community.join, href: COMMUNITY_URL },
     ],
   },
 ];
 
-export const MORE_ITEMS: NavItem[] = MORE_GROUPS.flatMap((group) => group.items);
+export const MORE_ITEMS: MoreItem[] = MORE_GROUPS.flatMap((group) => group.items);
 
 const TEXT_ENTRY =
   'input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="file"]):not([type="range"]):not([type="color"]),textarea,select,[contenteditable=""],[contenteditable="true"]';
@@ -160,7 +165,7 @@ export function MobileNav({
 
   const moreGroups = MORE_GROUPS.map((group) => ({ ...group, items: group.items.filter((item) => item.id !== 'chat' || signedIn) }));
   const moreItems = moreGroups.flatMap((group) => group.items);
-  const moreSections = new Set(moreItems.map((item) => item.section));
+  const moreSections = new Set(moreItems.flatMap((item) => (item.section ? [item.section] : [])));
   const moreActive = activeNav !== null && moreSections.has(activeNav);
   const moreCount = moreItems.reduce((sum, item) => sum + (item.counter ? counts[item.counter] : 0), 0);
   const counterLabel = (counter: Counter, n: number) =>
@@ -256,25 +261,45 @@ export function MobileNav({
                     {group.items.map((item) => {
                       const Icon = item.icon;
                       const n = item.counter ? counts[item.counter] : 0;
-                      const active = activeNav === item.section;
+                      const active = item.section !== undefined && activeNav === item.section;
+                      const body = (
+                        <>
+                          <span className="relative flex h-6 w-6 shrink-0 items-center justify-center text-[var(--text-secondary)]">
+                            <Icon className="h-5 w-5" />
+                          </span>
+                          <span key="label" className="min-w-0 flex-1">{item.label(t)}</span>
+                          {item.counter && n > 0 ? (
+                            <span key="counter" aria-label={counterLabel(item.counter, n)} className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[var(--badge-bg)] px-1.5 text-[11px] font-semibold text-[var(--badge-fg)] tabular-nums">
+                              {String(n)}
+                            </span>
+                          ) : null}
+                        </>
+                      );
                       return (
                         <li key={item.id}>
-                          <Link
-                            to={linkTo(item.section)}
-                            onClick={close}
-                            aria-current={active ? 'page' : undefined}
-                            className={`${sheetRow} ${focusRing} ${active ? 'bg-[var(--fill-3)]' : ''}`}
-                          >
-                            <span className="relative flex h-6 w-6 shrink-0 items-center justify-center text-[var(--text-secondary)]">
-                              <Icon className="h-5 w-5" />
-                            </span>
-                            <span key="label" className="min-w-0 flex-1">{item.label(t)}</span>
-                            {item.counter && n > 0 ? (
-                              <span key="counter" aria-label={counterLabel(item.counter, n)} className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[var(--badge-bg)] px-1.5 text-[11px] font-semibold text-[var(--badge-fg)] tabular-nums">
-                                {String(n)}
-                              </span>
-                            ) : null}
-                          </Link>
+                          {item.section !== undefined ? (
+                            <Link
+                              to={linkTo(item.section)}
+                              onClick={close}
+                              aria-current={active ? 'page' : undefined}
+                              className={`${sheetRow} ${focusRing} ${active ? 'bg-[var(--fill-3)]' : ''}`}
+                            >
+                              {body}
+                            </Link>
+                          ) : (
+                            <a
+                              href={item.href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={() => {
+                                trackCommunityClick('app');
+                                close();
+                              }}
+                              className={`${sheetRow} ${focusRing}`}
+                            >
+                              {body}
+                            </a>
+                          )}
                         </li>
                       );
                     })}

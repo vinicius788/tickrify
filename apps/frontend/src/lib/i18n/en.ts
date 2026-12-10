@@ -1816,7 +1816,6 @@ export default {
       share: { title: "Share this result", body: "Sharing opens a full page: pick a trade, a day or a read, a background or your own photo, and download it for a story, post or feed." },
       chat: { title: "Chat on its own page", body: "Chat with Vinícius opens a full page from the menu." },
       shortcuts: { title: "Shortcuts for the installed app", body: "If you installed Tickrify, press and hold the app icon on Android, or right-click it on a computer, to jump to New analysis, Watching or Calendar." },
-      notifications: { title: "Notifications on your phone", body: "Turn them on in Settings. On iPhone, add Tickrify to your Home Screen first." },
     },
     guide: {
       title: "How to use Tickrify",
@@ -1833,7 +1832,7 @@ export default {
         trades: { title: "My Trades and Mark result", what: "Your trades in one list. Mark each one as target or stop so your stats use only the results you marked.", when: "When a trade closes." },
         journal: { title: "Journal", what: "Every trading day on a calendar, with outcomes, notes and the analysis behind each trade.", when: "Once a week, to review what worked." },
         strategy: { title: "Strategy", what: "Tell Tickrify what you trade, your risk profile and your minimum risk to reward, so it tells you when a setup fits your style.", when: "Once at the start, and again if your style changes." },
-        notifications: { title: "Notifications", what: "In Settings, connect Telegram or turn on phone notifications for your price alerts. On iPhone, add Tickrify to your Home Screen first.", when: "Once, so alerts reach you away from the computer." },
+        notifications: { title: "Notifications", what: "In Settings, connect Telegram to get your price alerts there.", when: "Once, so alerts reach you away from the computer." },
         share: { title: "Share and Refer and earn", what: "Share a closed trade, a day or a read as an image or a short video. Your referral link is in Settings: when someone subscribes through it and meets the conditions, you get 1 free month.", when: "When you want to show a trade or invite a friend." },
       },
     },

@@ -82,7 +82,7 @@ describe('novidades do painel', () => {
   it('blocos do "The new Tickrify" e passos do guia nos 6 idiomas, sem travessao, com "a second opinion, not a signal"', () => {
     const item = WHATS_NEW.find((i) => i.id === 'newTickrify');
     expect(item?.date).toBe(WHATS_NEW[0].date);
-    expect(item?.blocks?.length).toBe(8);
+    expect(item?.blocks?.length).toBe(7);
     expect(GUIDE_STEPS.length).toBeGreaterThanOrEqual(8);
     expect(GUIDE_STEPS.length).toBeLessThanOrEqual(10);
     for (const language of ['pt', 'en', 'es', 'fr', 'de', 'ja'] as const) {

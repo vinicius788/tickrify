@@ -1834,7 +1834,6 @@ export default {
       share: { title: "Compartilhar este resultado", body: "Compartilhar abre uma página inteira: escolha um trade, um dia ou uma leitura, um fundo ou uma foto sua, e baixe para story, post ou feed." },
       chat: { title: "Chat em página própria", body: "O chat com o Vinícius abre uma página inteira pelo menu." },
       shortcuts: { title: "Atalhos do app instalado", body: "Se você instalou o Tickrify, segure o ícone do app no Android, ou clique com o botão direito no computador, para ir direto a Nova análise, Vigiando ou Agenda." },
-      notifications: { title: "Notificação no celular", body: "Ligue em Configurações. No iPhone, adicione o Tickrify à Tela de Início antes." },
     },
     guide: {
       title: "Como usar o Tickrify",
@@ -1851,7 +1850,7 @@ export default {
         trades: { title: "Trades e Marcar resultado", what: "Seus trades numa lista. Marque cada um como alvo ou stop para suas estatísticas usarem só o que você marcou.", when: "Quando um trade fecha." },
         journal: { title: "Diário", what: "Cada dia operado num calendário, com resultados, notas e a análise por trás de cada trade.", when: "Uma vez por semana, para rever o que funcionou." },
         strategy: { title: "Estratégia", what: "Diga ao Tickrify o que você opera, seu perfil de risco e o risco/retorno mínimo, para ele avisar quando um setup combina com seu estilo.", when: "Uma vez no começo, e de novo se seu estilo mudar." },
-        notifications: { title: "Notificações", what: "Em Configurações, conecte o Telegram ou ligue a notificação no celular para seus alertas de preço. No iPhone, adicione o Tickrify à Tela de Início antes.", when: "Uma vez, para os alertas chegarem longe do computador." },
+        notifications: { title: "Notificações", what: "Em Configurações, conecte o Telegram para receber seus alertas de preço por lá.", when: "Uma vez, para os alertas chegarem longe do computador." },
         share: { title: "Compartilhar e Indique e ganhe", what: "Compartilhe um trade fechado, um dia ou uma leitura como imagem ou vídeo curto. Seu link de indicação fica em Configurações: quando alguém assina por ele e cumpre as condições, você ganha 1 mês grátis.", when: "Quando quiser mostrar um trade ou convidar um amigo." },
       },
     },

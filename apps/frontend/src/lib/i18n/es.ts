@@ -1816,7 +1816,6 @@ export default {
       share: { title: "Compartir este resultado", body: "Compartir abre una página completa: elige un trade, un día o una lectura, un fondo o tu propia foto, y descárgalo para story, post o feed." },
       chat: { title: "Chat en su propia página", body: "El chat con Vinícius abre una página completa desde el menú." },
       shortcuts: { title: "Accesos directos de la app instalada", body: "Si instalaste Tickrify, mantén presionado el ícono en Android, o haz clic derecho en la computadora, para ir directo a Nuevo análisis, Vigilando o Calendario." },
-      notifications: { title: "Notificaciones en el celular", body: "Actívalas en Configuración. En iPhone, agrega Tickrify a la pantalla de inicio antes." },
     },
     guide: {
       title: "Cómo usar Tickrify",
@@ -1833,7 +1832,7 @@ export default {
         trades: { title: "Mis Trades y Marcar resultado", what: "Tus trades en una lista. Marca cada uno como objetivo o stop para que tus estadísticas usen solo lo que marcaste.", when: "Cuando un trade se cierra." },
         journal: { title: "Diario", what: "Cada día operado en un calendario, con resultados, notas y el análisis detrás de cada trade.", when: "Una vez por semana, para revisar lo que funcionó." },
         strategy: { title: "Estrategia", what: "Dile a Tickrify qué operas, tu perfil de riesgo y tu riesgo/beneficio mínimo, para que te avise cuando un setup encaja con tu estilo.", when: "Una vez al empezar, y de nuevo si cambia tu estilo." },
-        notifications: { title: "Notificaciones", what: "En Configuración, conecta Telegram o activa las notificaciones en el celular para tus alertas de precio. En iPhone, agrega Tickrify a la pantalla de inicio antes.", when: "Una vez, para que las alertas te lleguen lejos de la computadora." },
+        notifications: { title: "Notificaciones", what: "En Configuración, conecta Telegram para recibir allí tus alertas de precio.", when: "Una vez, para que las alertas te lleguen lejos de la computadora." },
         share: { title: "Compartir y Recomienda y gana", what: "Comparte un trade cerrado, un día o una lectura como imagen o video corto. Tu enlace de referido está en Configuración: cuando alguien se suscribe con él y cumple las condiciones, ganas 1 mes gratis.", when: "Cuando quieras mostrar un trade o invitar a un amigo." },
       },
     },

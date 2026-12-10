@@ -36,7 +36,6 @@ export const WHATS_NEW: ReadonlyArray<{ id: ItemId; date: string; to: string | n
       { id: 'share', to: '/trades' },
       { id: 'chat', to: '/chat' },
       { id: 'shortcuts', to: '/new' },
-      { id: 'notifications', to: '/settings' },
     ],
   },
   { id: 'agenda', date: '2026-12-10', to: '/agenda' },

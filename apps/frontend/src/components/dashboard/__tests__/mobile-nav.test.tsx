@@ -4,6 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import { BAR_ITEMS, MORE_GROUPS, MORE_ITEMS, MobileNav, type MobileNavSection } from '@/components/dashboard/MobileNav';
 
+const track = vi.fn();
+vi.mock('@/lib/analytics', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/analytics')>()),
+  trackCommunityClick: (location: string) => track(location),
+}));
+
 const PATHS: Record<MobileNavSection, string> = {
   home: '/dashboard', new: '/dashboard/new', trades: '/dashboard/trades', journal: '/dashboard/journal', watching: '/dashboard/watching', agenda: '/dashboard/agenda',
   strategy: '/dashboard/strategy', plans: '/dashboard/plans', settings: '/dashboard/settings', news: '/dashboard/news', affiliate: '/dashboard/affiliate',
@@ -108,14 +114,20 @@ describe('ilha de navegacao do celular', () => {
     expect(names).toEqual([
       ['Trading', ['Journal', 'Strategy']],
       ['Account', ['Plans', 'Settings', 'Affiliate program']],
-      ['Help', ["What's new", 'Chat with Vinícius']],
+      ['Help', ["What's new", 'Chat with Vinícius', 'Join our Discord community']],
     ]);
     fireEvent.click(within(sheet).getByRole('link', { name: 'Plans' }));
     expect(screen.getByTestId('where').textContent).toBe('/dashboard/plans');
   });
 
-  it('Mais: chat abre a pagina /dashboard/chat', () => {
+  it('Mais: Discord na ultima linha do Help abre em nova aba com o evento; chat abre a pagina /dashboard/chat', () => {
     show('home');
+    fireEvent.click(within(nav()).getByRole('button', { name: 'More' }));
+    const discord = within(screen.getByTestId('bottom-nav-more')).getByRole('link', { name: 'Join our Discord community' });
+    expect(discord.getAttribute('target')).toBe('_blank');
+    expect(discord.getAttribute('rel')).toBe('noopener noreferrer');
+    fireEvent.click(discord);
+    expect(track).toHaveBeenCalledWith('app');
     fireEvent.click(within(nav()).getByRole('button', { name: 'More' }));
     fireEvent.click(within(screen.getByTestId('bottom-nav-more')).getByRole('link', { name: /Chat/ }));
     expect(screen.getByTestId('where').textContent).toBe('/dashboard/chat');
