@@ -178,6 +178,8 @@ export function usePush() {
   return {
     support,
     available: status.data?.available === true,
+    /** Aparelhos inscritos na conta (qualquer um), para a linha "Alerts on" do Vigiando. */
+    devices: status.data?.devices ?? 0,
     known: support !== 'supported' || local.isSuccess,
     subscribed: local.data === true,
     denied: permission === 'denied',

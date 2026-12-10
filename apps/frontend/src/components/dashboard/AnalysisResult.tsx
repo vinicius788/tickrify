@@ -552,6 +552,12 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
   const [printTab, setPrintTab] = useState<'current' | 'previous'>('current');
   // Entrada registrada pelo trader neste WATCH; segue a analise aberta na tela.
   const [watchEntry, setWatchEntry] = useState<WatchEntry | null>(analysisData?.watchEntry ?? null);
+  // "I entered" do Vigiando abre o resultado em #your-trade: rola ate o registro da entrada.
+  useEffect(() => {
+    if (typeof window === 'undefined' || window.location.hash !== '#your-trade') return;
+    const timer = window.setTimeout(() => document.getElementById('your-trade')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 400);
+    return () => window.clearTimeout(timer);
+  }, [analysisData?.id]);
   useEffect(() => {
     setWatchEntry(analysisData?.watchEntry ?? null);
   }, [analysisData?.id, analysisData?.watchEntry]);

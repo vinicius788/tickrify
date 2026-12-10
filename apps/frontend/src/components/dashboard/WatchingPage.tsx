@@ -1,11 +1,16 @@
-import type { ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { useAuth } from '@clerk/clerk-react';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, RefreshCw, X } from 'lucide-react';
+import { Eye, ImageOff, X } from 'lucide-react';
 import { formatNumber } from '@/lib/i18n';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { useToast } from '@/hooks/use-toast';
 import { track } from '@/lib/analytics';
-import { displayAsset } from '@/lib/api';
+import { buildApiUrl, displayAsset } from '@/lib/api';
+import { useAnalyses } from '@/hooks/useAnalyses';
+import { usePush } from '@/lib/push';
+import EmptyState from './EmptyState';
 import { formatAssetDistance, formatAssetPrice } from '@/lib/trading-ui';
 import { PriceTemplate } from './CopyPrice';
 import {
@@ -18,6 +23,7 @@ import {
   useDismissWatching,
   useExpiryClock,
   useSetupActions,
+  useSetupAlerts,
   useWatching,
   watchNeedsReview,
   watchTone,
@@ -65,7 +71,36 @@ function Journey({ item, base }: { item: WatchingItem; base: string }) {
   );
 }
 
-function WatchRow({ item, now, base }: { item: WatchingItem; now: number; base: string }) {
+type WatchTab = 'waiting' | 'reached' | 'closed';
+
+/** Canais de alerta ligados na conta: Telegram, push (qualquer aparelho) e e-mail. So leitura. */
+function useAlertChannels(t: ReturnType<typeof useLanguage>['t']) {
+  const { getToken, isSignedIn } = useAuth();
+  const telegram = useQuery({
+    queryKey: ['telegram', 'status'],
+    queryFn: async () => {
+      const token = await getToken();
+      if (!token) throw new Error('no token');
+      const res = await fetch(buildApiUrl('/api/telegram/status'), { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) throw new Error(String(res.status));
+      return (await res.json()) as { linked?: boolean };
+    },
+    enabled: isSignedIn === true,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  const push = usePush();
+  const alerts = useSetupAlerts(true);
+  const known = telegram.isFetched && alerts.isFetched;
+  const channels = [
+    telegram.data?.linked ? 'Telegram' : null,
+    push.devices > 0 ? t.watching.channelPush : null,
+    alerts.data?.emailEnabled ? t.watching.channelEmail : null,
+  ].filter((c): c is string => Boolean(c));
+  return { known, channels };
+}
+
+function WatchRow({ item, now, base, imageUrl }: { item: WatchingItem; now: number; base: string; imageUrl: string | null }) {
   const { t, language } = useLanguage();
   const w = t.watching;
   const p = t.pending;
@@ -76,6 +111,7 @@ function WatchRow({ item, now, base }: { item: WatchingItem; now: number; base: 
   const { seen } = useAlertActions();
   const { follow } = useSetupActions();
   const dismiss = useDismissWatching();
+  const [broken, setBroken] = useState(false);
   const { watch, alert } = item;
   const price = (v: number) => formatAssetPrice(v, item.symbol, locale);
   const open = isWatchOpen(watch, now);
@@ -93,10 +129,11 @@ function WatchRow({ item, now, base }: { item: WatchingItem; now: number; base: 
     ? (watch.direction === 'long' ? p.buyLevel : p.sellLevel)
     : (watch.direction === 'long' ? p.watchBuy : p.watchSell);
   const alertLabel = alert?.status === 'triggered' ? w.alertTriggered : alert?.status === 'active' ? w.alertWatching : alert?.status === 'cancelled' ? w.alertCancelled : null;
-  const validUntil = !closed && watch.expiresAt ? w.validUntil.replace('{time}', formatUtcMoment(watch.expiresAt, locale)) : null;
+  const validUntil = !closed && watch.expiresAt ? formatUtcMoment(watch.expiresAt, locale) : null;
   const checked = closed
     ? null
     : [alertLabel, item.checkedAt ? a.lastChecked.replace('{time}', formatUtcTime(item.checkedAt)) : null, checkFrequencyText(a, item)].filter(Boolean).join(' · ');
+  const title = `${displayAsset(item.symbol)}${item.timeframe ? ` · ${item.timeframe}` : ''}`;
 
   const setupId = alert?.setupId ?? watch.setupId;
   const recheck = () => {
@@ -119,7 +156,7 @@ function WatchRow({ item, now, base }: { item: WatchingItem; now: number; base: 
   };
 
   return (
-    <li data-testid="watching-item" data-state={closed ? 'closed' : review ? 'reached' : 'open'} className="flex flex-col justify-between gap-3 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
+    <li data-testid="watching-item" data-state={closed ? 'closed' : review ? 'reached' : 'open'} className="flex flex-col gap-3 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
       <div className="min-w-0">
         <div className="flex items-start justify-between gap-2">
           <Link to={`${base}/analysis/${encodeURIComponent(item.analysisId)}`} className="min-w-0 text-[17px] font-bold tracking-[-0.03em] text-[var(--text-primary)] hover:underline">
@@ -129,40 +166,79 @@ function WatchRow({ item, now, base }: { item: WatchingItem; now: number; base: 
           {closed ? (
             <WatchVerdict key="verdict" watch={watch} tone={tone} caption={false} alignEnd />
           ) : (
-            <span key="pill" className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--fill-2)] px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)]">
+            <span key="pill" className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--fill-2)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)]">
               <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${review ? 'bg-[var(--signal-buy)]' : 'bg-[var(--signal-hold)]'}`} />
-              <span key={review ? 'reached' : 'watching'}>{review ? w.journey.reached : w.journey.watching}</span>
+              <span key={review ? 'reached' : 'watching'}>{review ? w.tabReached : w.tabWaiting}</span>
             </span>
           )}
         </div>
-        <p className="mt-1.5 text-[13px] tabular-nums text-[var(--text-primary)]">
+        <p className="mt-0.5 text-[13px] tabular-nums text-[var(--text-secondary)]">
           <PriceTemplate template={levelTemplate} prices={{ price: { value: watch.level, text: price(watch.level) } }} />
-          {distance ? <span key="distance">{` · ${distance}`}</span> : null}
         </p>
+      </div>
+
+      {/* Miniatura do print da analise com o nivel em destaque (sem buscar velas). */}
+      <Link
+        to={`${base}/analysis/${encodeURIComponent(item.analysisId)}`}
+        data-testid="watch-thumb"
+        aria-label={title}
+        className="relative block h-[104px] overflow-hidden rounded-[12px] bg-[var(--media-bg)] ring-1 ring-[var(--border-subtle)]"
+      >
+        {imageUrl && !broken ? (
+          <img key="img" src={imageUrl} alt={title} loading="lazy" onError={() => setBroken(true)} className="h-full w-full object-cover" />
+        ) : (
+          <span key="none" className="flex h-full w-full flex-col items-center justify-center gap-1 text-[11px] text-[var(--text-secondary)]">
+            <ImageOff className="h-4 w-4" />
+            {t.trades.noChart}
+          </span>
+        )}
+        <span className="absolute bottom-2 right-2 inline-flex items-center gap-1.5 rounded-[7px] bg-[var(--inverse-bg)] px-2 py-1 tabular-nums text-[11px] font-semibold text-[var(--inverse-fg)]">
+          <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${watch.direction === 'long' ? 'bg-[var(--signal-buy)]' : 'bg-[var(--signal-sell)]'}`} />
+          {price(watch.level)}
+        </span>
+      </Link>
+
+      <div className="min-w-0">
+        {distance || validUntil ? (
+          <div key="dv" className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-xs tabular-nums text-[var(--text-secondary)]">
+            {distance ? <span key="distance">{w.distanceLabel} <span className="font-semibold text-[var(--text-primary)]">{distance}</span></span> : null}
+            {validUntil ? <span key="valid">{w.validLabel} <span className="text-[var(--text-primary)]">{validUntil}</span></span> : null}
+          </div>
+        ) : null}
         {!closed ? (
-          <p key="details" className="mt-0.5 text-xs tabular-nums text-[var(--text-secondary)]">
+          <p key="inval" className="mt-1 text-[11px] tabular-nums text-[var(--text-secondary)]">
             <PriceTemplate template={p.invalidation} prices={{ price: { value: watch.invalidation, text: price(watch.invalidation) } }} />
-            {validUntil ? <span key="valid">{` · ${validUntil}`}</span> : null}
           </p>
         ) : null}
-        {checked ? <p key="checked" className="mt-0.5 text-xs tabular-nums text-[var(--text-secondary)]">{checked}</p> : null}
+        {checked ? <p key="checked" className="mt-0.5 text-[11px] tabular-nums text-[var(--text-faint)]">{checked}</p> : null}
         {alert?.armCheck ? <p key="arm" data-testid="alert-arm" className="mt-0.5 text-xs font-medium text-[var(--text-primary)]">{armCheckLabel(a, alert.armCheck, locale)}</p> : null}
         {review && open ? <p key="not-signal" className="mt-0.5 text-xs text-[var(--text-secondary)]">{a.notSignal}</p> : null}
         {open ? <NearNote key="near" near={item.alert?.near} /> : null}
         <Journey item={item} base={base} />
       </div>
-      <div className="flex items-center justify-end gap-1.5">
+
+      <div className="mt-auto flex items-center gap-1.5">
         {open || review ? (
           <button
             key="recheck"
             type="button"
             onClick={recheck}
             disabled={follow.isPending}
-            className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-3 text-[13px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-60"
+            className="inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--inverse-bg)] px-3 text-[13px] font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
-            <span>{w.recheck}</span>
+            <span className="truncate">{w.recheck}</span>
           </button>
+        ) : null}
+        {(open || review) && !item.journey.entered ? (
+          <Link
+            key="entered"
+            data-testid="watch-entered"
+            to={`${base}/analysis/${encodeURIComponent(item.analysisId)}#your-trade`}
+            onClick={() => track('watch_entered_clicked', { surface: review ? 'reached' : 'open' })}
+            className="inline-flex h-10 shrink-0 items-center rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-3 text-[13px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)]"
+          >
+            {w.iEntered}
+          </Link>
         ) : null}
         <button
           key="dismiss"
@@ -175,7 +251,7 @@ function WatchRow({ item, now, base }: { item: WatchingItem; now: number; base: 
             track('watch_dismiss_clicked', { count: 1, surface: closed ? 'closed' : review ? 'reached' : 'open' });
             dismiss.mutate([item.analysisId], { onError: () => toast({ title: t.setups.actionFailed, variant: 'destructive' }) });
           }}
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[var(--text-faint)] transition-colors hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)] disabled:opacity-60"
+          className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[var(--border-default)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)] disabled:opacity-60 ${open || review ? '' : 'ml-auto'}`}
         >
           <X className="h-3.5 w-3.5" />
         </button>
@@ -184,52 +260,25 @@ function WatchRow({ item, now, base }: { item: WatchingItem; now: number; base: 
   );
 }
 
-function Group({ id, title, note, items, now, base, clearAll = false }: { id: string; title: string; note?: string; items: WatchingItem[]; now: number; base: string; clearAll?: boolean }) {
-  const { t } = useLanguage();
-  const { toast } = useToast();
-  const dismiss = useDismissWatching();
-  if (items.length === 0) return null;
-  const clear = () => {
-    track('watch_dismiss_clicked', { count: items.length, surface: id });
-    dismiss.mutate(items.map((item) => item.analysisId), { onError: () => toast({ title: t.setups.actionFailed, variant: 'destructive' }) });
-  };
-  return (
-    <section data-testid={`watching-${id}`} aria-label={title}>
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold text-[var(--text-primary)]">{`${title} (${items.length})`}</h2>
-        {clearAll && items.length > 1 ? (
-          <button
-            key="clear"
-            type="button"
-            data-testid={`watching-${id}-clear`}
-            onClick={clear}
-            disabled={dismiss.isPending}
-            className="text-xs text-[var(--text-secondary)] underline-offset-2 transition-colors hover:text-[var(--text-primary)] hover:underline disabled:opacity-60"
-          >
-            {t.watching.dismissAll}
-          </button>
-        ) : null}
-      </div>
-      {note ? <p className="mt-1 text-xs text-[var(--text-secondary)]">{note}</p> : null}
-      <ul className="mt-2.5 grid gap-2.5 md:auto-rows-fr md:grid-cols-2 xl:grid-cols-3">
-        {items.map((item) => <WatchRow key={item.analysisId} item={item} now={now} base={base} />)}
-      </ul>
-    </section>
-  );
-}
-
 /**
- * Preco chegou (no topo), Vigiando, Setups seguidos e Encerrados. O servidor
- * responde 402 com gratis esgotado; quem chama mostra o Paywall `watching`.
+ * Abas do Watching.dc.html: Esperando, Chegou e Encerrados, cada uma com a contagem.
+ * Abaixo, a linha "Alerts on" e os setups seguidos. O servidor responde 402 com
+ * gratis esgotado; quem chama mostra o Paywall `watching`.
  */
 const WatchingPage = ({ base, eyebrow, onStartAnalysis }: { base: string; eyebrow: ReactNode; onStartAnalysis: () => void }) => {
   const { t } = useLanguage();
   const w = t.watching;
+  const { toast } = useToast();
+  const dismiss = useDismissWatching();
   const query = useWatching(true);
   const items = query.data?.items ?? [];
   const current = Date.now();
   const nextExpiry = items.reduce((next, item) => (isWatchOpen(item.watch, current) ? Math.min(next, Date.parse(item.watch.expiresAt as string)) : next), Infinity);
   const now = useExpiryClock(nextExpiry);
+  // Print de cada analise: a lista do painel (mesmo cache do Inicio e do My Trades). Nada de velas.
+  const { analyses } = useAnalyses(40);
+  const images = useMemo(() => new Map(analyses.map((x) => [x.id, typeof x.imageUrl === 'string' && x.imageUrl.trim() ? x.imageUrl : null])), [analyses]);
+  const { known, channels } = useAlertChannels(t);
 
   const reached = items.filter(watchNeedsReview);
   const open = items.filter((item) => !watchNeedsReview(item) && isWatchOpen(item.watch, now));
@@ -237,30 +286,88 @@ const WatchingPage = ({ base, eyebrow, onStartAnalysis }: { base: string; eyebro
   // O setup que ja aparece num WATCH acima nao repete na lista de setups.
   const shown = new Set(items.flatMap((item) => [item.alert?.setupId, item.watch.setupId].filter((id): id is string => Boolean(id))));
 
+  const [picked, setPicked] = useState<WatchTab | null>(null);
+  // Sem escolha: o que pede acao primeiro (Chegou), senao Esperando.
+  const tab: WatchTab = picked ?? (reached.length > 0 ? 'reached' : open.length > 0 || closed.length === 0 ? 'waiting' : 'closed');
+  const tabs: Array<{ id: WatchTab; label: string; items: WatchingItem[] }> = [
+    { id: 'waiting', label: w.tabWaiting, items: open },
+    { id: 'reached', label: w.tabReached, items: reached },
+    { id: 'closed', label: w.closedTitle, items: closed },
+  ];
+  const visible = tabs.find((x) => x.id === tab)?.items ?? [];
+  const groupId = tab === 'waiting' ? 'open' : tab;
+  const clear = () => {
+    track('watch_dismiss_clicked', { count: visible.length, surface: groupId });
+    dismiss.mutate(visible.map((item) => item.analysisId), { onError: () => toast({ title: t.setups.actionFailed, variant: 'destructive' }) });
+  };
+
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       <div>
         {eyebrow}
         <h1 className="mt-0.5 text-[26px] font-bold tracking-[-0.045em] text-[var(--text-primary)] md:text-[30px]">{w.title}</h1>
         <p className="mt-1.5 max-w-2xl text-[13px] text-[var(--text-secondary)]">{w.subtitle}</p>
       </div>
       {!query.isLoading && items.length === 0 ? (
-        <div key="empty" data-testid="watching-empty" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-6 text-center">
-          <Eye className="mx-auto h-5 w-5 text-[var(--text-secondary)]" />
-          <p className="mt-2 text-sm text-[var(--text-secondary)]">{w.empty}</p>
-          <button
-            type="button"
-            onClick={onStartAnalysis}
-            className="mt-4 rounded-xl bg-[var(--inverse-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90"
-          >
-            {t.nav.newAnalysis}
-          </button>
+        <div key="empty" data-testid="watching-empty">
+          <EmptyState icon={Eye} title={w.title} description={w.empty} ctaLabel={t.nav.newAnalysis} onCta={onStartAnalysis} />
         </div>
-      ) : null}
-      <Group id="reached" title={w.reachedTitle} items={reached} now={now} base={base} clearAll />
-      <Group id="open" title={w.openTitle} items={open} now={now} base={base} />
+      ) : (
+        <div key="list" className="flex flex-col gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div role="tablist" aria-label={w.title} className="flex max-w-full gap-0.5 overflow-x-auto rounded-xl bg-[var(--fill-2)] p-[3px]">
+              {tabs.map((x) => {
+                const on = tab === x.id;
+                return (
+                  <button
+                    key={x.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={on}
+                    data-testid={`watching-tab-${x.id}`}
+                    onClick={() => setPicked(x.id)}
+                    className={`shrink-0 whitespace-nowrap rounded-[10px] px-3.5 py-2 text-[13px] font-semibold transition-colors ${on ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-sm' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
+                  >
+                    {x.label}
+                    {x.items.length > 0 ? <span key="n" className="ml-1.5 tabular-nums text-[var(--text-faint)]">{x.items.length}</span> : null}
+                  </button>
+                );
+              })}
+            </div>
+            {tab !== 'waiting' && visible.length > 1 ? (
+              <button
+                key="clear"
+                type="button"
+                data-testid={`watching-${groupId}-clear`}
+                onClick={clear}
+                disabled={dismiss.isPending}
+                className="text-xs text-[var(--text-secondary)] underline-offset-2 transition-colors hover:text-[var(--text-primary)] hover:underline disabled:opacity-60"
+              >
+                {w.dismissAll}
+              </button>
+            ) : null}
+          </div>
+          <section data-testid={`watching-${groupId}`} aria-label={tabs.find((x) => x.id === tab)?.label}>
+            {tab === 'closed' ? <p key="note" className="mb-2 text-xs text-[var(--text-secondary)]">{w.note}</p> : null}
+            {visible.length === 0 ? (
+              <p key="none" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-8 text-center text-sm text-[var(--text-secondary)]">{w.empty}</p>
+            ) : (
+              <ul key="grid" className="grid items-stretch gap-2.5 md:grid-cols-2 xl:grid-cols-3">
+                {visible.map((item) => <WatchRow key={item.analysisId} item={item} now={now} base={base} imageUrl={images.get(item.analysisId) ?? null} />)}
+              </ul>
+            )}
+          </section>
+          {known ? (
+            <div key="alerts" data-testid="watching-alerts-on" className="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3 text-[13px]">
+              <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${channels.length > 0 ? 'bg-[var(--signal-buy)]' : 'bg-[var(--text-faint)]'}`} />
+              <span className="font-semibold text-[var(--text-primary)]">{w.alertsOn}</span>
+              <span key={channels.join('-') || 'screen'} className="min-w-0 flex-1 text-[var(--text-secondary)]">{channels.length > 0 ? channels.join(' · ') : w.alertsScreen}</span>
+              <Link to={`${base}/settings`} className="font-semibold text-[var(--text-primary)] underline underline-offset-2 hover:opacity-80">{w.manage}</Link>
+            </div>
+          ) : null}
+        </div>
+      )}
       <SetupsSection base={base} part="list" hiddenSetupIds={shown} />
-      <Group id="closed" title={w.closedTitle} note={w.note} items={closed} now={now} base={base} clearAll />
     </div>
   );
 };

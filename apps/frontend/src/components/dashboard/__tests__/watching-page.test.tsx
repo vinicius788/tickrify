@@ -1,11 +1,15 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WatchingPage, { WatchingLink } from '@/components/dashboard/WatchingPage';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import type { WatchSummary } from '@/lib/api';
 import { checkFrequencyText, formatUtcMoment, type WatchingItem, type WatchJourney } from '@/lib/setups';
 
+vi.mock('@clerk/clerk-react', () => ({ useAuth: () => ({ getToken: vi.fn(), isSignedIn: false }), useUser: () => ({ user: { id: 'u-1' } }) }));
+vi.mock('@/hooks/useAnalyses', () => ({ useAnalyses: () => ({ analyses: [] }) }));
+vi.mock('@/lib/push', () => ({ usePush: () => ({ devices: 0 }) }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
 const track = vi.fn();
 vi.mock('@/lib/analytics', async (importOriginal) => ({
@@ -27,6 +31,7 @@ vi.mock('@/lib/setups', async (importOriginal) => ({
   useAlertActions: () => ({ seen: { mutate: seenMutate } }),
   useSetupActions: () => ({ follow: { mutate: followMutate, isPending: false } }),
   useDismissWatching: () => ({ mutate: dismissMutate, isPending: false }),
+  useSetupAlerts: () => ({ isFetched: true, data: { emailEnabled: true } }),
 }));
 vi.mock('@/components/dashboard/SetupsSection', () => ({
   default: ({ hiddenSetupIds }: { hiddenSetupIds: ReadonlySet<string> }) => <p data-testid="setups-list">{[...hiddenSetupIds].join(',')}</p>,
@@ -44,11 +49,13 @@ const item = (over: Partial<WatchingItem> = {}, w: Partial<WatchSummary> = {}): 
 const page = (language = 'en') => {
   window.localStorage.setItem('tickrify-language', language);
   return render(
-    <MemoryRouter>
-      <LanguageProvider>
-        <WatchingPage base="/dashboard" eyebrow={null} onStartAnalysis={vi.fn()} />
-      </LanguageProvider>
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <LanguageProvider>
+          <WatchingPage base="/dashboard" eyebrow={null} onStartAnalysis={vi.fn()} />
+        </LanguageProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 };
 
@@ -68,7 +75,7 @@ describe('Aba Watching', () => {
     expect(screen.getByTestId('watching-empty').textContent).toContain('Nothing being watched right now');
   });
 
-  it('vigiando: laranja, "Watch for a buy at", distancia, validade em UTC, alerta, ultimo check e Re-check now', () => {
+  it('vigiando: laranja, "Watch for a buy at", distancia, validade em UTC, alerta, ultimo check e Update with new chart', () => {
     watchingItems = [item()];
     page();
     const group = screen.getByTestId('watching-open');
@@ -80,9 +87,9 @@ describe('Aba Watching', () => {
     expect(row.textContent).toContain('Invalidation $4,150.00');
     expect(row.textContent).toContain(`Valid until ${formatUtcMoment(FUTURE, 'en-US')}`);
     expect(row.textContent).toContain('Alert: watching · Last checked 13:50 UTC · Checked every 5 minutes');
-    expect(within(row).getByText('Watching').parentElement?.querySelector('[aria-hidden="true"]')?.className).toContain('--signal-hold');
+    expect(within(row).getByText('Waiting').parentElement?.querySelector('[aria-hidden="true"]')?.className).toContain('--signal-hold');
     expect(within(row).queryByTestId('watch-journey')).toBeNull();
-    fireEvent.click(within(row).getByText('Re-check now'));
+    fireEvent.click(within(row).getByText('Update with new chart'));
     expect(navigate).toHaveBeenCalledWith('/dashboard/new?setup=s1');
     expect(seenMutate).not.toHaveBeenCalled();
   });
@@ -93,21 +100,24 @@ describe('Aba Watching', () => {
       item({ alert: { id: 'al1', setupId: 's1', status: 'triggered', triggeredAt: '2026-11-09T13:00:00.000Z', seenAt: null }, journey: { ...noJourney, priceReached: true } }),
     ];
     page();
-    const groups = screen.getAllByRole('region').map((r) => r.getAttribute('data-testid'));
-    expect(groups.indexOf('watching-reached')).toBeLessThan(groups.indexOf('watching-open'));
+    // Abas (09/12): com preco chegou, a aba Reached abre primeiro; Waiting mostra o resto.
+    expect(screen.getByTestId('watching-tab-reached').getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByTestId('watching-tab-reached').textContent).toBe('Reached1');
+    expect(screen.getByTestId('watching-tab-waiting').textContent).toBe('Waiting1');
+    expect(screen.queryByTestId('watching-open')).toBeNull();
     const row = within(screen.getByTestId('watching-reached')).getByTestId('watching-item');
     expect(row.getAttribute('data-state')).toBe('reached');
     expect(row.textContent).toContain('Alert: triggered');
     expect(screen.getByTestId('watching-reached').querySelector('[data-step="reached"]')).toBeTruthy();
-    fireEvent.click(within(row).getByText('Re-check now'));
+    fireEvent.click(within(row).getByText('Update with new chart'));
     expect(seenMutate).toHaveBeenCalledWith('al1');
     expect(navigate).toHaveBeenCalledWith('/dashboard/new?setup=s1&alert=al1');
   });
 
-  it('sem setup ainda: Re-check now segue o setup e abre a reanalise dele', () => {
+  it('sem setup ainda: Update with new chart segue o setup e abre a reanalise dele', () => {
     watchingItems = [item({ alert: null }, { setupId: null })];
     page();
-    fireEvent.click(screen.getByText('Re-check now'));
+    fireEvent.click(screen.getByText('Update with new chart'));
     expect(followMutate).toHaveBeenCalledWith('w1', expect.anything());
     followMutate.mock.calls[0][1].onSuccess({ setup: { id: 's9' } });
     expect(navigate).toHaveBeenCalledWith('/dashboard/new?setup=s9');
@@ -130,7 +140,7 @@ describe('Aba Watching', () => {
     expect(row.textContent).toContain('Buy level $4,180.00');
     expect(row.textContent).not.toMatch(/\b(win|loss|profit|filled|hit rate|P&L)\b/i);
     expect(row.textContent).not.toContain('away');
-    expect(within(row).queryByText('Re-check now')).toBeNull();
+    expect(within(row).queryByText('Update with new chart')).toBeNull();
     const pill = screen.getByTestId('watch-outcome').lastElementChild!.className;
     expect(pill).not.toContain('--signal-hold');
     expect(pill.includes('--signal-buy')).toBe(tone === 'target');
@@ -167,8 +177,8 @@ describe('Aba Watching', () => {
 
   it('nos 6 idiomas os textos vem traduzidos, sem travessao', () => {
     for (const [language, title, recheck] of [
-      ['pt', 'Vigiando', 'Reanalisar agora'], ['en', 'Watching', 'Re-check now'], ['es', 'Vigilando', 'Reanalizar ahora'],
-      ['fr', 'Sous surveillance', 'Réanalyser'], ['de', 'Beobachtet', 'Jetzt neu prüfen'], ['ja', '監視中', '今すぐ再分析'],
+      ['pt', 'Vigiando', 'Atualizar com novo gráfico'], ['en', 'Watching', 'Update with new chart'], ['es', 'Vigilando', 'Actualizar con nuevo gráfico'],
+      ['fr', 'Sous surveillance', 'Mettre à jour avec un nouveau graphique'], ['de', 'Beobachtet', 'Mit neuem Chart aktualisieren'], ['ja', '監視中', '新しいチャートで更新'],
     ]) {
       watchingItems = [item(), item({ analysisId: 'w3', alert: null }, { expiresAt: PAST, outcome: 'expired' })];
       const { container } = page(language);
