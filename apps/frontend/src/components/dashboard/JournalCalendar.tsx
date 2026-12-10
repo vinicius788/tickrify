@@ -27,6 +27,7 @@ import type { ClosedTrade } from '@/lib/share-card';
 import { buildMonthGrid, computeAiComparison, computeMonthStats, computeOutcomeStats, plannedRr, type AiComparison, type OutcomeStats, dayKey, monthRange, summarizeByDay, weekStartFor, type GroupRow, type MonthStats } from '@/lib/journal';
 import { WatchingLink } from './WatchingPage';
 import { ShareComposerButton } from './ShareCard';
+import { TrackRecordCard } from './MarketResult';
 
 const DATE_LOCALES: Record<string, string> = {
   pt: 'pt-BR', en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', ja: 'ja-JP',
@@ -793,6 +794,8 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
                 <OutcomesCard o={outcomes} j={j} locale={locale} />
                 <JournalStats stats={stats} j={j} locale={locale} />
                 <AiComparisonCard c={comparison} j={j} />
+                {/* Revisao automatica dos planos (30 dias): saiu do inicio em 09/12, mesmos dados. */}
+                <TrackRecordCard />
                 <p className="px-1 text-[11px] leading-relaxed text-[var(--text-faint)]">{t.productClarity.personalMetrics}</p>
               </aside>
             )}

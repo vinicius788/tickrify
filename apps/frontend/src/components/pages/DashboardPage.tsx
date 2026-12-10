@@ -25,7 +25,6 @@ import {
   type Verdict,
 } from '@/lib/verdict';
 import ActivityHeatmap from "../dashboard/ActivityHeatmap";
-import { TrackRecordCard } from "../dashboard/MarketResult";
 import MyTrades from "../dashboard/MyTrades";
 import JournalCalendar from "../dashboard/JournalCalendar";
 import StrategyProfile from "../dashboard/StrategyProfile";
@@ -446,6 +445,8 @@ const DashboardPage = () => {
   //   3. mesma fonte de verdade do My Trades = os dois nunca divergem.
   const [verdicts, setVerdicts] = useState<Record<string, Verdict>>({});
   const [verdictSnoozed, setVerdictSnoozed] = useState<boolean>(isVerdictPromptSnoozed);
+  // Linha do "trades still open" aberta pelo "Mark result" (as mesmas opcoes de antes).
+  const [chaseOpen, setChaseOpen] = useState<string | null>(null);
   // Grafico novo com operacao aberta do mesmo ativo: perguntar antes de analisar
   // (estado da operacao, 13/10/2026). `step` = qual pergunta esta na tela.
   // Grafico novo com operacao aberta e/ou analise recente do MESMO ativo (01/12/2026):
@@ -1330,8 +1331,8 @@ const DashboardPage = () => {
               </div>
             ) : null}
             {!isDemo && <HomeRecent stats={homeStats} base={base} verdicts={verdicts} seeAllTo={navLink('trades')} />}
-            {/* Sem lugar no modelo: revisao automatica dos planos (30 dias), larga, depois de Recent. */}
-            {!isDemo ? <TrackRecordCard /> : null}
+            {/* Constancia: na coluna larga (09/12), para a lateral nunca passar da principal. */}
+            {!isDemo ? <ActivityHeatmap /> : null}
             {/* De onde a pessoa veio (AppStates.dc.html): compacta, no fim da coluna larga, sempre abaixo de Today e Setups. */}
             {!isDemo && showAcquisitionSurvey && acquisitionSurvey}
           </div>
@@ -1366,8 +1367,6 @@ const DashboardPage = () => {
             {!isDemo && !freeLocked && <RecapSection />}
             {/* Perfil de estrategia salvo. */}
             {!isDemo && !freeLocked && <SetupsSection base={base} part="strategy" />}
-            {/* Sem lugar no modelo: a constancia cabe em 350px e fecha a coluna estreita, depois da estrategia. */}
-            {!isDemo ? <ActivityHeatmap /> : null}
           </div>
         </div>
       </div>
@@ -1420,26 +1419,36 @@ const DashboardPage = () => {
           {t.verdict.notNow}
         </button>
       </div>
-      <ul className="mt-2.5 flex flex-col gap-1.5">
+      <ul className="mt-2 flex flex-col">
         {openVerdictRows.slice(0, VERDICT_MAX_ROWS).map((a) => {
           const raw = a as unknown as Record<string, unknown>;
           const created = a.createdAt ? new Date(a.createdAt) : null;
           const chip = 'rounded-[8px] border px-2 py-1 text-[11px] font-semibold transition-opacity hover:opacity-80';
           return (
-            <li key={a.id} className="rounded-[12px] border border-[var(--border-subtle)] px-3 py-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">
+            <li key={a.id} data-testid="chase-row" className="border-t border-[var(--border-subtle)] py-2 first:border-t-0">
+              <div className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">
                   {String(raw.symbol || 'N/A')} <span className="font-medium text-[var(--text-faint)]">{String(raw.timeframe || '')}</span>
+                  {created ? <span key="d" className="ml-1.5 text-[11px] font-normal text-[var(--text-faint)]">{created.toLocaleDateString(DATE_LOCALES[language] ?? 'en-US')}</span> : null}
                 </span>
-                {created ? <span key="d" className="text-[11px] tabular-nums text-[var(--text-faint)]">{created.toLocaleDateString(DATE_LOCALES[language] ?? 'en-US')}</span> : null}
+                <button
+                  type="button"
+                  aria-expanded={chaseOpen === a.id}
+                  onClick={() => setChaseOpen((cur) => (cur === a.id ? null : a.id))}
+                  className="shrink-0 rounded-[9px] bg-[var(--inverse-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90"
+                >
+                  {t.trades.markResultBtn}
+                </button>
               </div>
-              <div className="mt-2 flex flex-wrap gap-1">
+              {chaseOpen === a.id ? (
+              <div key="opts" className="mt-2 flex flex-wrap gap-1">
                 <button type="button" onClick={() => applyVerdict(a.id, 'TP1')} className={`${chip} border-[var(--signal-buy-border)] bg-[var(--signal-buy-bg)] text-[var(--signal-buy)]`}>{t.trades.tp1Hit}</button>
                 <button type="button" onClick={() => applyVerdict(a.id, 'TP2')} className={`${chip} border-[var(--signal-buy-border)] bg-[var(--signal-buy-bg)] text-[var(--signal-buy)]`}>{t.trades.tp2Hit}</button>
                 <button type="button" onClick={() => applyVerdict(a.id, 'SL')} className={`${chip} border-[var(--signal-sell-border)] bg-[var(--signal-sell-bg)] text-[var(--signal-sell)]`}>{t.trades.slHit}</button>
                 <button type="button" onClick={() => applyVerdict(a.id, 'NO_FILL')} className={`${chip} border-[var(--border-default)] text-[var(--text-secondary)]`}>{t.trades.noFill}</button>
                 <button type="button" onClick={() => applyVerdict(a.id, null)} className={`${chip} border-[var(--border-default)] text-[var(--text-secondary)]`}>{t.verdict.notTaken}</button>
               </div>
+              ) : null}
             </li>
           );
         })}

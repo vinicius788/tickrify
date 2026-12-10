@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Archive, RefreshCw } from 'lucide-react';
+import { Archive } from 'lucide-react';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { useToast } from '@/hooks/use-toast';
 import { track } from '@/lib/analytics';
@@ -122,7 +122,7 @@ const SetupsSection = ({
   // fica no cartao de boas-vindas e a frase de como comecar, no Today).
   if (!strategySummary && !showList) return null;
 
-  const btn = 'flex-1 rounded-[9px] px-2 py-[7px] text-center text-xs font-semibold transition-opacity';
+  const btn = 'shrink-0 rounded-[9px] px-2.5 py-1 text-center text-[11px] font-semibold transition-opacity';
   return (
     <section aria-label={s.sectionTitle} className="flex flex-col gap-2.5">
       {strategySummary ? (
@@ -145,41 +145,28 @@ const SetupsSection = ({
               </Link>
             ) : null}
           </div>
-          <ul className="mt-2.5 flex flex-col gap-1.5">
+          <ul className="mt-1.5 flex flex-col">
             {items.map((setup) => {
               const latest = setup.latest;
               return (
-                <li key={setup.id} className="rounded-[12px] border border-[var(--border-subtle)] px-3 py-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="min-w-0 truncate text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">
-                      {`${setup.symbol ?? 'N/A'}${setup.timeframe ? ` ${setup.timeframe}` : ''}`}
-                    </span>
-                    {latest ? (
-                      <span key="v" className="inline-flex shrink-0 items-center gap-[5px] text-[11px] text-[var(--text-secondary)]">
-                        <span className="h-1.5 w-1.5 rounded-full" style={{ background: verdictDot(latest) }} aria-hidden />
-                        {verdictLabel(latest)}
-                      </span>
-                    ) : null}
-                  </div>
-                  <p className="mt-[3px] tabular-nums text-[11px] text-[var(--text-faint)]">
-                    {`${s.firstAnalysis.replace('{date}', formatSetupDay(setup.firstAnalysisAt, locale))} · ${s.updated
-                      .replace('{relative}', formatSetupRelative(setup.lastAnalysisAt, locale))
-                      .replace('{date}', formatSetupDay(setup.lastAnalysisAt, locale))}`}
-                  </p>
-                  {!compact && latest && !latest.watch && latest.recommendation === 'WAIT' && latest.entryCondition ? (
-                    <p key="cond" className="mt-1.5 text-xs leading-relaxed text-[var(--text-primary)]">
-                      {s.waitingFor
-                        .replace('{condition}', latest.entryCondition)
-                        .replace('{date}', formatSetupDay(latest.createdAt, locale))}
-                    </p>
-                  ) : null}
-                  {!compact && latest?.watch ? (
-                    <div key="watch" className="mt-2 text-xs">
-                      <WatchPending analysisId={latest.analysisId} watch={latest.watch} surface="setups"
-                      waitingFor={latest.entryCondition && s.waitingFor.replace('{condition}', latest.entryCondition).replace('{date}', formatSetupDay(latest.createdAt, locale))} />
+                <li key={setup.id} data-testid="setup-row" className="border-t border-[var(--border-subtle)] py-2 first:border-t-0">
+                  <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">
+                        {`${setup.symbol ?? 'N/A'}${setup.timeframe ? ` ${setup.timeframe}` : ''}`}
+                      </p>
+                      <p className="flex min-w-0 items-center gap-[5px] text-[11px] text-[var(--text-faint)]" title={s.firstAnalysis.replace('{date}', formatSetupDay(setup.firstAnalysisAt, locale))}>
+                        {latest ? (
+                          <span key="v" className="inline-flex shrink-0 items-center gap-[5px] text-[var(--text-secondary)]">
+                            <span className="h-1.5 w-1.5 rounded-full" style={{ background: verdictDot(latest) }} aria-hidden />
+                            {verdictLabel(latest)}
+                          </span>
+                        ) : null}
+                        <span className="truncate tabular-nums">
+                          {`${latest ? '· ' : ''}${formatSetupRelative(setup.lastAnalysisAt, locale)}`}
+                        </span>
+                      </p>
                     </div>
-                  ) : null}
-                  <div className="mt-2 flex items-center gap-1.5">
                     <Link
                       to={`${base}/setups/${encodeURIComponent(setup.id)}`}
                       onClick={() => track('setup_opened', { setupId: setup.id, surface: 'home' })}
@@ -193,9 +180,9 @@ const SetupsSection = ({
                         track('setup_update_clicked', { setupId: setup.id });
                         navigate(`${base}/new?setup=${encodeURIComponent(setup.id)}`);
                       }}
-                      className={`${btn} inline-flex items-center justify-center gap-1.5 bg-[var(--inverse-bg)] text-[var(--inverse-fg)] hover:opacity-90`}
+                      className={`${btn} bg-[var(--inverse-bg)] text-[var(--inverse-fg)] hover:opacity-90`}
                     >
-                      <RefreshCw className="h-3.5 w-3.5" aria-hidden /> {s.update}
+                      {s.update}
                     </button>
                     <button
                       type="button"
@@ -203,11 +190,24 @@ const SetupsSection = ({
                       disabled={setStatus.isPending}
                       aria-label={`${s.archive} ${setup.symbol ?? ''}`}
                       title={s.archive}
-                      className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-[9px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)] disabled:opacity-50"
+                      className="grid h-[28px] w-[28px] shrink-0 place-items-center rounded-[9px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)] disabled:opacity-50"
                     >
                       <Archive className="h-3.5 w-3.5" aria-hidden />
                     </button>
                   </div>
+                  {!compact && latest && !latest.watch && latest.recommendation === 'WAIT' && latest.entryCondition ? (
+                    <p key="cond" className="mt-1.5 text-xs leading-relaxed text-[var(--text-primary)]">
+                      {s.waitingFor
+                        .replace('{condition}', latest.entryCondition)
+                        .replace('{date}', formatSetupDay(latest.createdAt, locale))}
+                    </p>
+                  ) : null}
+                  {!compact && latest?.watch ? (
+                    <div key="watch" className="mt-2 text-xs">
+                      <WatchPending analysisId={latest.analysisId} watch={latest.watch} surface="setups"
+                      waitingFor={latest.entryCondition && s.waitingFor.replace('{condition}', latest.entryCondition).replace('{date}', formatSetupDay(latest.createdAt, locale))} />
+                    </div>
+                  ) : null}
                 </li>
               );
             })}

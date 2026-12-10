@@ -1,7 +1,7 @@
 import type React from 'react';
 import { formatNumber } from '@/lib/i18n';
 import { Link, useNavigate } from 'react-router-dom';
-import { BellRing, RefreshCw } from 'lucide-react';
+import { BellRing } from 'lucide-react';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { track } from '@/lib/analytics';
 import { displayAsset, type AIAnalysisResponse, type OpenTrade } from '@/lib/api';
@@ -85,7 +85,7 @@ const TodaySection = ({
 
   // Linha do modelo (Dashboard.dc.html, bloco Today): ativo e tempo, estado com ponto e o detalhe embaixo.
   const item = (key: string, title: string, state: string, dot: string, body: React.ReactNode, action: React.ReactNode, testId?: string) => (
-    <li key={key} data-testid={testId} className="rounded-[12px] border border-[var(--border-subtle)] px-3 py-2.5">
+    <li key={key} data-testid={testId} className="border-t border-[var(--border-subtle)] py-2 first:border-t-0">
       <div className="flex items-center justify-between gap-2">
         <span className="min-w-0 truncate text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">{title}</span>
         <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-semibold text-[var(--text-secondary)]">
@@ -93,8 +93,8 @@ const TodaySection = ({
           {state}
         </span>
       </div>
-      <div className="mt-1.5 flex items-end justify-between gap-2">
-        <div className="min-w-0 text-[11px] text-[var(--text-secondary)]">{body}</div>
+      <div className="mt-1 flex items-end justify-between gap-2">
+        <div className="min-w-0 flex-1 text-[11px] text-[var(--text-secondary)]">{body}</div>
         {action}
       </div>
     </li>
@@ -118,7 +118,7 @@ const TodaySection = ({
           {alerts?.emailEnabled ? d.emptyEmail : d.emptyScreen}
         </p>
       ) : (
-        <ul key="list" className="mt-2.5 flex flex-col gap-1.5">
+        <ul key="list" className="mt-1.5 flex flex-col">
           {[
           ...openTrades.map((trade) => item(
             `trade-${trade.analysisId}`,
@@ -146,13 +146,13 @@ const TodaySection = ({
                     const plan = row.watch.plan;
                     return (
                       <li key={alert.id} data-testid="today-watch" className="tabular-nums text-[var(--text-primary)]">
-                        <span className="block">
+                        <span className="block truncate">
                           <PriceTemplate template={row.watch.direction === 'long' ? t.pending.watchBuy : t.pending.watchSell} prices={{ price: { value: alert.level, text: price(alert.level) } }} />
                           {distance ? <span key="distance">{distance}</span> : null}
                         </span>
                         <NearNote key="near" near={alert.near} />
                         {plan ? (
-                          <span key="plan" className="block text-[var(--text-secondary)]">
+                          <span key="plan" className="block truncate text-[var(--text-secondary)]">
                             <PriceTemplate
                               template={t.pending.planIf
                                 .replace('{side}', row.watch.direction === 'long' ? t.pending.sideBuy : t.pending.sideSell)
@@ -169,11 +169,11 @@ const TodaySection = ({
                     );
                   }
                   return (
-                    <li key={alert.id} className="tabular-nums">{`${labelText[alert.label]} ${formatAlertLevel(alert.level, locale)}${distance}`}</li>
+                    <li key={alert.id} className="truncate tabular-nums">{`${labelText[alert.label]} ${formatAlertLevel(alert.level, locale)}${distance}`}</li>
                   );
                 })}
               </ul>
-              <p className="mt-1 tabular-nums text-[var(--text-faint)]">
+              <p className="mt-0.5 truncate tabular-nums text-[var(--text-faint)]">
                 {[list[0].checkedAt ? a.lastChecked.replace('{time}', formatUtcTime(list[0].checkedAt)) : a.notChecked, checkFrequencyText(a, list[0])].filter(Boolean).join(' · ')}
               </p>
             </>,
@@ -203,9 +203,13 @@ const TodaySection = ({
   );
 };
 
+/** Linhas visiveis no card "Price reached" do inicio; o resto fica na aba Reached do Vigiando. */
+const REACHED_MAX = 2;
+
 /**
- * Alerta disparado e ainda nao aberto (card do sino no modelo, abaixo dos setups).
- * Mesmos eventos e a mesma acao "Update chart" de antes.
+ * Alertas disparados e ainda nao abertos (09/12): UM card "Price reached (N)" com ate
+ * 2 linhas compactas e "See all" para a aba Reached do Vigiando. Mesmos eventos e a
+ * mesma acao "Update chart" de antes.
  */
 export const ReachedAlerts = ({ base, alerts }: { base: string; alerts: SetupAlertList | undefined }) => {
   const { t, language } = useLanguage();
@@ -225,33 +229,42 @@ export const ReachedAlerts = ({ base, alerts }: { base: string; alerts: SetupAle
     navigate(`${base}/new?setup=${encodeURIComponent(alert.setupId)}`);
   };
   return (
-    <ul aria-label={a.reachedTitle} className="flex flex-col gap-2.5">
-      {reached.map((alert) => (
-        <li key={alert.id} className="flex flex-wrap items-start gap-3 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3.5 py-3">
-          <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] bg-[var(--fill-2)]" aria-hidden>
-            <BellRing className="h-4 w-4 text-[var(--text-primary)]" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">{`${alert.symbol}${alert.timeframe ? ` ${alert.timeframe}` : ''} · ${labelText[alert.label]}`}</p>
-            <p className="text-xs tabular-nums text-[var(--text-secondary)]">
-              {alert.triggeredAt
-                ? a.reachedAt.replace('{level}', formatAlertLevel(alert.level, locale)).replace('{time}', formatUtcTime(alert.triggeredAt))
-                : formatAlertLevel(alert.level, locale)}
-            </p>
-            {alert.armCheck ? <p key="arm" data-testid="alert-arm" className="text-[11px] font-medium text-[var(--text-primary)]">{armCheckLabel(a, alert.armCheck, locale)}</p> : null}
-            <p className="text-[11px] text-[var(--text-faint)]">{a.notSignal}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => updateChart(alert)}
-            aria-label={`${a.updateChart} ${alert.symbol}`}
-            className="inline-flex w-full items-center justify-center gap-1.5 rounded-[10px] bg-[var(--inverse-bg)] px-3 py-2 text-xs font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90"
-          >
-            <RefreshCw className="h-3.5 w-3.5" /> {a.updateChart}
-          </button>
-        </li>
-      ))}
-    </ul>
+    <section data-testid="reached-card" aria-label={a.reachedTitle} className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3.5">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="flex items-center gap-2 text-sm font-semibold tabular-nums text-[var(--text-primary)]">
+          <BellRing className="h-4 w-4" aria-hidden />
+          {a.reachedCard.replace('{n}', String(reached.length))}
+        </h2>
+        <Link key="all" to={`${base}/watching?tab=reached`} data-testid="reached-see-all" className="text-xs text-[var(--text-secondary)] underline underline-offset-2 hover:text-[var(--text-primary)]">
+          {t.verdict.seeAll}
+        </Link>
+      </div>
+      <ul className="mt-2 flex flex-col">
+        {reached.slice(0, REACHED_MAX).map((alert) => (
+          <li key={alert.id} data-testid="reached-row" className="flex items-center gap-2 border-t border-[var(--border-subtle)] py-2 first:border-t-0">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">
+                {`${alert.symbol}${alert.timeframe ? ` ${alert.timeframe}` : ''}`}
+                <span className="font-normal text-[var(--text-secondary)]">{` · ${labelText[alert.label]} ${formatAlertLevel(alert.level, locale)}`}</span>
+              </p>
+              <p className="truncate text-[11px] tabular-nums text-[var(--text-faint)]">
+                {alert.triggeredAt ? formatUtcTime(alert.triggeredAt) : null}
+                {alert.armCheck ? <span key="arm" data-testid="alert-arm" className="text-[var(--text-primary)]">{`${alert.triggeredAt ? ' · ' : ''}${armCheckLabel(a, alert.armCheck, locale)}`}</span> : null}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => updateChart(alert)}
+              aria-label={`${a.updateChart} ${alert.symbol}`}
+              className="shrink-0 rounded-[9px] bg-[var(--inverse-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90"
+            >
+              {a.updateChart}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1 text-[11px] text-[var(--text-faint)]">{a.notSignal}</p>
+    </section>
   );
 };
 

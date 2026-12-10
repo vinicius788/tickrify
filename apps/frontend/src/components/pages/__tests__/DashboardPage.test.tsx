@@ -773,6 +773,8 @@ describe('DashboardPage', () => {
       mockUseAPIClient.mockReturnValue(makeApiClient({ listAnalyses, setOutcome }));
 
       renderDashboard();
+      // Desde 09/12 as opcoes ficam atras do "Marcar resultado" da linha.
+      await user.click(await screen.findByRole('button', { name: 'Marcar resultado' }));
       await user.click(await screen.findByRole('button', { name: 'TP1 atingido' }));
 
       expect(setOutcome).toHaveBeenCalledWith('a1', { outcome: 'tp1' });
@@ -787,6 +789,8 @@ describe('DashboardPage', () => {
       mockUseAPIClient.mockReturnValue(makeApiClient({ listAnalyses, setOutcome }));
 
       renderDashboard();
+      // Desde 09/12 as opcoes ficam atras do "Marcar resultado" da linha.
+      await user.click(await screen.findByRole('button', { name: 'Marcar resultado' }));
       await user.click(await screen.findByRole('button', { name: 'TP1 atingido' }));
 
       await waitFor(() => expect(mockToast).toHaveBeenCalled());

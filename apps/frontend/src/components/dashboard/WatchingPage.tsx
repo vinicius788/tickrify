@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useAuth } from '@clerk/clerk-react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Eye, ImageOff, X } from 'lucide-react';
 import { formatNumber } from '@/lib/i18n';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
@@ -286,7 +286,10 @@ const WatchingPage = ({ base, eyebrow, onStartAnalysis }: { base: string; eyebro
   // O setup que ja aparece num WATCH acima nao repete na lista de setups.
   const shown = new Set(items.flatMap((item) => [item.alert?.setupId, item.watch.setupId].filter((id): id is string => Boolean(id))));
 
-  const [picked, setPicked] = useState<WatchTab | null>(null);
+  // ?tab=reached vem do card "Price reached" do inicio.
+  const [searchParams] = useSearchParams();
+  const asked = searchParams.get('tab');
+  const [picked, setPicked] = useState<WatchTab | null>(asked === 'waiting' || asked === 'reached' || asked === 'closed' ? asked : null);
   // Sem escolha: o que pede acao primeiro (Chegou), senao Esperando.
   const tab: WatchTab = picked ?? (reached.length > 0 ? 'reached' : open.length > 0 || closed.length === 0 ? 'waiting' : 'closed');
   const tabs: Array<{ id: WatchTab; label: string; items: WatchingItem[] }> = [

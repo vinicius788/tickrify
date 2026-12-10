@@ -288,8 +288,11 @@ describe('Today no inicio do painel', () => {
     const fetchMock = serve({ 'POST /api/setups/alerts/alert-aaaaaaaa/seen': () => json(200, { alert: ALERT }) });
     // Desde 09/12 o disparado fica no proprio card da coluna direita (ReachedAlerts).
     wrap(<ReachedAlerts base="/dashboard" alerts={list([ALERT])} />);
-    expect(screen.getByRole('list', { name: 'Price reached your level' })).toBeTruthy();
-    expect(screen.getByText('Reached 4,180 at 13:42 UTC')).toBeTruthy();
+    // Desde 09/12: um card "Price reached (N)" com linhas compactas (nivel e hora em UTC).
+    expect(screen.getByRole('region', { name: 'Price reached your level' })).toBeTruthy();
+    expect(screen.getByText('Price reached (1)')).toBeTruthy();
+    expect(screen.getByTestId('reached-row').textContent).toMatch(/4,180.*13:42 UTC/);
+    expect(screen.getByTestId('reached-see-all').getAttribute('href')).toBe('/dashboard/watching?tab=reached');
     expect(screen.getByText('This is not a signal to enter.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: /Update chart/ }));
     expect(track).toHaveBeenCalledWith('setup_alert_opened', { source: 'dashboard', alertId: ALERT.id, setupId: ALERT.setupId });
@@ -372,7 +375,7 @@ describe('Setups: linha do perfil no inicio, lista na aba Watching', () => {
     wrap(<SetupsSection base="/dashboard" part="list" />);
 
     expect(await screen.findByText("Setups you're following")).toBeTruthy();
-    expect(screen.getByText(/First analysis Oct 8 /)).toBeTruthy();
+    expect(screen.getByTitle(/First analysis Oct 8/)).toBeTruthy();
     expect(screen.getByText('Waiting for: Close above 1.0950 (from Oct 11)')).toBeTruthy();
     // Nada de preco atual, "monitoring" ou alerta.
     expect(document.body.textContent).not.toMatch(/monitor|live|alert|current price/i);
