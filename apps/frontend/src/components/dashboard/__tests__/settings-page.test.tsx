@@ -28,6 +28,8 @@ vi.mock('@/lib/push', () => ({
   }),
 }));
 vi.mock('@/lib/api', () => ({ buildApiUrl: (p: string) => `https://api.test${p}` }));
+const track = vi.fn();
+vi.mock('@/lib/analytics', () => ({ track: (...a: unknown[]) => track(...a) }));
 
 const getSubscription = vi.fn();
 const openBillingPortal = vi.fn();
@@ -207,5 +209,15 @@ it('shows upgrade entry only for an eligible user, preserving the manage button'
   await userEvent.click(await screen.findByRole('button', { name: 'Upgrade to monthly' }));
   expect(openBillingPortal).toHaveBeenCalledWith('tok', 'upgrade');
   expect(screen.getByRole('button', { name: /Manage subscription/ })).toBeTruthy();
+  cleanup();
+});
+
+it('idioma em botoes: escolher Portugues troca a tela e manda language_changed com surface settings', async () => {
+  getSubscription.mockResolvedValue(null);
+  renderPage();
+  expect(screen.getByRole('radio', { name: 'English' }).getAttribute('aria-checked')).toBe('true');
+  await userEvent.click(screen.getByRole('radio', { name: 'Português' }));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Configurações' })).toBeTruthy();
+  expect(track).toHaveBeenCalledWith('language_changed', { language: 'pt', from: 'en', surface: 'settings' });
   cleanup();
 });

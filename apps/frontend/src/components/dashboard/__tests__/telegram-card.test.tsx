@@ -1,7 +1,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import TelegramCard from '@/components/dashboard/TelegramCard';
+import { TelegramRow } from '@/components/dashboard/NotificationsCard';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 
 vi.mock('@/lib/api', () => ({ buildApiUrl: (p: string) => `https://api.test${p}` }));
@@ -16,12 +16,12 @@ function renderCard() {
   window.localStorage.setItem('tickrify-language', 'en');
   return render(
     <LanguageProvider>
-      <TelegramCard getToken={getToken} className="card" />
+      <ul><TelegramRow getToken={getToken} /></ul>
     </LanguageProvider>,
   );
 }
 
-describe('TelegramCard', () => {
+describe('Telegram nas Configuracoes (linha do card de avisos)', () => {
   beforeEach(() => {
     fetchMock.mockReset();
     track.mockReset();
@@ -36,14 +36,14 @@ describe('TelegramCard', () => {
     fetchMock.mockResolvedValue(json({ available: false, linked: false, botUsername: null }));
     const { container } = renderCard();
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    expect(container.querySelector('section')).toBeNull();
+    expect(container.querySelector('li')).toBeNull();
   });
 
   it('falha ao ler o estado tambem nao mostra nada', async () => {
     fetchMock.mockRejectedValue(new Error('rede'));
     const { container } = renderCard();
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    expect(container.querySelector('section')).toBeNull();
+    expect(container.querySelector('li')).toBeNull();
   });
 
   it('conectar pede o link da conta e mostra o botao que abre o bot', async () => {

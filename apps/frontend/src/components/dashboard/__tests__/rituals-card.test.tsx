@@ -1,7 +1,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import RitualsCard from '@/components/dashboard/RitualsCard';
+import { RitualRows } from '@/components/dashboard/NotificationsCard';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import { getTranslations } from '@/lib/i18n';
 
@@ -13,7 +13,7 @@ function renderCard(language = 'en') {
   window.localStorage.setItem('tickrify-language', language);
   return render(
     <LanguageProvider>
-      <RitualsCard getToken={getToken} className="" />
+      <ul><RitualRows getToken={getToken} /></ul>
     </LanguageProvider>,
   );
 }
@@ -31,7 +31,6 @@ describe('rituais nas Configuracoes', () => {
     const weekly = screen.getByRole('switch', { name: 'Weekly summary' });
     await waitFor(() => expect(weekly.getAttribute('aria-checked')).toBe('false'));
     expect(screen.getByRole('switch', { name: "Today's levels" }).getAttribute('aria-checked')).toBe('true');
-    expect(weekly.textContent).toBe('Off');
   });
 
   it('desligar grava na conta; falha volta ao estado anterior e avisa', async () => {
@@ -57,7 +56,7 @@ describe('rituais nas Configuracoes', () => {
   it('textos nos 6 idiomas, sem travessao', () => {
     for (const language of ['pt', 'en', 'es', 'fr', 'de', 'ja'] as const) {
       const s = getTranslations(language).settings;
-      for (const text of [s.ritualsTitle, s.ritualsSub, s.ritualWeeklyTitle, s.ritualWeeklySub, s.ritualPremarketTitle, s.ritualPremarketSub, s.ritualOn, s.ritualOff]) {
+      for (const text of [s.ritualWeeklyTitle, s.ritualWeeklySub, s.ritualPremarketTitle, s.ritualPremarketSub]) {
         expect(text).toBeTruthy();
         expect(text).not.toMatch(/[—–]/);
       }

@@ -1,15 +1,14 @@
-import { LOCALES, formatUsd } from '@/lib/i18n';
+import { LANGUAGES, LOCALES, formatUsd, type Language } from '@/lib/i18n';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@clerk/clerk-react";
 import { Link } from "react-router-dom";
-import { CreditCard, ExternalLink, Moon, RotateCcw, Sun } from "lucide-react";
+import { ExternalLink, Moon, RotateCcw, Sun } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { getSubscription, openBillingPortal, reactivateSubscription, type SubscriptionSummary } from "@/lib/stripe";
 import { saveThemeToServer, useTheme, type Theme } from "@/lib/theme";
-import TelegramCard from "./TelegramCard";
-import PushCard from "./PushCard";
+import { track } from "@/lib/analytics";
+import NotificationsCard from "./NotificationsCard";
 import ReferralCard from "./ReferralCard";
-import RitualsCard from "./RitualsCard";
 
 const DATE_LOCALES: Record<string, string> = {
   pt: 'pt-BR', en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', ja: 'ja-JP',
@@ -27,7 +26,7 @@ const SUBSCRIPTION_TIMEOUT_MS = 20_000;
  * O servidor recusa o portal para quem nao tem assinatura; a tela nem mostra.
  */
 const SettingsPage = ({ eyebrow }: { eyebrow: ReactNode }) => {
-  const { t, language } = useLanguage();
+  const { t, language, setLanguage } = useLanguage();
   const s = t.settings;
   const { getToken: clerkGetToken } = useAuth();
   // Le a assinatura so ao abrir a tela, mesmo que a funcao do Clerk mude de identidade.
@@ -119,6 +118,12 @@ const SettingsPage = ({ eyebrow }: { eyebrow: ReactNode }) => {
     }
   };
 
+  const chooseLanguage = (next: Language) => {
+    if (next === language) return;
+    setLanguage(next);
+    track('language_changed', { language: next, from: language, surface: 'settings' });
+  };
+
   const chooseTheme = async (next: Theme) => {
     if (next === theme) return;
     setTheme(next);
@@ -159,7 +164,7 @@ const SettingsPage = ({ eyebrow }: { eyebrow: ReactNode }) => {
   const statusTone = ended || pastDue || subscription?.cancelAtPeriodEnd ? 'var(--signal-hold)' : 'var(--signal-buy)';
 
   const card = 'rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-[18px]';
-  const tile = 'rounded-xl bg-[var(--bg-base)] p-3';
+  const tile = 'rounded-xl bg-[var(--fill-2)] px-3 py-2.5';
 
   return (
     <div className="flex max-w-[880px] flex-col gap-2.5">
@@ -204,14 +209,14 @@ const SettingsPage = ({ eyebrow }: { eyebrow: ReactNode }) => {
           </div>
         ) : (
           <div key="subscription">
-            <p className="mb-3 flex items-center gap-2 text-base font-medium text-[var(--text-primary)]">
+            <p className="mb-3 flex items-center gap-2 text-[13px] font-medium text-[var(--text-primary)]">
               <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: statusTone }} />
               <span>{statusText}</span>
             </p>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <div className={tile}>
                 <div className="text-[11px] text-[var(--text-secondary)]">{s.planLabel}</div>
-                <div className="mt-0.5 text-sm font-semibold text-[var(--text-primary)]">{cycleLabel}</div>
+                <div className="mt-0.5 text-sm font-semibold text-[var(--text-primary)]">{`Tickrify · ${cycleLabel}`}</div>
               </div>
               {price ? (
                 <div key="price" className={tile}>
@@ -244,8 +249,8 @@ const SettingsPage = ({ eyebrow }: { eyebrow: ReactNode }) => {
                 </Link>
               </div>
             ) : (
-              <div key="actions" className="mt-4 flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-4">
-                <div className="flex flex-wrap gap-2">
+              <div key="actions" className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div className="flex shrink-0 flex-wrap gap-2">
                   {subscription.canReactivate ? (
                     <button
                       key="reactivate"
@@ -270,11 +275,10 @@ const SettingsPage = ({ eyebrow }: { eyebrow: ReactNode }) => {
                       type="button"
                       onClick={() => void openPortal()}
                       disabled={busy !== null}
-                      className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-default)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-60"
+                      className="inline-flex items-center gap-2 rounded-[10px] bg-[var(--inverse-bg)] px-3.5 py-2 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60"
                     >
-                      <CreditCard className="h-4 w-4" />
                       <span>{s.manage}</span>
-                      <ExternalLink className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                      <ExternalLink className="h-3.5 w-3.5 opacity-70" />
                     </button>
                   ) : null}
                 </div>
@@ -296,40 +300,59 @@ const SettingsPage = ({ eyebrow }: { eyebrow: ReactNode }) => {
         ) : null}
       </section>
 
+      <NotificationsCard getToken={getToken} className={card} />
+
       <ReferralCard getToken={getToken} className={card} />
 
-      <PushCard className={card} />
-
-      <TelegramCard getToken={getToken} className={card} />
-
-      <RitualsCard getToken={getToken} className={card} />
-
-      <section className={card} aria-labelledby="settings-appearance">
-        <h2 id="settings-appearance" className="text-[15px] font-bold tracking-[-0.01em] text-[var(--text-primary)] mb-1">
-          {s.appearanceTitle}
-        </h2>
-        <p className="mb-4 text-sm text-[var(--text-secondary)]">{s.appearanceSub}</p>
-        <div role="radiogroup" aria-label={s.appearanceTitle} className="grid max-w-sm grid-cols-2 gap-2">
-          {(['dark', 'light'] as const).map((option) => {
-            const active = theme === option;
-            return (
-              <button
-                key={option}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                onClick={() => void chooseTheme(option)}
-                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium transition-colors ${
-                  active
-                    ? 'border-transparent bg-[var(--inverse-bg)] text-[var(--inverse-fg)]'
-                    : 'border-[var(--border-default)] text-[var(--text-secondary)] hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {option === 'dark' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-                <span>{option === 'dark' ? s.themeDark : s.themeLight}</span>
-              </button>
-            );
-          })}
+      <section className={`${card} grid gap-5 md:grid-cols-2`} aria-label={`${s.appearanceTitle} · ${t.language.select}`}>
+        <div>
+          <h2 id="settings-appearance" className="text-[15px] font-bold tracking-[-0.01em] text-[var(--text-primary)]">{s.appearanceTitle}</h2>
+          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{s.appearanceSub}</p>
+          <div role="radiogroup" aria-labelledby="settings-appearance" className="mt-3 inline-flex rounded-[12px] bg-[var(--fill-2)] p-1">
+            {(['light', 'dark'] as const).map((option) => {
+              const active = theme === option;
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => void chooseTheme(option)}
+                  className={`flex items-center gap-1.5 rounded-[9px] px-3.5 py-1.5 text-sm font-semibold transition-colors ${
+                    active ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-sm' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {option === 'dark' ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
+                  <span>{option === 'dark' ? s.themeDark : s.themeLight}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div>
+          <h2 id="settings-language" className="text-[15px] font-bold tracking-[-0.01em] text-[var(--text-primary)]">{t.language.select}</h2>
+          <div role="radiogroup" aria-labelledby="settings-language" className="mt-3 flex flex-wrap gap-1.5">
+            {LANGUAGES.map((lang) => {
+              const active = language === lang.code;
+              return (
+                <button
+                  key={lang.code}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  lang={lang.code}
+                  onClick={() => chooseLanguage(lang.code)}
+                  className={`rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors ${
+                    active
+                      ? 'border-transparent bg-[var(--inverse-bg)] text-[var(--inverse-fg)]'
+                      : 'border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--fill-2)]'
+                  }`}
+                >
+                  {lang.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </section>
 
