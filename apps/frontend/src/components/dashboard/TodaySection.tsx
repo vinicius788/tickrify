@@ -103,7 +103,7 @@ const TodaySection = ({
   const symTf = (symbol: string | null, timeframe: string | null) => `${symbol ? displayAsset(symbol) : 'N/A'}${timeframe ? ` ${timeframe}` : ''}`;
 
   return (
-    <section aria-label={d.title} data-home-grow className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3.5">
+    <section aria-label={d.title} className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3.5">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-sm font-semibold text-[var(--text-primary)]">{d.title}</h2>
         {empty ? null : (
@@ -227,7 +227,7 @@ export const ReachedAlerts = ({ base, alerts }: { base: string; alerts: SetupAle
   return (
     <ul aria-label={a.reachedTitle} className="flex flex-col gap-2.5">
       {reached.map((alert) => (
-        <li key={alert.id} className="flex items-center gap-3 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3.5 py-3">
+        <li key={alert.id} className="flex flex-wrap items-start gap-3 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3.5 py-3">
           <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] bg-[var(--fill-2)]" aria-hidden>
             <BellRing className="h-4 w-4 text-[var(--text-primary)]" />
           </span>
@@ -245,7 +245,7 @@ export const ReachedAlerts = ({ base, alerts }: { base: string; alerts: SetupAle
             type="button"
             onClick={() => updateChart(alert)}
             aria-label={`${a.updateChart} ${alert.symbol}`}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-[9px] bg-[var(--inverse-bg)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90"
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-[10px] bg-[var(--inverse-bg)] px-3 py-2 text-xs font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90"
           >
             <RefreshCw className="h-3.5 w-3.5" /> {a.updateChart}
           </button>

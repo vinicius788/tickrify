@@ -7,7 +7,6 @@ import {
   Bookmark,
   AlertCircle,
   AlertTriangle,
-  Lightbulb,
   Info,
   MessageCircle,
   History,
@@ -946,8 +945,6 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
     if (side === null) return fallback;
     return side === 'buy' ? r.planBuyTrigger : side === 'sell' ? r.planSellTrigger : r.planTrigger;
   };
-  const waitHasPlan =
-    isWaitVerdict && !downgradedToNoTrade && (classifyWaitTrigger(entryCondition) !== null || classifyWaitTrigger(alternativeScenario) !== null);
   // Cartao "What would change my mind" do modelo, em todo veredito fora do layout do Watch
   // (que tem o proprio): entrada, onde a leitura morre, alternativo, por que nao o outro lado.
   const changeItems: Array<{ key: 'entry' | 'dies' | 'alt' | 'why'; label: string; text: string }> = [];
@@ -1575,11 +1572,10 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
             <section
               key="change"
               data-testid="change-mind"
-              className={`rounded-[18px] border bg-[var(--bg-card)] p-[18px] ${waitHasPlan ? 'border-[var(--border-accent)]' : 'border-[var(--border-subtle)]'}`}
+              className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-[18px]"
             >
               <h3 className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-                {waitHasPlan ? <Lightbulb key="bulb" className="h-4 w-4 text-[var(--tone-warn-2)]" aria-hidden="true" /> : null}
-                <span key={waitHasPlan ? 'plan' : 'flip'}>{waitHasPlan ? r.planTitle : r.flipTitle}</span>
+                <span>{r.flipTitle}</span>
               </h3>
               <div className="mt-2.5 grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-2">
                 {leftChangeItems.map((item) => (

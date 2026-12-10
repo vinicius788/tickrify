@@ -630,7 +630,6 @@ export default {
       continuationBuy: 'Earlier plan: Buy at {level}. Now: {status}',
       continuationSell: 'Earlier plan: Sell at {level}. Now: {status}',
       continuationStatus: { CONFIRMED: 'Confirmed', STILL_WAITING: 'Still waiting', CHANGED: 'Changed', INVALIDATED: 'Invalidated' },
-      planTitle: 'No entry yet. Here is the plan:',
       riskProfile: { label: 'Risk profile: {profile}', balanced: 'Balanced', conservative: 'Conservative', aggressive: 'Aggressive', breakEven: 'R/R {rr}: needs a win rate above {pct}%' },
       watch: {
         entryButton: 'I entered this plan',

@@ -630,7 +630,6 @@ export default {
       continuationBuy: '前回のプラン: {level}で買い。現在: {status}',
       continuationSell: '前回のプラン: {level}で売り。現在: {status}',
       continuationStatus: { CONFIRMED: '確定', STILL_WAITING: '引き続き待機', CHANGED: '変更あり', INVALIDATED: '無効' },
-      planTitle: 'まだエントリーはありません。プランはこちら:',
       riskProfile: { label: 'リスクプロファイル：{profile}', balanced: 'バランス', conservative: '保守的', aggressive: '積極的', breakEven: 'R/R {rr}：勝率{pct}%超が必要' },
       watch: {
         entryButton: 'このプランでエントリーした',

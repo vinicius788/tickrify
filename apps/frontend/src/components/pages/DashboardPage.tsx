@@ -1315,9 +1315,9 @@ const DashboardPage = () => {
         {/* Grid do Dashboard.dc.html: coluna larga (desempenho, semana e espelho, recentes)
             e coluna de 350px (Drop a chart, Today, setups, alertas e recap). Os blocos sem par
             no modelo ficam nos lugares em que cabem no grid, nunca empilhados no fim. */}
-        {/* As duas colunas terminam juntas (modelo): na larga estica a fileira revisao | constancia,
-            na estreita o ultimo cartao. */}
-        <div className="flex flex-wrap items-stretch gap-2.5">
+        {/* Nenhum cartao estica (09/12): cada um com a altura do conteudo; a coluna estreita segue a
+            ordem do modelo (Drop a chart, Today, Setups, alerta, recap, estrategia). */}
+        <div className="flex flex-wrap items-start gap-2.5">
           <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-2.5">
             {/* Conta sem analise: "How Tickrify works" do AppStates.dc.html. */}
             {!isDemo && analysesTotal === 0 && !loadingAnalyses ? howItWorksCard() : null}
@@ -1330,17 +1330,12 @@ const DashboardPage = () => {
               </div>
             ) : null}
             {!isDemo && <HomeRecent stats={homeStats} base={base} verdicts={verdicts} seeAllTo={navLink('trades')} />}
-            {/* Revisao automatica dos planos (30 dias) e constancia, lado a lado como Week e Mirror. */}
-            {!isDemo ? (
-              <div className="tk-pair grid grow gap-2.5 lg:grid-cols-2">
-                <TrackRecordCard />
-                <ActivityHeatmap />
-              </div>
-            ) : null}
+            {/* Sem lugar no modelo: revisao automatica dos planos (30 dias), larga, depois de Recent. */}
+            {!isDemo ? <TrackRecordCard /> : null}
             {/* De onde a pessoa veio (AppStates.dc.html): compacta, no fim da coluna larga, sempre abaixo de Today e Setups. */}
             {!isDemo && showAcquisitionSurvey && acquisitionSurvey}
           </div>
-          <div className="order-first flex min-w-0 flex-[1_1_100%] flex-col gap-2.5 min-[1180px]:order-none min-[1180px]:max-w-[350px] min-[1180px]:flex-[1_1_300px] tk-home-side">
+          <div className="order-first flex min-w-0 flex-[1_1_100%] flex-col gap-2.5 min-[1180px]:order-none min-[1180px]:max-w-[350px] min-[1180px]:flex-[1_1_300px]">
             <Link
               to={navLink('new')}
               onClick={onNewAnalysisLink}
@@ -1371,6 +1366,8 @@ const DashboardPage = () => {
             {!isDemo && !freeLocked && <RecapSection />}
             {/* Perfil de estrategia salvo. */}
             {!isDemo && !freeLocked && <SetupsSection base={base} part="strategy" />}
+            {/* Sem lugar no modelo: a constancia cabe em 350px e fecha a coluna estreita, depois da estrategia. */}
+            {!isDemo ? <ActivityHeatmap /> : null}
           </div>
         </div>
       </div>

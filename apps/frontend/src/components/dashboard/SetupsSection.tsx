@@ -114,7 +114,7 @@ const SetupsSection = ({
 
   const btn = 'flex-1 rounded-[9px] px-2 py-[7px] text-center text-xs font-semibold transition-opacity';
   return (
-    <section aria-label={s.sectionTitle} data-home-grow={showList && compact ? '' : undefined} className="flex flex-col gap-2.5">
+    <section aria-label={s.sectionTitle} className="flex flex-col gap-2.5">
       {strategySummary ? (
         <p key="strategy" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3.5 py-3 text-xs leading-relaxed text-[var(--text-secondary)]">
           <span className="font-semibold text-[var(--text-primary)]">{`${s.strategyLabel}: `}</span>
