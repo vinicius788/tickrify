@@ -1,6 +1,6 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { RefreshCw } from 'lucide-react';
+import { ImageOff, RefreshCw } from 'lucide-react';
 import { Alert, AlertTitle } from '@/components/ui/alert';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { useToast } from '@/hooks/use-toast';
@@ -9,6 +9,8 @@ import { APIError, isFreeQuotaExhausted, type SignalState } from '@/lib/api';
 import { WatchPending } from './PendingLevels';
 import { CopyPrice } from './CopyPrice';
 import SetupMonitoring from './SetupMonitoring';
+import { useStrategySummary } from './SetupsSection';
+import { useAnalyses } from '@/hooks/useAnalyses';
 import { entrySide, resolveSignalState, signalStateLabel, signalStateTone } from '@/lib/trading-ui';
 import {
   formatSetupDay,
@@ -53,6 +55,10 @@ const SetupPage = ({
   const alertsQuery = useSetupAlerts(true, setupId);
   const { cancel, seen } = useAlertActions();
   const alerts = alertsQuery.data?.items ?? [];
+  // Miniatura de cada versao: a lista do painel (mesmo cache do Inicio). Versao fora dela fica sem print.
+  const { analyses } = useAnalyses(40);
+  const images = useMemo(() => new Map(analyses.map((x) => [x.id, typeof x.imageUrl === 'string' && x.imageUrl.trim() ? x.imageUrl : null])), [analyses]);
+  const strategySummary = useStrategySummary(true);
   const unseenIds = alerts.filter((alert) => alert.status === 'triggered' && !alert.seenAt).map((alert) => alert.id).join(',');
 
   useEffect(() => {
@@ -90,10 +96,6 @@ const SetupPage = ({
   // Estado do copiloto pelo servidor; cor de direcao so em ordem/entrada.
   const verdictLabel = (v: { recommendation: string; signalState?: SignalState }) =>
     signalStateLabel(t.analysis, resolveSignalState(v.signalState, v.recommendation), entrySide(null, v.recommendation));
-  const verdictTone = (v: { recommendation: string; signalState?: SignalState }) => {
-    const tone = signalStateTone(resolveSignalState(v.signalState, v.recommendation), v.recommendation);
-    return tone === 'buy' ? 'text-[var(--signal-buy)]' : tone === 'sell' ? 'text-[var(--signal-sell)]' : 'text-[var(--signal-hold)]';
-  };
 
   const changeStatus = (status: 'untracked' | 'archived') =>
     setStatus.mutate(
@@ -116,50 +118,36 @@ const SetupPage = ({
     });
   };
 
-  return (
-    <div className="flex flex-col gap-3.5">
-      <div className="flex flex-wrap items-end gap-3">
-      <div className="mr-auto min-w-0">
-        <div className="text-[13px] text-[var(--text-secondary)]">{s.pageEyebrow}</div>
-        <h1 className="mt-0.5 text-[26px] font-bold tracking-[-0.045em] text-[var(--text-primary)] md:text-[30px]">
-          {`${setup.symbol ?? 'N/A'} `}
-          <span className="tabular-nums text-lg text-[var(--text-secondary)]">{setup.timeframe ?? ''}</span>
-        </h1>
-        <p className="mt-1 tabular-nums text-xs text-[var(--text-secondary)]">
-          {tracking ? s.followingSince.replace('{date}', formatSetupDay(setup.createdAt, locale)) : s.notFollowing}
-        </p>
-      </div>
+  const sideOf = (v: (typeof versions)[number]): 'buy' | 'sell' | null =>
+    v.watch ? (v.watch.direction === 'long' ? 'buy' : 'sell') : entrySide(null, v.recommendation);
+  const dotOf = (v: { recommendation: string; signalState?: SignalState }) => {
+    const tone = signalStateTone(resolveSignalState(v.signalState, v.recommendation), v.recommendation);
+    return tone === 'buy' ? 'bg-[var(--signal-buy)]' : tone === 'sell' ? 'bg-[var(--signal-sell)]' : 'bg-[var(--signal-hold)]';
+  };
+  const outlineBtn = 'inline-flex h-9 items-center rounded-[11px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3.5 text-[13px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-50';
 
-      <div className="flex flex-wrap items-center gap-1.5">
+  return (
+    <div className="flex flex-col gap-3">
+      {/* ── Topo do Setup.dc.html: "Setup · Following since", titulo e Update ── */}
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="mr-auto min-w-0">
+          <p className="text-[13px] text-[var(--text-secondary)]">
+            <span key={tracking ? 'since' : 'off'}>{`${s.pageEyebrow} · ${tracking ? s.followingSince.replace('{date}', formatSetupDay(setup.createdAt, locale)) : s.notFollowing}`}</span>
+          </p>
+          <h1 className="mt-0.5 text-[26px] font-bold tracking-[-0.045em] text-[var(--text-primary)] md:text-[30px]">
+            {`${setup.symbol ?? 'N/A'} `}
+            <span className="tabular-nums text-lg text-[var(--text-secondary)]">{setup.timeframe ?? ''}</span>
+          </h1>
+        </div>
         {tracking ? (
-          <>
-            <button
-              key="update"
-              type="button"
-              onClick={() => onUpdate(setup.id)}
-              className="inline-flex h-10 items-center gap-2 rounded-[12px] bg-[var(--inverse-bg)] px-4 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90"
-            >
-              <RefreshCw className="h-4 w-4" /> {s.update}
-            </button>
-            <button
-              key="unfollow"
-              type="button"
-              onClick={() => changeStatus('untracked')}
-              disabled={busy}
-              className="inline-flex h-10 items-center rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3.5 text-[13px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-50"
-            >
-              {s.unfollow}
-            </button>
-            <button
-              key="archive"
-              type="button"
-              onClick={() => changeStatus('archived')}
-              disabled={busy}
-              className="inline-flex h-10 items-center rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3.5 text-[13px] font-semibold text-[var(--text-secondary)] transition-colors hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)] disabled:opacity-50"
-            >
-              {s.archive}
-            </button>
-          </>
+          <button
+            key="update"
+            type="button"
+            onClick={() => onUpdate(setup.id)}
+            className="inline-flex h-10 items-center gap-2 rounded-[12px] bg-[var(--inverse-bg)] px-4 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90"
+          >
+            <RefreshCw className="h-4 w-4" /> {s.update}
+          </button>
         ) : (
           <button
             key="follow-again"
@@ -172,8 +160,113 @@ const SetupPage = ({
           </button>
         )}
       </div>
+
+      {/* Linha da estrategia com Unfollow e Archive (o modelo so tem Archive; Unfollow fica junto). */}
+      <div data-testid="setup-strategy" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3">
+        <p className="mr-auto min-w-0 text-[13px] text-[var(--text-secondary)]">
+          {strategySummary ? (
+            <span key="profile">
+              {`${s.strategyLabel}: `}
+              <span className="font-semibold text-[var(--text-primary)]">{strategySummary}</span>{' '}
+              <Link to={`${base}/strategy`} className="underline underline-offset-2 hover:text-[var(--text-primary)]">{s.strategyEdit}</Link>
+            </span>
+          ) : (
+            <Link key="none" to={`${base}/strategy`} className="underline underline-offset-2 hover:text-[var(--text-primary)]">{s.strategyLabel}</Link>
+          )}
+        </p>
+        {tracking ? (
+          <span key="actions" className="flex items-center gap-1.5">
+            <button type="button" onClick={() => changeStatus('untracked')} disabled={busy} className={outlineBtn}>{s.unfollow}</button>
+            <button type="button" onClick={() => changeStatus('archived')} disabled={busy} className={outlineBtn}>{s.archive}</button>
+          </span>
+        ) : null}
       </div>
 
+      {/* ── Versoes como linha do tempo: miniatura, estado, Entry, Stop e Target 1 ── */}
+      <section>
+        <h2 className="mt-1 text-sm font-semibold text-[var(--text-primary)]">{s.versionsTitle}</h2>
+        <ol className="relative mt-2.5 flex flex-col">
+          <span aria-hidden="true" className="absolute bottom-2.5 left-[7px] top-2.5 w-0.5 bg-[var(--border-subtle)]" />
+          {versions.map((v, i) => {
+            const side = sideOf(v);
+            const imageUrl = images.get(v.analysisId) ?? null;
+            const levels = ([
+              [s.entry, v.watch ? v.watch.plan?.entry ?? v.watch.level : v.entry, 'text-[var(--text-primary)]'],
+              [s.stop, v.watch ? v.watch.plan?.stopLoss ?? null : v.stopLoss, 'text-[var(--signal-sell)]'],
+              [s.tp1, v.watch ? v.watch.plan?.takeProfit1 ?? null : v.takeProfit1, 'text-[var(--signal-buy)]'],
+              ...(v.takeProfit2 !== null && !v.watch ? [[s.tp2, v.takeProfit2, 'text-[var(--signal-buy)]']] : []),
+            ] as Array<[string, number | null, string]>);
+            const phrase = v.watch
+              ? null
+              : v.recommendation === 'WAIT'
+                ? (v.entryCondition ? s.waitingFor.replace('{condition}', v.entryCondition).replace('{date}', formatSetupDay(v.createdAt, locale)) : null)
+                : side ? (side === 'buy' ? t.trades.sideLong : t.trades.sideShort) : null;
+            return (
+              <li key={v.analysisId} data-testid="setup-version" className="relative pb-2.5 pl-[30px]">
+                <span
+                  aria-hidden="true"
+                  className={`absolute left-0 top-[34px] h-4 w-4 rounded-full border-2 ${i === 0 ? 'border-[var(--text-primary)] bg-[var(--bg-base)] shadow-[inset_0_0_0_3px_var(--bg-base),inset_0_0_0_8px_var(--text-primary)]' : 'border-[var(--border-default)] bg-[var(--bg-base)]'}`}
+                />
+                <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
+                  <Link
+                    to={`${base}/analysis/${encodeURIComponent(v.analysisId)}`}
+                    aria-label={s.analysisFrom.replace('{date}', formatSetupMoment(v.createdAt, locale))}
+                    className="group flex flex-wrap items-center gap-x-4 gap-y-3"
+                  >
+                    <span className="relative h-14 w-[84px] shrink-0 overflow-hidden rounded-[10px] bg-[var(--media-bg)] ring-1 ring-[var(--border-subtle)]">
+                      {imageUrl ? (
+                        <img key="img" src={imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+                      ) : (
+                        <span key="none" className="flex h-full w-full items-center justify-center text-[var(--text-secondary)]"><ImageOff className="h-4 w-4" /></span>
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1 basis-[calc(100%-100px)] sm:basis-0">
+                      <span className="block tabular-nums text-xs text-[var(--text-secondary)]">
+                        {`${s.version.replace('{n}', String(v.version))} · ${formatSetupMoment(v.createdAt, locale)}`}
+                      </span>
+                      <span className="mt-0.5 flex items-center gap-1.5 text-[15px] font-bold tracking-[-0.01em] text-[var(--text-primary)] group-hover:underline">
+                        <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${dotOf(v)}`} />
+                        {verdictLabel(v)}
+                      </span>
+                      {phrase ? <span key="phrase" className="mt-0.5 block text-[13px] text-[var(--text-secondary)]">{phrase}</span> : null}
+                    </span>
+                    {v.recommendation !== 'WAIT' || v.watch ? (
+                      <dl key="levels" className="flex shrink-0 gap-4 tabular-nums">
+                        {levels.map(([label, value, tone]) => (
+                          <div key={label}>
+                            <dt className="text-[11px] text-[var(--text-secondary)]">{label}</dt>
+                            <dd className={`mt-0.5 text-[14px] font-semibold ${value === null ? 'text-[var(--text-faint)]' : tone}`}>
+                              {value === null ? '–' : <CopyPrice value={value} text={price(value)} />}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    ) : null}
+                  </Link>
+                  {v.watch ? (
+                    <div key="watch" className="mt-3 border-t border-[var(--border-subtle)] pt-3">
+                      <WatchPending analysisId={v.analysisId} watch={v.watch} surface="setup_page"
+                            waitingFor={v.entryCondition && s.waitingFor.replace('{condition}', v.entryCondition).replace('{date}', formatSetupDay(v.createdAt, locale))} />
+                    </div>
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+        {query.hasNextPage ? (
+          <button
+            type="button"
+            onClick={() => void query.fetchNextPage()}
+            disabled={query.isFetchingNextPage}
+            className="mt-1 inline-flex h-9 items-center rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3.5 text-[13px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-50"
+          >
+            {s.loadMore}
+          </button>
+        ) : null}
+      </section>
+
+      {/* Acompanhamento e alertas do setup (mesmas funcoes de antes), depois das versoes. */}
       <SetupMonitoring
         versions={versions} alerts={alerts} base={base}
         paused={alertsQuery.data?.paused === true || !tracking}
@@ -181,76 +274,6 @@ const SetupPage = ({
         cancelling={cancel.isPending}
         onCancel={(id) => cancel.mutate(id, { onSuccess: () => toast({ title: t.alerts.cancelled }) })}
       />
-
-      <section>
-        <h2 className="mt-1 text-sm font-semibold text-[var(--text-primary)]">{s.versionsTitle}</h2>
-        <ol className="relative mt-2.5 flex flex-col">
-          <span aria-hidden="true" className="absolute bottom-2.5 left-[7px] top-2.5 w-0.5 bg-[var(--border-subtle)]" />
-          {versions.map((v, i) => (
-            <li key={v.analysisId} className="relative pb-3 pl-[30px]">
-              <span
-                aria-hidden="true"
-                className={`absolute left-0 top-[18px] h-4 w-4 rounded-full border-[3px] border-[var(--bg-base)] ${i === 0 ? 'bg-[var(--text-primary)]' : 'bg-[var(--border-default)]'}`}
-              />
-              <div className="rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
-              <Link
-                to={`${base}/analysis/${encodeURIComponent(v.analysisId)}`}
-                className="group flex flex-col gap-2 transition-colors"
-              >
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="text-[15px] font-bold tracking-[-0.01em] text-[var(--text-primary)] group-hover:underline">
-                    {s.analysisFrom.replace('{date}', formatSetupMoment(v.createdAt, locale))}
-                  </p>
-                  <p className="flex items-center gap-2 tabular-nums text-[11px] text-[var(--text-secondary)]">
-                    <span>{s.version.replace('{n}', String(v.version))}</span>
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--fill-2)] px-2.5 py-1 font-semibold">
-                      <span className={verdictTone(v)}>{verdictLabel(v)}</span>
-                    </span>
-                  </p>
-                </div>
-                {v.recommendation === 'WAIT' ? (
-                  !v.watch && v.entryCondition ? (
-                    <p className="text-xs leading-relaxed text-[var(--text-primary)]/85">
-                      {s.waitingFor.replace('{condition}', v.entryCondition).replace('{date}', formatSetupDay(v.createdAt, locale))}
-                    </p>
-                  ) : null
-                ) : (
-                  <dl className="grid grid-cols-2 gap-2 tabular-nums text-xs sm:grid-cols-4">
-                    {([
-                      [s.entry, v.entry],
-                      [s.stop, v.stopLoss],
-                      [s.tp1, v.takeProfit1],
-                      [s.tp2, v.takeProfit2],
-                    ] as const).map(([label, value]) => (
-                      <div key={label} className="rounded-xl bg-[var(--fill-2)] px-3 py-2.5">
-                        <dt className="text-[11px] text-[var(--text-secondary)]">{label}</dt>
-                        <dd className="mt-0.5 text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]"><CopyPrice value={value} text={price(value)} /></dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-              </Link>
-              {v.watch ? (
-                <div className="mt-2">
-                  <WatchPending analysisId={v.analysisId} watch={v.watch} surface="setup_page"
-                        waitingFor={v.entryCondition && s.waitingFor.replace('{condition}', v.entryCondition).replace('{date}', formatSetupDay(v.createdAt, locale))} />
-                </div>
-              ) : null}
-              </div>
-            </li>
-          ))}
-        </ol>
-        {query.hasNextPage ? (
-          <button
-            type="button"
-            onClick={() => void query.fetchNextPage()}
-            disabled={query.isFetchingNextPage}
-            className="mt-2 inline-flex h-9 items-center rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3.5 text-[13px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-50"
-          >
-            {s.loadMore}
-          </button>
-        ) : null}
-      </section>
     </div>
   );
 };

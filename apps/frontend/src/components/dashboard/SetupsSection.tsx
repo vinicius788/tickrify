@@ -20,6 +20,50 @@ const DATE_LOCALES: Record<string, string> = {
 };
 
 /**
+ * Resumo do perfil de estrategia (instrumentos, tempos, setups), so de assinante.
+ * Vazio sem perfil. Usado na linha do inicio e na pagina do setup.
+ */
+export function useStrategySummary(enabled: boolean): string {
+  const { t } = useLanguage();
+  const apiClient = useAPIClient();
+  const [profile, setProfile] = useState<StrategyProfileDto | null>(null);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let alive = true;
+    apiClient
+      .getStrategy()
+      .then((res) => {
+        if (alive && res.paid) setProfile(res.profile);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [apiClient, enabled]);
+
+  const st = t.strategy;
+  const instrumentLabel: Record<string, string> = {
+    crypto: st.instrumentCrypto, forex: st.instrumentForex, metals: st.instrumentMetals,
+    indices: st.instrumentIndices, stocks: st.instrumentStocks,
+  };
+  const setupLabel: Record<string, string> = {
+    breakout: st.setupBreakout, pullback: st.setupPullback, reversal: st.setupReversal,
+    range: st.setupRange, trend_continuation: st.setupTrendContinuation,
+  };
+  const strategySummary = profile
+    ? [
+        profile.instruments.map((v) => instrumentLabel[v] ?? v).join(', '),
+        profile.timeframes.join(', '),
+        profile.setups.map((v) => setupLabel[v] ?? v).join(', '),
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
+  return strategySummary;
+}
+
+/**
  * Linha do perfil de estrategia (inicio do painel) e os setups que a pessoa
  * segue (aba Watching desde 10/11/2026). Nada aqui
  * bloqueia ou obriga: sem perfil (ou no gratis) a linha so tem o atalho, e sem
@@ -49,43 +93,9 @@ const SetupsSection = ({
   const locale = DATE_LOCALES[language] ?? 'en-US';
   const navigate = useNavigate();
   const { toast } = useToast();
-  const apiClient = useAPIClient();
   const { data, isError } = useFollowedSetups(part === 'list');
   const { setStatus } = useSetupActions();
-  const [profile, setProfile] = useState<StrategyProfileDto | null>(null);
-
-  useEffect(() => {
-    if (part !== 'strategy') return;
-    let alive = true;
-    apiClient
-      .getStrategy()
-      .then((res) => {
-        if (alive && res.paid) setProfile(res.profile);
-      })
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [apiClient, part]);
-
-  const st = t.strategy;
-  const instrumentLabel: Record<string, string> = {
-    crypto: st.instrumentCrypto, forex: st.instrumentForex, metals: st.instrumentMetals,
-    indices: st.instrumentIndices, stocks: st.instrumentStocks,
-  };
-  const setupLabel: Record<string, string> = {
-    breakout: st.setupBreakout, pullback: st.setupPullback, reversal: st.setupReversal,
-    range: st.setupRange, trend_continuation: st.setupTrendContinuation,
-  };
-  const strategySummary = profile
-    ? [
-        profile.instruments.map((v) => instrumentLabel[v] ?? v).join(', '),
-        profile.timeframes.join(', '),
-        profile.setups.map((v) => setupLabel[v] ?? v).join(', '),
-      ]
-        .filter(Boolean)
-        .join(' · ')
-    : '';
+  const strategySummary = useStrategySummary(part === 'strategy');
 
   const all = (data?.items ?? []).filter((setup) => !hiddenSetupIds?.has(setup.id));
   const compact = limit !== undefined;

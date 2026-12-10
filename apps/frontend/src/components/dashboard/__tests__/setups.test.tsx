@@ -13,6 +13,7 @@ import SetupPage from '@/components/dashboard/SetupPage';
 import NewAnalysis from '@/components/dashboard/NewAnalysis';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 
+vi.mock('@/hooks/useAnalyses', () => ({ useAnalyses: () => ({ analyses: [] }) }));
 vi.mock('@clerk/clerk-react', () => ({
   useAuth: () => ({ getToken: vi.fn().mockResolvedValue('tok') }),
 }));
@@ -460,9 +461,11 @@ describe('Pagina do setup', () => {
 
     const links = await screen.findAllByRole('link');
     // A linha do tempo do Acompanhamento tambem aponta para as analises: aqui so a lista de versoes.
-    const versionLinks = links.filter((a) => a.getAttribute('href')?.startsWith('/dashboard/analysis/') && a.textContent?.startsWith('Analysis from'));
+    // Linha do tempo do Setup.dc.html (09/12): "Analysis from" e o nome do link; o texto mostra "Version N · data".
+    const versionLinks = links.filter((a) => a.getAttribute('href')?.startsWith('/dashboard/analysis/') && a.getAttribute('aria-label')?.startsWith('Analysis from'));
     expect(versionLinks.map((a) => a.getAttribute('href'))).toEqual(['/dashboard/analysis/analysis00003', '/dashboard/analysis/analysis00001']);
-    expect(versionLinks[0].textContent).toMatch(/^Analysis from Oct 12, 2026/);
+    expect(versionLinks[0].getAttribute('aria-label')).toMatch(/^Analysis from Oct 12, 2026/);
+    expect(versionLinks[0].textContent).toMatch(/^Version 2 · Oct 12, 2026/);
     expect(versionLinks[0].textContent).toContain('1.0952');
     expect(versionLinks[1].textContent).toContain('Waiting for: Close above 1.0950');
     expect(versionLinks[1].textContent).not.toMatch(/Entry|Stop/);
