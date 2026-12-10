@@ -900,7 +900,8 @@ export function ShareComposerButton({
   read = null,
   label,
   className,
-}: ComposerProps & { label: string; className?: string }) {
+  iconOnly = false,
+}: ComposerProps & { label: string; className?: string; /** So o icone (linha do My Trades); o rotulo fica para leitor de tela. */ iconOnly?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -915,7 +916,7 @@ export function ShareComposerButton({
         className={className ?? triggerClass}
       >
         <Share2 className="h-3.5 w-3.5" />
-        {label}
+        {iconOnly ? <span className="sr-only">{label}</span> : label}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-[1100px] overflow-y-auto overflow-x-hidden p-4 sm:p-6">

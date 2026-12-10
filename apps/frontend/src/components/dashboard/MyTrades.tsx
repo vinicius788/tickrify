@@ -2,7 +2,7 @@ import { formatNumber } from '@/lib/i18n';
 import { LOCALES, type Language } from '@/lib/i18n';
 import { useMemo, useState } from 'react';
 import { useUser } from '@clerk/clerk-react';
-import { Calculator, Check, ExternalLink, ImageOff, Maximize2, Plus, Star, TrendingUp } from 'lucide-react';
+import { Calculator, Check, ChevronDown, ExternalLink, ImageOff, Maximize2, Plus, Search, Star, TrendingUp } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Link } from 'react-router-dom';
 import { WatchingLink } from './WatchingPage';
@@ -255,8 +255,11 @@ const DEMO: AIAnalysisResponse[] = [
 // ── Component ────────────────────────────────────────────────────────────────
 // onStartAnalysis: o DashboardPage passa o resetNewAnalysisView (mesma navegação
 // por `activeView` usada no resto do painel — sem rota nova).
-/** 'favorites' mostra so as analises com estrela (antes era a aba Watchlist). */
-type TradesFilter = 'all' | 'pending' | 'favorites' | Verdict;
+/**
+ * Abas do Trades.dc.html (all, open, closed, favorites) e, no "More filters", os filtros
+ * antigos por resultado ('pending' e os veredictos). 'favorites' mostra so as com estrela.
+ */
+type TradesFilter = 'all' | 'open' | 'closed' | 'pending' | 'favorites' | Verdict;
 
 const stateOf = (a: AIAnalysisResponse): SignalStateCanonical => {
   const full = asRecord(a.fullResponse);
@@ -269,6 +272,11 @@ interface MyTradesProps {
   /** Filtro pré-aplicado ao abrir — usado pelo "ver todas" do bloco de cobrança. */
   initialFilter?: TradesFilter;
 }
+
+const isThisMonth = (iso: string, now: Date) => {
+  const d = new Date(iso);
+  return !Number.isNaN(d.getTime()) && d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+};
 
 const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
   const { user } = useUser();
@@ -289,12 +297,14 @@ const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
   ];
 
   const [verdicts, setVerdicts] = useState<Record<string, Verdict>>({});
-  const [filterSymbol, setFilterSymbol] = useState('');
+  const [search, setSearch] = useState('');
   const [filterVerdict, setFilterVerdict] = useState<TradesFilter>(initialFilter ?? 'all');
   const [favorites, setFavorites] = useState<Record<string, boolean>>({});
   // Valor da operacao alterado nesta tela (sobrepoe o que veio do banco ate o refetch).
   const [pnls, setPnls] = useState<Record<string, number | null>>({});
   const [calcOpen, setCalcOpen] = useState<Record<string, boolean>>({});
+  // Linha aberta: "Mark result" (ou o titulo da linha) mostra tudo o que a linha antiga mostrava.
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const [viewer, setViewer] = useState<{ url: string; title: string } | null>(null);
 
@@ -318,38 +328,37 @@ const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
     return (a as unknown as Record<string, unknown>).isFavorite === true;
   };
 
-  // Unique symbols for filter dropdown
-  const symbols = useMemo(() => {
-    const set = new Set(rows.map((a) => extractLevels(a).symbol).filter((s) => s !== 'N/A'));
-    return Array.from(set).sort();
-  }, [rows]);
-
   const filtered = useMemo(() => {
+    const query = search.trim().toUpperCase();
     return rows.filter((a) => {
       const { symbol } = extractLevels(a);
-      if (filterSymbol && symbol !== filterSymbol) return false;
+      if (query && !symbol.toUpperCase().includes(query)) return false;
       if (filterVerdict === 'favorites') return getFavorite(a);
       const v = getVerdict(a);
-      if (filterVerdict === 'pending' && v !== null) return false;
-      if (filterVerdict !== 'all' && filterVerdict !== 'pending' && v !== filterVerdict) return false;
-      return true;
+      if (filterVerdict === 'all') return true;
+      if (filterVerdict === 'open') return v === null || v === 'OPEN';
+      if (filterVerdict === 'closed') return isClosed(v);
+      if (filterVerdict === 'pending') return v === null;
+      return v === filterVerdict;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, verdicts, favorites, filterSymbol, filterVerdict]);
+  }, [rows, verdicts, favorites, search, filterVerdict]);
 
   // Resumo de performance (a partir das análises carregadas).
   const perf = useMemo(() => {
-    let wins = 0, losses = 0, open = 0, pending = 0, rrSum = 0, rrCount = 0, pnlSum = 0, pnlCount = 0;
-    // Curva de R das fechadas (mesma regra do Inicio): Stop = -1R, alvo = R planejado.
+    const now = new Date();
+    let wins = 0, losses = 0, open = 0, pending = 0, rrSum = 0, rrCount = 0, monthPnlSum = 0, monthPnlCount = 0;
+    // Curva de R das fechadas do mes (mesma regra do Inicio): Stop = -1R, alvo = R planejado.
     const steps: Array<{ at: number; r: number }> = [];
     for (const a of rows) {
       if (!isTradeCall(a.recommendation, stateOf(a))) continue;
       const v = getVerdict(a);
+      const inMonth = isThisMonth(a.createdAt, now);
       const pnl = isClosed(v) ? getPnl(a) : null;
-      if (pnl !== null) { pnlSum += pnl; pnlCount += 1; }
+      if (pnl !== null && inMonth) { monthPnlSum += pnl; monthPnlCount += 1; }
       const at = new Date(a.createdAt).getTime();
       const stepR = v === 'SL' ? -1 : v === 'TP1' || v === 'TP2' ? plannedRr(a, v) : null;
-      if (stepR !== null && !Number.isNaN(at)) steps.push({ at, r: stepR });
+      if (stepR !== null && inMonth && !Number.isNaN(at)) steps.push({ at, r: stepR });
       if (v === 'TP1' || v === 'TP2') wins += 1;
       else if (v === 'SL') losses += 1;
       else if (v === 'OPEN') open += 1;
@@ -365,16 +374,23 @@ const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
     const curve = steps.map((st) => (run += st.r));
     return {
       wins, losses, open, pending,
-      totalR: run,
-      closedR: steps.length,
+      monthR: run,
+      monthClosed: steps.length,
       curve,
-      pnlTotal: pnlCount > 0 ? Math.round(pnlSum * 100) / 100 : null,
-      pnlCount,
+      // Valor so se a pessoa marcou valor em trade fechado do mes; nunca inventado.
+      monthPnl: monthPnlCount > 0 ? Math.round(monthPnlSum * 100) / 100 : null,
       winRate: decided > 0 ? Math.round((wins / decided) * 1000) / 10 : null,
       avgRr: rrCount > 0 ? Math.round((rrSum / rrCount) * 100) / 100 : null,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, verdicts, pnls]);
+
+  // Fechadas da conta para o composer do topo (o mesmo do resultado e do Diario).
+  const closedTrades = useMemo(() => (isDemo ? [] : rows
+    .map((a) => closedTradeOf(a, { verdict: getVerdict(a), pnlAmount: getPnl(a) }))
+    .filter((trade): trade is NonNullable<typeof trade> => trade !== null)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  [rows, verdicts, pnls, isDemo]);
 
   // O backend grava resultado E valor juntos (o UPDATE sobrescreve os dois), entao
   // toda escrita leva o par. Trocar o resultado preserva o valor ja informado;
@@ -434,18 +450,32 @@ const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
       });
   };
 
-  const verdictFilters: Array<{ value: TradesFilter; label: string }> = [
-    { value: 'all', label: tr.allResults },
-    { value: 'pending', label: tr.pending },
+  const tabs: Array<{ value: TradesFilter; label: string }> = [
+    { value: 'all', label: tr.tabAll },
+    { value: 'open', label: tr.open },
+    { value: 'closed', label: tr.tabClosed },
     { value: 'favorites', label: tr.favorites },
+  ];
+  // Filtros antigos por resultado: no "More filters" (nunca somem).
+  const moreFilters: Array<{ value: TradesFilter; label: string }> = [
+    { value: 'pending', label: tr.pending },
     { value: 'TP1', label: tr.tp1Hit },
     { value: 'TP2', label: tr.tp2Hit },
     { value: 'SL', label: tr.slHit },
-    { value: 'OPEN', label: tr.open },
+    { value: 'OPEN', label: tr.markOpen },
     { value: 'NO_FILL', label: tr.noFill },
   ];
+  const inMore = moreFilters.some((f) => f.value === filterVerdict);
   const tile = 'rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5';
-  const tileValue = 'mt-1 tabular-nums text-[28px] font-bold leading-none tracking-[-0.05em]';
+  const tileValue = 'mt-1.5 tabular-nums text-[28px] font-bold leading-none tracking-[-0.05em] text-[var(--text-primary)]';
+  const tileSub = 'mt-1.5 tabular-nums text-[11px] text-[var(--text-faint)]';
+  const statusLabel = (v: Verdict) =>
+    v === 'TP1' ? tr.tp1Hit : v === 'TP2' ? tr.tp2Hit : v === 'SL' ? tr.slHit : v === 'OPEN' ? tr.open : v === 'NO_FILL' ? tr.noFill : tr.pending;
+  const statusDot = (v: Verdict) =>
+    v === 'TP1' || v === 'TP2' ? 'var(--signal-buy)' : v === 'SL' ? 'var(--signal-sell)' : 'var(--text-faint)';
+  const fmtR = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatNumber(Math.abs(n), language, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false })}R`;
+  const squareBtn = 'grid h-9 w-9 shrink-0 place-items-center rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)]';
+  const latestClosed = closedTrades[0] ?? null;
 
   return (
     <div className="flex flex-col">
@@ -469,62 +499,72 @@ const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
         ) : null}
       </div>
 
-      {/* ── Resumo de performance ─────────────────────────────── */}
+      {/* ── Topo do Trades.dc.html: o mes no cartao escuro e, ao lado, abertas, fechadas e hit rate ── */}
       {rows.length > 0 && (
         <div className="mt-4 flex flex-col gap-2.5 lg:flex-row">
-          <div className="relative min-w-0 overflow-hidden rounded-[20px] bg-[var(--panel-bg)] p-5 text-[var(--panel-fg)] shadow-[inset_0_0_0_1px_var(--panel-ring)] lg:flex-[2_1_420px]">
-            {/* Com valor marcado: P&L. Sem valor: o R planejado das fechadas, como no Inicio. */}
-            <p className="text-xs text-[var(--panel-muted)]">
-              <span key={perf.pnlTotal !== null ? 'pnl' : 'r'}>{perf.pnlTotal !== null ? tr.loggedPnl : t.nav.totalR}</span>
-            </p>
+          <div data-testid="trades-month" className="relative min-w-0 overflow-hidden rounded-[22px] bg-[var(--panel-bg)] p-5 text-[var(--panel-fg)] shadow-[inset_0_0_0_1px_var(--panel-ring)] lg:flex-[2_1_420px]">
+            <div className="flex items-start justify-between gap-3">
+              {/* Com valor marcado no mes: dinheiro. Sem valor: o R planejado das fechadas do mes. */}
+              <p className="text-xs text-[var(--panel-muted)]">
+                <span key={perf.monthPnl !== null ? 'pnl' : 'r'}>{perf.monthPnl !== null ? tr.monthLogged : tr.monthR}</span>
+              </p>
+              {latestClosed ? (
+                <ShareComposerButton
+                  key="share"
+                  source="trades"
+                  seed={closedTrades}
+                  start={{ mode: 'single', id: latestClosed.id }}
+                  label={tr.shareMonth}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-[11px] bg-[var(--panel-fg)] px-3 text-[13px] font-semibold text-[var(--panel-bg)] hover:bg-[var(--panel-fg)] hover:opacity-90"
+                />
+              ) : null}
+            </div>
             <p
               className="mt-1 tabular-nums text-[40px] font-bold leading-none tracking-[-0.05em] md:text-[44px]"
               style={{
-                color: perf.pnlTotal !== null
-                  ? perf.pnlTotal < 0 ? 'var(--on-panel-sell)' : 'var(--panel-fg)'
-                  : perf.closedR === 0 ? 'var(--panel-muted)' : perf.totalR < 0 ? 'var(--on-panel-sell)' : 'var(--on-panel-buy)',
+                color: perf.monthPnl !== null
+                  ? perf.monthPnl < 0 ? 'var(--on-panel-sell)' : 'var(--panel-fg)'
+                  : perf.monthClosed === 0 ? 'var(--panel-muted)' : perf.monthR < 0 ? 'var(--on-panel-sell)' : 'var(--panel-fg)',
               }}
             >
-              <span key={perf.pnlTotal !== null ? 'pnl' : 'r'}>{perf.pnlTotal !== null ? fmtPnl(perf.pnlTotal, language) : signedR(perf.totalR, language)}</span>
+              <span key={perf.monthPnl !== null ? 'pnl' : 'r'}>{perf.monthPnl !== null ? fmtPnl(perf.monthPnl, language) : perf.monthClosed === 0 ? '–' : signedR(perf.monthR, language)}</span>
             </p>
-            <p className="mt-1.5 tabular-nums text-[13px] text-[var(--panel-muted)]">
-              <span key={perf.pnlTotal !== null ? 'pnl' : 'r'}>{perf.pnlTotal !== null ? tr.loggedPnlSub.replace('{n}', String(perf.pnlCount)) : t.nav.totalRSub}</span>
+            <p className="mt-1.5 tabular-nums text-xs font-medium" style={{ color: perf.monthClosed === 0 ? 'var(--panel-muted)' : perf.monthR < 0 ? 'var(--on-panel-sell)' : 'var(--on-panel-buy)' }}>
+              <span key={perf.monthClosed === 0 ? 'none' : 'sub'}>
+                {perf.monthClosed === 0 ? tr.monthEmpty : tr.monthSub.replace('{r}', signedR(perf.monthR, language)).replace('{n}', String(perf.monthClosed))}
+              </span>
             </p>
-            {perf.pnlTotal === null ? <p className="mt-1 text-[13px] text-[var(--panel-fg)]">{tr.noPnlSub}</p> : null}
+            {perf.monthPnl === null && perf.monthClosed > 0 ? <p key="no-pnl" className="mt-1 text-xs text-[var(--panel-muted)]">{tr.noPnlSub}</p> : null}
             {perf.curve.length >= 2 ? <RCurve values={perf.curve} /> : null}
-            <p className="mt-4 max-w-xl text-[11px] leading-relaxed text-[var(--panel-muted)]">{t.productClarity.personalMetrics}</p>
+            <p className="mt-3 max-w-xl text-[11px] leading-relaxed text-[var(--panel-muted)]">{t.productClarity.personalMetrics}</p>
           </div>
-          <div className="grid min-w-0 grid-cols-2 gap-2.5 lg:flex-[1_1_300px]">
+          <div className="grid min-w-0 grid-cols-2 content-start gap-2.5 lg:flex-[1_1_300px]">
             <div className={tile}>
-              <p className="text-xs text-[var(--text-secondary)]">{tr.winRate}</p>
-              <p className={`${tileValue} text-[var(--text-primary)]`}>
-                {perf.winRate !== null ? `${perf.winRate}%` : '-'}
-              </p>
-              <p className="mt-1 tabular-nums text-[11px] text-[var(--text-faint)]">{perf.wins}{tr.winShort} / {perf.losses}{tr.lossShort}</p>
+              <p className="text-xs text-[var(--text-secondary)]">{tr.openTrades}</p>
+              <p className={tileValue}>{perf.open + perf.pending}</p>
+              {perf.pending > 0 ? <p key="pending" className={tileSub}>{tr.notLoggedSub.replace('{n}', String(perf.pending))}</p> : null}
             </div>
             <div className={tile}>
-              <p className="text-xs text-[var(--text-secondary)]">{tr.avgRr}</p>
-              <p className={`${tileValue} text-[var(--text-primary)]`}>
-                {perf.avgRr !== null ? `${formatNumber(perf.avgRr, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })}:1` : '-'}
-              </p>
+              <p className="text-xs text-[var(--text-secondary)]">{tr.closedTrades}</p>
+              <p className={tileValue}>{perf.wins + perf.losses}</p>
+              {perf.avgRr !== null ? (
+                <p key="rr" className={tileSub}>{`${tr.avgRr} ${formatNumber(perf.avgRr, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })}:1`}</p>
+              ) : null}
             </div>
-            <div className={tile}>
-              <p className="text-xs text-[var(--text-secondary)]">{tr.open}</p>
-              <p className={`${tileValue} text-[var(--text-primary)]`}>{perf.open}</p>
-            </div>
-            <div className={tile}>
-              <p className="text-xs text-[var(--text-secondary)]">{tr.pendingCount}</p>
-              <p className={`${tileValue} text-[var(--text-secondary)]`}>{perf.pending}</p>
+            <div className={`${tile} col-span-2`}>
+              <p className="text-xs text-[var(--text-secondary)]">{t.nav.hitRate}</p>
+              <p className={tileValue}>{perf.winRate !== null ? `${perf.winRate}%` : '–'}</p>
+              <p className={tileSub}>{`${perf.wins}${tr.winShort} / ${perf.losses}${tr.lossShort}`}</p>
             </div>
           </div>
         </div>
       )}
 
-      {/* Filtros: resultado em pilulas, ativo na caixa de escolha */}
+      {/* Abas do modelo, os filtros antigos no "More filters" e a busca por ativo. */}
       <div className="mt-3 flex flex-wrap items-center gap-2.5">
         <div role="tablist" aria-label={tr.title} className="flex max-w-full gap-0.5 overflow-x-auto rounded-xl bg-[var(--fill-2)] p-[3px]">
-          {verdictFilters.map((f) => {
-            const on = (filterVerdict ?? 'all') === f.value;
+          {tabs.map((f) => {
+            const on = filterVerdict === f.value;
             return (
               <button
                 key={String(f.value)}
@@ -532,23 +572,36 @@ const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
                 role="tab"
                 aria-selected={on}
                 onClick={() => setFilterVerdict(f.value)}
-                className={`shrink-0 whitespace-nowrap rounded-[10px] px-3 py-2 text-[13px] font-medium transition-colors ${on ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-sm' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
+                className={`shrink-0 whitespace-nowrap rounded-[10px] px-3.5 py-2 text-[13px] font-semibold transition-colors ${on ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-sm' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
               >
                 {f.label}
               </button>
             );
           })}
         </div>
-        <label className="ml-auto min-w-[160px] flex-[1_1_180px] md:max-w-[260px]">
-          <span className="sr-only">{tr.allAssets}</span>
+        <label className="relative">
+          <span className="sr-only">{tr.moreFilters}</span>
           <select
-            value={filterSymbol}
-            onChange={(e) => setFilterSymbol(e.target.value)}
-            className="w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-3.5 py-2.5 tabular-nums text-base text-[var(--text-primary)] outline-none"
+            data-testid="trades-more-filters"
+            value={inMore ? String(filterVerdict) : ''}
+            onChange={(e) => setFilterVerdict((e.target.value || 'all') as TradesFilter)}
+            className={`h-10 appearance-none rounded-xl border bg-[var(--bg-card)] py-0 pl-3.5 pr-9 text-[13px] font-semibold outline-none ${inMore ? 'border-[var(--text-primary)] text-[var(--text-primary)]' : 'border-[var(--border-default)] text-[var(--text-secondary)]'}`}
           >
-            <option value="">{tr.allAssets}</option>
-            {symbols.map((sym) => <option key={sym} value={sym}>{sym}</option>)}
+            <option value="">{tr.moreFilters}</option>
+            {moreFilters.map((f) => <option key={String(f.value)} value={String(f.value)}>{f.label}</option>)}
           </select>
+          <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
+        </label>
+        <label className="relative ml-auto min-w-[180px] flex-[1_1_200px] md:max-w-[320px]">
+          <span className="sr-only">{tr.searchAsset}</span>
+          <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-faint)]" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={tr.searchAsset}
+            className="h-11 w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] pl-10 pr-3.5 text-base text-[var(--text-primary)] outline-none placeholder:text-[var(--text-faint)] focus:border-[var(--text-secondary)]"
+          />
         </label>
       </div>
 
@@ -574,14 +627,23 @@ const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
               const scenario = getScenarioMeta(a.bias ?? asRecord(a.fullResponse).bias, a.recommendation);
               const state = stateOf(a);
               const stateTone = signalStateTone(state, a.recommendation);
+              const side = entrySide(asRecord(a.fullResponse).watchPlan, a.recommendation);
               const verdict = getVerdict(a);
               const closed = isClosed(verdict);
+              const open = expanded[a.id] === true;
               const hasLevels = entry !== null && stopLoss !== null && entry !== stopLoss;
               const showCalc = hasLevels && calcOpen[a.id] === true;
               const imageUrl = typeof a.imageUrl === 'string' && a.imageUrl.trim() ? a.imageUrl : null;
               const imageBroken = brokenImages[a.id] === true;
               const chartTitle = `${symbol}${timeframe && timeframe !== '-' ? ` · ${timeframe}` : ''}`;
               const toggleCalc = () => setCalcOpen((prev) => ({ ...prev, [a.id]: !prev[a.id] }));
+              const toggleOpen = () => setExpanded((prev) => ({ ...prev, [a.id]: !prev[a.id] }));
+              const pnl = closed ? getPnl(a) : null;
+              const rowR = verdict === 'SL' ? -1 : verdict === 'TP1' || verdict === 'TP2' ? plannedRr(a, verdict) : null;
+              const plannedR = rowR === null ? plannedRr(a, 'TP1') : null;
+              const created = new Date(a.createdAt);
+              const fullDate = created.toLocaleString(dateLocale, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+              const shareTrade = closed && !isDemo ? closedTradeOf(a, { verdict, pnlAmount: pnl }) : null;
 
               const signalBg = stateTone === 'buy'
                 ? 'bg-[var(--signal-buy-bg)] border-[var(--signal-buy-border)] text-[var(--signal-buy)]'
@@ -590,9 +652,9 @@ const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
                   : 'bg-[var(--signal-hold-bg)] border-[var(--signal-hold-border)] text-[var(--signal-hold)]';
 
               return (
-                <div key={a.id} className="rounded-[14px] border-t border-[var(--border-subtle)] p-2.5 first:border-t-0">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
-
+                <div key={a.id} data-testid="trade-row" className="border-t border-[var(--border-subtle)] p-2.5 first:border-t-0">
+                  {/* Linha compacta do modelo: print, ativo, tempo, direcao, estado e data, R, estrela e acao. */}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:flex-nowrap">
                     {/* Print do grafico enviado. Clique abre em tamanho grande. */}
                     <button
                       type="button"
@@ -600,7 +662,7 @@ const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
                       disabled={!imageUrl || imageBroken}
                       aria-label={`${tr.viewChart}: ${chartTitle}`}
                       title={imageUrl && !imageBroken ? tr.viewChart : undefined}
-                      className="group relative h-20 w-full shrink-0 overflow-hidden rounded-[10px] bg-[var(--media-bg)] ring-1 ring-[var(--border-subtle)] transition-opacity enabled:hover:opacity-90 sm:h-[50px] sm:w-[72px]"
+                      className="group relative h-[50px] w-[72px] shrink-0 overflow-hidden rounded-[10px] bg-[var(--media-bg)] ring-1 ring-[var(--border-subtle)] transition-opacity enabled:hover:opacity-90"
                     >
                       {imageUrl && !imageBroken ? (
                         <>
@@ -618,174 +680,222 @@ const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
                           </span>
                         </>
                       ) : (
-                        <span className="flex h-full w-full flex-col items-center justify-center gap-1 px-1 text-[10px] leading-tight text-[var(--text-secondary)]">
-                          <ImageOff className="h-4 w-4" />
+                        <span className="flex h-full w-full flex-col items-center justify-center gap-0.5 px-1 text-[9px] leading-tight text-[var(--text-secondary)]">
+                          <ImageOff className="h-3.5 w-3.5" />
                           {imageBroken ? tr.chartUnavailable : tr.noChart}
                         </span>
                       )}
                     </button>
 
-                    {/* MEIO — sinal + meta */}
-                    <div className="flex min-w-0 flex-1 flex-col gap-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        {!isDemo && (
-                          <button
-                            type="button"
-                            onClick={() => handleFavorite(a)}
-                            title={getFavorite(a) ? tr.unfavorite : tr.favorite}
-                            aria-label={getFavorite(a) ? tr.unfavorite : tr.favorite}
-                            className="shrink-0 rounded p-0.5 transition-colors hover:bg-[var(--bg-overlay)]"
-                          >
-                            <Star
-                              className={`h-4 w-4 ${getFavorite(a) ? 'fill-[var(--tone-star)] text-[var(--tone-star)]' : 'text-[var(--text-secondary)]'}`}
-                            />
-                          </button>
-                        )}
-                        <span className="tabular-nums text-[15px] font-semibold text-[var(--text-primary)]">{symbol}</span>
-                        {timeframe && timeframe !== '-' && (
-                          <span className="tabular-nums text-[13px] font-medium text-[var(--text-faint)]">
-                            {timeframe}
-                          </span>
-                        )}
-                        <Badge variant="outline" className={`rounded-full border text-xs font-medium ${signalBg}`}>
-                          {signalStateLabel(t.analysis, state, entrySide(asRecord(a.fullResponse).watchPlan, a.recommendation))}
-                        </Badge>
-                        <span className="text-xs text-[var(--text-secondary)]">
-                          {t.analysis.bias}: <span className="font-semibold text-[var(--text-primary)]">{t.scenarioLabels[scenario.label]}</span>
-                        </span>
-                        {confluence !== null && (
-                          <span className="text-xs text-[var(--text-secondary)]">
-                            {`${Number(factorsPresent)}/7 ${tr.factors}`}
-                          </span>
-                        )}
-                      </div>
+                    <button
+                      type="button"
+                      onClick={toggleOpen}
+                      aria-expanded={open}
+                      title={tr.showDetails}
+                      className="min-w-0 flex-1 basis-[calc(100%-84px)] text-left sm:basis-0"
+                    >
+                      <span className="block truncate text-[15px] font-semibold text-[var(--text-primary)]">
+                        <span className="tabular-nums">{symbol}</span>
+                        {timeframe && timeframe !== '-' ? <span key="tf" className="font-normal text-[var(--text-faint)]">{` ${timeframe}`}</span> : null}
+                        {side ? <span key="side" className="font-normal text-[var(--text-faint)]">{` · ${side === 'buy' ? tr.sideLong : tr.sideShort}`}</span> : null}
+                      </span>
+                      <span className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--text-secondary)]" title={fullDate}>
+                        <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: statusDot(verdict) }} />
+                        <span key={String(verdict)}>{`${statusLabel(verdict)} · ${formatSetupDay(a.createdAt, dateLocale)}`}</span>
+                      </span>
+                    </button>
 
-                      {/* Price levels */}
-                      <div className="flex flex-wrap gap-x-4 gap-y-0.5 tabular-nums text-xs">
-                        {entry !== null && (
-                          <span className="text-[var(--text-secondary)]">
-                            {t.analysis.entry} <span className="text-[var(--text-primary)]"><CopyPrice value={entry} text={fmt(entry, language)} field="entry" /></span>
-                          </span>
-                        )}
-                        {stopLoss !== null && (
-                          <span className="text-[var(--text-secondary)]">
-                            SL <span className="text-[var(--signal-sell)]"><CopyPrice value={stopLoss} text={fmt(stopLoss, language)} field="stop" /></span>
-                          </span>
-                        )}
-                        {takeProfit1 !== null && (
-                          <span className="text-[var(--text-secondary)]">
-                            TP1 <span className="text-[var(--signal-buy)]"><CopyPrice value={takeProfit1} text={fmt(takeProfit1, language)} field="tp1" /></span>
-                          </span>
-                        )}
-                        {takeProfit2 !== null && (
-                          <span className="text-[var(--text-secondary)]">
-                            TP2 <span className="text-[var(--signal-buy)]"><CopyPrice value={takeProfit2} text={fmt(takeProfit2, language)} field="tp2" /></span>
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-3">
-                        <span className="tabular-nums text-[10px] text-[var(--text-secondary)] opacity-60">
-                          {new Date(a.createdAt).toLocaleString(dateLocale, { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' })}
-                        </span>
-                        {a.watchEntry ? (
-                          <Link
-                            key="watch-entry"
-                            data-testid="from-watch-plan"
-                            to={`/dashboard/analysis/${encodeURIComponent(a.id)}`}
-                            className="rounded-full bg-[var(--fill-3)] px-2 py-0.5 text-[11px] text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
-                          >
-                            {tr.fromWatchPlan}
-                          </Link>
-                        ) : null}
-                        {a.fromWatch ? (
-                          <Link
-                            key="from-watch"
-                            data-testid="from-watch"
-                            to={`/dashboard/analysis/${encodeURIComponent(a.fromWatch.analysisId)}`}
-                            className="text-[11px] text-[var(--text-secondary)] underline underline-offset-2 transition-colors hover:text-[var(--text-primary)]"
-                          >
-                            {tr.fromWatch.replace('{date}', formatSetupDay(a.fromWatch.createdAt, dateLocale))}
-                          </Link>
-                        ) : null}
-                        {hasLevels && (
-                          <button
-                            type="button"
-                            onClick={toggleCalc}
-                            aria-expanded={showCalc}
-                            className="inline-flex items-center gap-1 text-[11px] text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
-                          >
-                            <Calculator className="h-3 w-3" />
-                            {tr.calcToggle}
-                          </button>
-                        )}
-                      </div>
+                    {/* No celular, valor e acoes descem para a segunda linha, alinhados ao texto (MobileTrades). */}
+                    <div className="flex items-center gap-2 pl-[84px] sm:shrink-0 sm:pl-0">
+                    <div className="min-w-[56px] shrink-0 text-right tabular-nums">
+                      {pnl !== null ? (
+                        <p key="pnl" className="text-sm font-semibold" style={{ color: pnl < 0 ? 'var(--signal-sell)' : 'var(--signal-buy)' }}>{fmtPnl(pnl, language)}</p>
+                      ) : !closed ? <p key="dash" className="text-sm text-[var(--text-faint)]">–</p> : null}
+                      {rowR !== null ? (
+                        <p key="r" className="text-[11px] text-[var(--text-secondary)]">{fmtR(rowR)}</p>
+                      ) : plannedR !== null ? (
+                        <p key="planned" className="text-[11px] text-[var(--text-faint)]">{fmtR(plannedR).replace('+', '')}</p>
+                      ) : null}
                     </div>
 
-                    {/* DIREITA — resultado: TP1 / TP2 / Stop */}
-                    <div className="flex flex-shrink-0 flex-col gap-2 sm:items-end">
-                      <span className="text-xs text-[var(--text-secondary)]">{tr.markResult}</span>
-                      <div className="flex gap-1.5">
-                        {resultButtons.map((b) => {
-                          const active = verdict === b.value;
-                          const c = VERDICT_CFG[b.value];
-                          return (
-                            <button
-                              key={b.value}
-                              type="button"
-                              data-active={active}
-                              aria-pressed={active}
-                              aria-label={b.label}
-                              title={b.label}
-                              onClick={() => handleVerdict(a, active ? null : b.value)}
-                              className="tk-verdict-btn inline-flex h-9 min-w-[56px] flex-1 items-center justify-center gap-1 rounded-[10px] border px-3 tabular-nums text-xs font-semibold sm:flex-none"
-                              style={
-                                active
-                                  ? { background: c.bg, borderColor: c.border, color: c.text, boxShadow: `0 0 16px ${c.border}` }
-                                  : { background: 'var(--bg-overlay)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }
-                              }
-                            >
-                              {active && <Check className="h-3 w-3" />}
-                              {b.short}
-                            </button>
-                          );
-                        })}
-                      </div>
-                      <div className="flex flex-wrap gap-1.5 text-xs sm:justify-end">
-                        <button
-                          type="button"
-                          onClick={() => handleVerdict(a, verdict === 'OPEN' ? null : 'OPEN')}
-                          aria-pressed={verdict === 'OPEN'}
-                          className="inline-flex h-8 items-center rounded-[10px] border border-[var(--border-subtle)] px-2.5 transition-colors hover:text-[var(--text-primary)]"
-                          style={{ color: verdict === 'OPEN' ? VERDICT_CFG.OPEN.text : 'var(--text-secondary)' }}
-                        >
-                          {verdict === 'OPEN' ? `● ${tr.open}` : tr.markOpen}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleVerdict(a, verdict === 'NO_FILL' ? null : 'NO_FILL')}
-                          aria-pressed={verdict === 'NO_FILL'}
-                          className="inline-flex h-8 items-center rounded-[10px] border border-[var(--border-subtle)] px-2.5 transition-colors hover:text-[var(--text-primary)]"
-                          style={{ color: verdict === 'NO_FILL' ? VERDICT_CFG.NO_FILL.text : 'var(--text-secondary)' }}
-                        >
-                          {verdict === 'NO_FILL' ? `● ${tr.noFill}` : tr.noFill}
-                        </button>
-                        {verdict !== null && (
-                          <button
-                            type="button"
-                            onClick={() => handleVerdict(a, null)}
-                            className="inline-flex h-8 items-center px-2 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
-                          >
-                            {tr.clearResult}
-                          </button>
-                        )}
-                      </div>
+                    {!isDemo && (
+                      <button
+                        type="button"
+                        onClick={() => handleFavorite(a)}
+                        title={getFavorite(a) ? tr.unfavorite : tr.favorite}
+                        aria-label={getFavorite(a) ? tr.unfavorite : tr.favorite}
+                        aria-pressed={getFavorite(a)}
+                        className={squareBtn}
+                      >
+                        <Star className={`h-4 w-4 ${getFavorite(a) ? 'fill-[var(--text-primary)]' : ''}`} />
+                      </button>
+                    )}
+                    {closed ? (
+                      shareTrade ? (
+                        <ShareComposerButton
+                          key="share"
+                          source="trades"
+                          seed={[shareTrade]}
+                          start={{ mode: 'single', id: shareTrade.id }}
+                          label={t.analysis.share.shareResult}
+                          iconOnly
+                          className={squareBtn}
+                        />
+                      ) : null
+                    ) : (
+                      <button
+                        key="mark"
+                        type="button"
+                        onClick={toggleOpen}
+                        aria-expanded={open}
+                        className="h-9 shrink-0 rounded-[10px] bg-[var(--inverse-bg)] px-3 text-[13px] font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90"
+                      >
+                        {tr.markResultBtn}
+                      </button>
+                    )}
                     </div>
                   </div>
 
+                  {/* Aberta: tudo o que a linha antiga mostrava (leitura, niveis, resultado, valor, calculadora). */}
+                  {open ? (
+                    <div key="details" data-testid="trade-details" className="mt-3 flex flex-col gap-3 rounded-[14px] bg-[var(--fill-2)] p-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="flex min-w-0 flex-col gap-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge variant="outline" className={`rounded-full border text-xs font-medium ${signalBg}`}>
+                            {signalStateLabel(t.analysis, state, side)}
+                          </Badge>
+                          <span className="text-xs text-[var(--text-secondary)]">
+                            {t.analysis.bias}: <span className="font-semibold text-[var(--text-primary)]">{t.scenarioLabels[scenario.label]}</span>
+                          </span>
+                          {confluence !== null && (
+                            <span className="text-xs text-[var(--text-secondary)]">
+                              {`${Number(factorsPresent)}/7 ${tr.factors}`}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap gap-x-4 gap-y-0.5 tabular-nums text-xs">
+                          {entry !== null && (
+                            <span className="text-[var(--text-secondary)]">
+                              {t.analysis.entry} <span className="text-[var(--text-primary)]"><CopyPrice value={entry} text={fmt(entry, language)} field="entry" /></span>
+                            </span>
+                          )}
+                          {stopLoss !== null && (
+                            <span className="text-[var(--text-secondary)]">
+                              SL <span className="text-[var(--signal-sell)]"><CopyPrice value={stopLoss} text={fmt(stopLoss, language)} field="stop" /></span>
+                            </span>
+                          )}
+                          {takeProfit1 !== null && (
+                            <span className="text-[var(--text-secondary)]">
+                              TP1 <span className="text-[var(--signal-buy)]"><CopyPrice value={takeProfit1} text={fmt(takeProfit1, language)} field="tp1" /></span>
+                            </span>
+                          )}
+                          {takeProfit2 !== null && (
+                            <span className="text-[var(--text-secondary)]">
+                              TP2 <span className="text-[var(--signal-buy)]"><CopyPrice value={takeProfit2} text={fmt(takeProfit2, language)} field="tp2" /></span>
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3">
+                          <span className="tabular-nums text-[11px] text-[var(--text-secondary)]">{fullDate}</span>
+                          {a.watchEntry ? (
+                            <Link
+                              key="watch-entry"
+                              data-testid="from-watch-plan"
+                              to={`/dashboard/analysis/${encodeURIComponent(a.id)}`}
+                              className="rounded-full bg-[var(--fill-3)] px-2 py-0.5 text-[11px] text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+                            >
+                              {tr.fromWatchPlan}
+                            </Link>
+                          ) : null}
+                          {a.fromWatch ? (
+                            <Link
+                              key="from-watch"
+                              data-testid="from-watch"
+                              to={`/dashboard/analysis/${encodeURIComponent(a.fromWatch.analysisId)}`}
+                              className="text-[11px] text-[var(--text-secondary)] underline underline-offset-2 transition-colors hover:text-[var(--text-primary)]"
+                            >
+                              {tr.fromWatch.replace('{date}', formatSetupDay(a.fromWatch.createdAt, dateLocale))}
+                            </Link>
+                          ) : null}
+                          {hasLevels && (
+                            <button
+                              type="button"
+                              onClick={toggleCalc}
+                              aria-expanded={showCalc}
+                              className="inline-flex items-center gap-1 text-[11px] text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+                            >
+                              <Calculator className="h-3 w-3" />
+                              {tr.calcToggle}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Resultado: TP1 / TP2 / Stop, ainda aberta, entrada nao atingida, limpar */}
+                      <div className="flex flex-shrink-0 flex-col gap-2 sm:items-end">
+                        <span className="text-xs text-[var(--text-secondary)]">{tr.markResult}</span>
+                        <div className="flex gap-1.5">
+                          {resultButtons.map((b) => {
+                            const active = verdict === b.value;
+                            const c = VERDICT_CFG[b.value];
+                            return (
+                              <button
+                                key={b.value}
+                                type="button"
+                                data-active={active}
+                                aria-pressed={active}
+                                aria-label={b.label}
+                                title={b.label}
+                                onClick={() => handleVerdict(a, active ? null : b.value)}
+                                className="tk-verdict-btn inline-flex h-9 min-w-[56px] flex-1 items-center justify-center gap-1 rounded-[10px] border px-3 tabular-nums text-xs font-semibold sm:flex-none"
+                                style={
+                                  active
+                                    ? { background: c.bg, borderColor: c.border, color: c.text }
+                                    : { background: 'var(--bg-card)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }
+                                }
+                              >
+                                {active && <Check className="h-3 w-3" />}
+                                {b.short}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 text-xs sm:justify-end">
+                          <button
+                            type="button"
+                            onClick={() => handleVerdict(a, verdict === 'OPEN' ? null : 'OPEN')}
+                            aria-pressed={verdict === 'OPEN'}
+                            className="inline-flex h-8 items-center rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2.5 transition-colors hover:text-[var(--text-primary)]"
+                            style={{ color: verdict === 'OPEN' ? VERDICT_CFG.OPEN.text : 'var(--text-secondary)' }}
+                          >
+                            {verdict === 'OPEN' ? `● ${tr.open}` : tr.markOpen}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleVerdict(a, verdict === 'NO_FILL' ? null : 'NO_FILL')}
+                            aria-pressed={verdict === 'NO_FILL'}
+                            className="inline-flex h-8 items-center rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2.5 transition-colors hover:text-[var(--text-primary)]"
+                            style={{ color: verdict === 'NO_FILL' ? VERDICT_CFG.NO_FILL.text : 'var(--text-secondary)' }}
+                          >
+                            {verdict === 'NO_FILL' ? `● ${tr.noFill}` : tr.noFill}
+                          </button>
+                          {verdict !== null && (
+                            <button
+                              type="button"
+                              onClick={() => handleVerdict(a, null)}
+                              className="inline-flex h-8 items-center px-2 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+                            >
+                              {tr.clearResult}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ) : null}
+
                   {/* Painel: valor da operacao + calculadora de posicao */}
-                  {(closed || showCalc) && (
-                    <div className={`tk-verdict-panel mt-3 grid gap-4 rounded-[14px] bg-[var(--fill-2)] p-3 ${closed && showCalc ? 'md:grid-cols-2' : ''}`}>
+                  {open && (closed || showCalc) && (
+                    <div className={`tk-verdict-panel mt-2 grid gap-4 rounded-[14px] bg-[var(--fill-2)] p-3 ${closed && showCalc ? 'md:grid-cols-2' : ''}`}>
                       {closed && (
                         <div className="space-y-2">
                           <PnlField
@@ -805,21 +915,16 @@ const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
                               <span className="underline decoration-dotted underline-offset-2">{tr.calcNudge}</span>
                             </button>
                           )}
-                          {!isDemo && (
+                          {shareTrade ? (
                             <div>
-                              {(() => {
-                                const trade = closedTradeOf(a, { verdict, pnlAmount: getPnl(a) });
-                                return trade ? (
-                                  <ShareComposerButton
-                                    source="trades"
-                                    seed={[trade]}
-                                    start={{ mode: 'single', id: trade.id }}
-                                    label={t.analysis.share.shareResult}
-                                  />
-                                ) : null;
-                              })()}
+                              <ShareComposerButton
+                                source="trades"
+                                seed={[shareTrade]}
+                                start={{ mode: 'single', id: shareTrade.id }}
+                                label={t.analysis.share.shareResult}
+                              />
                             </div>
-                          )}
+                          ) : null}
                         </div>
                       )}
                       {showCalc && (
@@ -837,7 +942,6 @@ const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
             uma conta com centenas de analises exibia 40 e o resto era invisivel.
             O botao some sozinho quando a ultima pagina chega incompleta. */}
       </div>
-
         {hasMore && (
           <div className="mt-4 flex justify-center">
             <button

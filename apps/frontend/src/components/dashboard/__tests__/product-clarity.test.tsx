@@ -152,6 +152,6 @@ describe('product clarity without changing the stored decision', () => {
     expect(Object.keys(t.productClarity).sort()).toEqual(Object.keys(getTranslations('en').productClarity).sort());
     for (const value of Object.values(t.productClarity)) expect(value.trim().length).toBeGreaterThan(0);
     expect(t.trackRecord.title).not.toEqual(t.verdict.statsLabel);
-    expect(t.marketResult.title).not.toEqual(t.trades.winRate);
+    expect(t.marketResult.title).not.toEqual(t.nav.hitRate);
   });
 });

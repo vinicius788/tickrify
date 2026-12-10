@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -58,6 +58,8 @@ describe('My Trades: so operacoes', () => {
 
   it('operacao que veio de um WATCH: "From a watch on <data>" com link para ele', () => {
     mount();
+    // Linha compacta (09/12): a origem fica no detalhe, aberto pelo titulo da linha.
+    screen.getAllByRole('button', { name: /XAUUSD|ETHUSDT/ }).filter((b) => b.getAttribute('aria-expanded') === 'false').forEach((b) => fireEvent.click(b));
     const link = screen.getByTestId('from-watch');
     expect(link.textContent).toBe('From a watch on Nov 1');
     expect(link.getAttribute('href')).toBe('/dashboard/analysis/w0');
