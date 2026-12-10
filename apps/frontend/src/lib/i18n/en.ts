@@ -1753,7 +1753,6 @@ export default {
     title: "What's new",
     sub: "What changed in Tickrify in the last few weeks.",
     newTag: "New",
-    open: "Open",
     badge: "{n} new",
     items: {
       assetSymbols: { title: "Real asset symbols", body: "Assets now show their market symbol: the two flags of a forex pair, the coin logo for crypto, a gold or silver bar for metals and the country flag for indices. Other assets keep their initials. It shows on your share cards and in the rows of My Trades, Watching and the dashboard." },

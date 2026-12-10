@@ -1753,7 +1753,6 @@ export default {
     title: "新着情報",
     sub: "ここ数週間でTickrifyに加わった変更です。",
     newTag: "新着",
-    open: "開く",
     badge: "新着{n}件",
     items: {
       assetSymbols: { title: "銘柄の実際のシンボル", body: "銘柄に市場のシンボルが表示されるようになりました。FXペアは2つの国旗、暗号資産はコインのロゴ、貴金属は金または銀の延べ棒、指数は国の国旗です。その他の銘柄は頭文字のままです。シェアカードと、My Trades、Watching、ダッシュボードの各行に表示されます。" },

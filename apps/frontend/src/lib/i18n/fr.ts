@@ -1753,7 +1753,6 @@ export default {
     title: "Nouveautés",
     sub: "Ce qui a changé dans Tickrify ces dernières semaines.",
     newTag: "Nouveau",
-    open: "Ouvrir",
     badge: "{n} nouveautés",
     items: {
       assetSymbols: { title: "Le vrai symbole de l’actif", body: "Les actifs affichent maintenant leur symbole de marché : les deux drapeaux d’une paire forex, le logo de la crypto, un lingot d’or ou d’argent pour les métaux et le drapeau du pays pour les indices. Les autres actifs gardent leurs initiales. Il apparaît sur vos cartes de partage et dans les lignes de My Trades, Watching et du tableau de bord." },

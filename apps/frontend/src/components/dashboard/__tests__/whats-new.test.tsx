@@ -35,7 +35,7 @@ describe('novidades do painel', () => {
   it('textos nos 6 idiomas para todo item, sem travessao', () => {
     for (const language of ['pt', 'en', 'es', 'fr', 'de', 'ja'] as const) {
       const w = getTranslations(language).whatsNew;
-      for (const text of [w.menu, w.title, w.sub, w.newTag, w.open, w.badge]) expect(text).not.toMatch(/[—–]/);
+      for (const text of [w.menu, w.title, w.sub, w.newTag, w.badge]) expect(text).not.toMatch(/[—–]/);
       expect(w.badge).toContain('{n}');
       for (const item of WHATS_NEW) {
         expect(w.items[item.id].title).toBeTruthy();
@@ -73,7 +73,7 @@ describe('novidades do painel', () => {
     const list = screen.getByTestId('whats-new-list');
     const first = within(list).getAllByRole('listitem')[WHATS_NEW.findIndex((item) => item.id === 'openTradeAlerts')];
     expect(within(first).getByText(getTranslations('en').whatsNew.items.openTradeAlerts.title)).toBeTruthy();
-    const link = within(first).getByRole('link', { name: 'Open' });
+    const link = within(first).getByRole('link');
     expect(link.getAttribute('href')).toBe('/dashboard/trades');
     fireEvent.click(link);
     expect(track).toHaveBeenCalledWith('whats_new_item_clicked', { id: 'openTradeAlerts' });

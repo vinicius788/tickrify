@@ -1753,7 +1753,6 @@ export default {
     title: "Novedades",
     sub: "Lo que cambió en Tickrify en las últimas semanas.",
     newTag: "Nuevo",
-    open: "Abrir",
     badge: "{n} novedades",
     items: {
       assetSymbols: { title: "Símbolo real del activo", body: "Los activos ahora muestran su símbolo de mercado: las dos banderas del par de forex, el logo de la moneda en cripto, una barra de oro o plata en los metales y la bandera del país en los índices. Los demás activos siguen con sus iniciales. Aparece en las tarjetas para compartir y en las filas de My Trades, Watching y el panel." },

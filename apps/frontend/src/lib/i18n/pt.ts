@@ -1771,7 +1771,6 @@ export default {
     title: "Novidades",
     sub: "O que mudou no Tickrify nas últimas semanas.",
     newTag: "Novo",
-    open: "Abrir",
     badge: "{n} novidades",
     items: {
       assetSymbols: { title: "Símbolo real do ativo", body: "Os ativos agora mostram o símbolo do mercado: as duas bandeiras do par de forex, o logo da moeda na cripto, uma barra de ouro ou prata nos metais e a bandeira do país nos índices. Os outros ativos seguem com as iniciais. Ele aparece nos cards de compartilhar e nas linhas de My Trades, Vigiando e do painel." },

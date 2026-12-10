@@ -1753,7 +1753,6 @@ export default {
     title: "Neuigkeiten",
     sub: "Was sich bei Tickrify in den letzten Wochen geändert hat.",
     newTag: "Neu",
-    open: "Öffnen",
     badge: "{n} neu",
     items: {
       assetSymbols: { title: "Echte Marktsymbole für Assets", body: "Assets zeigen jetzt ihr Marktsymbol: die zwei Flaggen eines Forex-Paars, das Coin-Logo bei Krypto, einen Gold- oder Silberbarren bei Metallen und die Landesflagge bei Indizes. Andere Assets behalten ihre Initialen. Es erscheint auf deinen Share-Karten und in den Zeilen von My Trades, Watching und dem Dashboard." },

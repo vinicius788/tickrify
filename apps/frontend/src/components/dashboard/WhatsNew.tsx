@@ -87,7 +87,7 @@ export default function WhatsNewPage({ base, eyebrow }: { base: string; eyebrow:
   }, [seenBefore]);
 
   const isNew = (date: string) => (seenBefore ? date > seenBefore : Date.now() - Date.parse(`${date}T12:00:00Z`) < FRESH_MS);
-  const day = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString(LOCALES[language], { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const day = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString(LOCALES[language], { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
   return (
     <div className="flex flex-col gap-4">
@@ -100,35 +100,44 @@ export default function WhatsNewPage({ base, eyebrow }: { base: string; eyebrow:
         <span aria-hidden="true" className="absolute bottom-2 left-[7px] top-2 w-0.5 bg-[var(--border-subtle)]" />
         {WHATS_NEW.map((item) => {
           const text = w.items[item.id];
-          return (
-            <li key={item.id} className="relative pb-3 pl-[30px]">
-              <span
-                aria-hidden="true"
-                className={`absolute left-0 top-[18px] h-4 w-4 rounded-full border-[3px] border-[var(--bg-base)] ${isNew(item.date) ? 'bg-[var(--text-primary)]' : 'bg-[var(--border-default)]'}`}
-              />
-              <div className="flex flex-col gap-1.5 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-[18px] py-4">
-              <div className="flex flex-wrap items-center gap-2">
+          const fresh = isNew(item.date);
+          const body = (
+            <>
+              <span className="flex flex-wrap items-center gap-2">
                 <span className="tabular-nums text-xs text-[var(--text-faint)]">{day(item.date)}</span>
-                {isNew(item.date) ? (
+                {fresh ? (
                   <span key="new" className="rounded-full bg-[var(--inverse-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--inverse-fg)]">
                     {w.newTag}
                   </span>
                 ) : null}
-              </div>
-              <p className="text-base font-bold tracking-[-0.02em] text-[var(--text-primary)]">{text.title}</p>
-              <p className="text-sm leading-relaxed text-[var(--text-secondary)]">{text.body}</p>
+              </span>
+              <span className="text-base font-bold tracking-[-0.02em] text-[var(--text-primary)]">{text.title}</span>
+              <span className="text-sm leading-relaxed text-[var(--text-secondary)]">{text.body}</span>
+            </>
+          );
+          return (
+            <li key={item.id} className="relative pb-3 pl-[30px]">
+              {/* Marcador do modelo: anel cheio = ainda nao vista; circulo vazio = ja vista. */}
+              <span
+                aria-hidden="true"
+                className={`absolute left-0 top-[20px] h-4 w-4 rounded-full border-2 ${
+                  fresh ? 'border-[var(--text-primary)] bg-[var(--bg-base)] shadow-[inset_0_0_0_2px_var(--bg-base),inset_0_0_0_8px_var(--text-primary)]' : 'border-[var(--border-default)] bg-[var(--bg-base)]'
+                }`}
+              />
               {item.to !== null ? (
-                <div>
-                  <Link
-                    to={`${base}${item.to}`}
-                    onClick={() => track('whats_new_item_clicked', { id: item.id })}
-                    className="text-sm font-medium text-[var(--text-primary)] underline underline-offset-4"
-                  >
-                    {w.open}
-                  </Link>
+                <Link
+                  key="link"
+                  to={`${base}${item.to}`}
+                  onClick={() => track('whats_new_item_clicked', { id: item.id })}
+                  className="flex flex-col gap-1.5 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-[18px] py-4 transition-colors hover:border-[var(--border-default)]"
+                >
+                  {body}
+                </Link>
+              ) : (
+                <div key="card" className="flex flex-col gap-1.5 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-[18px] py-4">
+                  {body}
                 </div>
-              ) : null}
-              </div>
+              )}
             </li>
           );
         })}
