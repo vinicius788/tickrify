@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Plus } from 'lucide-react';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import OnboardingQuiz, { readQuizState } from '@/components/dashboard/OnboardingQuiz';
 import { track } from '@/lib/analytics';
@@ -216,6 +217,14 @@ const MyAssets = ({ base, newAccount = false }: { base: string; newAccount?: boo
       </li>
     );
   };
+  // Grade do modelo sem vaga vazia: abaixo do teto, o "Add asset" ocupa o resto da fileira
+  // (4 colunas no computador, 2 no celular); fileira cheia nao ganha o cartao (fica o Edit assets);
+  // no teto, 6 ativos viram 3 por fileira.
+  const count = data.assets.length;
+  const canAdd = count < data.maxAssets && count % 4 !== 0;
+  const lgRest = (4 - (count % 4)) % 4;
+  const lgCols = count >= data.maxAssets && count % 4 !== 0 && count % 3 === 0 ? 'lg:grid-cols-3' : 'lg:grid-cols-4';
+  const addSpan = `${count % 2 === 0 ? 'col-span-2' : 'col-span-1'} ${lgRest === 3 ? 'lg:col-span-3' : lgRest === 2 ? 'lg:col-span-2' : 'lg:col-span-1'}`;
   const anyOn = data.assets.some((asset) => (asset.alerts ?? []).some((item) => item.status === 'active'));
 
   return (
@@ -248,7 +257,24 @@ const MyAssets = ({ base, newAccount = false }: { base: string; newAccount?: boo
           </Link>
         </div>
       ) : null}
-      <ul className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">{data.assets.map(cell)}</ul>
+      <ul className={`mt-3 grid grid-cols-2 gap-2 ${lgCols}`}>
+        {data.assets.map(cell)}
+        {canAdd ? (
+          <li key="add" className={`${addSpan} flex`}>
+            <button
+              type="button"
+              onClick={() => {
+                track('watch_assets_edit_clicked', {});
+                startEdit();
+              }}
+              className="flex min-h-[132px] w-full flex-col items-center justify-center gap-1.5 rounded-[14px] border border-dashed border-[var(--border-default)] text-sm font-semibold text-[var(--text-secondary)] transition-colors hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)]"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              {a.add}
+            </button>
+          </li>
+        ) : null}
+      </ul>
       {anyOn ? <p key="hint" className="mt-2.5 text-[11px] text-[var(--text-faint)]">{a.alertHint}</p> : null}
     </section>
   );

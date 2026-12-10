@@ -79,17 +79,17 @@ const AcquisitionSurvey = ({ onAnswer, onDismiss }: AcquisitionSurveyProps) => {
 
   return (
     <form
-      className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-5 py-[18px]"
+      className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4"
       onSubmit={(evento) => {
         evento.preventDefault();
         if (!escolha) return;
         void responder(escolha, escolha === 'other' ? detalhe.trim().slice(0, 120) || undefined : undefined);
       }}
     >
-      <p className="text-[17px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">{u.title}</p>
+      <p className="text-base font-bold tracking-[-0.02em] text-[var(--text-primary)]">{u.title}</p>
       <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{u.subtitle}</p>
 
-      <div className="mt-3.5 flex flex-wrap gap-2" role="radiogroup" aria-label={u.title}>
+      <div className="mt-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label={u.title}>
         {OPCOES.map((opcao) => (
           <button
             key={opcao.id}
@@ -98,7 +98,7 @@ const AcquisitionSurvey = ({ onAnswer, onDismiss }: AcquisitionSurveyProps) => {
             aria-checked={escolha === opcao.id}
             disabled={enviando}
             onClick={() => setEscolha(opcao.id)}
-            className={`rounded-full border px-3.5 py-2 text-[13px] font-semibold transition-colors disabled:opacity-50 ${
+            className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
               escolha === opcao.id
                 ? 'border-transparent bg-[var(--inverse-bg)] text-[var(--inverse-fg)]'
                 : 'border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--fill-2)]'
@@ -123,7 +123,7 @@ const AcquisitionSurvey = ({ onAnswer, onDismiss }: AcquisitionSurveyProps) => {
         />
       ) : null}
 
-      <div className="mt-3.5 flex items-center justify-end gap-2">
+      <div className="mt-3 flex items-center justify-end gap-2">
         <button
           type="button"
           onClick={onDismiss}

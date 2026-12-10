@@ -1149,3 +1149,11 @@
 .tk-hov { transition: background-color 0.15s ease; }
 .tk-hov:hover { background: var(--fill-3); }
 
+
+/* Inicio (09/12): par de cartoes com um so vira largura cheia; a coluna estreita termina junto da larga
+   (o espaco que sobra vai para Today e Setups, nunca para um cartao de uma linha). */
+.tk-pair > :only-child { grid-column: 1 / -1; }
+@media (min-width: 1180px) {
+  .tk-home-side > [data-home-grow],
+  .tk-home-side > [data-home-grow] > :last-child { flex-grow: 1; }
+}

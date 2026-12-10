@@ -11,8 +11,8 @@ import { formatSetupRelative } from '@/lib/setups';
 /**
  * Inicio do painel no visual novo (07/12/2026): numeros, curva de R, semana e
  * recentes. Tudo sai das analises ja carregadas no painel (as 40 mais novas) e
- * das marcacoes de resultado do servidor. Regra da casa: sem dado, o cartao nao
- * aparece; taxa de acerto so com 5 operacoes fechadas, sempre com o n.
+ * das marcacoes de resultado do servidor. Sem dado, o cartao fica no lugar com o
+ * estado vazio (09/12); taxa de acerto so com 5 operacoes fechadas, sempre com o n.
  */
 const DATE_LOCALES: Record<string, string> = {
   pt: 'pt-BR', en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', ja: 'ja-JP',
@@ -89,6 +89,17 @@ export function HomeKpis({ stats }: { stats: HomeStats }) {
   const { t, language } = useLanguage();
   const n = t.nav;
   const showRate = stats.closed >= MIN_CLOSED && stats.winRate !== null;
+  const needClosed = n.kpiNeedClosed.replace('{min}', String(MIN_CLOSED)).replace('{n}', String(stats.closed));
+  // Os 4 numeros ficam sempre (AppStates.dc.html): sem amostra, "–" e uma linha do que falta, no mesmo tamanho.
+  const value = 'mt-1 text-[28px] font-bold leading-none tracking-[-0.05em] tabular-nums';
+  const empty = (key: string, label: string, line: string, dark = false) => (
+    <div key={key} className={dark ? 'rounded-[18px] bg-[var(--panel-bg)] px-4 py-3.5 text-[var(--panel-fg)] shadow-[inset_0_0_0_1px_var(--panel-ring)]' : `${card} px-4 py-3.5`}>
+      <div className={`text-xs ${dark ? 'text-[var(--panel-muted)]' : 'text-[var(--text-faint)]'}`}>{label}</div>
+      <div className={`${value} ${dark ? '' : 'text-[var(--text-ghost)]'}`}>–</div>
+      <div className={`mt-2 h-1 rounded-full ${dark ? 'bg-[rgba(255,255,255,0.15)]' : 'bg-[var(--fill-2)]'}`} />
+      <div className={`mt-1.5 text-[11px] ${dark ? 'text-[var(--panel-muted)]' : 'text-[var(--text-ghost)]'}`}>{line}</div>
+    </div>
+  );
   const cards: ReactElement[] = [];
   if (showRate) {
     const pct = Math.round((stats.winRate ?? 0) * 100);
@@ -96,7 +107,7 @@ export function HomeKpis({ stats }: { stats: HomeStats }) {
     cards.push(
       <div key="rate" className="rounded-[18px] bg-[var(--panel-bg)] px-4 py-3.5 text-[var(--panel-fg)] shadow-[inset_0_0_0_1px_var(--panel-ring)]">
         <div className="text-xs text-[var(--panel-muted)]">{n.hitRate}</div>
-        <div className="mt-1 text-[28px] font-bold leading-none tracking-[-0.05em] tabular-nums">{`${pct}%`}</div>
+        <div className={value}>{`${pct}%`}</div>
         <div className="relative mt-2 h-1 rounded-full bg-[rgba(255,255,255,0.15)]">
           <div className="h-full rounded-full bg-[var(--panel-fg)]" style={{ width: `${pct}%` }} />
           {be !== null ? <span className="absolute -top-[3px] h-2.5 w-0.5 bg-[var(--panel-muted)]" style={{ left: `${be}%` }} /> : null}
@@ -111,22 +122,27 @@ export function HomeKpis({ stats }: { stats: HomeStats }) {
     cards.push(
       <div key="r" className={`${card} px-4 py-3.5`}>
         <div className="text-xs text-[var(--text-faint)]">{n.totalR}</div>
-        <div className={`mt-1 text-[28px] font-bold leading-none tracking-[-0.05em] tabular-nums ${stats.totalR >= 0 ? 'text-[var(--signal-buy)]' : 'text-[var(--signal-sell)]'}`}>
+        <div className={`${value} ${stats.totalR >= 0 ? 'text-[var(--signal-buy)]' : 'text-[var(--signal-sell)]'}`}>
           {signedR(stats.totalR, language)}
         </div>
-        <div className="mt-2 text-[11px] text-[var(--text-ghost)]">{n.totalRSub}</div>
+        <div className="mt-[18px] text-[11px] text-[var(--text-ghost)]">{n.totalRSub}</div>
       </div>,
     );
+  } else {
+    cards.push(empty('rate', n.hitRate, needClosed, true));
+    cards.push(empty('r', n.totalR, stats.closed === 0 ? n.kpiNeedMarked : needClosed));
   }
   if (stats.avgRr !== null) {
     cards.push(
       <div key="rr" className={`${card} px-4 py-3.5`}>
         <div className="text-xs text-[var(--text-faint)]">{n.avgRrTp1}</div>
-        <div className="mt-1 text-[28px] font-bold leading-none tracking-[-0.05em] tabular-nums">
+        <div className={value}>
           {formatNumber(stats.avgRr, language, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false })}
         </div>
       </div>,
     );
+  } else {
+    cards.push(empty('rr', n.avgRrTp1, n.kpiNeedPlan));
   }
   if (stats.month.count > 0) {
     const { enter, watch, none } = stats.month.mix;
@@ -134,7 +150,7 @@ export function HomeKpis({ stats }: { stats: HomeStats }) {
     cards.push(
       <div key="month" className={`${card} px-4 py-3.5`}>
         <div className="text-xs text-[var(--text-faint)]">{n.thisMonth}</div>
-        <div className="mt-1 text-[28px] font-bold leading-none tracking-[-0.05em] tabular-nums">{`${stats.month.count}${stats.month.capped ? '+' : ''}`}</div>
+        <div className={value}>{`${stats.month.count}${stats.month.capped ? '+' : ''}`}</div>
         <div className="mt-2 flex h-1 gap-0.5 overflow-hidden rounded-full">
           {enter ? <span className="bg-[var(--text-primary)]" style={{ flex: enter }} /> : null}
           {watch ? <span className="bg-[var(--text-ghost)]" style={{ flex: watch }} /> : null}
@@ -145,8 +161,9 @@ export function HomeKpis({ stats }: { stats: HomeStats }) {
         </div>
       </div>,
     );
+  } else {
+    cards.push(empty('month', n.thisMonth, n.kpiNeedMonth));
   }
-  if (!cards.length) return null;
   return <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">{cards}</div>;
 }
 
@@ -157,7 +174,6 @@ export function HomePerformance({ stats }: { stats: HomeStats }) {
     const from = range === 2 ? -Infinity : Date.now() - (range === 0 ? 7 : 30) * DAY_MS;
     return stats.steps.filter((s) => s.at >= from);
   }, [stats.steps, range]);
-  if (stats.steps.length < 2) return null;
   const values = [0];
   for (const s of steps) values.push(values[values.length - 1] + s.r);
   const max = Math.max(...values);
@@ -166,6 +182,7 @@ export function HomePerformance({ stats }: { stats: HomeStats }) {
   const line = `M${pts.map((p) => `${p[0]} ${p[1]}`).join(' L')}`;
   const total = values[values.length - 1];
   const labels = ['7d', '30d', t.nav.rangeAll];
+  const hasCurve = stats.steps.length >= 2;
   return (
     <div className={`${card} px-[18px] py-4`}>
       <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -173,7 +190,8 @@ export function HomePerformance({ stats }: { stats: HomeStats }) {
           <div className="text-sm font-semibold">{t.nav.performance}</div>
           <div className="text-xs text-[var(--text-faint)]">{t.nav.performanceSub}</div>
         </div>
-        <div className="inline-flex rounded-[10px] bg-[var(--fill-2)] p-[3px]">
+        {hasCurve ? (
+        <div key="ranges" className="inline-flex rounded-[10px] bg-[var(--fill-2)] p-[3px]">
           {labels.map((label, k) => (
             <button
               key={label}
@@ -186,8 +204,17 @@ export function HomePerformance({ stats }: { stats: HomeStats }) {
             </button>
           ))}
         </div>
+        ) : null}
       </div>
-      <div className="relative mt-2">
+      {!hasCurve ? (
+        <div key="empty" className="relative mt-2 flex h-[170px] items-center justify-center">
+          <svg viewBox="0 0 640 170" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden="true">
+            <g stroke="var(--border-subtle)"><path d="M0 42H640M0 85H640M0 127H640" /></g>
+          </svg>
+          <p className="relative max-w-[280px] text-center text-xs text-[var(--text-faint)]">{t.nav.perfEmpty}</p>
+        </div>
+      ) : (
+      <div key="curve" className="relative mt-2">
         <svg viewBox="0 0 640 170" preserveAspectRatio="none" className="block h-[170px] w-full text-[var(--text-primary)]" aria-hidden="true">
           <g stroke="var(--border-subtle)"><path d="M0 42H640M0 85H640M0 127H640" /></g>
           {values.length > 1 ? (
@@ -201,11 +228,12 @@ export function HomePerformance({ stats }: { stats: HomeStats }) {
           {signedR(total, language)}
         </div>
       </div>
+      )}
     </div>
   );
 }
 
-/** Semana corrente: R do dia nas operacoes marcadas. Sem operacao fechada na semana, o cartao some. */
+/** Semana corrente: R do dia nas operacoes marcadas. Sem operacao fechada na semana, barras vazias e uma linha. */
 export function HomeWeek({ stats }: { stats: HomeStats }) {
   const { t, language } = useLanguage();
   const locale = DATE_LOCALES[language] ?? 'en-US';
@@ -222,7 +250,7 @@ export function HomeWeek({ stats }: { stats: HomeStats }) {
       return { d, has: inDay.length > 0, r: inDay.reduce((sum, s) => sum + s.r, 0) };
     });
   }, [stats.steps, language]);
-  if (!days.some((d) => d.has)) return null;
+  const anyDay = days.some((d) => d.has);
   const peak = Math.max(1, ...days.map((d) => Math.abs(d.r)));
   const fmt = new Intl.DateTimeFormat(locale, { weekday: 'short' });
   const range = `${days[0].d.toLocaleDateString(locale, { month: 'short', day: 'numeric' })} · ${days[6].d.toLocaleDateString(locale, { month: 'short', day: 'numeric' })}`;
@@ -246,6 +274,7 @@ export function HomeWeek({ stats }: { stats: HomeStats }) {
           </div>
         ))}
       </div>
+      {!anyDay ? <p key="empty" className="mt-2 text-xs text-[var(--text-faint)]">{t.nav.weekEmpty}</p> : null}
     </div>
   );
 }

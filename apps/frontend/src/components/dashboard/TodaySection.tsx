@@ -34,6 +34,9 @@ const DATE_LOCALES: Record<string, string> = {
  * operacoes abertas. Substituiu os KPIs, o quadro semanal e a lista de
  * recentes, que so repetiam numeros e o My Trades.
  */
+/** Teto do Today no inicio (modelo: 4 linhas); o resto fica no Vigiando, pelo link do cabecalho. */
+const TODAY_MAX = 4;
+
 const TodaySection = ({
   base,
   alerts,
@@ -100,7 +103,7 @@ const TodaySection = ({
   const symTf = (symbol: string | null, timeframe: string | null) => `${symbol ? displayAsset(symbol) : 'N/A'}${timeframe ? ` ${timeframe}` : ''}`;
 
   return (
-    <section aria-label={d.title} className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3.5">
+    <section aria-label={d.title} data-home-grow className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3.5">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-sm font-semibold text-[var(--text-primary)]">{d.title}</h2>
         {empty ? null : (
@@ -116,7 +119,8 @@ const TodaySection = ({
         </p>
       ) : (
         <ul key="list" className="mt-2.5 flex flex-col gap-1.5">
-          {openTrades.map((trade) => item(
+          {[
+          ...openTrades.map((trade) => item(
             `trade-${trade.analysisId}`,
             symTf(trade.symbol, trade.timeframe),
             trade.status === 'pending_order' ? d.pending : d.inTrade,
@@ -125,8 +129,8 @@ const TodaySection = ({
               {trade.direction === 'BUY' ? t.analysis.buy : t.analysis.sell}
             </span>,
             <Link to={`${base}/analysis/${encodeURIComponent(trade.analysisId)}`} className={smallLink}>{d.markTrade}</Link>,
-          ))}
-          {[...watching.entries()].map(([setupId, list]) => item(
+          )),
+          ...[...watching.entries()].map(([setupId, list]) => item(
             `setup-${setupId}`,
             asset(list[0]),
             d.watching,
@@ -174,16 +178,16 @@ const TodaySection = ({
               </p>
             </>,
             <Link to={`${base}/setups/${encodeURIComponent(setupId)}`} onClick={() => track('setup_opened', { setupId, surface: 'today' })} className={smallLink}>{t.setups.open}</Link>,
-          ))}
-          {pendingWatches.map((row) => item(
+          )),
+          ...pendingWatches.map((row) => item(
             `pending-${row.id}`,
             symTf(row.symbol ?? null, row.timeframe ?? null),
             t.pending.todayTitle,
             'var(--signal-hold)',
             <WatchPending analysisId={row.id} watch={row.watch!} surface="today" now={now} symbol={row.symbol} />,
             <Link to={`${base}/analysis/${encodeURIComponent(row.id)}`} className={smallLink}>{t.setups.open}</Link>,
-          ))}
-          {resolvedWatches.map((row) => item(
+          )),
+          ...resolvedWatches.map((row) => item(
             `resolved-${row.id}`,
             symTf(row.symbol ?? null, row.timeframe ?? null),
             t.pending.marketDid,
@@ -191,7 +195,8 @@ const TodaySection = ({
             <WatchPending analysisId={row.id} watch={row.watch!} surface="today" now={now} symbol={row.symbol} caption={false} />,
             <Link to={`${base}/analysis/${encodeURIComponent(row.id)}`} className={smallLink}>{t.setups.open}</Link>,
             'today-resolved',
-          ))}
+          )),
+          ].slice(0, TODAY_MAX)}
         </ul>
       )}
     </section>

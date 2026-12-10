@@ -33,11 +33,16 @@ const SetupsSection = ({
   base,
   hiddenSetupIds,
   part,
+  limit,
+  seeAllTo,
 }: {
   base: string;
   hiddenSetupIds?: ReadonlySet<string>;
   /** Inicio: so a linha do perfil. Aba Watching: so os setups seguidos (10/11/2026). */
   part: 'strategy' | 'list';
+  /** Inicio: no maximo `limit` cartoes compactos (nome, estado, ultima leitura, Open e Update) e "See all". */
+  limit?: number;
+  seeAllTo?: string;
 }) => {
   const { t, language } = useLanguage();
   const s = t.setups;
@@ -82,7 +87,9 @@ const SetupsSection = ({
         .join(' · ')
     : '';
 
-  const items = (data?.items ?? []).filter((setup) => !hiddenSetupIds?.has(setup.id));
+  const all = (data?.items ?? []).filter((setup) => !hiddenSetupIds?.has(setup.id));
+  const compact = limit !== undefined;
+  const items = compact ? all.slice(0, limit) : all;
   // Estado do copiloto pelo servidor; cor de direcao so em ordem/entrada.
   const verdictLabel = (v: { recommendation: string; signalState?: SignalState }) =>
     signalStateLabel(t.analysis, resolveSignalState(v.signalState, v.recommendation), entrySide(null, v.recommendation));
@@ -107,7 +114,7 @@ const SetupsSection = ({
 
   const btn = 'flex-1 rounded-[9px] px-2 py-[7px] text-center text-xs font-semibold transition-opacity';
   return (
-    <section aria-label={s.sectionTitle} className="flex flex-col gap-2.5">
+    <section aria-label={s.sectionTitle} data-home-grow={showList && compact ? '' : undefined} className="flex flex-col gap-2.5">
       {strategySummary ? (
         <p key="strategy" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3.5 py-3 text-xs leading-relaxed text-[var(--text-secondary)]">
           <span className="font-semibold text-[var(--text-primary)]">{`${s.strategyLabel}: `}</span>
@@ -120,7 +127,14 @@ const SetupsSection = ({
 
       {!showList ? null : (
         <div key="list" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3.5">
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">{s.sectionTitle}</h2>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold text-[var(--text-primary)]">{s.sectionTitle}</h2>
+            {seeAllTo ? (
+              <Link key="all" to={seeAllTo} className="text-xs text-[var(--text-secondary)] underline underline-offset-2 hover:text-[var(--text-primary)]">
+                {all.length > items.length ? `${t.verdict.seeAll} (${all.length})` : t.verdict.seeAll}
+              </Link>
+            ) : null}
+          </div>
           <ul className="mt-2.5 flex flex-col gap-1.5">
             {items.map((setup) => {
               const latest = setup.latest;
@@ -142,14 +156,14 @@ const SetupsSection = ({
                       .replace('{relative}', formatSetupRelative(setup.lastAnalysisAt, locale))
                       .replace('{date}', formatSetupDay(setup.lastAnalysisAt, locale))}`}
                   </p>
-                  {latest && !latest.watch && latest.recommendation === 'WAIT' && latest.entryCondition ? (
+                  {!compact && latest && !latest.watch && latest.recommendation === 'WAIT' && latest.entryCondition ? (
                     <p key="cond" className="mt-1.5 text-xs leading-relaxed text-[var(--text-primary)]">
                       {s.waitingFor
                         .replace('{condition}', latest.entryCondition)
                         .replace('{date}', formatSetupDay(latest.createdAt, locale))}
                     </p>
                   ) : null}
-                  {latest?.watch ? (
+                  {!compact && latest?.watch ? (
                     <div key="watch" className="mt-2 text-xs">
                       <WatchPending analysisId={latest.analysisId} watch={latest.watch} surface="setups"
                       waitingFor={latest.entryCondition && s.waitingFor.replace('{condition}', latest.entryCondition).replace('{date}', formatSetupDay(latest.createdAt, locale))} />

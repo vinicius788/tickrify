@@ -1315,13 +1315,15 @@ const DashboardPage = () => {
         {/* Grid do Dashboard.dc.html: coluna larga (desempenho, semana e espelho, recentes)
             e coluna de 350px (Drop a chart, Today, setups, alertas e recap). Os blocos sem par
             no modelo ficam nos lugares em que cabem no grid, nunca empilhados no fim. */}
-        <div className="flex flex-wrap items-start gap-2.5">
+        {/* As duas colunas terminam juntas (modelo): na larga estica a fileira revisao | constancia,
+            na estreita o ultimo cartao. */}
+        <div className="flex flex-wrap items-stretch gap-2.5">
           <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-2.5">
             {/* Conta sem analise: "How Tickrify works" do AppStates.dc.html. */}
             {!isDemo && analysesTotal === 0 && !loadingAnalyses ? howItWorksCard() : null}
             {!isDemo && <HomePerformance stats={homeStats} />}
             {!isDemo && !freeLocked ? (
-              <div className="grid gap-2.5 lg:grid-cols-2">
+              <div className="tk-pair grid gap-2.5 lg:grid-cols-2">
                 <HomeWeek stats={homeStats} />
                 {/* Seu espelho: melhor contexto e habito mais caro, so dos resultados marcados. */}
                 <MirrorSection base={base} />
@@ -1330,24 +1332,25 @@ const DashboardPage = () => {
             {!isDemo && <HomeRecent stats={homeStats} base={base} verdicts={verdicts} seeAllTo={navLink('trades')} />}
             {/* Revisao automatica dos planos (30 dias) e constancia, lado a lado como Week e Mirror. */}
             {!isDemo ? (
-              <div className="grid gap-2.5 lg:grid-cols-2">
+              <div className="tk-pair grid grow gap-2.5 lg:grid-cols-2">
                 <TrackRecordCard />
                 <ActivityHeatmap />
               </div>
             ) : null}
+            {/* De onde a pessoa veio (AppStates.dc.html): compacta, no fim da coluna larga, sempre abaixo de Today e Setups. */}
+            {!isDemo && showAcquisitionSurvey && acquisitionSurvey}
           </div>
-          <div className="order-first flex min-w-0 flex-[1_1_100%] flex-col gap-2.5 min-[1180px]:order-none min-[1180px]:max-w-[350px] min-[1180px]:flex-[1_1_300px]">
+          <div className="order-first flex min-w-0 flex-[1_1_100%] flex-col gap-2.5 min-[1180px]:order-none min-[1180px]:max-w-[350px] min-[1180px]:flex-[1_1_300px] tk-home-side">
             <Link
               to={navLink('new')}
               onClick={onNewAnalysisLink}
               className="relative isolate block overflow-hidden rounded-[18px] bg-[var(--panel-bg)] p-4 text-[var(--panel-fg)] shadow-[inset_0_0_0_1px_var(--panel-ring)]"
             >
+              <img src="/logo.png" alt="" aria-hidden="true" className="pointer-events-none absolute -right-[18px] -top-3.5 w-24 rotate-12 opacity-90" />
               <div className="relative text-[15px] font-semibold">{t.nav.dropTitle}</div>
               <div className="relative mt-0.5 text-xs text-[var(--panel-muted)]">{t.nav.dropSub}</div>
               <div className="relative mt-3 rounded-xl border border-dashed border-[rgba(255,255,255,0.28)] p-3.5 text-center text-[13px] text-[var(--panel-muted)]">{t.nav.dropHint}</div>
             </Link>
-            {/* De onde a pessoa veio (AppStates.dc.html): so aqui, no inicio. */}
-            {!isDemo && showAcquisitionSurvey && acquisitionSurvey}
             {/* Today: niveis vigiados, Watches pendentes e operacoes abertas. Conta
                 travada: os alertas ficam pausados e o paywall cita o ativo real. */}
             {!isDemo && !freeLocked && (
@@ -1360,7 +1363,8 @@ const DashboardPage = () => {
                 Nunca cobra analise WAIT: nao houve trade para fechar. */}
             {!isDemo && !freeLocked && !verdictSnoozed && openVerdictRows.length > 0 ? verdictChase() : null}
             {/* Setups seguidos (tambem na aba Watching). */}
-            {!isDemo && !freeLocked && <SetupsSection base={base} part="list" />}
+            {!isDemo && !freeLocked && <SetupsSection base={base} part="list" limit={3} seeAllTo={navLink('watching')} />}
+
             {/* Alertas disparados e ainda nao abertos. */}
             {!isDemo && !freeLocked && <ReachedAlerts base={base} alerts={alertsQuery.data} />}
             {/* Seu mes no Tickrify: recap do mes anterior, so nos 7 primeiros dias do mes. */}
