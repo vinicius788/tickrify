@@ -1816,6 +1816,7 @@ export default {
       share: { title: "Partager ce résultat", body: "Le partage ouvre une page entière : choisissez un trade, une journée ou une lecture, un fond ou votre propre photo, et téléchargez-le pour une story, un post ou le fil." },
       chat: { title: "Le chat sur sa propre page", body: "Le chat avec Vinícius ouvre une page entière depuis le menu." },
       shortcuts: { title: "Raccourcis de l'app installée", body: "Si vous avez installé Tickrify, appuyez longuement sur l'icône sur Android, ou faites un clic droit sur ordinateur, pour aller directement à Nouvelle analyse, Suivi ou Calendrier." },
+      notifications: { title: "Notifications sur le téléphone", body: "Activez-les dans Paramètres. Sur iPhone, ajoutez d'abord Tickrify à l'écran d'accueil." },
     },
     guide: {
       title: "Comment utiliser Tickrify",
@@ -1832,7 +1833,7 @@ export default {
         trades: { title: "Mes Trades et Saisir le résultat", what: "Vos trades dans une seule liste. Marquez chacun comme objectif ou stop pour que vos statistiques n'utilisent que ce que vous avez marqué.", when: "Quand un trade se clôture." },
         journal: { title: "Journal", what: "Chaque jour de trading sur un calendrier, avec les résultats, les notes et l'analyse derrière chaque trade.", when: "Une fois par semaine, pour revoir ce qui a marché." },
         strategy: { title: "Stratégie", what: "Dites à Tickrify ce que vous tradez, votre profil de risque et votre ratio risque/rendement minimum, pour qu'il vous dise quand un setup correspond à votre style.", when: "Une fois au début, puis si votre style change." },
-        notifications: { title: "Notifications", what: "Dans Paramètres, connectez Telegram pour y recevoir vos alertes de prix.", when: "Une fois, pour recevoir les alertes loin de l'ordinateur." },
+        notifications: { title: "Notifications", what: "Dans Paramètres, connectez Telegram ou activez les notifications sur le téléphone pour vos alertes de prix. Sur iPhone, ajoutez d'abord Tickrify à l'écran d'accueil.", when: "Une fois, pour recevoir les alertes loin de l'ordinateur." },
         share: { title: "Partager et Parrainer", what: "Partagez un trade clôturé, une journée ou une lecture en image ou en courte vidéo. Votre lien de parrainage est dans Paramètres : quand quelqu'un s'abonne avec et remplit les conditions, vous gagnez 1 mois gratuit.", when: "Quand vous voulez montrer un trade ou inviter un ami." },
       },
     },

@@ -1816,6 +1816,7 @@ export default {
       share: { title: "Dieses Ergebnis teilen", body: "Teilen öffnet eine ganze Seite: Wähle einen Trade, einen Tag oder eine Lesung, einen Hintergrund oder dein eigenes Foto und lade es für Story, Post oder Feed herunter." },
       chat: { title: "Chat auf eigener Seite", body: "Der Chat mit Vinícius öffnet sich als ganze Seite über das Menü." },
       shortcuts: { title: "Kurzbefehle der installierten App", body: "Wenn du Tickrify installiert hast, halte das App-Symbol unter Android gedrückt oder klicke es am Computer mit rechts an, um direkt zu Neue Analyse, Beobachtet oder Kalender zu gehen." },
+      notifications: { title: "Benachrichtigungen auf dem Handy", body: "Schalte sie in den Einstellungen ein. Auf dem iPhone füge Tickrify vorher zum Home-Bildschirm hinzu." },
     },
     guide: {
       title: "So nutzt du Tickrify",
@@ -1832,7 +1833,7 @@ export default {
         trades: { title: "Meine Trades und Ergebnis erfassen", what: "Deine Trades in einer Liste. Markiere jeden als Ziel oder Stop, damit deine Statistik nur deine markierten Ergebnisse nutzt.", when: "Wenn ein Trade geschlossen ist." },
         journal: { title: "Journal", what: "Jeder Handelstag in einem Kalender, mit Ergebnissen, Notizen und der Analyse hinter jedem Trade.", when: "Einmal pro Woche, um zu sehen, was funktioniert hat." },
         strategy: { title: "Strategie", what: "Sag Tickrify, was du handelst, dein Risikoprofil und dein Mindest-Chance-Risiko-Verhältnis, damit es dir sagt, wann ein Setup zu deinem Stil passt.", when: "Einmal am Anfang und wieder, wenn sich dein Stil ändert." },
-        notifications: { title: "Benachrichtigungen", what: "Verbinde in den Einstellungen Telegram, um deine Preisalarme dort zu bekommen.", when: "Einmal, damit Alarme dich auch fern vom Computer erreichen." },
+        notifications: { title: "Benachrichtigungen", what: "Verbinde in den Einstellungen Telegram oder schalte Benachrichtigungen auf dem Handy für deine Preisalarme ein. Auf dem iPhone füge Tickrify vorher zum Home-Bildschirm hinzu.", when: "Einmal, damit Alarme dich auch fern vom Computer erreichen." },
         share: { title: "Teilen und Empfehlen", what: "Teile einen geschlossenen Trade, einen Tag oder eine Lesung als Bild oder kurzes Video. Dein Empfehlungslink steht in den Einstellungen: Wenn jemand darüber abonniert und die Bedingungen erfüllt, bekommst du 1 Gratismonat.", when: "Wenn du einen Trade zeigen oder Freunde einladen willst." },
       },
     },
