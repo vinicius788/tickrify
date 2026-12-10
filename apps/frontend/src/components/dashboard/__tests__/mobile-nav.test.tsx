@@ -4,8 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import { BAR_ITEMS, MORE_ITEMS, MobileNav, type MobileNavSection } from '@/components/dashboard/MobileNav';
 
-const openChat = vi.fn();
-vi.mock('@/lib/support-chat', () => ({ openChat: (surface: string) => openChat(surface) }));
 const track = vi.fn();
 vi.mock('@/lib/analytics', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/analytics')>()),
@@ -15,6 +13,7 @@ vi.mock('@/lib/analytics', async (importOriginal) => ({
 const PATHS: Record<MobileNavSection, string> = {
   home: '/dashboard', new: '/dashboard/new', trades: '/dashboard/trades', journal: '/dashboard/journal', watching: '/dashboard/watching',
   strategy: '/dashboard/strategy', plans: '/dashboard/plans', settings: '/dashboard/settings', news: '/dashboard/news', affiliate: '/dashboard/affiliate',
+  chat: '/dashboard/chat',
 };
 
 function Where() {
@@ -40,7 +39,6 @@ const nav = () => screen.getByTestId('bottom-nav');
 describe('ilha de navegacao do celular', () => {
   beforeEach(() => {
     window.localStorage.setItem('tickrify-language', 'en');
-    openChat.mockClear();
     track.mockClear();
   });
   afterEach(cleanup);
@@ -110,7 +108,7 @@ describe('ilha de navegacao do celular', () => {
     expect(screen.getByTestId('where').textContent).toBe('/dashboard/plans');
   });
 
-  it('Mais: chat abre a bolha na conversa e o Discord abre em nova aba com o evento', () => {
+  it('Mais: chat abre a pagina /dashboard/chat e o Discord abre em nova aba com o evento', () => {
     show('home');
     fireEvent.click(within(nav()).getByRole('button', { name: 'More' }));
     const sheet = screen.getByTestId('bottom-nav-more');
@@ -120,8 +118,8 @@ describe('ilha de navegacao do celular', () => {
     fireEvent.click(discord);
     expect(track).toHaveBeenCalledWith('app');
     fireEvent.click(within(nav()).getByRole('button', { name: 'More' }));
-    fireEvent.click(within(screen.getByTestId('bottom-nav-more')).getByRole('button', { name: /Chat/ }));
-    expect(openChat).toHaveBeenCalledWith('dashboard_more');
+    fireEvent.click(within(screen.getByTestId('bottom-nav-more')).getByRole('link', { name: /Chat/ }));
+    expect(screen.getByTestId('where').textContent).toBe('/dashboard/chat');
   });
 
   it('Analisar chama o envio limpo (o mesmo da barra lateral)', () => {

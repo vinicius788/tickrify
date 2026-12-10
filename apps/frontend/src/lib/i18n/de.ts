@@ -1756,6 +1756,7 @@ export default {
     newTag: "Neu",
     badge: "{n} neu",
     items: {
+      chatPage: { title: "Eine ganze Seite für den Chat mit Vinícius", body: "Der Chat mit Vinícius öffnet jetzt eine ganze Seite über das Seitenmenü oder über Mehr auf dem Handy. Die Chatblase behält Chat, Feedback und Problemmeldung." },
       assetSymbols: { title: "Echte Marktsymbole für Assets", body: "Assets zeigen jetzt ihr Marktsymbol: die zwei Flaggen eines Forex-Paars, das Coin-Logo bei Krypto, einen Gold- oder Silberbarren bei Metallen und die Landesflagge bei Indizes. Andere Assets behalten ihre Initialen. Es erscheint auf deinen Share-Karten und in den Zeilen von My Trades, Watching und dem Dashboard." },
       shareRead: { title: "Teile die Chart-Analyse", body: "Teile aus jeder Analyse die Einschätzung als Bild oder kurzes Video: Asset, Zeitrahmen, die Einschätzung und die Uhrzeit, mit deinem Hintergrund und deiner Überschrift. Einstieg, Stop und Ziele werden nie gezeigt." },
       newLook: { title: "Neues Design und ein Ort, um deine Trades zu teilen", body: "Der eingeloggte Bereich hat ein neues Design. Teile einen geschlossenen Trade oder den ganzen Tag aus My Trades, dem Journal oder der Analyse: Wähle einen Hintergrund oder ein Foto von deinem Gerät, bearbeite die Überschrift und lade es als Story, Post oder Feed herunter, als Bild oder kurzes Video." },

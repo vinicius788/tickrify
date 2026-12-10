@@ -21,7 +21,6 @@ import { DiscordIcon } from '@/components/ui/DiscordIcon';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { LANGUAGES, type Language } from '@/lib/i18n';
 import { COMMUNITY_URL, track, trackCommunityClick } from '@/lib/analytics';
-import { openChat } from '@/lib/support-chat';
 
 /**
  * Ilha de navegacao do painel no celular (abaixo de md), 10/11/2026.
@@ -30,12 +29,11 @@ import { openChat } from '@/lib/support-chat';
  * barra lateral); nada aqui troca de area por estado. Os itens saem das duas
  * listas abaixo: area nova no "Mais" e uma linha em MORE_ITEMS.
  */
-export type MobileNavSection = 'home' | 'new' | 'trades' | 'journal' | 'watching' | 'strategy' | 'plans' | 'settings' | 'news' | 'affiliate';
+export type MobileNavSection = 'home' | 'new' | 'trades' | 'journal' | 'watching' | 'strategy' | 'plans' | 'settings' | 'news' | 'affiliate' | 'chat';
 type Messages = ReturnType<typeof useLanguage>['t'];
 type Counter = 'alerts' | 'chat' | 'news';
 type Target =
   | { kind: 'section'; section: MobileNavSection }
-  | { kind: 'chat' }
   | { kind: 'discord' };
 
 interface NavItem {
@@ -60,7 +58,7 @@ export const MORE_ITEMS: NavItem[] = [
   { id: 'settings', icon: Settings, label: (t) => t.nav.settings, target: { kind: 'section', section: 'settings' } },
   { id: 'news', icon: Sparkles, label: (t) => t.whatsNew.menu, target: { kind: 'section', section: 'news' }, counter: 'news' },
   { id: 'affiliates', icon: Handshake, label: (t) => t.nav.affiliates, target: { kind: 'section', section: 'affiliate' } },
-  { id: 'chat', icon: MessageCircle, label: (t) => t.chat.menu, target: { kind: 'chat' }, counter: 'chat' },
+  { id: 'chat', icon: MessageCircle, label: (t) => t.chat.menu, target: { kind: 'section', section: 'chat' }, counter: 'chat' },
   { id: 'discord', icon: DiscordIcon, label: (t) => t.community.join, target: { kind: 'discord' } },
 ];
 
@@ -135,7 +133,7 @@ export function MobileNav({
     return () => root.removeAttribute('data-bottom-nav');
   }, [visible]);
 
-  const moreItems = MORE_ITEMS.filter((item) => item.target.kind !== 'chat' || signedIn);
+  const moreItems = MORE_ITEMS.filter((item) => item.id !== 'chat' || signedIn);
   const moreSections = new Set(moreItems.flatMap((item) => (item.target.kind === 'section' ? [item.target.section] : [])));
   const moreActive = activeNav !== null && moreSections.has(activeNav);
   const moreCount = moreItems.reduce((sum, item) => sum + (item.counter ? counts[item.counter] : 0), 0);
@@ -251,17 +249,6 @@ export function MobileNav({
                     >
                       {body}
                     </Link>
-                  ) : target.kind === 'chat' ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        close();
-                        openChat('dashboard_more');
-                      }}
-                      className={`${sheetRow} ${focusRing}`}
-                    >
-                      {body}
-                    </button>
                   ) : (
                     <a
                       href={COMMUNITY_URL}

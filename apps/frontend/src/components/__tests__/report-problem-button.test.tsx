@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReportProblemButton } from '@/components/ReportProblemButton';
+import { SupportChatPage } from '@/components/SupportChat';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import { founderMessageSeen, openChat, useVisiblePolling } from '@/lib/support-chat';
 
@@ -277,3 +278,39 @@ describe('Visto no /admin (founderMessageSeen)', () => {
     expect(founderMessageSeen('2026-11-17T13:00:00Z', null)).toBe(false);
   });
 });
+
+describe('pagina /dashboard/chat (Chat.dc.html)', () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    track.mockClear();
+  });
+
+  it('mesma conversa em tela cheia: envia pelo botao, marca como lida e registra chat_opened', async () => {
+    const state = {
+      messages: [{ id: 'f1xxxxxxxx', author: 'founder' as const, body: 'Yes, turn on phone notifications.', createdAt: '2026-10-12T11:00:00.000Z' }],
+      unread: 1,
+    };
+    const fetchMock = serve(state);
+    window.localStorage.setItem('tickrify-language', 'en');
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LanguageProvider>
+          <SupportChatPage />
+        </LanguageProvider>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByRole('heading', { level: 1, name: /Talk to Vin/ })).toBeTruthy();
+    await screen.findByText('Yes, turn on phone notifications.');
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/api/support/read'))).toBe(true));
+    expect(track).toHaveBeenCalledWith('chat_opened', expect.objectContaining({ surface: 'chat_page' }));
+
+    const user = userEvent.setup();
+    await user.type(screen.getByRole('textbox', { name: 'Write a message' }), 'Thanks');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await screen.findByText('Thanks');
+    expect(track).toHaveBeenCalledWith('chat_message_submitted', { length: 6 });
+  });
+});
+

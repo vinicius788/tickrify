@@ -46,6 +46,7 @@ import { AnalysisProcessingError, analysisFailureTelemetry } from "@/lib/analysi
 import { DiscordIcon } from "@/components/ui/DiscordIcon";
 import { MobileNav } from "@/components/dashboard/MobileNav";
 import WhatsNewPage, { useWhatsNewUnseen } from "@/components/dashboard/WhatsNew";
+import { SupportChatPage } from "@/components/SupportChat";
 import AffiliateDashboardPage from "@/components/pages/AffiliateDashboardPage";
 import { afterNextPaint, asRecord, isPageTranslated, scrollToTop } from "@/lib/utils";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
@@ -79,7 +80,7 @@ import SetupPage from "../dashboard/SetupPage";
 import TradePanel from "../dashboard/TradePanel";
 import { displayAsset, tradeQueryKey, type OpenTrade, type RecentSameAsset, type TradeCloseReason } from "@/lib/api";
 import { SETUP_ID_PATTERN, formatSetupDay, useExpiryClock, isWatchOpen, useAlertActions, useAlertTabTitle, useSetupActions, useSetupAlerts, useSetupVersions, useWatchAssets, usePreviousSetupPrint } from "@/lib/setups";
-import { openChat, useChatThread } from "@/lib/support-chat";
+import { useChatThread } from "@/lib/support-chat";
 
 // Textos do dashboard que estavam hardcoded em PT — agora EN por padrão (público global),
 // PT quando o idioma for português. Contido neste arquivo (sem mexer nos 6 locales).
@@ -189,7 +190,7 @@ const DATE_LOCALES: Record<string, string> = {
   pt: 'pt-BR', en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', ja: 'ja-JP',
 };
 
-type View = 'dashboard' | 'new-analysis' | 'sample' | 'my-trades' | 'journal' | 'watching' | 'strategy' | 'plans' | 'settings' | 'news' | 'affiliate' | 'setup' | 'analysis-result' | 'loading' | 'error' | 'locked';
+type View = 'dashboard' | 'new-analysis' | 'sample' | 'my-trades' | 'journal' | 'watching' | 'strategy' | 'plans' | 'settings' | 'news' | 'affiliate' | 'chat' | 'setup' | 'analysis-result' | 'loading' | 'error' | 'locked';
 
 /**
  * Rotas do painel (05/10/2026). Antes era UMA rota so e as areas eram estado
@@ -211,8 +212,8 @@ type View = 'dashboard' | 'new-analysis' | 'sample' | 'my-trades' | 'journal' | 
  *   /dashboard/setups/:id         um setup acompanhado e as versoes dele
  *   /dashboard/new?setup=:id      atualizar esse setup (o envio de sempre)
  */
-type Section = 'home' | 'new' | 'sample' | 'analysis' | 'trades' | 'journal' | 'watching' | 'strategy' | 'plans' | 'settings' | 'news' | 'affiliate' | 'setups';
-type NavSection = 'home' | 'new' | 'trades' | 'journal' | 'watching' | 'strategy' | 'plans' | 'settings' | 'news' | 'affiliate';
+type Section = 'home' | 'new' | 'sample' | 'analysis' | 'trades' | 'journal' | 'watching' | 'strategy' | 'plans' | 'settings' | 'news' | 'affiliate' | 'chat' | 'setups';
+type NavSection = 'home' | 'new' | 'trades' | 'journal' | 'watching' | 'strategy' | 'plans' | 'settings' | 'news' | 'affiliate' | 'chat';
 const SECTION_PATH: Record<NavSection, string> = {
   home: '',
   new: '/new',
@@ -224,6 +225,7 @@ const SECTION_PATH: Record<NavSection, string> = {
   settings: '/settings',
   news: '/news',
   affiliate: '/affiliate',
+  chat: '/chat',
 };
 
 function parseDashboardPath(pathname: string): { base: string; section: Section | null; param: string | null } {
@@ -235,7 +237,7 @@ function parseDashboardPath(pathname: string): { base: string; section: Section 
   if (first === 'new' && second === 'example' && third && rest.length === 3) return { base, section: 'sample', param: third };
   if (first === 'analysis' && second && rest.length === 2) return { base, section: 'analysis', param: decodeURIComponent(second) };
   if (first === 'setups' && second && rest.length === 2) return { base, section: 'setups', param: decodeURIComponent(second) };
-  if (rest.length === 1 && ['trades', 'journal', 'watching', 'strategy', 'plans', 'settings', 'news', 'affiliate'].includes(first)) {
+  if (rest.length === 1 && ['trades', 'journal', 'watching', 'strategy', 'plans', 'settings', 'news', 'affiliate', 'chat'].includes(first)) {
     return { base, section: first as Section, param: null };
   }
   return { base, section: null, param: null };
@@ -725,6 +727,8 @@ const DashboardPage = () => {
         return 'news';
       case 'affiliate':
         return 'affiliate';
+      case 'chat':
+        return 'chat';
       case 'setups':
         return 'setup';
       default:
@@ -1723,6 +1727,8 @@ const DashboardPage = () => {
         return <WhatsNewPage base={base} eyebrow={viewEyebrow()} />;
       case 'affiliate':
         return <AffiliateDashboardPage />;
+      case 'chat':
+        return <SupportChatPage />;
       case 'plans':
         return (
           <div className="flex flex-col gap-4">
@@ -1996,6 +2002,8 @@ const DashboardPage = () => {
               ? t.whatsNew.menu
               : activeNav === 'affiliate'
               ? t.nav.affiliates
+              : activeNav === 'chat'
+              ? t.chat.menu
               : activeNav === 'home'
                 ? t.nav.dashboard
                 : t.nav.newAnalysis;
@@ -2147,13 +2155,13 @@ const DashboardPage = () => {
             <Link to={navLink('affiliate')} aria-current={activeNav === 'affiliate' ? 'page' : undefined} className={footerItemClass(activeNav === 'affiliate')}>
               <SideItemBody collapsed={sidebarCollapsed} icon={<Handshake className="h-4 w-4" />} label={t.nav.affiliates} />
             </Link>
-            {/* Chat com o fundador: abre a bolha ja na conversa. */}
+            {/* Chat com o fundador: pagina /dashboard/chat (Chat.dc.html, 10/12/2026); a bolha segue com as 3 abas. */}
             {user && (
-              <button
-                type="button"
-                onClick={() => openChat('dashboard_menu')}
+              <Link
+                to={navLink('chat')}
+                aria-current={activeNav === 'chat' ? 'page' : undefined}
                 aria-label={chatUnread > 0 ? `${t.chat.menu} (${t.chat.unread.replace('{n}', String(chatUnread))})` : t.chat.menu}
-                className={footerItemClass(false)}
+                className={footerItemClass(activeNav === 'chat')}
               >
                 <SideItemBody
                   collapsed={sidebarCollapsed}
@@ -2161,7 +2169,7 @@ const DashboardPage = () => {
                   label={t.chat.menu}
                   badge={chatUnread > 0 ? { key: 'chat-unread', value: String(chatUnread), label: t.chat.unread.replace('{n}', String(chatUnread)) } : null}
                 />
-              </button>
+              </Link>
             )}
             <button type="button" onClick={() => void toggleTheme()} className={footerItemClass(false)}>
               <SideItemBody

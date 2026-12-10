@@ -1756,6 +1756,7 @@ export default {
     newTag: "Nouveau",
     badge: "{n} nouveautés",
     items: {
+      chatPage: { title: "Une page entière pour discuter avec Vinícius", body: "Discuter avec Vinícius ouvre maintenant une page entière depuis le menu latéral, ou depuis Plus sur mobile. La bulle garde le chat, l’avis et le signalement de problème." },
       assetSymbols: { title: "Le vrai symbole de l’actif", body: "Les actifs affichent maintenant leur symbole de marché : les deux drapeaux d’une paire forex, le logo de la crypto, un lingot d’or ou d’argent pour les métaux et le drapeau du pays pour les indices. Les autres actifs gardent leurs initiales. Il apparaît sur vos cartes de partage et dans les lignes de My Trades, Watching et du tableau de bord." },
       shareRead: { title: "Partagez la lecture du graphique", body: "Depuis n'importe quelle analyse, partagez la lecture en image ou en courte vidéo : actif, unité de temps, la lecture et l'heure à laquelle elle a été faite, avec votre fond et votre titre. Jamais d'entrée, de stop ni d'objectifs." },
       newLook: { title: "Un nouveau look, et un seul endroit pour partager vos trades", body: "L’espace connecté a un nouveau design. Partagez un trade clôturé ou toute la journée depuis My Trades, le Journal ou l’analyse : choisissez un fond ou une photo de votre appareil, modifiez le titre et téléchargez-le en story, post ou feed, en image ou en courte vidéo." },

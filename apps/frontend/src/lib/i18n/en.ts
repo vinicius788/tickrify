@@ -1756,6 +1756,7 @@ export default {
     newTag: "New",
     badge: "{n} new",
     items: {
+      chatPage: { title: "A full page to chat with Vinícius", body: "Chat with Vinícius now opens a full page from the side menu, or from More on your phone. The chat bubble still has the chat, feedback and problem report." },
       assetSymbols: { title: "Real asset symbols", body: "Assets now show their market symbol: the two flags of a forex pair, the coin logo for crypto, a gold or silver bar for metals and the country flag for indices. Other assets keep their initials. It shows on your share cards and in the rows of My Trades, Watching and the dashboard." },
       shareRead: { title: "Share your chart read", body: "From any analysis, share the read as an image or a short video: asset, timeframe, the read and the time it was made, with your background and headline. It never shows entry, stop or targets." },
       newLook: { title: "A new look, and one place to share your trades", body: "The logged-in area has a new design. Share a closed trade or a whole day from My Trades, the Journal or the analysis: pick a background or a photo from your device, edit the headline and download it as a story, post or feed image, or a short video." },
