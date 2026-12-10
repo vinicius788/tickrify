@@ -478,6 +478,9 @@ export type FunnelEvent =
   // Indique e ganhe (02/12/2026): copiar o link proprio nas Configuracoes.
   | 'referral_link_copied'
   | 'whats_new_viewed'
+  | 'agenda_viewed'
+  | 'agenda_filter_changed'
+  | 'agenda_event_expanded'
   | 'whats_new_item_clicked'
   // Grafico novo com operacao aberta ou analise recente do mesmo ativo (01/12/2026).
   | 'followup_prompt_shown'

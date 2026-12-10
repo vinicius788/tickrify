@@ -11,7 +11,7 @@ vi.mock('@/lib/analytics', async (importOriginal) => ({
 }));
 
 const PATHS: Record<MobileNavSection, string> = {
-  home: '/dashboard', new: '/dashboard/new', trades: '/dashboard/trades', journal: '/dashboard/journal', watching: '/dashboard/watching',
+  home: '/dashboard', new: '/dashboard/new', trades: '/dashboard/trades', journal: '/dashboard/journal', watching: '/dashboard/watching', agenda: '/dashboard/agenda',
   strategy: '/dashboard/strategy', plans: '/dashboard/plans', settings: '/dashboard/settings', news: '/dashboard/news', affiliate: '/dashboard/affiliate',
   chat: '/dashboard/chat',
 };
@@ -58,7 +58,7 @@ describe('ilha de navegacao do celular', () => {
     expect(current[0].getAttribute('data-nav')).toBe(section);
   });
 
-  it.each([['watching'], ['strategy'], ['plans'], ['settings'], ['news']] as const)('area dentro do Mais (%s) marca o Mais, sem aria-current na ilha', (section) => {
+  it.each([['watching'], ['agenda'], ['strategy'], ['plans'], ['settings'], ['news']] as const)('area dentro do Mais (%s) marca o Mais, sem aria-current na ilha', (section) => {
     show(section);
     expect(nav().querySelector('[aria-current="page"]')).toBeNull();
     expect(nav().querySelector('[data-nav="more"]')?.className).toContain('text-[var(--island-fg-active)]');

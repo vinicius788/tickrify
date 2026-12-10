@@ -3,7 +3,7 @@ import { errorText } from '@/lib/i18n/messages';
 import { useState, useEffect, useMemo, useCallback, useRef, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { History, CalendarDays, Eye, PlusCircle, Crown, AlertCircle, FlaskConical, LayoutGrid, CreditCard, Sliders, Handshake, MessageCircle, Settings, PanelLeftClose, PanelLeftOpen, Sparkles, Sun, Moon, Globe } from "lucide-react";
+import { History, CalendarDays, CalendarClock, Eye, PlusCircle, Crown, AlertCircle, FlaskConical, LayoutGrid, CreditCard, Sliders, Handshake, MessageCircle, Settings, PanelLeftClose, PanelLeftOpen, Sparkles, Sun, Moon, Globe } from "lucide-react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import * as Sentry from "@sentry/react";
 import { UserButton, useAuth, useUser } from "@clerk/clerk-react";
@@ -77,6 +77,7 @@ import RecapSection from "../dashboard/RecapSection";
 import MyAssets from "../dashboard/MyAssets";
 import SetupsSection from "../dashboard/SetupsSection";
 import WatchingPage from "../dashboard/WatchingPage";
+import AgendaPage, { AgendaStrip } from "../dashboard/AgendaPage";
 import SetupPage from "../dashboard/SetupPage";
 import TradePanel from "../dashboard/TradePanel";
 import { displayAsset, tradeQueryKey, type OpenTrade, type RecentSameAsset, type TradeCloseReason } from "@/lib/api";
@@ -191,7 +192,7 @@ const DATE_LOCALES: Record<string, string> = {
   pt: 'pt-BR', en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', ja: 'ja-JP',
 };
 
-type View = 'dashboard' | 'new-analysis' | 'sample' | 'my-trades' | 'journal' | 'watching' | 'strategy' | 'plans' | 'settings' | 'news' | 'affiliate' | 'chat' | 'setup' | 'analysis-result' | 'loading' | 'error' | 'locked';
+type View = 'dashboard' | 'new-analysis' | 'sample' | 'my-trades' | 'journal' | 'watching' | 'agenda' | 'strategy' | 'plans' | 'settings' | 'news' | 'affiliate' | 'chat' | 'setup' | 'analysis-result' | 'loading' | 'error' | 'locked';
 
 /**
  * Rotas do painel (05/10/2026). Antes era UMA rota so e as areas eram estado
@@ -206,6 +207,7 @@ type View = 'dashboard' | 'new-analysis' | 'sample' | 'my-trades' | 'journal' | 
  *   /dashboard/trades             My Trades (o historico)
  *   /dashboard/journal            diario
  *   /dashboard/watching           WATCH valendo, preco chegou, setups seguidos e encerrados
+ *   /dashboard/agenda             calendario economico da semana com cenarios (so leitura)
  *   /dashboard/strategy           perfil de estrategia
  *   /dashboard/plans              planos, sem sair do painel
  *   /dashboard/settings           conta, assinatura (portal da Stripe) e tema
@@ -213,14 +215,15 @@ type View = 'dashboard' | 'new-analysis' | 'sample' | 'my-trades' | 'journal' | 
  *   /dashboard/setups/:id         um setup acompanhado e as versoes dele
  *   /dashboard/new?setup=:id      atualizar esse setup (o envio de sempre)
  */
-type Section = 'home' | 'new' | 'sample' | 'analysis' | 'trades' | 'journal' | 'watching' | 'strategy' | 'plans' | 'settings' | 'news' | 'affiliate' | 'chat' | 'setups';
-type NavSection = 'home' | 'new' | 'trades' | 'journal' | 'watching' | 'strategy' | 'plans' | 'settings' | 'news' | 'affiliate' | 'chat';
+type Section = 'home' | 'new' | 'sample' | 'analysis' | 'trades' | 'journal' | 'watching' | 'agenda' | 'strategy' | 'plans' | 'settings' | 'news' | 'affiliate' | 'chat' | 'setups';
+type NavSection = 'home' | 'new' | 'trades' | 'journal' | 'watching' | 'agenda' | 'strategy' | 'plans' | 'settings' | 'news' | 'affiliate' | 'chat';
 const SECTION_PATH: Record<NavSection, string> = {
   home: '',
   new: '/new',
   trades: '/trades',
   journal: '/journal',
   watching: '/watching',
+  agenda: '/agenda',
   strategy: '/strategy',
   plans: '/plans',
   settings: '/settings',
@@ -238,7 +241,7 @@ function parseDashboardPath(pathname: string): { base: string; section: Section 
   if (first === 'new' && second === 'example' && third && rest.length === 3) return { base, section: 'sample', param: third };
   if (first === 'analysis' && second && rest.length === 2) return { base, section: 'analysis', param: decodeURIComponent(second) };
   if (first === 'setups' && second && rest.length === 2) return { base, section: 'setups', param: decodeURIComponent(second) };
-  if (rest.length === 1 && ['trades', 'journal', 'watching', 'strategy', 'plans', 'settings', 'news', 'affiliate', 'chat'].includes(first)) {
+  if (rest.length === 1 && ['trades', 'journal', 'watching', 'agenda', 'strategy', 'plans', 'settings', 'news', 'affiliate', 'chat'].includes(first)) {
     return { base, section: first as Section, param: null };
   }
   return { base, section: null, param: null };
@@ -718,6 +721,8 @@ const DashboardPage = () => {
         return 'journal';
       case 'watching':
         return 'watching';
+      case 'agenda':
+        return 'agenda';
       case 'strategy':
         return 'strategy';
       case 'plans':
@@ -1318,6 +1323,9 @@ const DashboardPage = () => {
         {/* My assets: niveis do dia dos ativos da pessoa, so codigo e velas reais. */}
         {!isDemo && !freeLocked && <MyAssets base={base} newAccount={!loadingAnalyses && rawAnalyses.length === 0} />}
 
+        {/* Agenda: proximo evento High dos ativos da pessoa nas proximas 24h (some sem evento). */}
+        {!isDemo && <AgendaStrip base={base} />}
+
         {/* Grid do Dashboard.dc.html: coluna larga (desempenho, semana e espelho, recentes)
             e coluna de 350px (Drop a chart, Today, setups, alertas e recap). Os blocos sem par
             no modelo ficam nos lugares em que cabem no grid, nunca empilhados no fim. */}
@@ -1713,6 +1721,17 @@ const DashboardPage = () => {
           );
         }
         return <WatchingPage base={base} eyebrow={viewEyebrow()} onStartAnalysis={resetNewAnalysisView} />;
+      case 'agenda':
+        // Demo nao tem conta: a rota da agenda pede login.
+        if (isDemo) {
+          return (
+            <div>
+              {viewEyebrow()}
+              <h1 className="tk-display mt-0.5 text-2xl md:text-[30px]">{t.agenda.title}</h1>
+            </div>
+          );
+        }
+        return <AgendaPage eyebrow={viewEyebrow()} onStartAnalysis={resetNewAnalysisView} />;
       case 'strategy':
         return <StrategyProfile />;
       case 'setup':
@@ -1998,6 +2017,8 @@ const DashboardPage = () => {
         ? t.nav.journal
         : activeNav === 'watching'
         ? t.nav.watching
+        : activeNav === 'agenda'
+        ? t.agenda.title
         : activeNav === 'strategy'
           ? t.nav.strategy
           : activeNav === 'plans'
@@ -2128,6 +2149,9 @@ const DashboardPage = () => {
                 label={t.nav.watching}
                 badge={alertsUnseen > 0 ? { key: 'alerts-unseen', value: String(alertsUnseen), label: t.alerts.menuBadge.replace('{n}', String(alertsUnseen)) } : null}
               />
+            </Link>
+            <Link to={navLink('agenda')} aria-current={activeNav === 'agenda' ? 'page' : undefined} className={navItemClass('agenda')}>
+              <SideItemBody collapsed={sidebarCollapsed} icon={<CalendarClock className="h-4 w-4" />} label={t.nav.agenda} />
             </Link>
             <Link to={navLink('strategy')} aria-current={activeNav === 'strategy' ? 'page' : undefined} className={navItemClass('strategy')}>
               <SideItemBody collapsed={sidebarCollapsed} icon={<Sliders className="h-4 w-4" />} label={t.nav.strategy} />

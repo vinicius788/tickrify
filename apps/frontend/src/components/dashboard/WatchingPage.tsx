@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { useAuth } from '@clerk/clerk-react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Eye, ImageOff, X } from 'lucide-react';
+import { CalendarClock, Eye, ImageOff, X } from 'lucide-react';
 import { formatNumber } from '@/lib/i18n';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { useToast } from '@/hooks/use-toast';
@@ -33,6 +33,7 @@ import {
 import { NearNote, WatchVerdict } from './PendingLevels';
 import SetupsSection from './SetupsSection';
 import AssetMark from '@/components/dashboard/AssetMark';
+import { formatCountdown, minutesFromNow, strongEventBefore, useAgendaWeek, type AgendaWeek } from '@/lib/agenda';
 
 // Aba Watching (10/11/2026). O WATCH e o inicio do trade, nao o trade: mora
 // aqui, fora do My Trades e do Diario. Desfecho = o que o mercado fez, pela
@@ -101,7 +102,7 @@ function useAlertChannels(t: ReturnType<typeof useLanguage>['t']) {
   return { known, channels };
 }
 
-function WatchRow({ item, now, base, imageUrl }: { item: WatchingItem; now: number; base: string; imageUrl: string | null }) {
+function WatchRow({ item, now, base, imageUrl, agenda }: { item: WatchingItem; now: number; base: string; imageUrl: string | null; agenda: AgendaWeek | undefined }) {
   const { t, language } = useLanguage();
   const w = t.watching;
   const p = t.pending;
@@ -119,6 +120,8 @@ function WatchRow({ item, now, base, imageUrl }: { item: WatchingItem; now: numb
   const tone = watchTone(watch, now);
   const closed = tone !== 'watching';
   const review = watchNeedsReview(item);
+  // Evento High do ativo antes do fim da validade do nivel (Agenda, so leitura).
+  const strong = closed ? null : strongEventBefore(agenda, item.symbol, watch.expiresAt ? Date.parse(watch.expiresAt) : now + 24 * 3_600_000, now);
 
   const pct = closed ? null : alertDistancePct({ level: watch.level, lastPrice: item.lastPrice });
   const distance = pct === null
@@ -174,6 +177,17 @@ function WatchRow({ item, now, base, imageUrl }: { item: WatchingItem; now: numb
             </span>
           )}
         </div>
+        {strong ? (
+          <Link
+            key="agenda"
+            to={`${base}/agenda?from=watching`}
+            data-testid="watch-agenda-badge"
+            className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+          >
+            <CalendarClock className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <span key={strong.id}>{t.agenda.badge.replace('{title}', `${strong.currency} ${strong.title}`).replace('{time}', formatCountdown(minutesFromNow(strong, now), t.agenda))}</span>
+          </Link>
+        ) : null}
         <p className="mt-0.5 text-[13px] tabular-nums text-[var(--text-secondary)]">
           <PriceTemplate template={levelTemplate} prices={{ price: { value: watch.level, text: price(watch.level) } }} />
         </p>
@@ -279,6 +293,8 @@ const WatchingPage = ({ base, eyebrow, onStartAnalysis }: { base: string; eyebro
   const now = useExpiryClock(nextExpiry);
   // Print de cada analise: a lista do painel (mesmo cache do Inicio e do My Trades). Nada de velas.
   const { analyses } = useAnalyses(40);
+  // Agenda: moedas dos ativos do Vigiando, para o selo de evento forte.
+  const agenda = useAgendaWeek(items.length > 0, items.map((item) => item.symbol ?? '').filter(Boolean)).data;
   const images = useMemo(() => new Map(analyses.map((x) => [x.id, typeof x.imageUrl === 'string' && x.imageUrl.trim() ? x.imageUrl : null])), [analyses]);
   const { known, channels } = useAlertChannels(t);
 
@@ -366,7 +382,7 @@ const WatchingPage = ({ base, eyebrow, onStartAnalysis }: { base: string; eyebro
               <p key="none" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-8 text-center text-sm text-[var(--text-secondary)]">{w.empty}</p>
             ) : (
               <ul key="grid" className="grid items-stretch gap-2.5 md:grid-cols-2 xl:grid-cols-3">
-                {visible.map((item) => <WatchRow key={item.analysisId} item={item} now={now} base={base} imageUrl={images.get(item.analysisId) ?? null} />)}
+                {visible.map((item) => <WatchRow key={item.analysisId} item={item} now={now} base={base} imageUrl={images.get(item.analysisId) ?? null} agenda={agenda} />)}
               </ul>
             )}
           </section>

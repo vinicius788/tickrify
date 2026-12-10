@@ -1,0 +1,104 @@
+import { useAuth } from '@clerk/clerk-react';
+import { useQuery } from '@tanstack/react-query';
+import { buildApiUrl } from './api';
+
+/**
+ * Agenda (10/12/2026): `GET /api/calendar/week`. So leitura; o que esta aqui
+ * nunca vai para a analise. A tela da Agenda, a faixa do inicio e o selo do
+ * Vigiando leem o mesmo cache (uma chamada por conjunto de ativos).
+ */
+export type Tendency = 'up' | 'down';
+export interface ScenarioSide { currency: 'strengthen' | 'weaken'; assets: Array<{ symbol: string; tendency: Tendency }> }
+export interface AgendaReactionItem { symbol: string; move5m: number; move1h: number; move4h: number; pct1h: number }
+export interface AgendaHistory { symbol: string; n: number; avgAbs1h: number; maxAbs1h: number }
+
+export interface AgendaEvent {
+  id: string;
+  currency: string;
+  title: string;
+  impact: 'High' | 'Medium';
+  eventAt: string;
+  allDay: boolean;
+  forecast: string | null;
+  previous: string | null;
+  minutesUntil: number;
+  affectedSymbols: string[];
+  family: { id: string; kind: 'numeric' | 'speech' } | null;
+  scenarios: { above: ScenarioSide; below: ScenarioSide } | null;
+  reaction: { status: 'measured'; items: AgendaReactionItem[] } | { status: 'measuring' } | null;
+  history: AgendaHistory[];
+}
+
+export interface AgendaWeek {
+  degraded: boolean;
+  generatedAt: string;
+  myAssets: string[];
+  currencies: Record<string, string[]>;
+  events: AgendaEvent[];
+}
+
+/** `symbols` = ativos a cruzar alem do "My assets" (ex.: os do Vigiando). */
+export function useAgendaWeek(enabled: boolean, symbols: string[] = []) {
+  const { getToken } = useAuth();
+  const list = [...new Set(symbols.map((s) => s.trim().toUpperCase()).filter(Boolean))].sort().slice(0, 20);
+  return useQuery({
+    queryKey: ['agenda-week', list.join(',')],
+    queryFn: async (): Promise<AgendaWeek> => {
+      const token = await getToken();
+      const qs = list.length ? `?symbols=${encodeURIComponent(list.join(','))}` : '';
+      const res = await fetch(buildApiUrl(`/api/calendar/week${qs}`), {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (!res.ok) throw new Error(`agenda_${res.status}`);
+      return (await res.json()) as AgendaWeek;
+    },
+    enabled,
+    staleTime: 5 * 60_000,
+    refetchInterval: 10 * 60_000,
+    refetchOnWindowFocus: true,
+    retry: 1,
+  });
+}
+
+/** O evento mexe com o ativo? Pelas moedas do ativo que o servidor devolveu (regra do news guard). */
+export function eventTouches(event: Pick<AgendaEvent, 'currency'>, symbol: string, currencies: Record<string, string[]>): boolean {
+  return (currencies[symbol.toUpperCase()] ?? []).includes(event.currency);
+}
+
+/** Minutos ate o evento contados de agora (a resposta fica em cache por minutos). */
+export const minutesFromNow = (event: Pick<AgendaEvent, 'eventAt'>, now: number) => Math.round((Date.parse(event.eventAt) - now) / 60_000);
+
+/** "1h 20m" / "40 min" pelos moldes do idioma. */
+export function formatCountdown(minutes: number, units: { hm: string; min: string }): string {
+  const m = Math.max(0, minutes);
+  if (m < 60) return units.min.replace('{m}', String(m));
+  return units.hm.replace('{h}', String(Math.floor(m / 60))).replace('{m}', String(m % 60));
+}
+
+/** Dia local (AAAA-MM-DD no fuso do aparelho) para agrupar. */
+export function localDayKey(iso: string | number): string {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Proximo evento High dos ativos da pessoa nas proximas 24h (faixa do inicio). */
+export function nextStrongEvent(week: AgendaWeek | undefined, now: number): { event: AgendaEvent; assets: string[] } | null {
+  if (!week || week.degraded || week.myAssets.length === 0) return null;
+  for (const event of week.events) {
+    const m = minutesFromNow(event, now);
+    if (event.impact !== 'High' || m < 0 || m > 24 * 60) continue;
+    const assets = week.myAssets.filter((s) => eventTouches(event, s, week.currencies));
+    if (assets.length) return { event, assets };
+  }
+  return null;
+}
+
+/** Primeiro evento High do ativo entre agora e `untilMs` (selo do Vigiando). */
+export function strongEventBefore(week: AgendaWeek | undefined, symbol: string | null, untilMs: number, now: number): AgendaEvent | null {
+  if (!week || week.degraded || !symbol) return null;
+  return week.events.find((e) => {
+    const at = Date.parse(e.eventAt);
+    return e.impact === 'High' && at >= now && at <= untilMs && eventTouches(e, symbol, week.currencies);
+  }) ?? null;
+}

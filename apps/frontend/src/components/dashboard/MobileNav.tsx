@@ -1,6 +1,7 @@
 import { useEffect, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  CalendarClock,
   BookOpen,
   CreditCard,
   Eye,
@@ -29,7 +30,7 @@ import { COMMUNITY_URL, track, trackCommunityClick } from '@/lib/analytics';
  * barra lateral); nada aqui troca de area por estado. Os itens saem das duas
  * listas abaixo: area nova no "Mais" e uma linha em MORE_ITEMS.
  */
-export type MobileNavSection = 'home' | 'new' | 'trades' | 'journal' | 'watching' | 'strategy' | 'plans' | 'settings' | 'news' | 'affiliate' | 'chat';
+export type MobileNavSection = 'home' | 'new' | 'trades' | 'journal' | 'watching' | 'agenda' | 'strategy' | 'plans' | 'settings' | 'news' | 'affiliate' | 'chat';
 type Messages = ReturnType<typeof useLanguage>['t'];
 type Counter = 'alerts' | 'chat' | 'news';
 type Target =
@@ -53,6 +54,7 @@ export const BAR_ITEMS: NavItem[] = [
 
 export const MORE_ITEMS: NavItem[] = [
   { id: 'watching', icon: Eye, label: (t) => t.nav.watching, target: { kind: 'section', section: 'watching' }, counter: 'alerts' },
+  { id: 'agenda', icon: CalendarClock, label: (t) => t.nav.agenda, target: { kind: 'section', section: 'agenda' } },
   { id: 'strategy', icon: Sliders, label: (t) => t.nav.strategy, target: { kind: 'section', section: 'strategy' } },
   { id: 'plans', icon: CreditCard, label: (t) => t.nav.plans, target: { kind: 'section', section: 'plans' } },
   { id: 'settings', icon: Settings, label: (t) => t.nav.settings, target: { kind: 'section', section: 'settings' } },
