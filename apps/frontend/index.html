@@ -145,7 +145,7 @@
     </style>
   </head>
   <body>
-    <script>(function(d,p){if(/^\/(dashboard|demo|admin)(\/|$)/.test(p))d.classList.add('tk-boot');try{if(/^\/(dashboard|demo|admin)(\/|$)/.test(p)&&localStorage.getItem('tickrify_theme')==='light')d.setAttribute('data-theme','light')}catch(e){}})(document.documentElement,location.pathname)</script>
+    <script>(function(d,p){if(/^\/(dashboard|demo|admin)(\/|$)/.test(p))d.classList.add('tk-boot');try{if(/^\/(dashboard|demo|admin)(\/|$)/.test(p)&&localStorage.getItem('tickrify_theme')==='light'){d.setAttribute('data-theme','light');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#f6f6f7')}}catch(e){}})(document.documentElement,location.pathname)</script>
     <div id="root"><div class="ph-load"><img src="/mark.png" alt="" width="64" height="77" /></div><div class="ph-bar"><span><img src="/mark.png" alt="Tickrify" width="30" height="36" /></span></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

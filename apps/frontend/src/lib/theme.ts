@@ -32,12 +32,26 @@ export function getStoredTheme(): Theme {
   }
 }
 
-/** Liga o tema guardado so na area logada. Chamado a cada troca de rota. */
-export function applyThemeForPath(pathname: string): void {
+/**
+ * Cor da barra do sistema e da janela do app instalado (meta theme-color,
+ * 10/12/2026): fundo do tema claro (--bg do [data-theme='light']) quando o
+ * claro esta ligado, senao o escuro do index.html e do manifest. Segue a
+ * escolha da pessoa, nunca o sistema. O script do index.html usa os mesmos valores.
+ */
+export const THEME_COLORS: Record<Theme, string> = { dark: '#050508', light: '#f6f6f7' };
+
+/** Liga ou desliga o tema claro no documento e acerta o theme-color junto. */
+export function setDocumentTheme(theme: Theme): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  if (THEMED_AREA.test(pathname) && getStoredTheme() === 'light') root.setAttribute('data-theme', 'light');
+  if (theme === 'light') root.setAttribute('data-theme', 'light');
   else root.removeAttribute('data-theme');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLORS[theme]);
+}
+
+/** Liga o tema guardado so na area logada. Chamado a cada troca de rota. */
+export function applyThemeForPath(pathname: string): void {
+  setDocumentTheme(THEMED_AREA.test(pathname) && getStoredTheme() === 'light' ? 'light' : 'dark');
 }
 
 /** Grava a escolha no aparelho e aplica na hora (sem recarregar). */

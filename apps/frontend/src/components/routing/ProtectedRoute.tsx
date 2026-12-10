@@ -3,7 +3,7 @@ import { Navigate, useLocation } from "react-router-dom";
 import { ReactNode, useEffect, useLayoutEffect } from "react";
 import BrandLoader from "../ui/BrandLoader";
 import { setPageTranslatable } from "@/lib/utils";
-import { applyThemeForPath, syncAccountPreferences } from "@/lib/theme";
+import { applyThemeForPath, setDocumentTheme, syncAccountPreferences } from "@/lib/theme";
 
 interface ProtectedRouteProps {
   children: ReactNode;
@@ -22,7 +22,7 @@ const ProtectedRoute = ({ children }: ProtectedRouteProps) => {
     applyThemeForPath(window.location.pathname);
     return () => {
       setPageTranslatable(true);
-      document.documentElement.removeAttribute('data-theme');
+      setDocumentTheme('dark');
     };
   }, []);
 

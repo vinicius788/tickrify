@@ -1,7 +1,7 @@
 {
   "name": "Tickrify",
   "short_name": "Tickrify",
-  "description": "AI chart analysis with level alerts on your phone.",
+  "description": "AI chart analysis with entry, stop and target levels, price alerts and an economic calendar for your assets.",
   "id": "/dashboard",
   "start_url": "/dashboard?utm_source=pwa",
   "scope": "/",
@@ -26,6 +26,42 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "New analysis",
+      "short_name": "Analyze",
+      "url": "/dashboard/new?utm_source=pwa_shortcut",
+      "icons": [
+        {
+          "src": "/app-icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Watching",
+      "url": "/dashboard/watching?utm_source=pwa_shortcut",
+      "icons": [
+        {
+          "src": "/app-icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Agenda",
+      "url": "/dashboard/agenda?utm_source=pwa_shortcut",
+      "icons": [
+        {
+          "src": "/app-icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ],
   "share_target": {
