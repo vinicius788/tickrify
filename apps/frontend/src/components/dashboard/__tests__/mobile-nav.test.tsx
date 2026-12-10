@@ -2,13 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
-import { BAR_ITEMS, MORE_ITEMS, MobileNav, type MobileNavSection } from '@/components/dashboard/MobileNav';
-
-const track = vi.fn();
-vi.mock('@/lib/analytics', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/analytics')>()),
-  trackCommunityClick: (location: string) => track(location),
-}));
+import { BAR_ITEMS, MORE_GROUPS, MORE_ITEMS, MobileNav, type MobileNavSection } from '@/components/dashboard/MobileNav';
 
 const PATHS: Record<MobileNavSection, string> = {
   home: '/dashboard', new: '/dashboard/new', trades: '/dashboard/trades', journal: '/dashboard/journal', watching: '/dashboard/watching', agenda: '/dashboard/agenda',
@@ -39,26 +33,26 @@ const nav = () => screen.getByTestId('bottom-nav');
 describe('ilha de navegacao do celular', () => {
   beforeEach(() => {
     window.localStorage.setItem('tickrify-language', 'en');
-    track.mockClear();
   });
   afterEach(cleanup);
 
-  it('5 itens na ordem combinada, com o Analisar no meio, numa nav com nome', () => {
+  it('barra na ordem combinada: Home, My Trades, +, Watching, Calendar e o Mais, numa nav com nome', () => {
     show('home');
     expect(screen.getByRole('navigation', { name: 'Dashboard navigation' })).toBe(nav());
     const items = [...nav().querySelectorAll('[data-nav]')].map((el) => el.getAttribute('data-nav'));
-    expect(items).toEqual(['home', 'journal', 'new', 'trades', 'more']);
-    expect(BAR_ITEMS).toHaveLength(4);
+    expect(items).toEqual(['home', 'trades', 'new', 'watching', 'agenda', 'more']);
+    expect(BAR_ITEMS).toHaveLength(5);
+    expect(within(nav()).getByRole('link', { name: 'Calendar' }).getAttribute('href')).toBe('/dashboard/agenda');
   });
 
-  it.each([['home'], ['journal'], ['new'], ['trades']] as const)('item ativo pela URL: %s', (section) => {
+  it.each([['home'], ['trades'], ['new'], ['watching'], ['agenda']] as const)('item ativo pela URL: %s', (section) => {
     show(section);
     const current = nav().querySelectorAll('[aria-current="page"]');
     expect(current).toHaveLength(1);
     expect(current[0].getAttribute('data-nav')).toBe(section);
   });
 
-  it.each([['watching'], ['agenda'], ['strategy'], ['plans'], ['settings'], ['news']] as const)('area dentro do Mais (%s) marca o Mais, sem aria-current na ilha', (section) => {
+  it.each([['journal'], ['strategy'], ['plans'], ['settings'], ['affiliate'], ['news'], ['chat']] as const)('area dentro do Mais (%s) marca o Mais, sem aria-current na ilha', (section) => {
     show(section);
     expect(nav().querySelector('[aria-current="page"]')).toBeNull();
     expect(nav().querySelector('[data-nav="more"]')?.className).toContain('text-[var(--island-fg-active)]');
@@ -72,15 +66,16 @@ describe('ilha de navegacao do celular', () => {
     }
   });
 
-  it('contadores: alertas (Watching) e chat ficam no Mais, somados na ilha e um em cada linha', () => {
+  it('contadores: alertas no Watching da barra; chat no Mais, somado no botao do Mais', () => {
     show('home', { alerts: 2, chat: 3 });
-    expect(within(nav()).getByLabelText('5 new in More').textContent).toBe('5');
-    expect(nav().querySelector('[data-nav="home"] [data-testid="bottom-nav-counter"]')).toBeNull();
+    expect(within(nav()).getByLabelText('2 price alerts reached').textContent).toBe('2');
+    expect(nav().querySelector('[data-nav="watching"] [data-testid="bottom-nav-counter"]')).not.toBeNull();
+    expect(within(nav()).getByLabelText('3 new in More').textContent).toBe('3');
     fireEvent.click(within(nav()).getByRole('button', { name: /More/ }));
     const sheet = screen.getByTestId('bottom-nav-more');
-    expect(within(sheet).getByLabelText('2 price alerts reached').textContent).toBe('2');
     expect(within(sheet).getByLabelText(/3/).textContent).toBe('3');
-    fireEvent.click(within(sheet).getByRole('link', { name: /Watching/ }));
+    expect(within(sheet).queryByRole('link', { name: /Watching/ })).toBeNull();
+    fireEvent.click(nav().querySelector('[data-nav="watching"]')!);
     expect(screen.getByTestId('where').textContent).toBe('/dashboard/watching');
   });
 
@@ -99,24 +94,28 @@ describe('ilha de navegacao do celular', () => {
     expect(screen.queryByTestId('bottom-nav-counter')).toBeNull();
   });
 
-  it('Mais abre a folha com os itens da lista e navega pela URL', () => {
+  it('Mais abre a folha em 3 grupos com titulo, na ordem combinada, e navega pela URL', () => {
     show('home');
     fireEvent.click(within(nav()).getByRole('button', { name: 'More' }));
     const sheet = screen.getByTestId('bottom-nav-more');
     expect(within(sheet).getAllByRole('listitem')).toHaveLength(MORE_ITEMS.length);
+    const groups = within(sheet).getAllByRole('region');
+    expect(groups.map((g) => g.getAttribute('aria-labelledby'))).toEqual(MORE_GROUPS.map((g) => `more-group-${g.id}`));
+    const names = groups.map((g) => [
+      within(g).getByRole('heading').textContent,
+      within(g).getAllByRole('link').map((a) => a.textContent),
+    ]);
+    expect(names).toEqual([
+      ['Trading', ['Journal', 'Strategy']],
+      ['Account', ['Plans', 'Settings', 'Affiliate program']],
+      ['Help', ["What's new", 'Chat with Vinícius']],
+    ]);
     fireEvent.click(within(sheet).getByRole('link', { name: 'Plans' }));
     expect(screen.getByTestId('where').textContent).toBe('/dashboard/plans');
   });
 
-  it('Mais: chat abre a pagina /dashboard/chat e o Discord abre em nova aba com o evento', () => {
+  it('Mais: chat abre a pagina /dashboard/chat', () => {
     show('home');
-    fireEvent.click(within(nav()).getByRole('button', { name: 'More' }));
-    const sheet = screen.getByTestId('bottom-nav-more');
-    const discord = within(sheet).getByRole('link', { name: 'Join our Discord community' });
-    expect(discord.getAttribute('target')).toBe('_blank');
-    expect(discord.getAttribute('rel')).toBe('noopener noreferrer');
-    fireEvent.click(discord);
-    expect(track).toHaveBeenCalledWith('app');
     fireEvent.click(within(nav()).getByRole('button', { name: 'More' }));
     fireEvent.click(within(screen.getByTestId('bottom-nav-more')).getByRole('link', { name: /Chat/ }));
     expect(screen.getByTestId('where').textContent).toBe('/dashboard/chat');

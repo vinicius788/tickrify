@@ -1087,9 +1087,9 @@ describe('DashboardPage', () => {
     });
 
     it('celular: ilha embaixo com o item ativo pela URL, sem a barra de abas do topo', async () => {
-      renderDashboard('/dashboard/journal');
+      renderDashboard('/dashboard/agenda');
       const nav = await screen.findByRole('navigation', { name: 'Navegação do painel' });
-      expect(nav.querySelector('[aria-current="page"]')?.getAttribute('data-nav')).toBe('journal');
+      expect(nav.querySelector('[aria-current="page"]')?.getAttribute('data-nav')).toBe('agenda');
       expect(document.querySelector('a.flex-auto')).toBeNull();
       // Folga embaixo para nada ficar atras da ilha e da bolha de suporte (mais a area de seguranca do iPhone).
       expect(document.querySelector('main')?.className).toContain('pb-[calc(env(safe-area-inset-bottom,0px)+9.5rem)]');
