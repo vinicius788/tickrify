@@ -424,37 +424,97 @@ const triggerClass =
   'gap-1.5 border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]';
 
 /**
- * Kit do afiliado aprovado (/affiliate): o post com o cupom dele, em imagem ou
- * video, e a legenda pronta. Texto do modal em ingles, como o painel.
+ * Kit do afiliado aprovado (/affiliate, AffiliateHome.dc.html, 10/12/2026): a
+ * previa do post com o cupom dele embutida na pagina, os 3 tamanhos e os
+ * downloads de imagem e video. Mesmo renderer e mesmo evento
+ * `affiliate_kit_shared` (o `opened` agora sai quando o kit aparece).
  */
-export function AffiliateShareButton({ data }: { data: AffiliateShareData }) {
-  const [open, setOpen] = useState(false);
+export function AffiliateKit({ data, className }: { data: AffiliateShareData; className?: string }) {
+  const { t } = useLanguage();
+  const s = t.analysis.share;
   const model = useMemo(() => buildAffiliateCard(data), [data]);
   const onTrack = useCallback<OnTrack>((step, props) => track('affiliate_kit_shared', { step, ...props }), []);
+  const [format, setFormat] = useState<ShareFormat>('story');
+  const scene = useMemo(() => cardScene(model, format), [model, format]);
+  const preview = useScenePreview(scene, 500);
+  const actions = useShareActions(scene, preview.ready, buildAffiliateCaption(data, 'post'), `tickrify-${slugify(data.couponCode)}-${format}`, (step, props) =>
+    onTrack(step, { format, ...props }),
+  );
+  useEffect(() => {
+    onTrack('opened');
+  }, [onTrack]);
+  const formatLabel: Record<ShareFormat, string> = { post: s.formatPost, feed: s.formatFeed, story: s.formatStory };
+  const ready = preview.ready;
+  const ghost = 'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)] disabled:opacity-50';
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => {
-          setOpen(true);
-          onTrack('opened');
-        }}
-        className="inline-flex items-center justify-center rounded-xl bg-[var(--inverse-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90"
-      >
-        Open your post
-      </button>
-      <ShareDialog
-        open={open}
-        onOpenChange={setOpen}
-        title="Your post, ready to share"
-        note="Your code and your link are on it. Download it as an image or a short video, in the size each network uses."
-        model={model}
-        shareText={buildAffiliateCaption(data, 'post')}
-        fileBase={`tickrify-${slugify(data.couponCode)}`}
-        onTrack={onTrack}
-      />
-    </>
+    <section className={className} aria-labelledby="affiliate-kit">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 id="affiliate-kit" className="text-[15px] font-semibold text-[var(--text-primary)]">Your post kit</h2>
+          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">Story, feed and post sizes. Image or video. Your code is already on it.</p>
+        </div>
+        <div className="inline-flex rounded-[12px] bg-[var(--fill-2)] p-1" role="group" aria-label="Size">
+          {(['story', 'feed', 'post'] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={format === value}
+              onClick={() => setFormat(value)}
+              className={`rounded-[9px] px-3 py-1.5 text-xs font-semibold transition-colors ${
+                format === value ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-sm' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {formatLabel[value]}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-4">
+        <ScenePreview preview={preview} rounded="rounded-[18px]" />
+      </div>
+
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={actions.onDownload}
+          disabled={!ready}
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-[12px] bg-[var(--inverse-bg)] text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60"
+        >
+          {s.downloadImage}
+        </button>
+        {actions.videoType ? (
+          <button
+            key="video"
+            type="button"
+            onClick={actions.onVideo}
+            disabled={!ready || actions.recording}
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-60"
+          >
+            {actions.recording ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            {actions.recording ? <span key="rec">{s.recording}</span> : <span key="dl">{s.downloadVideo}</span>}
+          </button>
+        ) : null}
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-1">
+        <button type="button" onClick={actions.onX} disabled={!ready} className={ghost}>{s.postX}</button>
+        <button type="button" onClick={actions.onCopy} disabled={!ready} className={ghost}>
+          <Copy className="h-3.5 w-3.5" />
+          {s.copy}
+        </button>
+        {actions.nativeShare ? (
+          <button key="native" type="button" onClick={actions.onNative} disabled={!ready} className={ghost}>
+            <Share2 className="h-3.5 w-3.5" />
+            {s.more}
+          </button>
+        ) : null}
+        <button type="button" onClick={preview.replay} disabled={!ready} className={ghost}>
+          <RotateCcw className="h-3.5 w-3.5" />
+          {s.replay}
+        </button>
+      </div>
+    </section>
   );
 }
 

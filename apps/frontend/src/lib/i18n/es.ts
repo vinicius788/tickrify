@@ -806,6 +806,7 @@ export default {
       postX: 'Publicar en X',
       copy: 'Copiar imagen',
       download: 'Descargar',
+      downloadImage: 'Descargar imagen',
       more: 'Más',
       copied: 'Imagen copiada',
       copiedPaste: 'Imagen copiada, pégala en el post',

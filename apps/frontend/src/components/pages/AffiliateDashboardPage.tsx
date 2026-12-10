@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useUser } from '@clerk/clerk-react';
 import { useToast } from '@/hooks/use-toast';
-import { AffiliateShareButton } from '@/components/dashboard/ShareCard';
+import { Copy } from 'lucide-react';
+import { AffiliateKit } from '@/components/dashboard/ShareCard';
 import { track } from '@/lib/analytics';
 import { buildAffiliateCaption, type AffiliateCaption, type AffiliateShareData } from '@/lib/share-card';
 import {
@@ -216,22 +217,28 @@ function ApplicationForm({
 
 const date = (iso: string | null) => (iso ? new Date(iso).toISOString().slice(0, 10) : '');
 
-function CopyField({ label, value }: { label: string; value: string }) {
+function useCopy() {
   const { toast } = useToast();
-  const copy = async () => {
+  return async (value: string, label: string): Promise<boolean> => {
     try {
       await navigator.clipboard.writeText(value);
       toast({ title: `${label} copied` });
+      return true;
     } catch {
       toast({ title: 'Could not copy. Select the text and copy it manually.' });
+      return false;
     }
   };
+}
+
+function CopyField({ label, value }: { label: string; value: string }) {
+  const copy = useCopy();
   return (
     <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
       <div className="text-xs text-[var(--text-secondary)]">{label}</div>
       <div className="mt-1.5 flex items-center gap-1.5">
         <code className="min-w-0 flex-1 truncate rounded-[10px] bg-[var(--fill-2)] px-3 py-2.5 font-mono text-[13px] text-[var(--text-primary)]">{value}</code>
-        <button type="button" onClick={copy} className={smallButton}>
+        <button type="button" onClick={() => void copy(value, label)} className={smallButton}>
           Copy
         </button>
       </div>
@@ -245,56 +252,33 @@ const CAPTIONS: Array<{ kind: AffiliateCaption; label: string; hint: string }> =
   { kind: 'dm', label: 'Direct message', hint: 'For when someone asks what you use.' },
 ];
 
-/**
- * Kit pronto do afiliado ativo (02/12/2026): o post com o cupom (imagem ou
- * video, renderizado no navegador por `lib/share-card.ts`) e tres legendas
- * para copiar. Nada e gravado nem publicado daqui.
- */
-function PostKit({ data }: { data: AffiliateShareData }) {
-  const { toast } = useToast();
-  const copy = async (kind: AffiliateCaption, label: string) => {
-    try {
-      await navigator.clipboard.writeText(buildAffiliateCaption(data, kind));
-      track('affiliate_caption_copied', { kind });
-      toast({ title: `${label} copied` });
-    } catch {
-      toast({ title: 'Could not copy. Select the text and copy it manually.' });
-    }
-  };
+/** Tres legendas prontas para copiar (o post vem do AffiliateKit). Nada e gravado nem publicado daqui. */
+function Captions({ data }: { data: AffiliateShareData }) {
+  const copy = useCopy();
   return (
-    <div className="flex flex-col gap-2.5 lg:flex-row">
-      <div className="min-w-0 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-[18px] lg:flex-[1_1_360px] lg:self-start">
-        <span className="text-xs text-[var(--text-secondary)]">Your post kit</span>
-        <h3 className="mt-1 text-[15px] font-semibold text-[var(--text-primary)]">Your code, ready to post</h3>
-        <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-secondary)]">
-          An image with your coupon code and your link, in the sizes of a post, a feed and a story, plus a short video
-          version. Pair it with one of the captions below.
-        </p>
-        <div className="mt-4">
-          <AffiliateShareButton data={data} />
-        </div>
-      </div>
-      <div className="min-w-0 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 lg:flex-[1_1_320px]">
-        <div className="text-sm font-semibold text-[var(--text-primary)]">Captions</div>
-        <div className="mt-2.5 flex flex-col gap-2">
-          {CAPTIONS.map((c) => (
-            <div key={c.kind} className="flex flex-col rounded-[14px] bg-[var(--fill-2)] p-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="text-[13px] font-semibold text-[var(--text-primary)]">{c.label}</div>
-                <button
-                  type="button"
-                  onClick={() => copy(c.kind, c.label)}
-                  aria-label={`Copy ${c.label.toLowerCase()}`}
-                  className={smallButton}
-                >
-                  Copy
-                </button>
+    <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
+      <div className="text-sm font-semibold text-[var(--text-primary)]">Captions</div>
+      <div className="mt-2.5 flex flex-col gap-2">
+        {CAPTIONS.map((c) => {
+          const text = buildAffiliateCaption(data, c.kind);
+          return (
+            <div key={c.kind} className="flex items-start gap-2 rounded-[14px] bg-[var(--fill-2)] p-3">
+              <div className="min-w-0 flex-1">
+                <div className="text-[11px] font-semibold text-[var(--text-secondary)]" title={c.hint}>{c.label}</div>
+                <p className="mt-1 whitespace-pre-line text-[13px] text-[var(--text-primary)]">{text}</p>
               </div>
-              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{c.hint}</p>
-              <p className="mt-2 whitespace-pre-line text-[13px] text-[var(--text-primary)]">{buildAffiliateCaption(data, c.kind)}</p>
+              <button
+                type="button"
+                onClick={() => void copy(text, c.label).then((ok) => { if (ok) track('affiliate_caption_copied', { kind: c.kind }); })}
+                aria-label={`Copy ${c.label.toLowerCase()}`}
+                title={`Copy ${c.label.toLowerCase()}`}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)]"
+              >
+                <Copy className="h-3.5 w-3.5" />
+              </button>
             </div>
-          ))}
-        </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -310,6 +294,16 @@ const AffiliateDashboardPage = () => {
   const [method, setMethod] = useState('');
   const data = query.data;
   const program = data?.program;
+  const copyText = useCopy();
+  const affiliate = data?.affiliate;
+  const active = affiliate?.status === 'ACTIVE' && Boolean(affiliate.couponCode && affiliate.referralCode);
+  const shareData = useMemo<AffiliateShareData | null>(
+    () =>
+      affiliate?.couponCode && affiliate.referralCode
+        ? { couponCode: affiliate.couponCode, referralCode: affiliate.referralCode, discountPercent: program?.customerDiscountPercent ?? null }
+        : null,
+    [affiliate?.couponCode, affiliate?.referralCode, program?.customerDiscountPercent],
+  );
 
   const onJoin = (application: AffiliateApplication) =>
     join.mutate(application, {
@@ -379,78 +373,96 @@ const AffiliateDashboardPage = () => {
 
       {data?.affiliate && data.balances && data.stats ? (
         <div className="mt-4">
+            {/* AffiliateHome.dc.html (10/12/2026): faixa com o codigo, 4 numeros, kit e legendas. */}
             <div className="relative flex flex-wrap items-center gap-5 overflow-hidden rounded-[22px] bg-[var(--panel-bg)] p-6 text-[var(--panel-fg)] shadow-[inset_0_0_0_1px_var(--panel-ring)] md:p-[26px]">
               <span aria-hidden="true" className="pointer-events-none absolute -right-20 -top-[120px] h-[360px] w-[360px] rounded-full bg-[radial-gradient(circle,rgba(46,230,107,.25),rgba(0,102,255,.1)_45%,transparent_70%)]" />
+              <img src="/logo.png" alt="" aria-hidden="true" className="relative hidden h-14 w-14 shrink-0 object-contain sm:block" />
               <div className="relative min-w-0 flex-[1_1_320px]">
-                <span className="text-xs text-[var(--panel-muted)]">Affiliate dashboard</span>
-                <h1 className="mt-1 text-2xl font-bold leading-tight tracking-[-0.045em] md:text-[30px]">Your referrals and earnings</h1>
+                {active ? (
+                  <h1 key="live" className="text-2xl font-bold leading-tight tracking-[-0.045em] md:text-[30px]">You&apos;re in. Your code is live.</h1>
+                ) : (
+                  <h1 key="dash" className="text-2xl font-bold leading-tight tracking-[-0.045em] md:text-[30px]">Your referrals and earnings</h1>
+                )}
                 <p className="mt-1.5 text-sm leading-relaxed text-[var(--panel-muted)]">
-                  Your commission: {data.affiliate.commissionPercent}% of what each referred customer pays for{' '}
+                  {active ? 'Share the post below. ' : ''}Your commission: {data.affiliate.commissionPercent}% of what each referred customer pays for{' '}
                   {program?.commissionMonths ?? 12} months.
                 </p>
               </div>
+              {data.affiliate.couponCode ? (
+                <div className="relative flex items-center gap-3 rounded-[16px] bg-[var(--panel-chip)] px-4 py-3 shadow-[inset_0_0_0_1px_var(--panel-ring)]">
+                  <div className="min-w-0">
+                    <div className="text-[11px] text-[var(--panel-muted)]">Your code</div>
+                    <div className="mt-0.5 font-mono text-[22px] font-semibold tracking-[0.04em]">{data.affiliate.couponCode}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void copyText(data.affiliate?.couponCode ?? '', 'Coupon code')}
+                    className="rounded-[10px] bg-[var(--panel-fg)] px-3 py-1.5 text-xs font-semibold text-[var(--panel-bg)] transition-opacity hover:opacity-90"
+                  >
+                    Copy
+                  </button>
+                </div>
+              ) : null}
             </div>
 
             {data.affiliate.status === 'SUSPENDED' ? (
-              <div className={`${card} p-5`}>
+              <div className={`${card} mt-2.5 p-5`}>
                 <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">Your affiliate account is suspended</h3>
                 <p className="mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">New referrals and payouts are paused. Contact support@tickrify.com if you think this is a mistake.</p>
               </div>
             ) : null}
 
-            <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-2.5 md:grid-cols-2">
-              <CopyField label="Coupon code" value={data.affiliate.couponCode ?? ""} />
-              <CopyField label="Referral link" value={`${window.location.origin}/?ref=${data.affiliate.referralCode}`} />
+            <div className="mt-2.5 grid grid-cols-2 gap-2.5 md:grid-cols-4">
+              {([
+                ['Link visits', String(data.stats.clicks)],
+                ['Sign-ups', String(data.stats.signups)],
+                ['Subscribers', String(data.stats.paidCustomers)],
+                ['Total earned', formatUsd(data.balances.totalEarnedCents)],
+              ] as const).map(([label, value]) => (
+                <div key={label} className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
+                  <div className="text-xs text-[var(--text-secondary)]">{label}</div>
+                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--text-primary)]">{value}</div>
+                </div>
+              ))}
             </div>
 
-            <div className="mt-2.5 grid grid-cols-2 gap-2.5 md:grid-cols-4">
-                <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
-                  <div className="text-xs text-[var(--text-secondary)]">Link clicks</div>
-                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--text-primary)]">{data.stats.clicks}</div>
+            {active && shareData ? (
+              <div className="mt-2.5 grid grid-cols-1 items-start gap-2.5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+                <AffiliateKit data={shareData} className={`${card} p-[18px]`} />
+                <div className="flex flex-col gap-2.5">
+                  <CopyField label="Your link" value={`${window.location.origin}/?ref=${data.affiliate.referralCode}`} />
+                  <Captions data={shareData} />
                 </div>
-                <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
-                  <div className="text-xs text-[var(--text-secondary)]">Signups</div>
-                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--text-primary)]">{data.stats.signups}</div>
-                </div>
-                <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
-                  <div className="text-xs text-[var(--text-secondary)]">Paying customers</div>
-                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--text-primary)]">{data.stats.paidCustomers}</div>
-                </div>
+              </div>
+            ) : data.affiliate.referralCode ? (
+              <div className="mt-2.5">
+                <CopyField label="Your link" value={`${window.location.origin}/?ref=${data.affiliate.referralCode}`} />
+              </div>
+            ) : null}
+
+            <div className="mt-6">
+              <span className={eyebrow}>Earnings</span>
+              <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
                 <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
                   <div className="text-xs text-[var(--text-secondary)]">Revenue generated</div>
-                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--text-primary)]">{formatUsd(data.stats.revenueCents)}</div>
-                </div>
-                <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
-                  <div className="text-xs text-[var(--text-secondary)]">Total earned</div>
-                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--text-primary)]">{formatUsd(data.balances.totalEarnedCents)}</div>
+                  <div className="mt-1 text-xl font-bold tracking-[-0.04em] tabular-nums text-[var(--text-primary)]">{formatUsd(data.stats.revenueCents)}</div>
                 </div>
                 <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
                   <div className="text-xs text-[var(--text-secondary)]">Pending</div>
-                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--text-primary)]">{formatUsd(data.balances.pendingCents)}</div>
+                  <div className="mt-1 text-xl font-bold tracking-[-0.04em] tabular-nums text-[var(--text-primary)]">{formatUsd(data.balances.pendingCents)}</div>
                   <div className="mt-1 text-[11px] text-[var(--text-secondary)]">Clears {program?.holdDays ?? 30} days after payment</div>
                 </div>
                 <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
                   <div className="text-xs text-[var(--text-secondary)]">Available</div>
-                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--text-primary)]">{formatUsd(data.balances.availableCents)}</div>
+                  <div className="mt-1 text-xl font-bold tracking-[-0.04em] tabular-nums text-[var(--text-primary)]">{formatUsd(data.balances.availableCents)}</div>
                   {data.balances.inPayoutCents > 0 ? (<div className="mt-1 text-[11px] text-[var(--text-secondary)]">{formatUsd(data.balances.inPayoutCents)} in a payout request</div>) : null}
                 </div>
                 <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
                   <div className="text-xs text-[var(--text-secondary)]">Paid out</div>
-                  <div className="mt-1 text-[26px] font-bold leading-none tracking-[-0.05em] tabular-nums text-[var(--text-primary)]">{formatUsd(data.balances.paidCents)}</div>
+                  <div className="mt-1 text-xl font-bold tracking-[-0.04em] tabular-nums text-[var(--text-primary)]">{formatUsd(data.balances.paidCents)}</div>
                 </div>
-            </div>
-
-            {data.affiliate.status === 'ACTIVE' && data.affiliate.couponCode && data.affiliate.referralCode ? (
-              <div className="mt-2.5">
-                <PostKit
-                  data={{
-                    couponCode: data.affiliate.couponCode,
-                    referralCode: data.affiliate.referralCode,
-                    discountPercent: program?.customerDiscountPercent ?? null,
-                  }}
-                />
               </div>
-            ) : null}
+            </div>
 
             <div className="mt-6">
               <span className={eyebrow}>Payout</span>

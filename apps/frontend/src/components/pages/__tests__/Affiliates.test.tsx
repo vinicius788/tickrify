@@ -179,8 +179,9 @@ describe('programa de afiliados na tela', () => {
 
   it('afiliado ACTIVE recebe o kit: post com o cupom e tres legendas com o link e o desconto', async () => {
     renderWith(<AffiliateDashboardPage />, { '/api/affiliates/me': ACTIVE_ME });
-    await screen.findByText('Your code, ready to post');
-    expect(screen.getByRole('button', { name: 'Open your post' })).toBeTruthy();
+    await screen.findByText("You're in. Your code is live.");
+    expect(screen.getByRole('heading', { name: 'Your post kit' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Download image' })).toBeTruthy();
     for (const name of ['Copy post caption', 'Copy bio line', 'Copy direct message']) {
       expect(screen.getByRole('button', { name })).toBeTruthy();
     }
@@ -195,7 +196,7 @@ describe('programa de afiliados na tela', () => {
       '/api/affiliates/me': { ...ACTIVE_ME, affiliate: { ...ACTIVE_ME.affiliate, status: 'SUSPENDED' } },
     });
     await screen.findByText('Your affiliate account is suspended');
-    expect(screen.queryByText('Your code, ready to post')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Your post kit' })).toBeNull();
   });
 
   it('pagina publica: a previa acompanha o @ e o codigo, e o botao leva o codigo ao pedido', async () => {

@@ -806,6 +806,7 @@ export default {
       postX: 'Xに投稿',
       copy: '画像をコピー',
       download: 'ダウンロード',
+      downloadImage: '画像をダウンロード',
       more: 'その他',
       copied: '画像をコピーしました',
       copiedPaste: '画像をコピーしました。投稿に貼り付けてください',
