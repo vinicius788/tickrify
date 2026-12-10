@@ -7,6 +7,7 @@ import { track } from '@/lib/analytics';
 import { useAPIClient, type SignalState, type StrategyProfileDto } from '@/lib/api';
 import { WatchPending } from './PendingLevels';
 import { entrySide, resolveSignalState, signalStateLabel, signalStateTone } from '@/lib/trading-ui';
+import AssetMark from '@/components/dashboard/AssetMark';
 import {
   formatSetupDay,
   formatSetupRelative,
@@ -156,6 +157,7 @@ const SetupsSection = ({
               return (
                 <li key={setup.id} data-testid="setup-row" className="border-t border-[var(--border-subtle)] py-2 first:border-t-0">
                   <div className="flex items-center gap-2">
+                    <AssetMark symbol={setup.symbol} size={16} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">
                         {`${setup.symbol ?? 'N/A'}${setup.timeframe ? ` ${setup.timeframe}` : ''}`}

@@ -20,6 +20,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { useToast } from '@/hooks/use-toast';
 import { ShareComposerButton } from '@/components/dashboard/ShareCard';
 import { CopyPrice } from './CopyPrice';
+import AssetMark from '@/components/dashboard/AssetMark';
 import {
   VERDICT_CFG,
   outcomeFromVerdict,
@@ -694,10 +695,13 @@ const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
                       title={tr.showDetails}
                       className="min-w-0 flex-1 basis-[calc(100%-84px)] text-left sm:basis-0"
                     >
-                      <span className="block truncate text-[15px] font-semibold text-[var(--text-primary)]">
+                      <span className="flex min-w-0 items-center gap-2 text-[15px] font-semibold text-[var(--text-primary)]">
+                        <AssetMark symbol={symbol} size={18} />
+                        <span className="min-w-0 truncate">
                         <span className="tabular-nums">{symbol}</span>
                         {timeframe && timeframe !== '-' ? <span key="tf" className="font-normal text-[var(--text-faint)]">{` ${timeframe}`}</span> : null}
                         {side ? <span key="side" className="font-normal text-[var(--text-faint)]">{` · ${side === 'buy' ? tr.sideLong : tr.sideShort}`}</span> : null}
+                        </span>
                       </span>
                       <span className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--text-secondary)]" title={fullDate}>
                         <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: statusDot(verdict) }} />

@@ -1,4 +1,5 @@
 import type { SignalStateCanonical } from '@/lib/trading-ui';
+import { assetMark } from '@/lib/asset-symbol';
 
 /**
  * Renderer unico dos cards de compartilhar: a leitura da analise, o kit do
@@ -1196,16 +1197,24 @@ export function paintComposerBackground(ctx: CanvasRenderingContext2D, backgroun
 export interface ComposerAssets {
   logo: HTMLImageElement;
   photo: HTMLImageElement | null;
+  /** Simbolo do ativo (bandeiras, logo da moeda, barra de metal); vazio = iniciais. */
+  mark: HTMLImageElement[];
 }
 
 /** `photo` e um data URL lido pelo FileReader: nunca sai do aparelho. */
-export async function loadComposerAssets(light: boolean, photo: string | null): Promise<ComposerAssets> {
-  const [logo, image] = await Promise.all([
+export async function loadComposerAssets(light: boolean, photo: string | null, symbol: string): Promise<ComposerAssets> {
+  const mark = assetMark(symbol);
+  const [logo, image, icons] = await Promise.all([
     loadImage(light ? LOGO_DARK_SRC : LOGO_SRC),
     photo ? loadImage(photo) : Promise.resolve(null),
+    // Icone que falhar nao derruba o card: volta para as iniciais.
+    mark.kind === 'initials' ? Promise.resolve([]) : Promise.all(mark.icons.map(loadImage)).catch(() => []),
   ]);
-  return { logo, photo: image };
+  return { logo, photo: image, mark: icons };
 }
+
+/** Ativo do selo: o primeiro da lista ("XAUUSD + BTCUSDT" = XAUUSD). */
+const markSymbolOf = (symbol: string) => symbol.split(' + ')[0] ?? symbol;
 
 /** Largura do modelo em cada formato: as medidas dele multiplicam por W / isto. */
 const MODEL_W: Record<ShareFormat, number> = { story: 340, post: 460, feed: 420 };
@@ -1246,6 +1255,77 @@ function layoutChips(ctx: CanvasRenderingContext2D, labels: string[], size: numb
     }
   }
   return rows.filter((row) => row.length);
+}
+
+/**
+ * Desenha o simbolo do ativo num quadrado de `size` (o par de forex ocupa ~1,45x:
+ * duas bandeiras sobrepostas em circulo). `p` = progresso da entrada (<0 escondido,
+ * 0..1 salto e brilho, >=1 parado). Devolve a largura ocupada.
+ */
+function drawAssetMark(
+  ctx: CanvasRenderingContext2D,
+  icons: HTMLImageElement[],
+  symbol: string,
+  x: number,
+  y: number,
+  size: number,
+  f: number,
+  scale: number,
+  light: boolean,
+  p: number,
+  initialsMax: number,
+): number {
+  const pair = icons.length === 2;
+  const d = pair ? size * 0.86 : size;
+  const width = pair ? d * 1.6 : size;
+  if (p <= 0) return width;
+  const k = p >= 1 ? 1 : p < 0.55 ? 0.6 + 0.55 * easeOut(p / 0.55) : 1.15 - 0.15 * easeOut((p - 0.55) / 0.45);
+  const glow = p >= 1 ? 0 : Math.sin(Math.PI * clamp01(p));
+  const alpha = ctx.globalAlpha;
+  const circle = (cx: number, cy: number, r: number, img: HTMLImageElement | null) => {
+    ctx.save();
+    if (glow > 0) {
+      ctx.shadowColor = light ? `rgba(10, 10, 15, ${0.25 * glow})` : `rgba(255, 255, 255, ${0.7 * glow})`;
+      ctx.shadowBlur = 16 * f * scale * glow;
+    }
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = light ? '#0a0a0f' : 'rgba(255, 255, 255, 0.16)';
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.shadowColor = 'transparent';
+    if (img) {
+      ctx.clip();
+      ctx.drawImage(img, cx - r, cy - r, r * 2, r * 2);
+    }
+    ctx.restore();
+    ctx.globalAlpha = alpha;
+  };
+  const cy = y + size / 2;
+  if (pair) {
+    const r = (d / 2) * k;
+    const c1 = x + d / 2;
+    const c2 = x + width - d / 2;
+    circle(c1, cy, r, icons[0]);
+    // Aro entre as bandeiras, da cor do cartao, para a segunda "sentar" sobre a primeira.
+    ctx.beginPath();
+    ctx.arc(c2, cy, r + 1.5 * f, 0, Math.PI * 2);
+    ctx.fillStyle = light ? '#ffffff' : 'rgba(20, 20, 26, 0.9)';
+    ctx.fill();
+    circle(c2, cy, r, icons[1]);
+    return width;
+  }
+  const r = (size / 2) * k;
+  circle(x + size / 2, cy, r, icons[0] ?? null);
+  if (!icons[0]) {
+    const mark = assetMark(symbol);
+    const text = mark.kind === 'initials' ? mark.text.slice(0, initialsMax) : (symbol.replace(/[^A-Z0-9]/g, '') || 'T').slice(0, initialsMax);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = cf(700, 11 * f * k);
+    ctx.fillText(text, x + size / 2, cy + 4 * f * k);
+  }
+  return width;
 }
 
 /**
@@ -1376,21 +1456,15 @@ export function renderComposerFrame(
 
     const left = x0 + cardPadX;
     let cy = top + cardPadY;
-    // Selo com as letras do ativo, nome e meta.
-    ctx.fillStyle = light ? '#0a0a0f' : 'rgba(255, 255, 255, 0.16)';
-    ctx.beginPath();
-    ctx.arc(left + iconH / 2, cy + iconH / 2, iconH / 2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffffff';
-    ctx.font = cf(700, 11 * f);
-    const initials = (view.symbol.replace(/[^A-Z0-9]/g, '') || 'T').slice(0, model.mode === 'day' ? 1 : 3);
-    ctx.fillText(initials, left + iconH / 2, cy + iconH / 2 + 4 * f);
+    // Simbolo do ativo (09/12): bandeiras do par, logo da moeda, barra de metal ou bandeira
+    // do indice; sem icone, as iniciais. Entra com um salto curto e um brilho (~400 ms) e
+    // fica parado; o PNG e o quadro final (t >= ANIMATION_MS).
+    const markW = drawAssetMark(ctx, assets.mark, view.symbol, left, cy, iconH, f, scale, light, done ? 1 : (t - 500) / 400, model.mode === 'day' ? 1 : 3);
     ctx.textAlign = 'left';
-    const nameX = left + iconH + 10 * f;
+    const nameX = left + markW + 10 * f;
     ctx.font = cf(600, 11 * f);
     const metaW = ctx.measureText(view.meta).width;
-    const symSize = fitSize(ctx, view.symbol, (s) => cf(700, s), 20 * f, 10 * f, cardInnerW - iconH - 20 * f - metaW);
+    const symSize = fitSize(ctx, view.symbol, (s) => cf(700, s), 20 * f, 10 * f, cardInnerW - markW - 20 * f - metaW);
     ctx.font = cf(700, symSize);
     ctx.fillStyle = ink;
     ctx.fillText(view.symbol, nameX, cy + iconH / 2 + 7 * f);
@@ -1530,7 +1604,10 @@ export function composerScene(model: ComposerModel, format: ShareFormat, photo: 
     size: COMPOSER_FORMATS[format],
     videoScale: 1,
     prepare: async () => {
-      const [assets] = await Promise.all([loadComposerAssets(light, model.background === 'photo' ? photo : null), ensureShareFonts()]);
+      const [assets] = await Promise.all([
+        loadComposerAssets(light, model.background === 'photo' ? photo : null, markSymbolOf(composerView(model).symbol)),
+        ensureShareFonts(),
+      ]);
       return (ctx, t, scale) => renderComposerFrame(ctx, model, format, assets, t, scale);
     },
   };

@@ -8,6 +8,7 @@ import { displayAsset, type AIAnalysisResponse, type OpenTrade } from '@/lib/api
 import { formatAssetPrice } from '@/lib/trading-ui';
 import { PriceTemplate } from './CopyPrice';
 import { NearNote, WatchPending } from './PendingLevels';
+import AssetMark from '@/components/dashboard/AssetMark';
 import {
   alertDistancePct,
   checkFrequencyText,
@@ -87,7 +88,10 @@ const TodaySection = ({
   const item = (key: string, title: string, state: string, dot: string, body: React.ReactNode, action: React.ReactNode, testId?: string) => (
     <li key={key} data-testid={testId} className="border-t border-[var(--border-subtle)] py-2 first:border-t-0">
       <div className="flex items-center justify-between gap-2">
-        <span className="min-w-0 truncate text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">{title}</span>
+        <span className="flex min-w-0 items-center gap-2 text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">
+          <AssetMark symbol={title.split(' ')[0]} size={16} />
+          <span className="truncate">{title}</span>
+        </span>
         <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-semibold text-[var(--text-secondary)]">
           <span className="h-1.5 w-1.5 rounded-full" style={{ background: dot }} aria-hidden />
           {state}
@@ -242,6 +246,7 @@ export const ReachedAlerts = ({ base, alerts }: { base: string; alerts: SetupAle
       <ul className="mt-2 flex flex-col">
         {reached.slice(0, REACHED_MAX).map((alert) => (
           <li key={alert.id} data-testid="reached-row" className="flex items-center gap-2 border-t border-[var(--border-subtle)] py-2 first:border-t-0">
+            <AssetMark symbol={alert.symbol} size={16} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">
                 {`${alert.symbol}${alert.timeframe ? ` ${alert.timeframe}` : ''}`}

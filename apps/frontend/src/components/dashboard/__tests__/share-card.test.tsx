@@ -287,7 +287,7 @@ describe('renderShareFrame', () => {
   });
 
   it.each(COMPOSER_FORMAT_ORDER)('composer desenha os 4 estados da leitura no formato %s, sem preco', (format) => {
-    const composerAssets = { logo: {}, photo: null } as unknown as ComposerAssets;
+    const composerAssets = { logo: {}, photo: null, mark: [] } as unknown as ComposerAssets;
     const reads: ReadShareData[] = [
       read,
       { ...read, action: 'SELL', scenario: 'BEARISH' },
@@ -307,7 +307,7 @@ describe('renderShareFrame', () => {
   });
 
   it.each(COMPOSER_FORMAT_ORDER)('composer desenha trade e dia no formato %s, com e sem valor', (format) => {
-    const composerAssets = { logo: {}, photo: null } as unknown as ComposerAssets;
+    const composerAssets = { logo: {}, photo: null, mark: [] } as unknown as ComposerAssets;
     const models: ComposerModel[] = [
       { mode: 'single', trades: [{ ...trade, symbol: 'VERYLONGSYMBOLNAME.PRO' }], headline: 'Trade closed', showHeadline: true, showCode: true, hideAmount: false, referralCode: 'ALICE234', background: 'paper', dim: 0 },
       { mode: 'day', trades: [trade, { ...trade, id: 't2', pnlAmount: -471 }], headline: 'Monday recap', showHeadline: true, showCode: false, hideAmount: true, referralCode: null, background: 'glow', dim: 0 },

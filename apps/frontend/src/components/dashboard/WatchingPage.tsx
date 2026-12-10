@@ -32,6 +32,7 @@ import {
 } from '@/lib/setups';
 import { NearNote, WatchVerdict } from './PendingLevels';
 import SetupsSection from './SetupsSection';
+import AssetMark from '@/components/dashboard/AssetMark';
 
 // Aba Watching (10/11/2026). O WATCH e o inicio do trade, nao o trade: mora
 // aqui, fora do My Trades e do Diario. Desfecho = o que o mercado fez, pela
@@ -159,7 +160,8 @@ function WatchRow({ item, now, base, imageUrl }: { item: WatchingItem; now: numb
     <li data-testid="watching-item" data-state={closed ? 'closed' : review ? 'reached' : 'open'} className="flex flex-col gap-3 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
       <div className="min-w-0">
         <div className="flex items-start justify-between gap-2">
-          <Link to={`${base}/analysis/${encodeURIComponent(item.analysisId)}`} className="min-w-0 text-[17px] font-bold tracking-[-0.03em] text-[var(--text-primary)] hover:underline">
+          <Link to={`${base}/analysis/${encodeURIComponent(item.analysisId)}`} className="flex min-w-0 items-center gap-2 text-[17px] font-bold tracking-[-0.03em] text-[var(--text-primary)] hover:underline">
+            <AssetMark symbol={item.symbol} size={22} />
             <span>{displayAsset(item.symbol)}</span>
             {item.timeframe ? <span key="tf" className="text-sm font-medium text-[var(--text-faint)]">{` ${item.timeframe}`}</span> : null}
           </Link>

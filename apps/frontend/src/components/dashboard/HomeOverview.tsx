@@ -7,6 +7,7 @@ import { computeOutcomeStats, plannedRr, weekStartFor } from '@/lib/journal';
 import { isTradeCall, resolveVerdict, type Verdict } from '@/lib/verdict';
 import { entrySide, resolveSignalState, signalStateLabel, type SignalStateCanonical } from '@/lib/trading-ui';
 import { formatSetupRelative } from '@/lib/setups';
+import AssetMark from '@/components/dashboard/AssetMark';
 
 /**
  * Inicio do painel no visual novo (07/12/2026): numeros, curva de R, semana e
@@ -302,6 +303,7 @@ export function HomeRecent({ stats, base, verdicts, seeAllTo }: { stats: HomeSta
             to={`${base}/analysis/${a.id}`}
             className="tk-hov flex items-center gap-3 rounded-xl border-t border-[var(--border-subtle)] p-3 text-[var(--text-primary)]"
           >
+            <AssetMark symbol={String(raw.symbol || '')} size={22} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold">
                 {String(raw.symbol || 'N/A')} <span className="font-medium text-[var(--text-ghost)]">{String(raw.timeframe || '')}</span>
