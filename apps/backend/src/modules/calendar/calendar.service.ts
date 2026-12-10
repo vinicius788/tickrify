@@ -46,7 +46,8 @@ interface FfEvent {
 
 // ─── Symbol → currencies ─────────────────────────────────────────────────────
 
-const SYMBOL_CURRENCIES: Record<string, string[]> = {
+// Exportado (10/12/2026) so para a Agenda ler o mesmo mapa; nada aqui mudou.
+export const SYMBOL_CURRENCIES: Record<string, string[]> = {
   // Forex majors
   EURUSD: ['EUR', 'USD'],
   GBPUSD: ['GBP', 'USD'],
@@ -77,7 +78,7 @@ const SYMBOL_CURRENCIES: Record<string, string[]> = {
   ETHUSD:  ['USD'],
 };
 
-function getCurrenciesForSymbol(symbol: string): string[] {
+export function getCurrenciesForSymbol(symbol: string): string[] {
   const upper = symbol.toUpperCase().replace(/[^A-Z]/g, '');
   if (SYMBOL_CURRENCIES[upper]) return SYMBOL_CURRENCIES[upper];
   // Par com sufixo de corretora (XAUUSDm, EURUSD.pro) -> par limpo.

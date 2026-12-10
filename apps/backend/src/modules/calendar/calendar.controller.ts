@@ -1,11 +1,20 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '../../common/decorators/public.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { AuthGuard } from '../auth/auth.guard';
+import { PrismaService } from '../database/prisma.service';
 import { EconomicCalendarService } from './calendar.service';
+import { buildAgendaWeek } from './agenda';
+
+const SYMBOL_PATTERN = /^[A-Za-z0-9./+-]{2,20}$/;
 
 @Controller('calendar')
 export class CalendarController {
-  constructor(private readonly calendarService: EconomicCalendarService) {}
+  constructor(
+    private readonly calendarService: EconomicCalendarService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   /**
    * Public endpoint — no auth required.
@@ -29,5 +38,34 @@ export class CalendarController {
     // evento agendado" e a tela mostrava um falso "tudo limpo"). O front
     // precisa deste campo para não afirmar coisa que não checou.
     return { symbol: symbol.toUpperCase(), events, degraded };
+  }
+
+  /**
+   * Agenda do painel (10/12/2026): a semana inteira, todas as moedas, com
+   * cenarios por template e a reacao medida. So leitura; nada daqui vai para a
+   * analise. `symbols` = ativos que a tela quer cruzar (ex.: os do Vigiando),
+   * alem da lista "My assets" da pessoa, lida aqui.
+   *
+   * GET /api/calendar/week?symbols=XAUUSD,BTCUSDT
+   */
+  @Get('week')
+  @UseGuards(AuthGuard)
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  async getWeek(@CurrentUser() user: { id?: string } | undefined, @Query('symbols') symbols = '') {
+    const extra = [...new Set(String(symbols).split(',').map((s) => s.trim().toUpperCase()).filter((s) => SYMBOL_PATTERN.test(s)))].slice(0, 20);
+    return buildAgendaWeek(this.calendarService, this.prisma, await this.myAssets(user?.id), extra, new Date());
+  }
+
+  /** "My assets" da pessoa; tabela ausente ou erro = lista vazia (filtro desligado). */
+  private async myAssets(userId: string | undefined): Promise<string[]> {
+    if (!userId) return [];
+    try {
+      const rows = await this.prisma.$queryRaw<Array<{ symbol: string }>>`
+        SELECT "symbol" FROM "tickrify"."UserWatchAsset" WHERE "userId" = ${userId} ORDER BY "position" ASC, "symbol" ASC
+      `;
+      return rows.map((r) => r.symbol);
+    } catch {
+      return [];
+    }
   }
 }

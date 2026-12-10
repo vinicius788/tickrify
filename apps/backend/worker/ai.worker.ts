@@ -73,6 +73,7 @@ import { canSeeRecap, loadRecapEmailCandidates, runRecapNoticeSweep } from '../s
 import { loadDigestEmailCandidates, runPremarketLevelsSweep, runWeeklyDigestSweep } from '../src/modules/ai/rituals';
 import { getFreeQuota } from '../src/common/free-quota';
 import { startMarketArchive } from '../src/modules/calendar/market-archive';
+import { startAgendaReactions } from '../src/modules/calendar/agenda-reactions';
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({
@@ -1614,6 +1615,10 @@ startTwelveDataReport();
 // Arquivo de noticias e calendario (market-archive.ts): so grava, a analise nao le.
 // De hora em hora, uma instancia por hora, todo erro contido. Log `[briefing] volta:`.
 startMarketArchive({ db: prisma, log: (level, message) => (level === 'warn' ? console.warn(message) : console.log(message)) });
+
+// Reacao do preco aos eventos High (agenda-reactions.ts): so para a tela da Agenda,
+// a analise nao le. Sem Twelve Data; ouro/forex so com vela guardada. Log `[agenda] volta:`.
+startAgendaReactions({ db: prisma, log: (level, message) => (level === 'warn' ? console.warn(message) : console.log(message)) });
 
 // E-mails de ciclo de vida (lifecycle-email.ts): a cada 15 min, primeira volta
 // 5 min depois do boot. Com as chaves do /admin desligadas (padrao), so loga
