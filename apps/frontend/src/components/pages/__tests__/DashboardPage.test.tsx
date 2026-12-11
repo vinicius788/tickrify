@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
@@ -188,6 +188,43 @@ function renderDashboard(path = '/dashboard') {
 
 const currentPath = () => screen.getByTestId('pathname').textContent;
 
+/**
+ * Consultas por papel e nome SO dentro do `<main>`.
+ * `*ByRole` com `name` calcula o nome acessivel de cada candidato do escopo, e no
+ * jsdom cada calculo chama `getComputedStyle` (~0,5 ms por elemento, contando a
+ * folha de estilo padrao do proprio jsdom). Na tela inteira (barra lateral, ilha
+ * do celular e conteudo), e repetido a cada mutacao do DOM enquanto um `findBy`
+ * espera, isso deixava o arquivo com ~15 s e estourando o prazo com a suite em
+ * paralelo. O `<main>` e relido a cada chamada: ele e trocado enquanto o painel monta.
+ */
+function mainNow() {
+  const main = document.querySelector<HTMLElement>('main');
+  if (!main) throw new Error('painel ainda nao montou');
+  return within(main);
+}
+
+/**
+ * O jsdom deste arquivo nao carrega CSS (classes do Tailwind nao viram estilo) e o
+ * app nao usa `pointer-events` inline: a checagem de `pointer-events` do user-event
+ * nunca acharia nada, so chamava `getComputedStyle` no alvo e em cada ancestral a
+ * cada clique.
+ */
+function setupUser() {
+  return userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+}
+
+type MainRole = 'button' | 'link';
+
+/** Como `findByRole`, so no `<main>`. */
+function findInMain(role: MainRole, name: string | RegExp, timeout?: number) {
+  return waitFor(() => mainNow().getByRole(role, { name }), timeout ? { timeout } : undefined);
+}
+
+/** Como `findAllByRole(...)[0]`, so no `<main>`. */
+function mainButton(name: string) {
+  return waitFor(() => mainNow().getAllByRole('button', { name })[0]);
+}
+
 describe('DashboardPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -221,15 +258,15 @@ describe('DashboardPage', () => {
   });
 
   it('renderiza estado de loading durante análise em modo demo', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
 
     mockUseUser.mockReturnValue({ user: null });
 
     renderDashboard();
 
     // O dashboard abre na home; navega para "Nova Análise" antes de enviar.
-    await user.click((await screen.findAllByRole('button', { name: 'Nova Análise' }))[0]);
-    await user.click(screen.getByRole('button', { name: 'start-with-image' }));
+    await user.click(await mainButton('Nova Análise'));
+    await user.click(screen.getByText('start-with-image'));
 
     expect(screen.getByText('Analysis loading')).toBeTruthy();
   });
@@ -298,7 +335,7 @@ describe('DashboardPage', () => {
   });
 
   it('Save: analise antiga ja favorita abre como salva e so desfavorita com clique (08/12/2026)', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const setFavorite = vi.fn().mockResolvedValue({ id: 'old-fav', isFavorite: false });
     mockUseAPIClient.mockReturnValue(makeApiClient({
       // Fora da lista das 40 recentes: o estado vem so da analise aberta.
@@ -316,7 +353,7 @@ describe('DashboardPage', () => {
   });
 
   it('trata erro de upload quando nenhuma imagem é enviada', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
 
     mockUseUser.mockReturnValue({
       user: { id: 'user-1' },
@@ -324,8 +361,8 @@ describe('DashboardPage', () => {
 
     renderDashboard();
 
-    await user.click((await screen.findAllByRole('button', { name: 'Nova Análise' }))[0]);
-    await user.click(screen.getAllByRole('button', { name: 'start-without-image' })[0]);
+    await user.click(await mainButton('Nova Análise'));
+    await user.click(screen.getAllByText('start-without-image')[0]);
 
     expect(
       await screen.findByText('Por favor, faça upload de uma imagem de gráfico.'),
@@ -333,7 +370,7 @@ describe('DashboardPage', () => {
   });
 
   it('registra falha de processamento sem code unknown nem mensagem privada', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockUseAPIClient.mockReturnValue(makeApiClient({
       createAnalysis: vi.fn().mockResolvedValue({ id: 'analysis-failed', status: 'pending' }),
       waitForAnalysisCompletion: vi.fn().mockResolvedValue({
@@ -344,8 +381,8 @@ describe('DashboardPage', () => {
     }));
 
     renderDashboard();
-    await user.click((await screen.findAllByRole('button', { name: 'Nova Análise' }))[0]);
-    await user.click(screen.getAllByRole('button', { name: 'start-with-image' })[0]);
+    await user.click(await mainButton('Nova Análise'));
+    await user.click(screen.getAllByText('start-with-image')[0]);
 
     await waitFor(() => {
       expect(mockTrack).toHaveBeenCalledWith('analysis_failed', expect.objectContaining({
@@ -358,7 +395,7 @@ describe('DashboardPage', () => {
   });
 
   it('falha de rede envia código estável sem mensagem privada e mostra mensagem clara na tela', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const { APIError } = await import('@/lib/api');
 
     mockUseUser.mockReturnValue({ user: { id: 'user-1' } });
@@ -370,8 +407,8 @@ describe('DashboardPage', () => {
 
     renderDashboard();
 
-    await user.click((await screen.findAllByRole('button', { name: 'Nova Análise' }))[0]);
-    await user.click(screen.getAllByRole('button', { name: 'start-with-image' })[0]);
+    await user.click(await mainButton('Nova Análise'));
+    await user.click(screen.getAllByText('start-with-image')[0]);
 
     expect(
       await screen.findByText('Não foi possível conectar ao Tickrify. Confira sua internet e tente novamente.'),
@@ -385,7 +422,7 @@ describe('DashboardPage', () => {
   });
 
   it('falha de token mostra a mensagem de sessão sem enviar o erro bruto à telemetria', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const { APIError } = await import('@/lib/api');
 
     mockUseUser.mockReturnValue({ user: { id: 'user-1' } });
@@ -397,8 +434,8 @@ describe('DashboardPage', () => {
 
     renderDashboard();
 
-    await user.click((await screen.findAllByRole('button', { name: 'Nova Análise' }))[0]);
-    await user.click(screen.getAllByRole('button', { name: 'start-with-image' })[0]);
+    await user.click(await mainButton('Nova Análise'));
+    await user.click(screen.getAllByText('start-with-image')[0]);
 
     expect(await screen.findByText(/Não conseguimos confirmar sua sessão/)).toBeTruthy();
 
@@ -408,7 +445,7 @@ describe('DashboardPage', () => {
   });
 
   it('atualizar setup: o envio de sempre leva o setupId e conta clique e envio separados', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     vi.stubGlobal('fetch', vi.fn(async (url: string) =>
       String(url).includes('/api/setups/setup-aaaaaaaa')
         ? {
@@ -436,7 +473,7 @@ describe('DashboardPage', () => {
     // O envio so leva o setup depois de confirmar que ele ainda e acompanhado.
     await waitFor(() => expect((fetch as unknown as { mock: { calls: unknown[][] } }).mock.calls.some(([u]) => String(u).includes('/api/setups/setup-aaaaaaaa'))).toBe(true));
     await new Promise((resolve) => setTimeout(resolve, 0));
-    await user.click(screen.getAllByRole('button', { name: 'start-with-image' })[0]);
+    await user.click(screen.getAllByText('start-with-image')[0]);
 
     await waitFor(() => expect(createAnalysis).toHaveBeenCalledWith(expect.objectContaining({ setupId: 'setup-aaaaaaaa' })));
     expect(mockTrack).toHaveBeenCalledWith('setup_update_submitted', { setupId: 'setup-aaaaaaaa' });
@@ -444,14 +481,14 @@ describe('DashboardPage', () => {
   });
 
   it('nova analise sem setup na URL nao manda setupId', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockUseUser.mockReturnValue({ user: { id: 'user-1' } });
     mockUseAnalysisLimit.mockReturnValue({ plan: 'free', total: 3, used: 0, remaining: 3, isUnlimited: false, isLoading: false });
     const createAnalysis = vi.fn().mockResolvedValue({ id: 'analysis00002', status: 'pending' });
     mockUseAPIClient.mockReturnValue(makeApiClient({ createAnalysis }));
 
     renderDashboard('/dashboard/new');
-    await user.click((await screen.findAllByRole('button', { name: 'start-with-image' }))[0]);
+    await user.click((await screen.findAllByText('start-with-image'))[0]);
 
     await waitFor(() => expect(createAnalysis).toHaveBeenCalled());
     expect(createAnalysis.mock.calls[0][0].setupId).toBeUndefined();
@@ -462,7 +499,7 @@ describe('DashboardPage', () => {
   const openGold = { analysisId: 'analysis-gold', status: 'in_trade', symbol: 'FX:XAUUSD', timeframe: '1H', direction: 'BUY', since: '2026-10-12T09:30:00.000Z', updatedAt: '2026-10-12T10:00:00.000Z' };
 
   it('grafico novo do mesmo ativo de uma operacao aberta pergunta antes de analisar', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockUseUser.mockReturnValue({ user: { id: 'user-1' } });
     mockUseAnalysisLimit.mockReturnValue({ plan: 'free', total: 3, used: 0, remaining: 3, isUnlimited: false, isLoading: false });
     const createAnalysis = vi.fn().mockResolvedValue({ id: 'analysis00003', status: 'pending' });
@@ -477,20 +514,20 @@ describe('DashboardPage', () => {
     }));
 
     renderDashboard('/dashboard/new');
-    await user.click((await screen.findAllByRole('button', { name: 'start-with-image' }))[0]);
+    await user.click((await screen.findAllByText('start-with-image'))[0]);
 
     expect(await screen.findByText(/^Você tem uma operação aberta em XAUUSD desde .+\. Este gráfico é dela\?$/)).toBeTruthy();
     expect(screen.getByText('Confere o stop e o alvo dessa operação no gráfico novo. Não gera análise nova.')).toBeTruthy();
     expect(createAnalysis).not.toHaveBeenCalled();
 
     // Conferir: modo gerenciamento na operacao, nunca uma analise nova.
-    await user.click(screen.getByRole('button', { name: 'Conferir minha operação' }));
+    await user.click(mainNow().getByRole('button', { name: 'Conferir minha operação' }));
     await waitFor(() => expect(checkTrade).toHaveBeenCalledWith('analysis-gold', expect.objectContaining({ userLanguage: 'pt' })));
     expect(createAnalysis).not.toHaveBeenCalled();
   });
 
   it('nao e acompanhamento: pergunta se a anterior segue aberta e faz a analise nova', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockUseUser.mockReturnValue({ user: { id: 'user-1' } });
     mockUseAnalysisLimit.mockReturnValue({ plan: 'free', total: 3, used: 0, remaining: 3, isUnlimited: false, isLoading: false });
     const createAnalysis = vi.fn().mockResolvedValue({ id: 'analysis00004', status: 'pending' });
@@ -501,8 +538,8 @@ describe('DashboardPage', () => {
     }));
 
     renderDashboard('/dashboard/new');
-    await user.click((await screen.findAllByRole('button', { name: 'start-with-image' }))[0]);
-    await user.click(await screen.findByRole('button', { name: 'Não, análise nova' }));
+    await user.click((await screen.findAllByText('start-with-image'))[0]);
+    await user.click(await findInMain('button', 'Não, análise nova'));
     expect(await screen.findByText('Sua operação em XAUUSD continua aberta?')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Continua aberta' }));
     await waitFor(() => expect(createAnalysis).toHaveBeenCalledTimes(1));
@@ -511,7 +548,7 @@ describe('DashboardPage', () => {
   const recentGold = { analysisId: 'analysis-recent', symbol: 'FX:XAUUSD', timeframe: '15m', createdAt: '2026-12-01T21:52:00.000Z', signalState: 'WATCH' };
 
   it('analise do mesmo ativo ha pouco: oferece atualizar e envia como versao nova do setup dela', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockUseUser.mockReturnValue({ user: { id: 'user-1' } });
     mockUseAnalysisLimit.mockReturnValue({ plan: 'free', total: 3, used: 0, remaining: 3, isUnlimited: false, isLoading: false });
     const createAnalysis = vi.fn().mockResolvedValue({ id: 'analysis00005', status: 'pending' });
@@ -527,17 +564,17 @@ describe('DashboardPage', () => {
     }));
 
     renderDashboard('/dashboard/new');
-    await user.click((await screen.findAllByRole('button', { name: 'start-with-image' }))[0]);
+    await user.click((await screen.findAllByText('start-with-image'))[0]);
     expect(await screen.findByText(/^Você analisou XAUUSD 15m às .+\. Este gráfico é continuação\?$/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Conferir minha operação' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Atualizar essa análise' }));
+    await user.click(mainNow().getByRole('button', { name: 'Atualizar essa análise' }));
     await waitFor(() => expect(createAnalysis).toHaveBeenCalledWith(expect.objectContaining({ setupId: 'setup-recent0001' })));
     const follow = fetchMock.mock.calls.find(([url, init]) => String(url).endsWith('/api/setups') && init?.method === 'POST');
     expect(JSON.parse(String(follow?.[1]?.body))).toEqual({ analysisId: 'analysis-recent' });
   });
 
   it('analise recente: "Nao, analise nova" segue direto, sem setup e sem a pergunta da operacao', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockUseUser.mockReturnValue({ user: { id: 'user-1' } });
     mockUseAnalysisLimit.mockReturnValue({ plan: 'free', total: 3, used: 0, remaining: 3, isUnlimited: false, isLoading: false });
     const createAnalysis = vi.fn().mockResolvedValue({ id: 'analysis00006', status: 'pending' });
@@ -547,15 +584,15 @@ describe('DashboardPage', () => {
       matchTrade: vi.fn().mockResolvedValue({ symbol: 'XAUUSD', matches: [], recent: [recentGold] }),
     }));
     renderDashboard('/dashboard/new');
-    await user.click((await screen.findAllByRole('button', { name: 'start-with-image' }))[0]);
-    await user.click(await screen.findByRole('button', { name: 'Não, análise nova' }));
+    await user.click((await screen.findAllByText('start-with-image'))[0]);
+    await user.click(await findInMain('button', 'Não, análise nova'));
     await waitFor(() => expect(createAnalysis).toHaveBeenCalledTimes(1));
     expect(createAnalysis.mock.calls[0][0].setupId).toBeUndefined();
     expect(screen.queryByText(/continua aberta/)).toBeNull();
   });
 
   it('seguir o setup falhou: avisa e envia como analise nova', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockUseUser.mockReturnValue({ user: { id: 'user-1' } });
     mockUseAnalysisLimit.mockReturnValue({ plan: 'free', total: 3, used: 0, remaining: 3, isUnlimited: false, isLoading: false });
     const createAnalysis = vi.fn().mockResolvedValue({ id: 'analysis00007', status: 'pending' });
@@ -565,14 +602,14 @@ describe('DashboardPage', () => {
       matchTrade: vi.fn().mockResolvedValue({ symbol: 'XAUUSD', matches: [], recent: [recentGold] }),
     }));
     renderDashboard('/dashboard/new');
-    await user.click((await screen.findAllByRole('button', { name: 'start-with-image' }))[0]);
-    await user.click(await screen.findByRole('button', { name: 'Atualizar essa análise' }));
+    await user.click((await screen.findAllByText('start-with-image'))[0]);
+    await user.click(await findInMain('button', 'Atualizar essa análise'));
     await waitFor(() => expect(createAnalysis).toHaveBeenCalledTimes(1));
     expect(createAnalysis.mock.calls[0][0].setupId).toBeUndefined();
   });
 
   it('sem operacao aberta e sem analise recente conhecida: nem pergunta ao servidor', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockUseUser.mockReturnValue({ user: { id: 'user-1' } });
     mockUseAnalysisLimit.mockReturnValue({ plan: 'free', total: 3, used: 0, remaining: 3, isUnlimited: false, isLoading: false });
     const createAnalysis = vi.fn().mockResolvedValue({ id: 'analysis00008', status: 'pending' });
@@ -582,7 +619,7 @@ describe('DashboardPage', () => {
     renderDashboard('/dashboard/new');
     await waitFor(() => expect(listOpenTrades).toHaveBeenCalled());
     await new Promise((r) => setTimeout(r, 0));
-    await user.click((await screen.findAllByRole('button', { name: 'start-with-image' }))[0]);
+    await user.click((await screen.findAllByText('start-with-image'))[0]);
     await waitFor(() => expect(createAnalysis).toHaveBeenCalledTimes(1));
     expect(matchTrade).not.toHaveBeenCalled();
   });
@@ -594,7 +631,7 @@ describe('DashboardPage', () => {
     { label: 'contador total invalido', used: 0, totalUsed: -1, isUnlimited: false, expected: null },
     { label: 'assinante', used: 2, totalUsed: 2, isUnlimited: true, expected: null },
   ])('numera o evento pelo total da cota: $label', async ({ used, totalUsed, isUnlimited, expected }) => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockUseUser.mockReturnValue({ user: { id: 'user-1' } });
     const quota = {
       plan: isUnlimited ? 'starter' : 'free',
@@ -615,7 +652,7 @@ describe('DashboardPage', () => {
     }));
 
     renderDashboard('/dashboard/new');
-    await user.click((await screen.findAllByRole('button', { name: 'start-with-image' }))[0]);
+    await user.click((await screen.findAllByText('start-with-image'))[0]);
     // O `analysis_completed` de um teste anterior sai depois do proximo quadro
     // pintado e pode cair no comeco deste: vale so o desta analise (WAIT).
     const isMine = ([name, props]: unknown[]) =>
@@ -644,7 +681,7 @@ describe('DashboardPage', () => {
     });
 
     it('na 3a gratis mostra o resultado e, logo abaixo, o CTA de assinar (sem botao de nova analise)', async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       let used = 2;
       mockUseAnalysisLimit.mockImplementation(() => freeLimit(used));
       // Igual a producao: o /usage e relido logo depois de criar a analise e o
@@ -661,32 +698,32 @@ describe('DashboardPage', () => {
       );
 
       renderDashboard();
-      await user.click((await screen.findAllByRole('button', { name: 'Nova Análise' }))[0]);
-      await user.click(screen.getAllByRole('button', { name: 'start-with-image' })[0]);
+      await user.click(await mainButton('Nova Análise'));
+      await user.click(screen.getAllByText('start-with-image')[0]);
 
       expect(await screen.findByText('Analysis result')).toBeTruthy();
       expect(createAnalysis).toHaveBeenCalledTimes(1);
       expect(screen.getByText('Suas análises grátis foram utilizadas.')).toBeTruthy();
-      expect(screen.getByRole('button', { name: /Comece com uma semana/ })).toBeTruthy();
+      expect(mainNow().getByRole('button', { name: /Comece com uma semana/ })).toBeTruthy();
       expect(screen.queryByText(/Suas análises grátis acabaram/)).toBeNull();
     });
 
     it('com a cota esgotada, a proxima tentativa cai direto no paywall sem chamar a API', async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       mockUseAnalysisLimit.mockImplementation(() => freeLimit(3));
       const createAnalysis = vi.fn();
       mockUseAPIClient.mockReturnValue(makeApiClient({ createAnalysis }));
 
       renderDashboard();
-      await user.click((await screen.findAllByRole('button', { name: 'Nova Análise' }))[0]);
-      await user.click(screen.getAllByRole('button', { name: 'start-with-image' })[0]);
+      await user.click(await mainButton('Nova Análise'));
+      await user.click(screen.getAllByText('start-with-image')[0]);
 
       expect(await screen.findByText(/Suas análises grátis acabaram/)).toBeTruthy();
       expect(createAnalysis).not.toHaveBeenCalled();
     });
 
     it('WAIT no gratis: a barra do topo diz que nao gastou e leva a outro grafico', async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       mockUseAnalysisLimit.mockImplementation(() => freeLimit(1));
       mockUseAPIClient.mockReturnValue(
         makeApiClient({
@@ -696,19 +733,19 @@ describe('DashboardPage', () => {
       );
 
       renderDashboard();
-      await user.click((await screen.findAllByRole('button', { name: 'Nova Análise' }))[0]);
-      await user.click(screen.getAllByRole('button', { name: 'start-with-image' })[0]);
+      await user.click(await mainButton('Nova Análise'));
+      await user.click(screen.getAllByText('start-with-image')[0]);
 
       expect(await screen.findByText('Este WAIT não gastou uma análise com entrada. Você ainda tem 2 de 3.')).toBeTruthy();
       await waitFor(() => expect(mockTrack).toHaveBeenCalledWith('wait_nudge_viewed', { freeRemaining: 2 }));
 
-      await user.click(screen.getByRole('button', { name: /Analisar outro gráfico/ }));
+      await user.click(mainNow().getByRole('button', { name: /Analisar outro gráfico/ }));
       expect(mockTrack).toHaveBeenCalledWith('wait_nudge_clicked', { freeRemaining: 2 });
-      expect(screen.getAllByRole('button', { name: 'start-with-image' }).length).toBeGreaterThan(0);
+      expect(screen.getAllByText('start-with-image').length).toBeGreaterThan(0);
     });
 
     it('BUY no gratis nao mostra a barra do WAIT', async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       mockUseAnalysisLimit.mockImplementation(() => freeLimit(1));
       mockUseAPIClient.mockReturnValue(
         makeApiClient({
@@ -718,30 +755,30 @@ describe('DashboardPage', () => {
       );
 
       renderDashboard();
-      await user.click((await screen.findAllByRole('button', { name: 'Nova Análise' }))[0]);
-      await user.click(screen.getAllByRole('button', { name: 'start-with-image' })[0]);
+      await user.click(await mainButton('Nova Análise'));
+      await user.click(screen.getAllByText('start-with-image')[0]);
 
       expect(await screen.findByText('Analysis result')).toBeTruthy();
       expect(screen.queryByText(/Este WAIT não gastou/)).toBeNull();
     });
 
     it('paywall nao afirma que existe uma analise pronta do grafico', async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       mockUseAnalysisLimit.mockImplementation(() => freeLimit(3));
       mockUseAPIClient.mockReturnValue(makeApiClient({ createAnalysis: vi.fn() }));
 
       renderDashboard();
-      await user.click((await screen.findAllByRole('button', { name: 'Nova Análise' }))[0]);
-      await user.click(screen.getAllByRole('button', { name: 'start-with-image' })[0]);
+      await user.click(await mainButton('Nova Análise'));
+      await user.click(screen.getAllByText('start-with-image')[0]);
 
       expect(await screen.findByText(/Suas análises grátis acabaram/)).toBeTruthy();
       expect(screen.queryByText(/is ready/i)).toBeNull();
       expect(screen.queryByText(/calculated for this chart/i)).toBeNull();
-      expect(screen.getByRole('button', { name: /uma semana: \$7,99/ })).toBeTruthy();
+      expect(mainNow().getByRole('button', { name: /uma semana: \$7,99/ })).toBeTruthy();
     });
 
     it('se o contador do navegador estiver defasado, o 403 do backend tambem leva ao paywall', async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       mockUseAnalysisLimit.mockImplementation(() => freeLimit(2));
       const { APIError } = await import('@/lib/api');
       const createAnalysis = vi
@@ -750,8 +787,8 @@ describe('DashboardPage', () => {
       mockUseAPIClient.mockReturnValue(makeApiClient({ createAnalysis }));
 
       renderDashboard();
-      await user.click((await screen.findAllByRole('button', { name: 'Nova Análise' }))[0]);
-      await user.click(screen.getAllByRole('button', { name: 'start-with-image' })[0]);
+      await user.click(await mainButton('Nova Análise'));
+      await user.click(screen.getAllByText('start-with-image')[0]);
 
       expect(await screen.findByText(/Suas análises grátis acabaram/)).toBeTruthy();
     });
@@ -767,15 +804,15 @@ describe('DashboardPage', () => {
     ];
 
     it('marcou TP1: o aviso some e nao volta depois que o servidor confirma', async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       const listAnalyses = vi.fn().mockResolvedValueOnce(row('open')).mockResolvedValue(row('tp1'));
       const setOutcome = vi.fn().mockResolvedValue({});
       mockUseAPIClient.mockReturnValue(makeApiClient({ listAnalyses, setOutcome }));
 
       renderDashboard();
       // Desde 09/12 as opcoes ficam atras do "Marcar resultado" da linha.
-      await user.click(await screen.findByRole('button', { name: 'Marcar resultado' }));
-      await user.click(await screen.findByRole('button', { name: 'TP1 atingido' }));
+      await user.click(await findInMain('button', 'Marcar resultado'));
+      await user.click(await findInMain('button', 'TP1 atingido'));
 
       expect(setOutcome).toHaveBeenCalledWith('a1', { outcome: 'tp1' });
       await waitFor(() => expect(listAnalyses.mock.calls.length).toBeGreaterThan(1));
@@ -783,15 +820,15 @@ describe('DashboardPage', () => {
     });
 
     it('servidor recusou: a tela desfaz e avisa, em vez de fingir que gravou', async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       const listAnalyses = vi.fn().mockResolvedValue(row('open'));
       const setOutcome = vi.fn().mockRejectedValue(new Error('500'));
       mockUseAPIClient.mockReturnValue(makeApiClient({ listAnalyses, setOutcome }));
 
       renderDashboard();
       // Desde 09/12 as opcoes ficam atras do "Marcar resultado" da linha.
-      await user.click(await screen.findByRole('button', { name: 'Marcar resultado' }));
-      await user.click(await screen.findByRole('button', { name: 'TP1 atingido' }));
+      await user.click(await findInMain('button', 'Marcar resultado'));
+      await user.click(await findInMain('button', 'TP1 atingido'));
 
       await waitFor(() => expect(mockToast).toHaveBeenCalled());
       expect(await screen.findByText(/trades ainda em aberto/)).toBeTruthy();
@@ -802,7 +839,7 @@ describe('DashboardPage', () => {
       mockUseAPIClient.mockReturnValue(makeApiClient({ listAnalyses: vi.fn().mockResolvedValue(row('tp1')) }));
 
       renderDashboard();
-      await screen.findAllByRole('button', { name: 'Nova Análise' });
+      await mainButton('Nova Análise');
       expect(screen.queryByText(/trades ainda em aberto/)).toBeNull();
       window.localStorage.removeItem('tickrify_verdicts');
     });
@@ -824,7 +861,7 @@ describe('DashboardPage', () => {
     });
 
     it('abre os 3 exemplos, um por vez, sem chamar a API nem mexer na cota', async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       mockUseAnalysisLimit.mockReturnValue(newFreeUser);
       const increment = vi.fn();
       mockUseIncrementAnalysis.mockReturnValue(increment);
@@ -834,16 +871,16 @@ describe('DashboardPage', () => {
       renderDashboard();
       // Quem nunca analisou cai direto em "Nova analise", com os exemplos em cima.
       // A 1a montagem do painel (com a ilha do celular) passa de 1 s com os arquivos rodando em paralelo.
-      await user.click(await screen.findByRole('button', { name: /Otimista/ }, { timeout: 5000 }));
+      await user.click(await findInMain('button', /Otimista/, 5000));
       expect(await screen.findByText('Analysis result (sample)')).toBeTruthy();
       expect(screen.getByText('Exemplo otimista')).toBeTruthy();
       expect(screen.getByText('after bullish')).toBeTruthy();
 
-      await user.click(screen.getByRole('button', { name: /Neutro/ }));
+      await user.click(mainNow().getByRole('button', { name: /Neutro/ }));
       expect(screen.getByText('Exemplo neutro')).toBeTruthy();
       expect(screen.getByText('Não entrar também é uma resposta')).toBeTruthy();
 
-      await user.click(screen.getByRole('button', { name: /Pessimista/ }));
+      await user.click(mainNow().getByRole('button', { name: /Pessimista/ }));
       expect(screen.getByText('Exemplo pessimista')).toBeTruthy();
       expect(screen.queryByText('Não entrar também é uma resposta')).toBeNull();
 
@@ -856,8 +893,8 @@ describe('DashboardPage', () => {
       expect(mockTrack).toHaveBeenCalledWith('sample_analysis_opened', { sample: 'neutral' });
 
       // "Agora e sua vez" leva ao envio do grafico, com os tres marcados.
-      await user.click(screen.getByRole('button', { name: /Analisar meu gráfico/ }));
-      expect(screen.getByRole('button', { name: 'start-with-image' })).toBeTruthy();
+      await user.click(mainNow().getByRole('button', { name: /Analisar meu gráfico/ }));
+      expect(screen.getByText('start-with-image')).toBeTruthy();
       expect(screen.getAllByText('Vista')).toHaveLength(3);
       expect(mockTrack).toHaveBeenCalledWith('sample_cta_clicked', { viewed: 3, surface: 'sample' });
     });
@@ -905,15 +942,15 @@ describe('DashboardPage', () => {
     });
 
     it('voltar aos exemplos mantem a pessoa na tela de nova analise', async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       mockUseAnalysisLimit.mockReturnValue(newFreeUser);
 
       renderDashboard();
       // Folga de 5 s: com a suite inteira em paralelo, o painel passava de 1 s para montar.
-      await user.click(await screen.findByRole('button', { name: /Pessimista/ }, { timeout: 5000 }));
-      await user.click(screen.getByRole('button', { name: /Voltar aos exemplos/ }));
+      await user.click(await findInMain('button', /Pessimista/, 5000));
+      await user.click(mainNow().getByRole('button', { name: /Voltar aos exemplos/ }));
 
-      expect(screen.getByRole('button', { name: 'start-with-image' })).toBeTruthy();
+      expect(screen.getByText('start-with-image')).toBeTruthy();
       expect(screen.getByText('Veja antes 3 análises reais de exemplo')).toBeTruthy();
       expect(screen.getByText('Agora é sua vez.')).toBeTruthy();
     });
@@ -922,12 +959,12 @@ describe('DashboardPage', () => {
       mockUseAnalysisLimit.mockReturnValue({ ...newFreeUser, plan: 'pro', total: -1, remaining: Infinity, isUnlimited: true });
 
       renderDashboard();
-      expect(await screen.findByRole('button', { name: 'start-with-image' })).toBeTruthy();
+      expect(await screen.findByText('start-with-image')).toBeTruthy();
       expect(screen.queryByText('Veja antes 3 análises reais de exemplo')).toBeNull();
     });
 
     it('nao aparece para quem ja concluiu uma analise', async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       mockUseAnalysisLimit.mockReturnValue(newFreeUser);
       mockUseAPIClient.mockReturnValue(
         makeApiClient({
@@ -938,8 +975,8 @@ describe('DashboardPage', () => {
       );
 
       renderDashboard();
-      await user.click((await screen.findAllByRole('button', { name: 'Nova Análise' }))[0]);
-      expect(screen.getByRole('button', { name: 'start-with-image' })).toBeTruthy();
+      await user.click(await mainButton('Nova Análise'));
+      expect(screen.getByText('start-with-image')).toBeTruthy();
       expect(screen.queryByText('Veja antes 3 análises reais de exemplo')).toBeNull();
     });
   });
@@ -951,7 +988,7 @@ describe('DashboardPage', () => {
     });
 
     it('recolhe para so os icones, guarda a escolha e mantem nomes e contador', async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       mockUseAnalysisLimit.mockReturnValue({ plan: 'free', remaining: 2, isUnlimited: false });
       renderDashboard('/dashboard/trades');
       const collapse = await screen.findByRole('button', { name: 'Recolher barra lateral' });
@@ -976,7 +1013,7 @@ describe('DashboardPage', () => {
     });
 
     it('recolhida, o icone de idioma abre os 6 idiomas e troca com o mesmo evento', async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       window.localStorage.setItem('tk.sidebarCollapsed', '1');
       renderDashboard('/dashboard/trades');
       const globe = await screen.findByRole('button', { name: 'Idioma' });
@@ -1024,7 +1061,7 @@ describe('DashboardPage', () => {
     });
 
     it('Planos abre dentro do painel e o voltar do navegador fica no app', async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       mockUseAPIClient.mockReturnValue(withAnalysis());
       renderDashboard('/dashboard/trades');
       expect(await screen.findByText('My trades')).toBeTruthy();
@@ -1039,7 +1076,7 @@ describe('DashboardPage', () => {
     });
 
     it('trocar de area pelo menu muda a URL', async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       mockUseAPIClient.mockReturnValue(withAnalysis());
       renderDashboard('/dashboard');
 
@@ -1056,7 +1093,7 @@ describe('DashboardPage', () => {
     });
 
     it('analise concluida ganha URL propria; recarregar busca a mesma analise no servidor', async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       mockUseAnalysisLimit.mockReturnValue({ plan: 'starter', isUnlimited: true, isLoading: false });
       mockUseAPIClient.mockReturnValue(
         makeApiClient({
@@ -1065,7 +1102,7 @@ describe('DashboardPage', () => {
         }),
       );
       renderDashboard('/dashboard/new');
-      await user.click(await screen.findByRole('button', { name: 'start-with-image' }));
+      await user.click(await screen.findByText('start-with-image'));
       expect(await screen.findByText('Analysis result')).toBeTruthy();
       expect(currentPath()).toBe('/dashboard/analysis/a-77');
 
@@ -1096,7 +1133,7 @@ describe('DashboardPage', () => {
     });
 
     it('celular: Mais abre a folha e navega pela URL; a ilha marca o Mais', async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       // Novidades ja vistas: sem contador, o botao se chama so "Mais".
       window.localStorage.setItem('tk.whatsNewSeen', '2999-01-01');
       renderDashboard('/dashboard');
@@ -1111,7 +1148,7 @@ describe('DashboardPage', () => {
 
   it('novidades: a lateral leva a /dashboard/news, a pagina lista os itens e zera o contador', async () => {
     window.localStorage.setItem('tk.whatsNewSeen', '2000-01-01');
-    const user = userEvent.setup();
+    const user = setupUser();
     renderDashboard('/dashboard');
     const sidebar = await waitFor(() => {
       const el = document.getElementById('dashboard-sidebar');
@@ -1215,7 +1252,7 @@ describe('DashboardPage', () => {
 
       expect(await screen.findByText('Assine para continuar com acesso às suas análises e operações')).toBeTruthy();
       expect(screen.queryByText('My trades')).toBeNull();
-      const row = await screen.findByRole('link', { name: /BTCUSD/ });
+      const row = await findInMain('link', /BTCUSD/);
       expect(row.getAttribute('href')).toBe('/dashboard/analysis/r-1');
       expect(mockTrack).toHaveBeenCalledWith('upgrade_cta_viewed', { source: 'paywall', surface: 'trades' });
     });
@@ -1235,7 +1272,7 @@ describe('DashboardPage', () => {
       renderDashboard('/dashboard/new');
 
       expect(await screen.findByText('Suas análises grátis acabaram')).toBeTruthy();
-      expect(screen.queryByRole('button', { name: 'start-with-image' })).toBeNull();
+      expect(screen.queryByText('start-with-image')).toBeNull();
     });
 
     it('analise antiga aberta pelo link: o 402 do servidor vira o paywall do historico', async () => {
@@ -1251,7 +1288,7 @@ describe('DashboardPage', () => {
     });
 
     it('checkout do paywall leva a area para o PostHog', async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       const { createCheckoutSession } = await import('@/lib/stripe');
       (createCheckoutSession as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ url: 'https://checkout.stripe.com/x', sessionId: 'cs_1' });
       mockUseAnalysisLimit.mockReturnValue(locked);
@@ -1259,7 +1296,7 @@ describe('DashboardPage', () => {
       Object.defineProperty(window, 'location', { value: { ...window.location, href: '' }, writable: true, configurable: true });
       renderDashboard('/dashboard/journal');
 
-      await user.click(await screen.findByRole('button', { name: /uma semana: \$7,99/ }));
+      await user.click(await findInMain('button', /uma semana: \$7,99/));
       await waitFor(() =>
         expect(mockTrack).toHaveBeenCalledWith('checkout_started', expect.objectContaining({ source: 'locked_value', surface: 'journal', billingCycle: 'weekly' })),
       );
@@ -1297,7 +1334,7 @@ describe('DashboardPage', () => {
       });
 
     it('responder grava uma vez, com a origem escolhida', async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       const setAcquisitionSource = vi.fn().mockResolvedValue(undefined);
       mockUseAPIClient.mockReturnValue(withHistory({ setAcquisitionSource }));
       renderDashboard('/dashboard');
@@ -1305,18 +1342,18 @@ describe('DashboardPage', () => {
       // AppStates.dc.html: marca a opcao e envia.
       await user.click(await screen.findByRole('radio', { name: 'ChatGPT' }));
       expect(setAcquisitionSource).not.toHaveBeenCalled();
-      await user.click(screen.getByRole('button', { name: 'Enviar' }));
+      await user.click(mainNow().getByRole('button', { name: 'Enviar' }));
       expect(setAcquisitionSource).toHaveBeenCalledTimes(1);
       expect(setAcquisitionSource).toHaveBeenCalledWith({ source: 'chatgpt' });
     });
 
     it('dispensar nao grava nada', async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       const setAcquisitionSource = vi.fn().mockResolvedValue(undefined);
       mockUseAPIClient.mockReturnValue(withHistory({ setAcquisitionSource }));
       renderDashboard('/dashboard');
 
-      await user.click(await screen.findByRole('button', { name: 'Agora não' }));
+      await user.click(await findInMain('button', 'Agora não'));
       expect(screen.queryByRole('radio', { name: 'ChatGPT' })).toBeNull();
       expect(setAcquisitionSource).not.toHaveBeenCalled();
     });
@@ -1341,7 +1378,7 @@ describe('DashboardPage', () => {
     mockUseAPIClient.mockReturnValue(makeApiClient());
     renderDashboard('/dashboard/new');
 
-    await screen.findByRole('button', { name: /Comece com uma semana/ });
+    await findInMain('button', /Comece com uma semana/);
     const botoes = screen.getAllByRole('button').map((b) => b.textContent ?? '');
     const semanal = botoes.findIndex((b) => b.includes('Comece com uma semana: $7,99 por 25 análises rápidas'));
     const mensal = botoes.findIndex((b) => b.startsWith('Ou mensal:'));
@@ -1350,7 +1387,7 @@ describe('DashboardPage', () => {
   });
 
   it('assinante: o cartao do plano (Manage subscription) abre pelo saldo ou pelo plano no topo, nao fica fixo', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     mockUseAnalysisLimit.mockReturnValue({ plan: 'weekly', isUnlimited: true, isLoading: false, total: Infinity, remaining: Infinity, used: 0 });
     mockUseTicks.mockReturnValue({ balance: 21, refetch: vi.fn(), history: [], loadingBalance: false });
     mockUseAPIClient.mockReturnValue(makeApiClient({
@@ -1382,7 +1419,7 @@ describe('DashboardPage', () => {
       expect(screen.queryByText('Pricing cards')).toBeNull();
       expect(screen.queryByRole('button', { name: /assinar|subscribe|grátis restantes/i })).toBeNull();
       expect(screen.queryByText(/assinatura encerrada/i)).toBeNull();
-      fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+      fireEvent.click(mainNow().getByRole('button', { name: 'Tentar novamente' }));
       expect(retry).toHaveBeenCalledTimes(1);
     });
 
@@ -1390,14 +1427,14 @@ describe('DashboardPage', () => {
     mockUseAnalysisLimit.mockReturnValue({ plan: 'free', total: 3, used: 1, remaining: 2, isUnlimited: false, isLoading: false });
     renderDashboard('/dashboard');
     // O medidor da lateral mostra restantes/total; o cartao completo abre no clique.
-    const user = userEvent.setup();
+    const user = setupUser();
     const meter = await screen.findByRole('button', { name: /Análises Grátis\s*2\s*\/ 3/ });
     await user.click(meter);
     expect(screen.getByText('Analysis counter')).toBeTruthy();
   });
 
   it('pergunta de origem fica so no inicio, nunca abaixo do resultado', async () => {
-    const user = userEvent.setup();
+    const user = setupUser();
     const setAcquisitionSource = vi.fn().mockResolvedValue(undefined);
     mockUseAnalysisLimit.mockReturnValue({ plan: 'free', total: 3, used: 0, remaining: 3, isUnlimited: false, freeLocked: false, isLoading: false });
     mockUseAPIClient.mockReturnValue(
@@ -1409,7 +1446,7 @@ describe('DashboardPage', () => {
       }),
     );
     renderDashboard('/dashboard/new');
-    await user.click(await screen.findByRole('button', { name: 'start-with-image' }));
+    await user.click(await screen.findByText('start-with-image'));
     expect(await screen.findByText('Analysis result')).toBeTruthy();
 
     expect(screen.queryByRole('radio', { name: 'ChatGPT' })).toBeNull();
@@ -1434,13 +1471,13 @@ describe('DashboardPage', () => {
     const gratis = { plan: 'free', total: 3, used: 1, remaining: 2, isUnlimited: false, isLoading: false };
 
     it('past_due: o aviso aparece no topo do painel e o botao abre o portal da Stripe', async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       mockGetSubscription.mockResolvedValue(pastDue);
       mockUseAnalysisLimit.mockReturnValue(gratis);
       renderDashboard('/dashboard');
 
       expect(await screen.findByText('O pagamento falhou. Atualize o cartão para manter o acesso.')).toBeTruthy();
-      await user.click(screen.getByRole('button', { name: 'Atualizar cartão' }));
+      await user.click(mainNow().getByRole('button', { name: 'Atualizar cartão' }));
       expect(mockOpenBillingPortal).toHaveBeenCalledWith('token');
     });
 
@@ -1462,13 +1499,13 @@ describe('DashboardPage', () => {
       mockUseUser.mockReturnValue({ user: null });
       mockUseAnalysisLimit.mockReturnValue(gratis);
       renderDashboard('/dashboard');
-      await screen.findAllByRole('button', { name: 'Nova Análise' });
+      await mainButton('Nova Análise');
 
       expect(mockGetSubscription).not.toHaveBeenCalled();
     });
 
     it('paywall: quem ja tem assinatura recebe o aviso e vai para Configuracoes, nao para um beco', async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       const { createCheckoutSession, CheckoutError } = await import('@/lib/stripe');
       (createCheckoutSession as unknown as ReturnType<typeof vi.fn>).mockRejectedValue(
         new CheckoutError('already subscribed', 'already_subscribed', 409),
@@ -1476,7 +1513,7 @@ describe('DashboardPage', () => {
       mockUseAnalysisLimit.mockReturnValue({ plan: 'free', total: 3, used: 3, remaining: 0, isUnlimited: false, freeLocked: true, isLoading: false });
       renderDashboard('/dashboard/new');
 
-      await user.click(await screen.findByRole('button', { name: /Comece com uma semana/ }));
+      await user.click(await findInMain('button', /Comece com uma semana/));
       await waitFor(() => expect(currentPath()).toBe('/dashboard/settings'));
       expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({ description: 'Esta conta já tem uma assinatura. Veja o status ou atualize o cartão em Configurações.' }),

@@ -29,6 +29,16 @@ function renderBox(signalState: 'WATCH' | 'NO_TRADE' | 'ENTER_NOW' | 'ARMED' = '
   );
 }
 
+/**
+ * Espera a lista de perguntas CHEGAR ao componente, nao so ser pedida: o timer do
+ * convite so nasce depois que `remaining` e gravado. Esperar so a chamada deixava
+ * o `advanceTimersByTime` correr antes do timer existir (falhava com a maquina carregada).
+ */
+async function listLoaded() {
+  await waitFor(() => expect(listQuestions).toHaveBeenCalled());
+  await act(async () => { await listQuestions.mock.results[0]?.value; });
+}
+
 /** Abre o chat pelo botao do resultado (evento) e espera o painel. */
 async function openBox(signalState: 'WATCH' | 'NO_TRADE' | 'ENTER_NOW' | 'ARMED' = 'WATCH') {
   const view = renderBox(signalState);
@@ -157,7 +167,7 @@ describe('Ask about this analysis (chat flutuante)', () => {
     askQuestion.mockResolvedValue({ item: { id: 'q1', question: 'Why enter now?', answer: 'Breakout confirmed.', createdAt: '2026-11-25T10:00:00Z' }, remaining: 2, perAnalysis: 3 });
     vi.useFakeTimers({ shouldAdvanceTime: true });
     renderBox('ENTER_NOW');
-    await waitFor(() => expect(listQuestions).toHaveBeenCalled());
+    await listLoaded();
     expect(screen.queryByTestId('analysis-questions-invite')).toBeNull();
     await act(async () => { vi.advanceTimersByTime(4100); });
     expect(screen.getByTestId('analysis-questions-invite')).toBeTruthy();
@@ -174,7 +184,7 @@ describe('Ask about this analysis (chat flutuante)', () => {
   it('convite ja visto neste aparelho nao volta', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     renderBox('WATCH');
-    await waitFor(() => expect(listQuestions).toHaveBeenCalled());
+    await listLoaded();
     await act(async () => { vi.advanceTimersByTime(5000); });
     expect(screen.queryByTestId('analysis-questions-invite')).toBeNull();
   });
