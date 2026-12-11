@@ -27,6 +27,8 @@ import {
 } from './founding-offer';
 import { AffiliatesService, type ReferralKind } from '../affiliates/affiliates.service';
 import { MailService } from '../mail/mail.service';
+import { sendCheckoutExpiredEmail } from '../mail/checkout-expired-email';
+import { publicUrl } from '../mail/lifecycle-email';
 import { flagBool } from '../../common/flags/feature-flags';
 import {
   getStripeConfig,
@@ -762,19 +764,22 @@ export class StripeService implements OnModuleInit {
        * LANCAR, e o usuario nao ve checkout nenhum. Com o fallback, o cupom
        * morto apenas deixa de descontar.
        */
-      // Campo de codigo digitavel SO no mensal (05/10/2026, decisao do dono;
-      // anual e semanal seguem pendentes de decisao no CLAUDE.md).
-      const campoDeCodigo = billingCycle === 'monthly';
-      const abrirCheckout = (comCupom: boolean) =>
-        stripe.checkout.sessions.create({
+      // Campo de codigo digitavel em todo ciclo e toda origem sem desconto
+      // pre-aplicado (11/12/2026, decisao do dono; antes so no mensal).
+      //
+      // Recuperacao (11/12/2026): sessao que expira sem pagar gera um link de
+      // recuperacao (`after_expiration.recovery.url`) que abre uma COPIA dela
+      // (metadados e desconto inclusos). O webhook `checkout.session.expired`
+      // manda esse link por e-mail (mail/checkout-expired-email.ts).
+      const abrirCheckout = (comCupom: boolean) => {
+        const comDesconto = comCupom && Boolean(discount);
+        return stripe.checkout.sessions.create({
           ...baseParams,
-          metadata: { ...baseParams.metadata, coupon: comCupom && discount ? discountLabel : '' },
-          ...(comCupom && discount
-            ? { discounts: [discount] }
-            : campoDeCodigo
-              ? { allow_promotion_codes: true }
-              : {}),
+          metadata: { ...baseParams.metadata, coupon: comDesconto ? discountLabel : '' },
+          ...(comDesconto && discount ? { discounts: [discount] } : { allow_promotion_codes: true }),
+          after_expiration: { recovery: { enabled: true, allow_promotion_codes: !comDesconto } },
         });
+      };
 
       let session: Stripe.Checkout.Session;
       try {
@@ -1625,6 +1630,7 @@ export class StripeService implements OnModuleInit {
     switch (event.type) {
       case 'checkout.session.completed':
         await this.handleCheckoutSessionCompleted(event.data.object as Stripe.Checkout.Session, event.created);
+        await this.trackRecoveredCheckout(event.data.object as Stripe.Checkout.Session, event.created);
         return;
       case 'customer.subscription.created':
       case 'customer.subscription.pending_update_applied':
@@ -1703,11 +1709,57 @@ export class StripeService implements OnModuleInit {
           },
           { dedupeKey: `checkout_session_expired:${expired.id}`, timestamp: new Date(event.created * 1000) },
         );
+        await this.sendCheckoutRecoveryEmail(expired, event.created);
         return;
       }
       default:
         this.logger.log(`Unhandled event type: ${event.type}`);
     }
+  }
+
+  /**
+   * Checkout expirado sozinho: e-mail com o link de recuperacao da Stripe
+   * (regras em mail/checkout-expired-email.ts). Nunca derruba o webhook.
+   */
+  private async sendCheckoutRecoveryEmail(session: Stripe.Checkout.Session, eventCreated: number): Promise<void> {
+    const result = await sendCheckoutExpiredEmail(
+      {
+        prisma: this.prisma,
+        mail: this.mail ?? null,
+        isEnabled: () => flagBool('EMAIL_CHECKOUT_RECOVERY'),
+        apiBaseUrl: publicUrl(process.env.PUBLIC_API_URL || process.env.RENDER_EXTERNAL_URL, 'https://tickrify.onrender.com'),
+        log: (level, message) => this.logger[level](message),
+      },
+      session,
+      eventCreated,
+    );
+    if (!result.sent) return;
+    await this.captureForUser(
+      result.userId,
+      'checkout_recovery_email_sent',
+      { userId: result.userId, billingCycle: result.billingCycle, sessionId: session.id },
+      { dedupeKey: `checkout_recovery_email_sent:${session.id}`, timestamp: new Date(eventCreated * 1000) },
+    );
+  }
+
+  /** Checkout pago que nasceu do link de recuperacao (`recovered_from` = sessao expirada). */
+  private async trackRecoveredCheckout(session: Stripe.Checkout.Session, eventCreated: number): Promise<void> {
+    if (!session.recovered_from) return;
+    if (session.payment_status !== 'paid' && session.payment_status !== 'no_payment_required') return;
+    const userId = session.metadata?.userId || session.client_reference_id || null;
+    await this.captureForUser(
+      userId,
+      'checkout_recovered',
+      {
+        userId,
+        billingCycle: session.metadata?.billingCycle ?? null,
+        sessionId: session.id,
+        recoveredFrom: session.recovered_from,
+        value: toMajorUnits(session.amount_total, session.currency),
+        currency: String(session.currency || 'usd').toUpperCase(),
+      },
+      { dedupeKey: `checkout_recovered:${session.id}`, timestamp: new Date(eventCreated * 1000) },
+    );
   }
 
   /**
