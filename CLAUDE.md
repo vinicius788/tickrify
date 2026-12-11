@@ -337,6 +337,7 @@ Detalhe de cada item: `_local/CLAUDE-historico-ate-2026-12-10.md` (grep pelo nom
   US$ 10/dia); e-mail repetido ou da mesma "familia" nao ganha trial nem cota
   (`isRepeatEmailAccount`); conta repetida sem ninguem pago na familia e travada no
   Clerk (`lockClerkUser`).
+- **Login sem Clerk** (11/12, `AuthScreen` em `App.tsx`): em 10 s sem o formulario do Clerk (Clerk nao carregado) ou com o script em erro, card com recarregar e dica do bloqueador; evento `clerk_load_failed`.
 - **Configuracoes** com assinatura e portal. Tema padrao escuro; claro so por escolha
   (nao seguir o sistema, decisao do dono 08/12). Tokens em `styles/trading-tokens.css`.
 - **/admin** (PR #67): Inicio, Inspetor de analise, Usuario, Motor, Origem, Opinioes,
@@ -475,6 +476,7 @@ Uma linha cada. Detalhe, SQL e contexto antigos no arquivo historico (grep pela 
 | Desde | Item | Quem |
 |---|---|---|
 | 11/12 | Renovacao recusada (PR do `CancelFlow`): dono informou em 11/12 que a Stripe ja marca unpaid ao fim das tentativas (antes cancelava), Smart Retries 8 em 2 semanas e webhook com `customer.updated`. Falta: desligar o e-mail de falha da Stripe, rodar o SQL da migracao `20261211120000`, testar no modo de teste antes do deploy. Conferir em Billing > Automations se alguma regra cancelava (os cancelamentos vieram apos 2 tentativas em ~3 dias, o que nao bate com 8 em 2 semanas). | dono |
+| 11/12 | Login: medir `clerk_load_failed` (page, reason, browser) no painel PostHog "Visual novo e Calendar" (dashboard 2492443). Aviso de React "key duplicada" nas telas de resultado (WebKit e Chromium, so dev). Checklist do dono (env vars, iPhone, Twelve Data, depoimentos) ficou para depois. | Claude / dono |
 | 10/12 | Commit de dependencias (`a50050b0`, tira 2 plugins de lint) sem o teste da imagem Docker (regra 1.3): Docker estava desligado. Rodar antes do push. | dono / Claude |
 | 10/12 | Grafico ao vivo no Vigiando (ler `MarketCandle`, sem chamar o Twelve Data; ouro/forex so depois da licenca). | dono |
 | 07/12 | Rastreador: conferir `[tracker] volta:` e `tracker` do /health (atrasadas caindo, desistidas). Backlog forex/ouro leva ~3 semanas; acelerar = plano pago do Twelve Data (dono). Medir % de `dirStretched` null. | Claude / dono |
@@ -485,10 +487,10 @@ Uma linha cada. Detalhe, SQL e contexto antigos no arquivo historico (grep pela 
 | 02/12 | Presentear 1 mes (checkout avulso que gera codigo de presente). Prioridade baixa. | Claude |
 | 01/12 | Alertas da operacao aberta: medir `setup_alert_triggered`/`setup_alert_opened` com `trade` e se `trade_closed` acompanha o alerta de stop; ver um disparo real chegar. | Claude |
 | 30/11 | Notificacao no celular (confirmada num aparelho em 10/12). Medir `push_invite_viewed` -> `push_subscribed`, `setup_alert_opened` com `source=push`, `analysis_ready_push_sent`, `shared_chart_received`. | Claude |
-| 23/11 | Stripe: desativar cupom EARLY35 e promotion codes EARLY35 e EARLY50. | dono |
+| 23/11 | Stripe (lido em 11/12): promotion codes EARLY35 e EARLY50 ja inativos; cupons EARLY35 (5 de 50 usos) e EARLY50 ainda validos, so dao para apagar (assinatura antiga nao muda). Promotion code FOUNDER ativo (cupom dev.cupom, R$ 297 em BRL, 4 de 5) e cupom TICKS 100% forever valido: dono decide. | dono |
 | 23/11 | **Twelve Data:** licenca gratis nao permite mostrar preco a cliente. Recomendado Venture US$ 149/mes; antes, perguntar ao suporte (display externo, XAU/XAG, WebSocket, petroleo, 1m). | dono |
 | 23/11 | `ANTHROPIC_API_KEY` no Render confirmada? Sem ela, 2 leitores. Renomear "Strong read". /admin no celular e no tema claro. | dono / Claude |
-| 17/11 | Checkout de teste por moeda local (sem pagar). Trocar telefone de suporte da Stripe (+55 31 98672 0240 nao e do dono). | dono |
+| 17/11 | Checkout de teste por moeda local (sem pagar). Trocar telefone de suporte da Stripe (+55 31 98672 0240 nao e do dono; ainda la em 11/12). | dono |
 | 17/11 | Search Console: pedir /about e /affiliates (/pricing "rastreada, nao indexada"). So 2 backlinks no Bing. | dono / Claude |
 | 11/11 | Medir: "I entered", quiz de conta nova (retorno dia 2 de 21% para 35%), alerta do My assets, bonus de opiniao. | Claude |
 | 10/11 | /privacy: linha sobre o id do chat do Telegram (texto a aprovar). | dono |
@@ -498,8 +500,8 @@ Uma linha cada. Detalhe, SQL e contexto antigos no arquivo historico (grep pela 
 | 13/10 | Antes de ligar Anthropic como provedor principal: atualizar /privacy. Cancelamento: aprovar texto "How to cancel" e e-mail de cancelamento. | dono |
 | 08/10 | Experimento de teste mais longo: so ideia; "3 dias por US$ 1" RECUSADO pelo dono (nao propor de novo). | dono |
 | 28/09 | Afiliados: criar cupom 10% `once` e por em `STRIPE_AFFILIATE_COUPON_ID`; marcar `charge.refunded` e `charge.dispute.created` no webhook. | dono |
-| 21/09 | Env vars sem leitor no **Render** (backend; dono decide, conferido em 10/12): `ALLOW_UNAUTHENTICATED`, `CLERK_PUBLISHABLE_KEY`, `CLERK_WEBHOOK_SECRET`, `FREE_ANALYSIS_LIMIT_PER_MONTH`, `STRIPE_PRICE_PRO`, `STRIPE_PRICE_PRO_MONTHLY`, `STRIPE_PRICE_PRO_ANNUAL`, `SUPABASE_ANON_KEY`, `SUPABASE_JWT_SECRET`; e se existirem `AB_PROMPT_V9_PERCENT`, `PROMPT_AUTO_SYNC`, `ENABLE_RR_GUARD`. (`ENABLE_QUICK_GROUNDING` e chave da `FeatureFlag`.) | dono |
-| 21/09 | Env vars sem leitor na **Vercel** (frontend; dono decide, conferido em 10/12): `VITE_ENABLE_DEMO`, `VITE_DEBUG_MODE`. (`VITE_GOOGLE_ADS_ID` TEM leitor em `lib/analytics.ts`.) | dono |
+| 21/09 | Env vars sem leitor no **Render** (backend; dono decide, conferido no codigo em 11/12): `ALLOW_UNAUTHENTICATED`, `CLERK_PUBLISHABLE_KEY`, `CLERK_WEBHOOK_SECRET`, `FREE_ANALYSIS_LIMIT_PER_MONTH`, `STRIPE_PRICE_PRO`, `STRIPE_PRICE_PRO_MONTHLY`, `STRIPE_PRICE_PRO_ANNUAL`, `SUPABASE_ANON_KEY`, `SUPABASE_JWT_SECRET`; e se existirem `AB_PROMPT_V9_PERCENT`, `PROMPT_AUTO_SYNC`, `ENABLE_RR_GUARD`. (`ENABLE_QUICK_GROUNDING` e chave da `FeatureFlag`.) | dono |
+| 21/09 | Env vars sem leitor na **Vercel** (frontend; dono decide, conferido no codigo em 11/12): `VITE_ENABLE_DEMO`, `VITE_DEBUG_MODE`. (`VITE_GOOGLE_ADS_ID` TEM leitor em `lib/analytics.ts`.) | dono |
 | 21/09 | Menores: CLS 0 a 0,128 no mobile; 416 KB de JS nao usado na home; saldo antigo no 1o render do reset mensal; preflight CORS desconhecido da 500; comentario errado no `schema.prisma` sobre a imagem. | Claude |
 | 15/09 | Link do e-mail de falha da Stripe aponta para a home (trocar e irreversivel). | dono |
 | 26/08 | Blog: imagens reais de analise (dono manda print); autor pessoa no schema `Article`. | dono |
