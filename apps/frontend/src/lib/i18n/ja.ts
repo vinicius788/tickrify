@@ -1955,6 +1955,7 @@ export default {
   },
   landing: {
     nav: { product: 'プロダクト', how: '使い方', accuracy: '精度', pricing: '料金', blog: 'ブログ', affiliates: 'アフィリエイト', login: 'ログイン', startFree: '無料で始める', dashboard: 'ダッシュボード', menu: 'メインメニュー', language: '言語' },
+    authUnavailable: { signIn: 'ログイン画面を読み込めませんでした', signUp: '登録画面を読み込めませんでした', body: 'ページを再読み込みするか、tickrify.com のコンテンツブロッカーをオフにしてください。', reload: '再読み込み' },
     promo: { title: 'Founding Member', text: '月額 {price}、継続中はずっとこの価格。新規の方のみ、{date} まで。', copy: 'コピー', copied: 'コピーしました' },
     hero: {
       badge: 'シグナルではなく、セカンドオピニオン',

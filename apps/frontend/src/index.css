@@ -591,6 +591,17 @@
 .site-auth-dots { -webkit-mask-image: radial-gradient(ellipse 50% 60% at 50% 40%, #000 20%, transparent 70%); mask-image: radial-gradient(ellipse 50% 60% at 50% 40%, #000 20%, transparent 70%); }
 .site-auth-card { position: relative; display: flex; justify-content: center; min-height: 520px; }
 @media (max-width: 760px) { .site-auth { padding: 18px 12px 56px; } }
+.site-auth-slot { display: contents; }
+.site-auth-fail {
+  align-self: flex-start; width: 100%; max-width: 400px; margin-top: 8px;
+  display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center;
+  padding: 40px 28px 32px; background: #fff; border: 1px solid var(--s-hair); border-radius: 24px;
+  box-shadow: 0 1px 2px rgba(10, 10, 15, 0.04), 0 18px 40px rgba(10, 10, 15, 0.08);
+}
+.site-auth-fail-icon { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: var(--s-soft); color: var(--s-ink); }
+.site-auth-fail h1 { margin: 4px 0 0; font-size: 20px; font-weight: 700; letter-spacing: -0.03em; color: var(--s-ink); }
+.site-auth-fail p { margin: 0; max-width: 320px; font-size: 14px; line-height: 1.55; color: var(--s-body); }
+.site-auth-fail .site-btn { margin-top: 8px; }
 
 /* 404 */
 .site-404 { position: relative; overflow: hidden; border-radius: 36px; border: 1px solid var(--s-hair); padding: 70px 40px; text-align: center; background: #fafafb; }

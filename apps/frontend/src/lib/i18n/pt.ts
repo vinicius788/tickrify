@@ -1969,6 +1969,7 @@ export default {
   },
   landing: {
     nav: { product: 'Produto', how: 'Como funciona', accuracy: 'Acurácia', pricing: 'Preços', blog: 'Blog', affiliates: 'Afiliados', login: 'Entrar', startFree: 'Começar grátis', dashboard: 'Painel', menu: 'Menu principal', language: 'Idioma' },
+    authUnavailable: { signIn: 'O login não carregou', signUp: 'O cadastro não carregou', body: 'Recarregue a página, ou desligue o bloqueador de conteúdo para tickrify.com.', reload: 'Recarregar página' },
     promo: { title: 'Founding Member', text: '{price} por mês, travado enquanto você ficar. Só para novos assinantes, até {date}.', copy: 'Copiar', copied: 'Copiado' },
     hero: {
       badge: 'Uma segunda opinião, não sinais',

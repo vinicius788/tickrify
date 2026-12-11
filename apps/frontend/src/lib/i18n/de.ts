@@ -1955,6 +1955,7 @@ export default {
   },
   landing: {
     nav: { product: 'Produkt', how: 'So funktioniert es', accuracy: 'Trefferquote', pricing: 'Preise', blog: 'Blog', affiliates: 'Partner', login: 'Anmelden', startFree: 'Kostenlos starten', dashboard: 'Dashboard', menu: 'Hauptmenü', language: 'Sprache' },
+    authUnavailable: { signIn: 'Die Anmeldung wurde nicht geladen', signUp: 'Die Registrierung wurde nicht geladen', body: 'Lade die Seite neu oder schalte den Inhaltsblocker für tickrify.com aus.', reload: 'Seite neu laden' },
     promo: { title: 'Founding Member', text: '{price} im Monat, fest, solange du bleibst. Nur für neue Abonnenten, bis {date}.', copy: 'Kopieren', copied: 'Kopiert' },
     hero: {
       badge: 'Eine zweite Meinung, keine Signale',

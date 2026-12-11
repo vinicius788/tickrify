@@ -481,6 +481,7 @@ export type FunnelEvent =
   | 'referral_link_copied'
   | 'whats_new_viewed'
   | 'agenda_viewed'
+  | 'clerk_load_failed'
   | 'agenda_filter_changed'
   | 'agenda_event_expanded'
   | 'whats_new_item_clicked'

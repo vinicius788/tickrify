@@ -7,13 +7,16 @@ import ProtectedRoute from "@/components/routing/ProtectedRoute";
 import { RouteAnalytics } from "@/components/providers/RouteAnalytics";
 import { BrowserRouter as Router, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "@/components/ui/toaster";
-import { SignIn, SignUp, GoogleOneTap, SignedOut } from "@clerk/clerk-react";
-import { Suspense, lazy, useEffect, type ReactNode } from "react";
+import { SignIn, SignUp, GoogleOneTap, SignedOut, ClerkFailed, useAuth } from "@clerk/clerk-react";
+import { AlertTriangle } from "lucide-react";
+import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from "react";
 import BrandLoader from "./components/ui/BrandLoader";
 import SiteLayout from "@/components/layout/SiteLayout";
 import { useSeo, seoFor } from "@/hooks/useSeo";
 import { warmupPaymentsApi } from "@/lib/api";
 import { scrollToTop } from "@/lib/utils";
+import { track } from "@/lib/analytics";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { affiliateTargetFromAuthSearch, checkoutTargetFromAuthSearch } from "@/lib/checkoutIntent";
 
 // ── Code splitting (21/09/2026) ─────────────────────────────────────────────
@@ -57,13 +60,102 @@ function RouteFallback() {
  */
 function AuthScreen({ seoPath, children }: { seoPath: "/sign-in" | "/sign-up"; children: ReactNode }) {
   useSeo(seoFor(seoPath));
+  const page = seoPath === "/sign-in" ? "sign-in" : "sign-up";
+  const slotRef = useRef<HTMLDivElement>(null);
+  const failure = useClerkMountFailure(slotRef);
+  const [clerkError, setClerkError] = useState(false);
+  const { isSignedIn } = useAuth();
+  const reason = clerkError ? "error" : failure;
+  const show = reason !== null && !isSignedIn;
+
+  useEffect(() => {
+    if (!show || clerkFailureReported) return;
+    clerkFailureReported = true;
+    track("clerk_load_failed", { page, reason, browser: browserName(navigator.userAgent) });
+  }, [show, page, reason]);
+
   return (
     <SiteLayout minimal>
       <section className="site-auth">
         <div className="site-dots site-auth-dots" aria-hidden="true" />
-        <div className="site-auth-card">{children}</div>
+        <div className="site-auth-card">
+          <div ref={slotRef} className="site-auth-slot">{children}</div>
+          <ClerkFailed>
+            <ClerkErrorSignal onError={setClerkError} />
+          </ClerkFailed>
+          {show && <AuthUnavailable page={page} />}
+        </div>
       </section>
     </SiteLayout>
+  );
+}
+
+/**
+ * O formulario e do Clerk (script de clerk.tickrify.com). Bloqueador de conteudo
+ * ou rede ruim = tela so com o cabecalho (Safari, 11/12/2026). Em 10 s sem o
+ * componente montado, ou com o script em erro, mostra o aviso; se o Clerk montar
+ * depois, o aviso some.
+ */
+const CLERK_MOUNT_TIMEOUT_MS = 10_000;
+let clerkFailureReported = false;
+// O Clerk tenta o script de novo e a tela remonta no meio: os 10 s contam da
+// primeira montagem deste carregamento, nao de cada remontagem.
+let authFirstMountAt: number | null = null;
+
+function slotHasClerk(slot: HTMLElement | null): boolean {
+  return Boolean(slot?.querySelector('[class*="cl-"]'));
+}
+
+function useClerkMountFailure(slotRef: React.RefObject<HTMLDivElement | null>): "timeout" | null {
+  const [timedOut, setTimedOut] = useState(false);
+  useEffect(() => {
+    const slot = slotRef.current;
+    if (!slot || slotHasClerk(slot)) return;
+    authFirstMountAt ??= Date.now();
+    const wait = Math.max(0, authFirstMountAt + CLERK_MOUNT_TIMEOUT_MS - Date.now());
+    const timer = window.setTimeout(() => setTimedOut(!slotHasClerk(slot)), wait);
+    const observer = new MutationObserver(() => {
+      if (!slotHasClerk(slot)) return;
+      window.clearTimeout(timer);
+      observer.disconnect();
+      setTimedOut(false);
+    });
+    observer.observe(slot, { childList: true, subtree: true });
+    return () => {
+      window.clearTimeout(timer);
+      observer.disconnect();
+    };
+  }, [slotRef]);
+  return timedOut ? "timeout" : null;
+}
+
+function ClerkErrorSignal({ onError }: { onError: (failed: boolean) => void }) {
+  useEffect(() => onError(true), [onError]);
+  return null;
+}
+
+function browserName(ua: string): string {
+  if (/Edg\//.test(ua)) return "edge";
+  if (/Firefox\/|FxiOS/.test(ua)) return "firefox";
+  if (/CriOS|Chrome\//.test(ua)) return "chrome";
+  if (/Safari\//.test(ua)) return "safari";
+  return "other";
+}
+
+function AuthUnavailable({ page }: { page: "sign-in" | "sign-up" }) {
+  const { t } = useLanguage();
+  const a = t.landing.authUnavailable;
+  return (
+    <div role="alert" className="site-auth-fail">
+      <span className="site-auth-fail-icon" aria-hidden="true">
+        <AlertTriangle className="h-5 w-5" />
+      </span>
+      <h1 key={page}>{page === "sign-in" ? a.signIn : a.signUp}</h1>
+      <p>{a.body}</p>
+      <button type="button" className="site-btn site-btn-primary site-btn-sm" onClick={() => window.location.reload()}>
+        {a.reload}
+      </button>
+    </div>
   );
 }
 
