@@ -12,7 +12,6 @@ export type ReportStatus = 'aberto' | 'investigando' | 'resolvido' | 'descartado
  * livre, SEM e-mail (o dono le no /admin, aba Opinioes, quando puder).
  */
 export type ReportKind = 'problem' | 'feedback';
-export const REPORT_KINDS: readonly ReportKind[] = ['problem', 'feedback'] as const;
 
 export const REPORT_STATUSES: readonly ReportStatus[] = [
   'aberto',

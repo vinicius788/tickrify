@@ -312,14 +312,6 @@ export function flagBool(key: string): boolean {
   return definition.defaultValue.trim().toLowerCase() === 'true';
 }
 
-
-/** Numero da flag; valor que nao e numero cai no padrao da definicao. */
-export function flagNumber(key: string): number {
-  const { value, definition } = resolveFlag(key);
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : Number(definition.defaultValue);
-}
-
 /** Estado de todas as flags — é o que o painel /admin renderiza. */
 export function resolveAllFlags(): ResolvedFlag[] {
   return FLAG_REGISTRY.map((definition) => resolveFlag(definition.key));
