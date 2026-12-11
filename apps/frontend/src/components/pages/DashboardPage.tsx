@@ -2287,10 +2287,11 @@ const DashboardPage = () => {
                 <div className="md:hidden"><AnalysisCounter /></div>
               )}
               {isUsageUnavailable && <PlanUnavailableNotice onRetry={retryUsage} />}
-              {/* Renovacao recusada (past_due/unpaid): o painel trata a conta como
-                  gratuita, entao o aviso com o botao do portal fica no topo de
-                  toda area. Configuracoes ja mostra o status por conta propria. */}
-              {user && !isDemo && !isPlanLoading && plan === 'free' && route.section !== 'settings' ? <PaymentFailedBanner /> : null}
+              {/* Renovacao recusada (past_due/unpaid): aviso com o botao do portal
+                  no topo de toda area. Nos 7 dias de carencia a conta segue paga
+                  (billingManageable), depois vira gratuita; nos dois casos o aviso
+                  aparece. Configuracoes ja mostra o status por conta propria. */}
+              {user && !isDemo && !isPlanLoading && (plan === 'free' || billingManageable) && route.section !== 'settings' ? <PaymentFailedBanner /> : null}
               {/* Uma area que quebra nao derruba o painel inteiro: o menu
                   continua funcionando, trocar de area remonta (key) e o erro
                   vai para o Sentry com a area e se a pagina estava traduzida. */}

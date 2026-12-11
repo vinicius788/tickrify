@@ -257,6 +257,11 @@ Detalhe de cada item: `_local/CLAUDE-historico-ate-2026-12-10.md` (grep pelo nom
 - **Afiliados** (`modules/affiliates`): aprovar no /admin so libera se a Stripe criar
   o promotion code no cupom de `STRIPE_AFFILIATE_COUPON_ID`. 20% por 12 meses, saque
   manual. Kit de post (`lib/share-card.ts`). Taxa de comissao fora da pagina publica.
+- **Renovacao recusada e cancelamento (11/12):** `past_due` mantem acesso 7 dias (`PAYMENT_GRACE_DAYS`,
+  sem saldo novo ate pagar); cartao trocado no portal vira o da assinatura e cobra a fatura aberta
+  (`customer.updated`). Cancelar e so pelo `CancelFlow` (motivo, pausa 1 mes, semanal; sempre
+  `cancel_at_period_end`); portal `portal_v1b` sem cancelar. Pausa em `pausedFrom`/`pausedUntil` (SQL).
+  Nenhum codigo nosso cancela assinatura: cancelamento na hora = configuracao da Stripe.
 - Pacotes avulsos removidos; se voltarem, separar saldo comprado do reset mensal.
 - **Indique e ganhe** (02/12, `modules/referrals`): link `/?ref=`, NUNCA vira cupom;
   afiliado ACTIVE vence o vinculo. 1 mes gratis em customer balance (chave
@@ -464,6 +469,7 @@ Uma linha cada. Detalhe, SQL e contexto antigos no arquivo historico (grep pela 
 
 | Desde | Item | Quem |
 |---|---|---|
+| 11/12 | Renovacao recusada (PR do `CancelFlow`): dono informou em 11/12 que a Stripe ja marca unpaid ao fim das tentativas (antes cancelava), Smart Retries 8 em 2 semanas e webhook com `customer.updated`. Falta: desligar o e-mail de falha da Stripe, rodar o SQL da migracao `20261211120000`, testar no modo de teste antes do deploy. Conferir em Billing > Automations se alguma regra cancelava (os cancelamentos vieram apos 2 tentativas em ~3 dias, o que nao bate com 8 em 2 semanas). | dono |
 | 10/12 | Commit de dependencias (`a50050b0`, tira 2 plugins de lint) sem o teste da imagem Docker (regra 1.3): Docker estava desligado. Rodar antes do push. | dono / Claude |
 | 10/12 | Grafico ao vivo no Vigiando (ler `MarketCandle`, sem chamar o Twelve Data; ouro/forex so depois da licenca). | dono |
 | 07/12 | Rastreador: conferir `[tracker] volta:` e `tracker` do /health (atrasadas caindo, desistidas). Backlog forex/ouro leva ~3 semanas; acelerar = plano pago do Twelve Data (dono). Medir % de `dirStretched` null. | Claude / dono |

@@ -9,7 +9,7 @@ describe('MailService', () => {
     process.env.RESEND_API_KEY = originalKey;
   });
 
-  it('pagamento recusado: valor, proxima tentativa, botao para Settings e sem travessao', async () => {
+  it('pagamento recusado: valor, acesso ate a data, botao do cartao, semanal e sem travessao', async () => {
     process.env.RESEND_API_KEY = 're_test';
     const fetchMock = jest.fn().mockResolvedValue({ ok: true, text: async () => '{"id":"em_1"}' });
     global.fetch = fetchMock as unknown as typeof fetch;
@@ -17,7 +17,8 @@ describe('MailService', () => {
     const ok = await new MailService().sendPaymentFailed('ana@example.com', 'Ana <b>Souza</b>', {
       amount: 29,
       currency: 'usd',
-      nextAttempt: new Date(Date.UTC(2026, 9, 24)),
+      accessUntil: new Date(Date.UTC(2026, 9, 24)),
+      weeklyOffer: { amount: 7.99, currency: 'usd' },
     });
 
     expect(ok).toBe(true);
@@ -26,22 +27,25 @@ describe('MailService', () => {
     expect(body.reply_to).toBe('support@tickrify.com');
     expect(body.html).toContain('Hi Ana,');
     expect(body.html).toContain('($29.00)');
-    expect(body.html).toContain('October 24');
-    expect(body.html).toContain('/dashboard/settings');
+    expect(body.html).toContain('access stays on until <b>October 24</b>');
+    expect(body.html).toContain('/dashboard/settings?billing=update-card');
     expect(body.html).toContain('Update card');
+    expect(body.html).toContain('/dashboard/settings?billing=switch-weekly');
+    expect(body.html).toContain('$7.99 a week');
     expect(body.html).not.toContain('<b>Souza');
     expect(body.html).not.toContain('\u2014');
   });
 
-  it('pagamento recusado sem nova tentativa marcada nao inventa data', async () => {
+  it('pagamento recusado sem carencia nem semanal: nao inventa data nem oferta', async () => {
     process.env.RESEND_API_KEY = 're_test';
     const fetchMock = jest.fn().mockResolvedValue({ ok: true, text: async () => '' });
     global.fetch = fetchMock as unknown as typeof fetch;
 
-    await new MailService().sendPaymentFailed('ana@example.com', null, { amount: 29, currency: 'usd', nextAttempt: null });
+    await new MailService().sendPaymentFailed('ana@example.com', null, { amount: 29, currency: 'usd', accessUntil: null, weeklyOffer: null });
 
     const html = JSON.parse(fetchMock.mock.calls[0][1].body).html as string;
-    expect(html).not.toContain('try the card again');
+    expect(html).not.toContain('stays on until');
+    expect(html).not.toContain('switch-weekly');
     expect(html).not.toContain('Hi ,');
   });
 

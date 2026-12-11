@@ -19,6 +19,7 @@ import { Public } from '../../common/decorators/public.decorator';
 import { BillingCycle, Currency, isChargeCurrency } from '../../config/stripe.config';
 import { Throttle } from '@nestjs/throttler';
 import { CreateCheckoutSessionDto } from './dto/create-checkout-session.dto';
+import { CancelFlowStepDto, CancelSubscriptionDto, RetentionOfferDto } from './dto/cancel-flow.dto';
 import type { MetaAdsContext } from '../../common/analytics/meta-capi';
 
 type RequestLike = { ip?: string; headers?: Record<string, string | string[] | undefined> };
@@ -118,12 +119,12 @@ export class StripeController {
     );
   }
 
-  /** Portal da Stripe (cartao, faturas, cancelar). 403 para quem nao tem assinatura. */
+  /** Portal da Stripe (cartao e faturas). 403 para quem nao tem assinatura. */
   @Post('create-customer-portal')
   @UseGuards(AuthGuard)
   @Throttle({ default: { limit: 12, ttl: 60_000 } })
   async createCustomerPortal(@CurrentUser() user: AuthenticatedUser, @Body() body?: { intent?: string }) {
-    return this.stripeService.createCustomerPortal(user.clerkUserId, body?.intent === 'upgrade');
+    return this.stripeService.createCustomerPortal(user.clerkUserId, body?.intent === 'upgrade', body?.intent === 'update_card');
   }
 
   /** Assinatura para a tela de Configuracoes (status, valor, proxima cobranca, fim do acesso). */
@@ -141,6 +142,42 @@ export class StripeController {
   @Throttle({ default: { limit: 6, ttl: 60_000 } })
   async reactivateSubscription(@CurrentUser() user: AuthenticatedUser) {
     return this.stripeService.reactivateSubscription(user.clerkUserId);
+  }
+
+  /** Fluxo de cancelamento: abrir e mandar o motivo (so registra; devolve o que da para oferecer). */
+  @Post('subscription/cancel-flow')
+  @UseGuards(AuthGuard)
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 12, ttl: 60_000 } })
+  async cancelFlowStep(@CurrentUser() user: AuthenticatedUser, @Body() body: CancelFlowStepDto) {
+    return this.stripeService.cancelFlowStep(user.clerkUserId, body.step, body.reason, body.comment);
+  }
+
+  /** Cancelar no fim do periodo pago (nunca na hora), com o motivo. */
+  @Post('subscription/cancel')
+  @UseGuards(AuthGuard)
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  async cancelSubscription(@CurrentUser() user: AuthenticatedUser, @Body() body: CancelSubscriptionDto) {
+    return this.stripeService.cancelSubscription(user.clerkUserId, body.reason, body.comment);
+  }
+
+  /** Pausar a cobranca por 1 mes no lugar de cancelar. */
+  @Post('subscription/pause')
+  @UseGuards(AuthGuard)
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  async pauseSubscription(@CurrentUser() user: AuthenticatedUser, @Body() body: RetentionOfferDto) {
+    return this.stripeService.pauseSubscription(user.clerkUserId, body.reason);
+  }
+
+  /** Passar para o semanal (fluxo de cancelamento ou pagamento recusado). */
+  @Post('subscription/switch-weekly')
+  @UseGuards(AuthGuard)
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  async switchToWeekly(@CurrentUser() user: AuthenticatedUser, @Body() body: RetentionOfferDto) {
+    return this.stripeService.switchToWeekly(user.clerkUserId, body.source, body.reason);
   }
 
   /**

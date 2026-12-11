@@ -2,28 +2,29 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@clerk/clerk-react";
 import { TriangleAlert } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import { getSubscription, openBillingPortal } from "@/lib/stripe";
+import { LOCALES, formatMoney } from "@/lib/i18n";
+import { getSubscription, openBillingPortal, type SubscriptionSummary } from "@/lib/stripe";
 import { track } from "@/lib/analytics";
 
 /**
  * Aviso de pagamento recusado (20/10/2026). Quem tem a renovacao recusada fica
- * `past_due` (ou `unpaid`): o acesso pago some, o painel passa a tratar a conta
- * como gratuita e o unico sinal do problema morava em Configuracoes. Aqui o
- * aviso aparece no topo de qualquer area do painel, com o botao que abre o
- * portal da Stripe direto para trocar o cartao.
+ * `past_due` (ou `unpaid`). Desde 11/12/2026 o acesso fica por 7 dias de
+ * carencia: o aviso diz ate quando, o botao abre o portal da Stripe para
+ * trocar o cartao (e pagar a fatura em aberto) e, no mensal/anual, um link leva
+ * a Configuracoes para passar para o semanal. Aparece no topo de qualquer area.
  *
  * Le `GET /stripe/subscription` (o mesmo de Configuracoes) uma vez por abertura
  * do painel. Quem nunca assinou recebe `null` (so consulta ao banco). Falha na
  * leitura nao mostra nada: o aviso e um reforco, nunca uma tela de erro.
  */
 const PaymentFailedBanner = () => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const s = t.settings;
   const { getToken: clerkGetToken } = useAuth();
   const getTokenRef = useRef(clerkGetToken);
   getTokenRef.current = clerkGetToken;
 
-  const [visible, setVisible] = useState(false);
+  const [subscription, setSubscription] = useState<SubscriptionSummary | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const viewedRef = useRef(false);
@@ -38,7 +39,7 @@ const PaymentFailedBanner = () => {
         if (cancelled || !subscription || 'manualAccess' in subscription) return;
         const status = subscription.status;
         if ((status === 'past_due' || status === 'unpaid') && subscription.manageable) {
-          setVisible(true);
+          setSubscription(subscription);
           if (!viewedRef.current) {
             viewedRef.current = true;
             track('billing_alert_viewed', { status });
@@ -53,7 +54,15 @@ const PaymentFailedBanner = () => {
     };
   }, []);
 
-  if (!visible) return null;
+  if (!subscription) return null;
+  const graceEndsAt = subscription.graceEndsAt ?? null;
+  const message = graceEndsAt
+    ? s.statusPastDueUntil.replace(
+        '{date}',
+        new Date(graceEndsAt * 1000).toLocaleDateString(LOCALES[language], { day: 'numeric', month: 'long' }),
+      )
+    : s.statusPastDue;
+  const weekly = subscription.offers?.switchWeekly && subscription.weeklyPrice ? subscription.weeklyPrice : null;
 
   const openPortal = async () => {
     if (busy) return;
@@ -63,7 +72,7 @@ const PaymentFailedBanner = () => {
     try {
       const token = await getTokenRef.current({ skipCache: true });
       if (!token) throw new Error('no token');
-      await openBillingPortal(token);
+      await openBillingPortal(token, 'update_card');
     } catch {
       setBusy(false);
       setFailed(true);
@@ -78,7 +87,16 @@ const PaymentFailedBanner = () => {
       <div className="flex items-start gap-2.5">
         <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--signal-sell)' }} aria-hidden="true" />
         <div>
-          <p className="text-sm font-bold text-[var(--signal-sell)]">{s.statusPastDue}</p>
+          <p className="text-sm font-bold text-[var(--signal-sell)]">{message}</p>
+          {weekly ? (
+            <a
+              href="/dashboard/settings?billing=switch-weekly"
+              onClick={() => track('billing_alert_weekly_clicked')}
+              className="mt-1 inline-block text-xs font-semibold text-[var(--text-primary)] underline underline-offset-2"
+            >
+              {s.switchWeeklyCta.replace('{price}', formatMoney(weekly.amount, weekly.currency, language))}
+            </a>
+          ) : null}
           {failed ? <p className="mt-1 text-xs text-[var(--text-secondary)]">{s.actionFailed}</p> : null}
         </div>
       </div>

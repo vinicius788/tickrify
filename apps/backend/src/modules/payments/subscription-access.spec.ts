@@ -74,9 +74,10 @@ describe('paid access after subscription reconciliation', () => {
     jest.restoreAllMocks();
   });
 
+  // `past_due` tem carencia de 7 dias (billing-recovery.spec); aqui, ja vencida.
   it.each(['canceled', 'unpaid', 'past_due', 'incomplete', 'incomplete_expired', 'paused'])(
     'denies the same request that reconciles status %s, without changing credits', async status => {
-      stripe.subscriptions.retrieve.mockResolvedValue(live({ status }));
+      stripe.subscriptions.retrieve.mockResolvedValue(live({ status, current_period_start: (NOW.getTime() - 8 * 86_400_000) / 1000 }));
       await expect(ai.hasPaidAccess('user_test')).resolves.toBe(false);
       expect(row.status).toBe(status);
       expect(balance).toBe(17);

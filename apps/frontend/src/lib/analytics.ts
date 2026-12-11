@@ -422,6 +422,8 @@ export type FunnelEvent =
   // botao que abre o portal da Stripe para trocar o cartao.
   | 'billing_alert_viewed'
   | 'billing_alert_clicked'
+  | 'billing_alert_weekly_clicked'
+  | 'billing_email_link_opened'
   // Estrelas abaixo do resultado da analise paga (07/10/2026). Texto nunca vai ao PostHog.
   | 'analysis_usefulness_viewed'
   | 'rating_card_viewed'

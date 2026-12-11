@@ -1,14 +1,15 @@
-import { LANGUAGES, LOCALES, formatUsd, type Language } from '@/lib/i18n';
+import { LANGUAGES, formatMoney, type Language } from '@/lib/i18n';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@clerk/clerk-react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ExternalLink, Moon, RotateCcw, Sun } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import { getSubscription, openBillingPortal, reactivateSubscription, type SubscriptionSummary } from "@/lib/stripe";
+import { getSubscription, openBillingPortal, reactivateSubscription, switchToWeekly, type SubscriptionSummary } from "@/lib/stripe";
 import { saveThemeToServer, useTheme, type Theme } from "@/lib/theme";
 import { track } from "@/lib/analytics";
 import NotificationsCard from "./NotificationsCard";
 import ReferralCard from "./ReferralCard";
+import CancelFlow from "./CancelFlow";
 
 const DATE_LOCALES: Record<string, string> = {
   pt: 'pt-BR', en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', ja: 'ja-JP',
@@ -22,7 +23,10 @@ const SUBSCRIPTION_TIMEOUT_MS = 20_000;
  * valor, proxima cobranca, portal da Stripe para cartao/faturas/cancelar e
  * reativar um cancelamento agendado) e aparencia (tema claro ou escuro).
  *
- * Cancelar e no portal da Stripe, sem tela de retencao: o botao leva direto.
+ * Cancelar e no fluxo proprio (`CancelFlow`: motivo, pausa ou semanal, fim do
+ * periodo pago); o portal da Stripe ficou para cartao e faturas. Links do
+ * e-mail de pagamento recusado: `?billing=update-card` abre o portal direto e
+ * `?billing=switch-weekly` mostra a troca para o semanal com um clique.
  * O servidor recusa o portal para quem nao tem assinatura; a tela nem mostra.
  */
 const SettingsPage = ({ eyebrow }: { eyebrow: ReactNode }) => {
@@ -37,7 +41,11 @@ const SettingsPage = ({ eyebrow }: { eyebrow: ReactNode }) => {
   const [load, setLoad] = useState<Load>('loading');
   const [subscription, setSubscription] = useState<SubscriptionSummary | null>(null);
   const [manualAccess, setManualAccess] = useState(false);
-  const [busy, setBusy] = useState<'portal' | 'reactivate' | null>(null);
+  const [busy, setBusy] = useState<'portal' | 'reactivate' | 'weekly' | null>(null);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const billingIntent = searchParams.get('billing');
+  const [weeklyPrompt, setWeeklyPrompt] = useState(false);
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
   const formatDate = (seconds: number | null) =>
@@ -87,7 +95,7 @@ const SettingsPage = ({ eyebrow }: { eyebrow: ReactNode }) => {
     return () => window.removeEventListener('focus', onFocus);
   }, [refresh]);
 
-  const openPortal = async (intent?: 'upgrade') => {
+  const openPortal = async (intent?: 'upgrade' | 'update_card') => {
     if (busy) return;
     setBusy('portal');
     setMessage(null);
@@ -99,6 +107,44 @@ const SettingsPage = ({ eyebrow }: { eyebrow: ReactNode }) => {
     } catch {
       setBusy(null);
       setMessage({ kind: 'error', text: s.actionFailed });
+    }
+  };
+
+  // Links do e-mail de pagamento recusado. Lidos uma vez, depois de carregar a
+  // assinatura, e tirados da URL (voltar do portal nao reabre o portal).
+  const handledIntent = useRef(false);
+  useEffect(() => {
+    if (handledIntent.current || load !== 'ready' || !billingIntent) return;
+    handledIntent.current = true;
+    setSearchParams((params) => { params.delete('billing'); return params; }, { replace: true });
+    if (!subscription) return;
+    track('billing_email_link_opened', { intent: billingIntent, status: subscription.status });
+    if (billingIntent === 'update-card' && subscription.manageable) void openPortal('update_card');
+    if (billingIntent === 'switch-weekly' && subscription.offers?.switchWeekly && subscription.weeklyPrice) setWeeklyPrompt(true);
+    // openPortal muda a cada render; o efeito roda uma vez so (handledIntent).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [load, billingIntent, subscription, setSearchParams]);
+
+  const confirmWeekly = async () => {
+    if (busy || !subscription) return;
+    setBusy('weekly');
+    setMessage(null);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('no token');
+      const next = await switchToWeekly(token, 'payment_failed');
+      setSubscription(next);
+      setWeeklyPrompt(false);
+      setMessage({
+        kind: 'ok',
+        text: subscription.status === 'past_due' || subscription.status === 'unpaid'
+          ? s.switchedNow
+          : s.switchedLater.replace('{date}', formatDate(subscription.currentPeriodEnd)),
+      });
+    } catch {
+      setMessage({ kind: 'error', text: s.actionFailed });
+    } finally {
+      setBusy(null);
     }
   };
 
@@ -139,15 +185,7 @@ const SettingsPage = ({ eyebrow }: { eyebrow: ReactNode }) => {
         : s.cycleMonthly;
   const per =
     subscription?.billingCycle === 'weekly' ? s.perWeek : subscription?.billingCycle === 'yearly' ? s.perYear : s.perMonth;
-  const currency = (subscription?.currency ?? 'usd').toUpperCase();
-  const price =
-    subscription?.amount != null
-      ? `${
-          currency === 'USD'
-            ? formatUsd(subscription.amount, language)
-            : subscription.amount.toLocaleString(LOCALES[language], { style: 'currency', currency })
-        } / ${per}`
-      : null;
+  const price = subscription?.amount != null ? `${formatMoney(subscription.amount, subscription.currency, language)} / ${per}` : null;
 
   const status = subscription?.status ?? '';
   const ended = status === 'canceled' || status === 'incomplete_expired';
@@ -157,11 +195,16 @@ const SettingsPage = ({ eyebrow }: { eyebrow: ReactNode }) => {
     : ended
       ? s.statusEnded.replace('{date}', formatDate(subscription.accessEndsAt ?? subscription.currentPeriodEnd))
       : pastDue
-        ? s.statusPastDue
+        ? subscription.graceEndsAt
+          ? s.statusPastDueUntil.replace('{date}', formatDate(subscription.graceEndsAt))
+          : s.statusPastDue
         : subscription.cancelAtPeriodEnd
           ? s.statusCanceled.replace('{date}', formatDate(subscription.accessEndsAt))
-          : s.statusActive.replace('{date}', formatDate(subscription.currentPeriodEnd));
-  const statusTone = ended || pastDue || subscription?.cancelAtPeriodEnd ? 'var(--signal-hold)' : 'var(--signal-buy)';
+          : subscription.pause
+            ? s.statusPaused.replace('{from}', formatDate(subscription.pause.from)).replace('{until}', formatDate(subscription.pause.until))
+            : s.statusActive.replace('{date}', formatDate(subscription.currentPeriodEnd));
+  const statusTone = ended || pastDue || subscription?.cancelAtPeriodEnd || subscription?.pause ? 'var(--signal-hold)' : 'var(--signal-buy)';
+  const weeklyLabel = subscription?.weeklyPrice ? formatMoney(subscription.weeklyPrice.amount, subscription.weeklyPrice.currency, language) : '';
 
   const card = 'rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-[18px]';
   const tile = 'rounded-xl bg-[var(--fill-2)] px-3 py-2.5';
@@ -271,20 +314,74 @@ const SettingsPage = ({ eyebrow }: { eyebrow: ReactNode }) => {
                   ) : null}
                   {subscription.manageable ? (
                     <button
-                      key="portal"
+                      key={pastDue ? 'portal-card' : 'portal'}
                       type="button"
-                      onClick={() => void openPortal()}
+                      onClick={() => void openPortal(pastDue ? 'update_card' : undefined)}
                       disabled={busy !== null}
                       className="inline-flex items-center gap-2 rounded-[10px] bg-[var(--inverse-bg)] px-3.5 py-2 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60"
                     >
-                      <span>{s.manage}</span>
+                      <span>{pastDue ? s.updateCard : s.manage}</span>
                       <ExternalLink className="h-3.5 w-3.5 opacity-70" />
+                    </button>
+                  ) : null}
+                  {subscription.canCancel && !cancelOpen ? (
+                    <button
+                      key="cancel"
+                      type="button"
+                      onClick={() => { setCancelOpen(true); setMessage(null); }}
+                      disabled={busy !== null}
+                      className="rounded-[10px] border border-[var(--border-default)] px-3.5 py-2 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-60"
+                    >
+                      {s.cancel}
                     </button>
                   ) : null}
                 </div>
                 <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{subscription.canChangePlans ? s.planChangeHint : s.manageHint}</p>
               </div>
             )}
+            {weeklyPrompt && weeklyLabel && !ended ? (
+              <div key="weekly-prompt" data-testid="weekly-prompt" className="mt-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--fill-2)] p-3.5">
+                <p className="text-sm font-semibold text-[var(--text-primary)]">{s.switchWeeklyNowTitle}</p>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  {pastDue
+                    ? s.switchWeeklyNowBody.split('{price}').join(weeklyLabel)
+                    : s.cancelFlow.weeklyBody.replace('{date}', formatDate(subscription.currentPeriodEnd))}
+                </p>
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void confirmWeekly()}
+                    disabled={busy !== null}
+                    className="rounded-lg bg-[var(--inverse-bg)] px-4 py-2 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60"
+                  >
+                    {busy === 'weekly' ? '…' : s.switchWeeklyConfirm}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setWeeklyPrompt(false)}
+                    disabled={busy !== null}
+                    className="rounded-lg border border-[var(--border-default)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)]"
+                  >
+                    {s.switchWeeklyNotNow}
+                  </button>
+                </div>
+              </div>
+            ) : null}
+            {cancelOpen && !ended ? (
+              <CancelFlow
+                key="cancel-flow"
+                subscription={subscription}
+                getToken={getToken}
+                formatDate={formatDate}
+                onClose={() => setCancelOpen(false)}
+                onDone={(next, text) => {
+                  setSubscription(next);
+                  setCancelOpen(false);
+                  setMessage({ kind: 'ok', text });
+                  void refresh(true);
+                }}
+              />
+            ) : null}
           </div>
         )}
 

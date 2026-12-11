@@ -74,8 +74,30 @@ describe('Aviso de pagamento recusado', () => {
     expect(track).toHaveBeenCalledWith('billing_alert_viewed', { status: 'past_due' });
 
     await user.click(screen.getByRole('button', { name: 'Update card' }));
-    expect(openBillingPortal).toHaveBeenCalledWith('tok');
+    expect(openBillingPortal).toHaveBeenCalledWith('tok', 'update_card');
     expect(track).toHaveBeenCalledWith('billing_alert_clicked');
+  });
+
+  it('carencia: diz ate quando vai o acesso e oferece o semanal com o valor', async () => {
+    getSubscription.mockResolvedValue(
+      sub({
+        graceEndsAt: Date.UTC(2026, 11, 18, 12) / 1000,
+        offers: { pause: false, switchWeekly: true },
+        weeklyPrice: { amount: 7.99, currency: 'usd' },
+      }),
+    );
+    renderBanner();
+
+    expect(await screen.findByText('Payment failed. You keep access until December 18. Update your card to keep your plan.')).toBeTruthy();
+    const link = screen.getByRole('link', { name: 'Switch to weekly ($7.99 a week)' });
+    expect(link.getAttribute('href')).toBe('/dashboard/settings?billing=switch-weekly');
+  });
+
+  it('sem oferta do semanal (desconto ou semanal): so o botao do cartao', async () => {
+    getSubscription.mockResolvedValue(sub({ graceEndsAt: Date.UTC(2026, 11, 18, 12) / 1000, offers: { pause: false, switchWeekly: false }, weeklyPrice: null }));
+    renderBanner();
+    await screen.findByRole('button', { name: 'Update card' });
+    expect(screen.queryByRole('link')).toBeNull();
   });
 
   it('unpaid: tambem mostra o aviso', async () => {
