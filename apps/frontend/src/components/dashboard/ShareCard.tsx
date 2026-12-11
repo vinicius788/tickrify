@@ -20,6 +20,7 @@ import {
   SHARE_FORMAT_ORDER,
   amountAvailable,
   buildAffiliateCaption,
+  affiliateScene,
   buildAffiliateCard,
   buildComposerShareText,
   buildRecapCard,
@@ -441,7 +442,7 @@ export function AffiliateKit({ data, className }: { data: AffiliateShareData; cl
   const model = useMemo(() => buildAffiliateCard(data), [data]);
   const onTrack = useCallback<OnTrack>((step, props) => track('affiliate_kit_shared', { step, ...props }), []);
   const [format, setFormat] = useState<ShareFormat>('story');
-  const scene = useMemo(() => cardScene(model, format), [model, format]);
+  const scene = useMemo(() => affiliateScene(model, format), [model, format]);
   const preview = useScenePreview(scene, 500, true);
   const actions = useShareActions(scene, preview.ready, buildAffiliateCaption(data, 'post'), `tickrify-${slugify(data.couponCode)}-${format}`, (step, props) =>
     onTrack(step, { format, ...props }),

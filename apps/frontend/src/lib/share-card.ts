@@ -277,38 +277,45 @@ export function buildReadShareText(data: ReadShareData, referralCode?: string | 
 // ── Card 3: kit do afiliado ─────────────────────────────────────────────────
 
 /**
- * Post pronto do afiliado aprovado (02/12/2026): o cupom dele em destaque e o
- * link com o codigo de indicacao. O desconto so aparece quando a Stripe tem
- * o cupom (`customerDiscountPercent`); sem ele, o card nao promete desconto.
+ * Post pronto do afiliado aprovado (AffiliateHome.dc.html, 11/12/2026): @handle
+ * no topo, a marca no centro, a frase, a caixa "Use my code" com o cupom e o
+ * link de indicacao embaixo, fundo escuro com brilho azul. O desconto so
+ * aparece quando o programa tem o cupom (`customerDiscountPercent`); sem ele,
+ * o card nao promete desconto. Nunca preco de entrada, stop ou alvo.
  */
 export interface AffiliateShareData {
   couponCode: string;
   referralCode: string;
   discountPercent: number | null;
+  /** @ do topo (usuario do Clerk); sem ele, o codigo de indicacao. */
+  handle?: string | null;
 }
 
-const AFFILIATE_PITCH = 'An AI second opinion on your chart.';
-const AFFILIATE_HOW = 'Upload a screenshot. Get a plan, or a reason to wait.';
+export interface AffiliateCardModel {
+  handle: string;
+  headline: string;
+  codeLabel: string;
+  code: string;
+  discount: string | null;
+  link: string;
+}
+
+export const AFFILIATE_HEADLINE = 'Get a second opinion before your next trade.';
 
 export function affiliateLink(referralCode: string): string {
   return `tickrify.com/?ref=${cardText(referralCode)}`;
 }
 
-export function buildAffiliateCard(data: AffiliateShareData): ShareCardModel {
-  const code = cardText(data.couponCode).toUpperCase();
+export function buildAffiliateCard(data: AffiliateShareData): AffiliateCardModel {
   const discount = data.discountPercent && data.discountPercent > 0 ? data.discountPercent : null;
+  const handle = cardText(data.handle || data.referralCode).replace(/^@+/, '').replace(/\s+/g, '').toLowerCase();
   return {
-    theme: 'bull',
-    date: null,
-    symbol: 'USE MY CODE',
-    tag: null,
-    hero: code,
-    status: discount ? `${discount}% off your first payment` : AFFILIATE_PITCH,
-    secondary: discount ? AFFILIATE_PITCH : AFFILIATE_HOW,
-    read: [],
-    stats: [],
-    footerUrl: affiliateLink(data.referralCode),
-    footerLines: ['Not a signal. The final call is yours.', 'Illustrative candles'],
+    handle: `@${handle}`,
+    headline: AFFILIATE_HEADLINE,
+    codeLabel: 'Use my code',
+    code: cardText(data.couponCode).toUpperCase(),
+    discount: discount ? `${discount}% off your first payment` : null,
+    link: affiliateLink(data.referralCode),
   };
 }
 
@@ -789,6 +796,192 @@ export function renderShareFrame(
   ctx.globalAlpha = 1;
 }
 
+// ── Card do afiliado (AffiliateHome.dc.html) ───────────────────────────────
+
+const AFF_SANS = "'Geist', Inter, system-ui, sans-serif";
+const AFF_MONO = "'Geist Mono', 'JetBrains Mono', ui-monospace, monospace";
+
+interface AffiliateLayout {
+  pad: number;
+  handleSize: number;
+  logoH: number;
+  logoTop: number;
+  headGap: number;
+  headSize: number;
+  headW: number;
+  boxW: number;
+  boxPad: number;
+  boxRadius: number;
+  labelSize: number;
+  codeSize: number;
+  discountSize: number;
+  linkSize: number;
+  linkBottom: number;
+  glowR: number;
+}
+
+const AFFILIATE_LAYOUTS: Record<ShareFormat, AffiliateLayout> = {
+  post: {
+    pad: 44, handleSize: 22, logoH: 118, logoTop: 74, headGap: 40, headSize: 50, headW: 880,
+    boxW: 520, boxPad: 22, boxRadius: 24, labelSize: 17, codeSize: 40, discountSize: 17, linkSize: 19, linkBottom: 636, glowR: 420,
+  },
+  feed: {
+    pad: 64, handleSize: 34, logoH: 210, logoTop: 230, headGap: 64, headSize: 86, headW: 900,
+    boxW: 952, boxPad: 36, boxRadius: 44, labelSize: 28, codeSize: 70, discountSize: 28, linkSize: 32, linkBottom: 1286, glowR: 640,
+  },
+  story: {
+    pad: 72, handleSize: 38, logoH: 270, logoTop: 470, headGap: 84, headSize: 100, headW: 900,
+    boxW: 936, boxPad: 40, boxRadius: 48, labelSize: 30, codeSize: 76, discountSize: 30, linkSize: 34, linkBottom: 1830, glowR: 760,
+  },
+};
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+/** Um quadro do card do afiliado em `t` ms (>= ANIMATION_MS = quadro final). */
+export function renderAffiliateFrame(
+  ctx: CanvasRenderingContext2D,
+  model: AffiliateCardModel,
+  format: ShareFormat,
+  logo: HTMLImageElement,
+  t: number,
+  scale: number,
+): void {
+  const { w: W, h: H } = SHARE_FORMATS[format];
+  const L = AFFILIATE_LAYOUTS[format];
+  const done = t >= ANIMATION_MS;
+  const at = (start: number, end: number) => (done ? 1 : phase(t, start, end));
+
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.globalAlpha = 1;
+  ctx.shadowBlur = 0;
+  ctx.shadowColor = 'transparent';
+  ctx.textBaseline = 'alphabetic';
+
+  // Fundo: grafite em diagonal (165deg) ate quase preto.
+  const angle = (165 * Math.PI) / 180;
+  const dx = Math.sin(angle);
+  const dy = -Math.cos(angle);
+  const half = (Math.abs(W * dx) + Math.abs(H * dy)) / 2;
+  const base = ctx.createLinearGradient(W / 2 - dx * half, H / 2 - dy * half, W / 2 + dx * half, H / 2 + dy * half);
+  base.addColorStop(0, '#1c1c24');
+  base.addColorStop(0.6, '#050508');
+  base.addColorStop(1, '#050508');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, W, H);
+
+  // Brilho azul suave atras da marca.
+  const glowP = at(0, 900);
+  const cx = W / 2;
+  const cy = format === 'post' ? H * 0.36 : L.logoTop + L.logoH * 0.55;
+  const r = L.glowR * (0.85 + 0.15 * glowP);
+  const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+  glow.addColorStop(0, 'rgba(0, 102, 255, 0.35)');
+  glow.addColorStop(0.45, 'rgba(46, 230, 107, 0.10)');
+  glow.addColorStop(1, 'rgba(0, 102, 255, 0)');
+  ctx.globalAlpha = glowP;
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+
+  // @handle.
+  ctx.globalAlpha = at(200, 600);
+  ctx.textAlign = 'left';
+  ctx.font = `500 ${L.handleSize}px ${AFF_SANS}`;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+  ctx.fillText(model.handle, L.pad, L.pad + L.handleSize);
+
+  // Marca no centro.
+  const logoP = at(300, 900);
+  const logoH = L.logoH * (0.92 + 0.08 * logoP);
+  const logoW = logoH * LOGO_RATIO;
+  ctx.globalAlpha = logoP;
+  ctx.drawImage(logo, cx - logoW / 2, L.logoTop + (L.logoH - logoH) / 2, logoW, logoH);
+
+  // Frase, centralizada, em ate 3 linhas.
+  const headP = at(650, 1150);
+  let size = L.headSize;
+  let lines: string[] | null = null;
+  while (!lines && size > L.headSize * 0.5) {
+    ctx.font = `700 ${size}px ${AFF_SANS}`;
+    lines = wrapExact((text) => ctx.measureText(text).width, model.headline, L.headW, 3);
+    if (!lines) size -= 2;
+  }
+  ctx.globalAlpha = headP;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffffff';
+  const lh = size * 1.05;
+  const headTop = L.logoTop + L.logoH + L.headGap + size * 0.8 + (1 - headP) * 16;
+  (lines ?? [model.headline]).forEach((line, i) => ctx.fillText(line, cx, headTop + i * lh));
+
+  // Caixa "Use my code" e o link embaixo.
+  const boxP = at(1050, 1450);
+  const boxH = L.boxPad * 2 + L.labelSize * 1.2 + L.codeSize * 1.1 + (model.discount ? L.discountSize * 1.6 : 0);
+  const boxX = cx - L.boxW / 2;
+  const boxY = L.linkBottom - L.linkSize * 1.9 - boxH + (1 - boxP) * 14;
+  ctx.globalAlpha = boxP;
+  roundRect(ctx, boxX, boxY, L.boxW, boxH, L.boxRadius);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+  ctx.fill();
+  ctx.lineWidth = Math.max(1, L.labelSize / 14);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+  ctx.stroke();
+  let y = boxY + L.boxPad + L.labelSize;
+  ctx.font = `500 ${L.labelSize}px ${AFF_SANS}`;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+  ctx.fillText(model.codeLabel, cx, y);
+  y += L.codeSize * 1.1;
+  ctx.font = `700 ${fitSize(ctx, model.code, (s) => `700 ${s}px ${AFF_MONO}`, L.codeSize, Math.round(L.codeSize * 0.5), L.boxW - L.boxPad * 2)}px ${AFF_MONO}`;
+  ctx.fillStyle = '#ffffff';
+  drawCenteredTracked(ctx, model.code, cx, y, L.codeSize * 0.04);
+  if (model.discount) {
+    y += L.discountSize * 1.6;
+    ctx.font = `500 ${L.discountSize}px ${AFF_SANS}`;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+    ctx.fillText(model.discount, cx, y);
+  }
+
+  ctx.globalAlpha = at(1250, 1700);
+  ctx.font = `500 ${L.linkSize}px ${AFF_SANS}`;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+  ctx.fillText(model.link, cx, L.linkBottom);
+  ctx.textAlign = 'left';
+  ctx.globalAlpha = 1;
+}
+
+function drawCenteredTracked(ctx: CanvasRenderingContext2D, text: string, cx: number, y: number, spacing: number): void {
+  const align = ctx.textAlign;
+  ctx.textAlign = 'left';
+  drawTracked(ctx, text, cx - measureTracked(ctx, text, spacing) / 2, y, spacing);
+  ctx.textAlign = align;
+}
+
+/** Cena do kit do afiliado: mesmos 3 formatos, PNG 2x e video do renderer comum. */
+export function affiliateScene(model: AffiliateCardModel, format: ShareFormat): ShareScene {
+  return {
+    key: `affiliate:${format}:${JSON.stringify(model)}`,
+    size: SHARE_FORMATS[format],
+    videoScale: VIDEO_SCALE[format],
+    prepare: async () => {
+      const [logo] = await Promise.all([
+        loadImage(LOGO_SRC),
+        typeof document !== 'undefined' && document.fonts
+          ? withTimeout(Promise.all(['500 40px Geist', '700 40px Geist', '700 40px "Geist Mono"'].map((f) => document.fonts.load(f).catch(() => []))), 4000)
+          : Promise.resolve(),
+      ]);
+      return (ctx, t, scale) => renderAffiliateFrame(ctx, model, format, logo, t, scale);
+    },
+  };
+}
+
 // ── Cena: o que o preview, o PNG e o video desenham ─────────────────────────
 
 export type DrawFrame = (ctx: CanvasRenderingContext2D, t: number, scale: number) => void;
@@ -804,7 +997,7 @@ export interface ShareScene {
   prepare: () => Promise<DrawFrame>;
 }
 
-/** Cena dos cards de leitura, afiliado e recap. */
+/** Cena dos cards de leitura e recap. */
 export function cardScene(model: ShareCardModel, format: ShareFormat): ShareScene {
   return {
     key: `card:${format}:${JSON.stringify(model)}`,

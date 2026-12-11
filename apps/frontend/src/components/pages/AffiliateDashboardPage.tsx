@@ -301,9 +301,9 @@ const AffiliateDashboardPage = () => {
   const shareData = useMemo<AffiliateShareData | null>(
     () =>
       affiliate?.couponCode && affiliate.referralCode
-        ? { couponCode: affiliate.couponCode, referralCode: affiliate.referralCode, discountPercent: program?.customerDiscountPercent ?? null }
+        ? { couponCode: affiliate.couponCode, referralCode: affiliate.referralCode, discountPercent: program?.customerDiscountPercent ?? null, handle: user?.username ?? null }
         : null,
-    [affiliate?.couponCode, affiliate?.referralCode, program?.customerDiscountPercent],
+    [affiliate?.couponCode, affiliate?.referralCode, program?.customerDiscountPercent, user?.username],
   );
 
   const onJoin = (application: AffiliateApplication) =>

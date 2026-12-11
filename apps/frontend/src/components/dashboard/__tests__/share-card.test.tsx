@@ -468,18 +468,21 @@ describe('composer aberto do My Trades', () => {
 describe('card do afiliado', () => {
   const base = { couponCode: 'gold10', referralCode: 'GOLD10', discountPercent: 10 };
 
-  it('cupom em destaque, desconto na linha de baixo e o link com o codigo de indicacao', () => {
+  it('visual novo: @handle, frase, caixa "Use my code" com o cupom, desconto do programa e o link', () => {
     const card = buildAffiliateCard(base);
-    expect(card.hero).toBe('GOLD10');
-    expect(card.symbol).toBe('USE MY CODE');
-    expect(card.status).toBe('10% off your first payment');
-    expect(card.footerUrl).toBe('tickrify.com/?ref=GOLD10');
-    expect(card.stats).toEqual([]);
+    expect(card.handle).toBe('@gold10');
+    expect(card.headline).toBe('Get a second opinion before your next trade.');
+    expect(card.codeLabel).toBe('Use my code');
+    expect(card.code).toBe('GOLD10');
+    expect(card.discount).toBe('10% off your first payment');
+    expect(card.link).toBe('tickrify.com/?ref=GOLD10');
+    expect(buildAffiliateCard({ ...base, handle: '@TraderJoe' }).handle).toBe('@traderjoe');
+    expect(JSON.stringify(card)).not.toMatch(/entry|stop|target|[\u2014\u2013]/i);
   });
 
   it('sem cupom na Stripe o card e as legendas nao prometem desconto', () => {
     const data = { ...base, discountPercent: null };
-    expect(buildAffiliateCard(data).status).not.toMatch(/%/);
+    expect(buildAffiliateCard(data).discount).toBeNull();
     for (const kind of ['post', 'bio', 'dm'] as const) {
       const text = buildAffiliateCaption(data, kind);
       expect(text).not.toMatch(/%/);
