@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AgendaPage, { AgendaStrip } from '@/components/dashboard/AgendaPage';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
+import { getTranslations } from '@/lib/i18n';
 import { formatCountdown, nextStrongEvent, strongEventBefore, type AgendaEvent, type AgendaWeek } from '@/lib/agenda';
 
 const track = vi.fn();
@@ -21,7 +22,7 @@ const inMin = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
 const ev = (over: Partial<AgendaEvent> = {}): AgendaEvent => ({
   id: 'USD|CPI m/m|x', currency: 'USD', title: 'CPI m/m', impact: 'High', eventAt: inMin(90), allDay: false,
   forecast: '0.3%', previous: '0.2%', minutesUntil: 90, affectedSymbols: ['XAUUSD', 'EURUSD', 'USDJPY', 'GBPUSD', 'BTCUSDT', 'NAS100'],
-  family: { id: 'cpi', kind: 'numeric' },
+  family: { id: 'cpi', kind: 'numeric', bank: null },
   scenarios: {
     above: { currency: 'strengthen', assets: [{ symbol: 'XAUUSD', tendency: 'down' }, { symbol: 'EURUSD', tendency: 'down' }, { symbol: 'USDJPY', tendency: 'up' }] },
     below: { currency: 'weaken', assets: [{ symbol: 'XAUUSD', tendency: 'up' }, { symbol: 'EURUSD', tendency: 'up' }, { symbol: 'USDJPY', tendency: 'down' }] },
@@ -67,19 +68,84 @@ describe('Agenda', () => {
     expect(track).toHaveBeenCalledWith('agenda_filter_changed', { filter: 'mine', value: false });
   });
 
-  it('cenarios condicionais, aviso de risco e evento de abrir sem preco', () => {
+  it('cenarios em 3 linhas com seta, "What it is", aviso de risco e evento de abrir sem preco', () => {
     state = { data: week([ev()]) };
     show(<AgendaPage onStartAnalysis={vi.fn()} />);
     expect(track).toHaveBeenCalledWith('agenda_viewed', { source: 'nav' });
     expect(screen.getByTestId('agenda-countdown').textContent).toBe('in 1h 30m');
-    fireEvent.click(screen.getByTestId('agenda-expand'));
-    const text = screen.getByTestId('agenda-scenarios').textContent ?? '';
-    expect(text).toContain('Above the forecast, the USD tends to strengthen');
-    expect(text).toContain('Tend to fall: XAUUSD, EURUSD');
-    expect(text).toContain('Tend to rise: USDJPY');
-    expect(text).toContain('Avoid opening a position from 2 minutes before to 5 minutes after');
-    expect(text).not.toMatch(/will (fall|rise|drop)/i);
+    expect(screen.queryByText('Scenarios and risk')).toBeNull();
+    fireEvent.click(screen.getByTestId('agenda-card'));
+    const open = screen.getByTestId('agenda-open');
+    expect(open.textContent).toContain('Today');
+    expect(open.textContent).toContain('· USD · High impact: CPI m/m');
+    expect(screen.getByTestId('agenda-numbers').textContent).toBe('Forecast 0.3% · Previous 0.2%');
+    expect(screen.getByTestId('agenda-what').textContent).toContain('Consumer inflation; a higher number tends to support the dollar');
+    const lines = [...screen.getByTestId('agenda-scenarios').querySelectorAll('li')].map((li) => li.textContent);
+    expect(lines).toEqual([
+      'Below forecast → USD tends to weaken → XAUUSD ↑, EURUSD ↑, USDJPY ↓',
+      'In line → the first move tends to fade quickly',
+      'Above forecast → USD tends to strengthen → XAUUSD ↓, EURUSD ↓, USDJPY ↑',
+    ]);
+    expect(open.textContent).toContain('Avoid opening a position from 2 minutes before to 5 minutes after');
+    expect(open.textContent).not.toMatch(/will (fall|rise|drop)/i);
     expect(track).toHaveBeenCalledWith('agenda_event_expanded', { currency: 'USD', impact: 'High', family: 'cpi' });
+    expect(JSON.stringify(track.mock.calls)).not.toMatch(/0\.3|0\.2/);
+  });
+
+  it('no maximo 3 ativos por linha, os da pessoa primeiro, e "+N"', () => {
+    const assets = ['EURUSD', 'GBPUSD', 'AUDUSD', 'XAUUSD'].map((symbol) => ({ symbol, tendency: 'down' as const }));
+    const up = assets.map((a) => ({ ...a, tendency: 'up' as const }));
+    state = { data: week([ev({ scenarios: { above: { currency: 'strengthen', assets }, below: { currency: 'weaken', assets: up } } })]) };
+    show(<AgendaPage onStartAnalysis={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('agenda-card'));
+    const lines = [...screen.getByTestId('agenda-scenarios').querySelectorAll('li')].map((li) => li.textContent);
+    expect(lines[2]).toBe('Above forecast → USD tends to strengthen → XAUUSD ↓, EURUSD ↓, GBPUSD ↓ +1');
+  });
+
+  it('cartao abre e fecha com clique e com teclado (Enter e espaco)', () => {
+    state = { data: week([ev()]) };
+    show(<AgendaPage onStartAnalysis={vi.fn()} />);
+    const cardEl = screen.getByTestId('agenda-card');
+    expect(cardEl.getAttribute('role')).toBe('button');
+    expect(cardEl.getAttribute('tabindex')).toBe('0');
+    fireEvent.click(cardEl);
+    expect(cardEl.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(cardEl);
+    expect(screen.queryByTestId('agenda-open')).toBeNull();
+    fireEvent.keyDown(cardEl, { key: 'Enter' });
+    expect(screen.getByTestId('agenda-open')).toBeTruthy();
+    fireEvent.keyDown(cardEl, { key: ' ' });
+    expect(screen.queryByTestId('agenda-open')).toBeNull();
+    expect(track).toHaveBeenCalledTimes(3);
+  });
+
+  it('decisao do SNB: frase do banco e linha "em linha" da decisao', () => {
+    state = {
+      data: week([ev({
+        id: 'snb', currency: 'CHF', title: 'SNB Policy Rate', forecast: '0.25%', previous: '0.50%', affectedSymbols: ['USDCHF'],
+        family: { id: 'rate_decision', kind: 'numeric', bank: 'snb' },
+        scenarios: { above: { currency: 'strengthen', assets: [{ symbol: 'USDCHF', tendency: 'down' }] }, below: { currency: 'weaken', assets: [{ symbol: 'USDCHF', tendency: 'up' }] } },
+      })], { myAssets: [] }),
+    };
+    show(<AgendaPage onStartAnalysis={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('agenda-card'));
+    expect(screen.getByTestId('agenda-what').textContent).toContain('The Swiss National Bank sets its policy rate; a surprise moves the franc fast.');
+    const lines = [...screen.getByTestId('agenda-scenarios').querySelectorAll('li')].map((li) => li.textContent);
+    expect(lines).toEqual([
+      'Below forecast → CHF tends to weaken → USDCHF ↑',
+      'In line → the effect usually comes from the speech after the decision',
+      'Above forecast → CHF tends to strengthen → USDCHF ↓',
+    ]);
+  });
+
+  it('evento sem familia abre sem cenario, com a frase generica e o aviso de risco', () => {
+    state = { data: week([ev({ id: 'x', title: 'Bank Holiday', family: null, scenarios: null, forecast: null, previous: null })]) };
+    show(<AgendaPage onStartAnalysis={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('agenda-card'));
+    expect(screen.getByTestId('agenda-what').textContent).toContain('A scheduled release for USD; volatility can rise around it.');
+    expect(screen.queryByTestId('agenda-scenarios')).toBeNull();
+    expect(screen.queryByTestId('agenda-numbers')).toBeNull();
+    expect(screen.getByTestId('agenda-open').textContent).toContain('Avoid opening a position');
   });
 
   it('impacto medio so com o filtro "alto e medio"', () => {
@@ -126,5 +192,25 @@ describe('Agenda: faixa do inicio e selo do Vigiando', () => {
     expect(strongEventBefore(w, 'XAUUSD', now + 30 * 60_000, now)).toBeNull();
     expect(strongEventBefore(w, 'EURGBP', now + 2 * 3_600_000, now)).toBeNull();
     expect(formatCountdown(40, { hm: '{h}h {m}m', min: '{m} min' })).toBe('40 min');
+  });
+});
+
+describe('textos da Agenda nos 6 idiomas', () => {
+  it('frase "What it is" de toda familia, os 8 bancos e as 8 moedas, sem travessao e sem direcao certa', () => {
+    const families = ['rate_decision', 'press_conference', 'minutes', 'policy_statement', 'cb_speech', 'core_cpi', 'cpi', 'pce', 'ppi', 'nfp', 'jobless_claims', 'unemployment', 'employment', 'gdp', 'retail_sales', 'pmi', 'generic'];
+    for (const language of ['pt', 'en', 'es', 'fr', 'de', 'ja'] as const) {
+      const g = getTranslations(language).agenda;
+      const texts: string[] = [g.whatIt, g.below, g.above, g.inLine, g.tendStrong, g.tendWeak, g.inlineRate, g.inlineOther];
+      for (const f of families) texts.push((g.whatIs as Record<string, string>)[f]);
+      for (const b of ['fed', 'ecb', 'boe', 'boj', 'snb', 'rba', 'rbnz', 'boc'] as const) texts.push(g.banks[b].subj, g.banks[b].of);
+      for (const c of ['USD', 'EUR', 'GBP', 'JPY', 'CHF', 'AUD', 'NZD', 'CAD']) texts.push((g.money as Record<string, string>)[c]);
+      for (const text of texts) {
+        expect(text).toBeTruthy();
+        expect(text).not.toMatch(/[—–]/);
+      }
+      expect(g.tendStrong).toContain('{currency}');
+      expect(g.whatIs.generic).toContain('{currency}');
+    }
+    expect(Object.values(getTranslations('en').agenda.whatIs).join(' ')).not.toMatch(/\bwill\b/i);
   });
 });

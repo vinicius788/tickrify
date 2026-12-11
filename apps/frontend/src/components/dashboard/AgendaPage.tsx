@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowDownRight, ArrowUpRight, CalendarClock, ShieldAlert } from 'lucide-react';
+import { CalendarClock, ChevronDown, ShieldAlert } from 'lucide-react';
 import { formatNumber } from '@/lib/i18n';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { track } from '@/lib/analytics';
@@ -15,8 +15,11 @@ const DATE_LOCALES: Record<string, string> = {
 const fill = (text: string, values: Record<string, string | number>) =>
   text.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ''));
 
-/** Ativos visiveis por cartao antes do "Show all". */
+/** Ativos visiveis no cartao fechado; o resto vira "+N". */
 const ASSETS_SHOWN = 4;
+/** Ativos por linha de cenario no cartao aberto (os da pessoa primeiro); o resto vira "+N". */
+const SCENARIO_ASSETS = 3;
+const BANK_FAMILIES = new Set(['rate_decision', 'press_conference', 'minutes', 'policy_statement', 'cb_speech']);
 type Impact = 'high' | 'all';
 
 const card = 'rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)]';
@@ -90,7 +93,7 @@ const AgendaPage = ({ eyebrow, onStartAnalysis }: { eyebrow?: ReactNode; onStart
       <section key={key} aria-label={dayLabel(key)} data-testid={`agenda-day-${key}`} className="flex flex-col gap-2">
         <h2 className="tk-eyebrow px-1 text-[13px] font-semibold text-[var(--text-secondary)]">{dayLabel(key)}</h2>
         <ul className="flex flex-col gap-2.5">
-          {list.map((e) => <EventCard key={e.id} event={e} week={week as AgendaWeek} onlyMine={onlyMine} now={now} locale={locale} />)}
+          {list.map((e) => <EventCard key={e.id} event={e} week={week as AgendaWeek} onlyMine={onlyMine} now={now} locale={locale} day={dayLabel(key)} />)}
         </ul>
       </section>
     ));
@@ -162,138 +165,174 @@ const AgendaPage = ({ eyebrow, onStartAnalysis }: { eyebrow?: ReactNode; onStart
 
 export default AgendaPage;
 
-function EventCard({ event, week, onlyMine, now, locale }: { event: AgendaEvent; week: AgendaWeek; onlyMine: boolean; now: number; locale: string }) {
+/**
+ * Cartao do evento (10/12/2026): o cartao inteiro abre e fecha no lugar
+ * (clique, Enter ou espaco). Fechado = resumo; aberto = linha do horario,
+ * numeros, "What it is" da familia, cenarios em 3 linhas (sempre "tende a",
+ * direcao pela posicao da moeda no par), historico de cripto/indice e o aviso
+ * de risco. Sem familia: so a frase generica e o aviso.
+ */
+function EventCard({ event, week, onlyMine, now, locale, day }: { event: AgendaEvent; week: AgendaWeek; onlyMine: boolean; now: number; locale: string; day: string }) {
   const { t, language } = useLanguage();
   const g = t.agenda;
   const [open, setOpen] = useState(false);
-  const [allAssets, setAllAssets] = useState(false);
   const minutes = minutesFromNow(event, now);
   const past = minutes < 0;
   const mine = week.myAssets.filter((s) => eventTouches(event, s, week.currencies));
   // Os ativos da pessoa primeiro; depois o resto do mapa do calendario, sem repetir.
   const assets = [...new Set([...mine, ...event.affectedSymbols])];
-  const shown = allAssets ? assets : assets.slice(0, ASSETS_SHOWN);
+  const shown = assets.slice(0, ASSETS_SHOWN);
   const time = event.allDay ? g.allDay : new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(new Date(event.eventAt));
   const countdown = minutes >= 0 && minutes < 24 * 60 ? (minutes === 0 ? g.now : fill(g.inTime, { time: formatCountdown(minutes, g) })) : null;
   const num = (v: number) => formatNumber(v, language, { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 2 });
   const signed = (v: number) => `${v > 0 ? '+' : ''}${num(v)}`;
-  const sideLine = (side: 'above' | 'below') => {
-    const s = event.scenarios![side];
-    const head = fill(side === 'above' ? (s.currency === 'strengthen' ? g.aboveStrong : g.aboveWeak) : (s.currency === 'strengthen' ? g.belowStrong : g.belowWeak), { currency: event.currency });
-    const order = (list: string[]) => [...list].sort((a, b) => Number(mine.includes(b)) - Number(mine.includes(a))).slice(0, 3).map(displayAsset).join(', ');
-    const up = s.assets.filter((a) => a.tendency === 'up').map((a) => a.symbol);
-    const down = s.assets.filter((a) => a.tendency === 'down').map((a) => a.symbol);
-    return { head, up: up.length ? fill(g.rise, { list: order(up) }) : null, down: down.length ? fill(g.fall, { list: order(down) }) : null };
+  const impactLabel = event.impact === 'High' ? g.high : g.medium;
+
+  const money = (g.money as Record<string, string>)[event.currency] ?? event.currency;
+  const familyId = event.family?.id ?? null;
+  const bank = event.family?.bank ? g.banks[event.family.bank] : null;
+  const whatTemplate = familyId && familyId in g.whatIs && (!BANK_FAMILIES.has(familyId) || bank)
+    ? (g.whatIs as Record<string, string>)[familyId]
+    : g.whatIs.generic;
+  const whatIs = fill(whatTemplate, { bank: bank?.subj ?? '', of: bank?.of ?? '', money, currency: event.currency });
+  const hasFamily = whatTemplate !== g.whatIs.generic;
+
+  const numbers = [event.forecast ? `${g.forecast} ${event.forecast}` : null, event.previous ? `${g.previous} ${event.previous}` : null].filter(Boolean).join(' · ');
+  const side = (which: 'above' | 'below') => {
+    const s = event.scenarios![which];
+    const ordered = [...s.assets].sort((a, b) => Number(mine.includes(b.symbol)) - Number(mine.includes(a.symbol)));
+    const list = ordered.slice(0, SCENARIO_ASSETS).map((a) => `${displayAsset(a.symbol)} ${a.tendency === 'up' ? '↑' : '↓'}`).join(', ');
+    const more = ordered.length > SCENARIO_ASSETS ? ` +${ordered.length - SCENARIO_ASSETS}` : '';
+    const head = fill(s.currency === 'strengthen' ? g.tendStrong : g.tendWeak, { currency: event.currency });
+    return [which === 'above' ? g.above : g.below, head, list ? `${list}${more}` : null].filter(Boolean).join(' → ');
   };
+
   const toggle = () => {
-    if (!open) track('agenda_event_expanded', { currency: event.currency, impact: event.impact, family: event.family?.id ?? null });
+    if (!open) track('agenda_event_expanded', { currency: event.currency, impact: event.impact, family: familyId });
     setOpen((v) => !v);
   };
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      toggle();
+    }
+  };
 
-  return (
-    <li data-testid="agenda-event" data-impact={event.impact} className={`${card} flex flex-col gap-3 p-4 ${past ? 'opacity-90' : ''}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] tabular-nums text-[var(--text-secondary)]">
-            <span className="font-semibold text-[var(--text-primary)]">{time}</span>
-            {countdown ? (
-              <span key="countdown" data-testid="agenda-countdown" className="rounded-full bg-[var(--fill-2)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-primary)]">{countdown}</span>
-            ) : null}
-          </p>
-          <p className="mt-1 text-[17px] font-bold leading-snug tracking-[-0.03em] text-[var(--text-primary)]">{event.title}</p>
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-1">
-          <span className="rounded-[7px] bg-[var(--inverse-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--inverse-fg)]">{event.currency}</span>
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] font-semibold text-[var(--text-secondary)]">
-            <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${event.impact === 'High' ? 'bg-[var(--signal-sell)]' : 'bg-[var(--signal-hold)]'}`} />
-            <span key={event.impact}>{event.impact === 'High' ? g.high : g.medium}</span>
-          </span>
-        </div>
-      </div>
-
-      {event.forecast || event.previous ? (
-        <dl key="numbers" className="flex gap-5 text-xs tabular-nums">
-          <div><dt className="text-[var(--text-faint)]">{g.forecast}</dt><dd className="font-semibold text-[var(--text-primary)]">{event.forecast ?? '-'}</dd></div>
-          <div><dt className="text-[var(--text-faint)]">{g.previous}</dt><dd className="font-semibold text-[var(--text-primary)]">{event.previous ?? '-'}</dd></div>
-        </dl>
-      ) : null}
-
-      <div className="flex flex-wrap items-center gap-1.5" data-testid="agenda-assets">
-        <span className="mr-0.5 text-xs text-[var(--text-faint)]">{g.affects}</span>
-        {shown.map((s) => (
-          <span key={s} className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-semibold ${mine.includes(s) && onlyMine ? 'border-[var(--border-heavy)] text-[var(--text-primary)]' : 'border-[var(--border-subtle)] text-[var(--text-secondary)]'}`}>
-            <AssetMark symbol={s} size={14} />
-            {displayAsset(s)}
-          </span>
-        ))}
-        {assets.length > ASSETS_SHOWN ? (
-          <button key="more" type="button" onClick={() => setAllAssets((v) => !v)} className="text-xs font-semibold text-[var(--text-secondary)] underline-offset-2 hover:text-[var(--text-primary)] hover:underline">
-            <span key={allAssets ? 'less' : 'all'}>{allAssets ? g.showLess : fill(g.showAll, { n: assets.length })}</span>
-          </button>
-        ) : null}
-      </div>
-
-      {!past && event.history.length > 0 ? (
-        <ul key="history" data-testid="agenda-history" className="flex flex-col gap-1 text-xs tabular-nums text-[var(--text-secondary)]">
-          {event.history.map((h) => (
-            <li key={h.symbol}>{fill(g.history, { n: h.n, symbol: displayAsset(h.symbol), avg: num(h.avgAbs1h), max: num(h.maxAbs1h) })}</li>
+  const happened = past && event.reaction ? (
+    <div key="happened" data-testid="agenda-happened" className="rounded-[12px] bg-[var(--fill-1)] px-3 py-2.5">
+      <p className="text-xs font-semibold text-[var(--text-primary)]">{g.happened}</p>
+      {event.reaction.status === 'measured' ? (
+        <ul key="measured" className="mt-1 flex flex-col gap-0.5 text-xs tabular-nums text-[var(--text-secondary)]">
+          {event.reaction.items.map((r) => (
+            <li key={r.symbol}>{fill(g.move1h, { symbol: displayAsset(r.symbol), move: signed(r.move1h), pct: `${signed(r.pct1h)}%` })}</li>
           ))}
         </ul>
-      ) : null}
+      ) : (
+        <p key="measuring" className="mt-1 text-xs text-[var(--text-secondary)]">{g.measuring}</p>
+      )}
+    </div>
+  ) : null;
+  const history = !past && event.history.length > 0 ? (
+    <ul key="history" data-testid="agenda-history" className="flex flex-col gap-1 text-xs tabular-nums text-[var(--text-secondary)]">
+      {event.history.map((h) => (
+        <li key={h.symbol}>{fill(g.history, { n: h.n, symbol: displayAsset(h.symbol), avg: num(h.avgAbs1h), max: num(h.maxAbs1h) })}</li>
+      ))}
+    </ul>
+  ) : null;
 
-      {past && event.reaction ? (
-        <div key="happened" data-testid="agenda-happened" className="rounded-[12px] bg-[var(--fill-1)] px-3 py-2.5">
-          <p className="text-xs font-semibold text-[var(--text-primary)]">{g.happened}</p>
-          {event.reaction.status === 'measured' ? (
-            <ul key="measured" className="mt-1 flex flex-col gap-0.5 text-xs tabular-nums text-[var(--text-secondary)]">
-              {event.reaction.items.map((r) => (
-                <li key={r.symbol}>{fill(g.move1h, { symbol: displayAsset(r.symbol), move: signed(r.move1h), pct: `${signed(r.pct1h)}%` })}</li>
-              ))}
-            </ul>
-          ) : (
-            <p key="measuring" className="mt-1 text-xs text-[var(--text-secondary)]">{g.measuring}</p>
-          )}
-        </div>
-      ) : null}
-
-      {!past ? (
-        <div key="details" className="flex flex-col gap-2.5">
-          <button
-            type="button"
-            aria-expanded={open}
-            data-testid="agenda-expand"
-            onClick={toggle}
-            className="self-start text-xs font-semibold text-[var(--text-primary)] underline underline-offset-2 hover:opacity-80"
-          >
-            <span key={open ? 'hide' : 'show'}>{open ? g.hideDetails : g.details}</span>
-          </button>
-          {open ? (
-            <div key="open" data-testid="agenda-scenarios" className="flex flex-col gap-2.5">
-              {event.scenarios ? (
-                <div key="scenarios" className="flex flex-col gap-2">
-                  {(['above', 'below'] as const).map((side) => {
-                    const line = sideLine(side);
-                    return (
-                      <div key={side} className="rounded-[12px] border border-[var(--border-subtle)] px-3 py-2.5 text-xs">
-                        <p className="font-semibold text-[var(--text-primary)]">{line.head}</p>
-                        {line.down ? <p key="down" className="mt-1 flex items-center gap-1.5 text-[var(--text-secondary)]"><ArrowDownRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{line.down}</p> : null}
-                        {line.up ? <p key="up" className="mt-0.5 flex items-center gap-1.5 text-[var(--text-secondary)]"><ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{line.up}</p> : null}
-                      </div>
-                    );
-                  })}
-                  <p className="px-1 text-xs text-[var(--text-secondary)]">{g.inline}</p>
-                </div>
-              ) : (
-                <p key="no-scenario" className="px-1 text-xs text-[var(--text-secondary)]">{event.family?.kind === 'speech' ? g.speech : g.noScenario}</p>
-              )}
-              <p className="flex gap-2 rounded-[12px] bg-[var(--fill-1)] px-3 py-2.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-                <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--text-primary)]" aria-hidden="true" />
-                <span>{g.risk}</span>
-              </p>
+  return (
+    <li data-testid="agenda-event" data-impact={event.impact} className={`${card} ${past ? 'opacity-90' : ''}`}>
+      <div
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        data-testid="agenda-card"
+        onClick={toggle}
+        onKeyDown={onKey}
+        className="flex cursor-pointer flex-col gap-3 rounded-[18px] p-4 outline-none transition-colors hover:bg-[var(--fill-1)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text-primary)]"
+      >
+        {open ? (
+          <div key="open" data-testid="agenda-open" className="flex flex-col gap-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[15px] font-semibold leading-snug text-[var(--text-primary)]">
+                  <span className="tabular-nums">{`${day} ${time}`}</span>
+                  {` · ${event.currency} · ${impactLabel}: `}
+                  <span className="font-bold tracking-[-0.02em]">{event.title}</span>
+                </p>
+                {numbers ? <p key="numbers" data-testid="agenda-numbers" className="mt-1 text-xs tabular-nums text-[var(--text-secondary)]">{numbers}</p> : null}
+              </div>
+              <ChevronDown aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 rotate-180 text-[var(--text-secondary)] transition-transform" />
             </div>
-          ) : null}
-        </div>
-      ) : null}
+            <div data-testid="agenda-what" className="text-[13px] leading-relaxed">
+              <p className="text-xs font-semibold text-[var(--text-primary)]">{g.whatIt}</p>
+              <p className="mt-0.5 text-[var(--text-secondary)]">{whatIs}</p>
+            </div>
+            {hasFamily && event.scenarios ? (
+              <ul key="scenarios" data-testid="agenda-scenarios" className="flex flex-col gap-1.5 text-[13px] tabular-nums text-[var(--text-secondary)]">
+                <li>{side('below')}</li>
+                <li>{`${g.inLine} → ${familyId === 'rate_decision' ? g.inlineRate : g.inlineOther}`}</li>
+                <li>{side('above')}</li>
+              </ul>
+            ) : hasFamily ? (
+              <p key="no-scenario" className="text-[13px] text-[var(--text-secondary)]">{event.family?.kind === 'speech' ? g.speech : g.noScenario}</p>
+            ) : null}
+            {history}
+            {happened}
+            <p className="flex gap-2 rounded-[12px] bg-[var(--fill-1)] px-3 py-2.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+              <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--text-primary)]" aria-hidden="true" />
+              <span>{g.risk}</span>
+            </p>
+          </div>
+        ) : (
+          <div key="closed" className="flex flex-col gap-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] tabular-nums text-[var(--text-secondary)]">
+                  <span className="font-semibold text-[var(--text-primary)]">{time}</span>
+                  {countdown ? (
+                    <span key="countdown" data-testid="agenda-countdown" className="rounded-full bg-[var(--fill-2)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-primary)]">{countdown}</span>
+                  ) : null}
+                </p>
+                <p className="mt-1 text-[17px] font-bold leading-snug tracking-[-0.03em] text-[var(--text-primary)]">{event.title}</p>
+              </div>
+              <div className="flex shrink-0 items-start gap-2">
+                <div className="flex flex-col items-end gap-1">
+                  <span className="rounded-[7px] bg-[var(--inverse-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--inverse-fg)]">{event.currency}</span>
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] font-semibold text-[var(--text-secondary)]">
+                    <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${event.impact === 'High' ? 'bg-[var(--signal-sell)]' : 'bg-[var(--signal-hold)]'}`} />
+                    <span key={event.impact}>{impactLabel}</span>
+                  </span>
+                </div>
+                <ChevronDown aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-secondary)] transition-transform" />
+              </div>
+            </div>
+
+            {event.forecast || event.previous ? (
+              <dl key="numbers" className="flex gap-5 text-xs tabular-nums">
+                <div><dt className="text-[var(--text-faint)]">{g.forecast}</dt><dd className="font-semibold text-[var(--text-primary)]">{event.forecast ?? '-'}</dd></div>
+                <div><dt className="text-[var(--text-faint)]">{g.previous}</dt><dd className="font-semibold text-[var(--text-primary)]">{event.previous ?? '-'}</dd></div>
+              </dl>
+            ) : null}
+
+            <div className="flex flex-wrap items-center gap-1.5" data-testid="agenda-assets">
+              <span className="mr-0.5 text-xs text-[var(--text-faint)]">{g.affects}</span>
+              {shown.map((s) => (
+                <span key={s} className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-semibold ${mine.includes(s) && onlyMine ? 'border-[var(--border-heavy)] text-[var(--text-primary)]' : 'border-[var(--border-subtle)] text-[var(--text-secondary)]'}`}>
+                  <AssetMark symbol={s} size={14} />
+                  {displayAsset(s)}
+                </span>
+              ))}
+              {assets.length > ASSETS_SHOWN ? (
+                <span key="more" className="text-xs font-semibold text-[var(--text-secondary)]">{`+${assets.length - ASSETS_SHOWN}`}</span>
+              ) : null}
+            </div>
+
+            {history}
+            {happened}
+          </div>
+        )}
+      </div>
     </li>
   );
 }

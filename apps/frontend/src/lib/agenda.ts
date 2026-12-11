@@ -8,6 +8,7 @@ import { buildApiUrl } from './api';
  * Vigiando leem o mesmo cache (uma chamada por conjunto de ativos).
  */
 export type Tendency = 'up' | 'down';
+export type CentralBank = 'fed' | 'ecb' | 'boe' | 'boj' | 'snb' | 'rba' | 'rbnz' | 'boc';
 export interface ScenarioSide { currency: 'strengthen' | 'weaken'; assets: Array<{ symbol: string; tendency: Tendency }> }
 export interface AgendaReactionItem { symbol: string; move5m: number; move1h: number; move4h: number; pct1h: number }
 export interface AgendaHistory { symbol: string; n: number; avgAbs1h: number; maxAbs1h: number }
@@ -23,7 +24,8 @@ export interface AgendaEvent {
   previous: string | null;
   minutesUntil: number;
   affectedSymbols: string[];
-  family: { id: string; kind: 'numeric' | 'speech' } | null;
+  /** `bank` so nas familias de banco central (decisao, fala, ata, comunicado, coletiva). */
+  family: { id: string; kind: 'numeric' | 'speech'; bank: CentralBank | null } | null;
   scenarios: { above: ScenarioSide; below: ScenarioSide } | null;
   reaction: { status: 'measured'; items: AgendaReactionItem[] } | { status: 'measuring' } | null;
   history: AgendaHistory[];
