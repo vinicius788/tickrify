@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import WatchingPage, { WatchingLink } from '@/components/dashboard/WatchingPage';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import type { WatchSummary } from '@/lib/api';
-import { checkFrequencyText, formatUtcMoment, type WatchingItem, type WatchJourney } from '@/lib/setups';
+import { ReachedAlerts } from '@/components/dashboard/TodaySection';
+import { CLOSED_VISIBLE_DAYS, REACHED_TTL_HOURS, checkFrequencyText, formatUtcMoment, freshReachedAlerts, splitWatching, type SetupAlert, type WatchingItem, type WatchJourney } from '@/lib/setups';
 
 vi.mock('@clerk/clerk-react', () => ({ useAuth: () => ({ getToken: vi.fn(), isSignedIn: false }), useUser: () => ({ user: { id: 'u-1' } }) }));
 vi.mock('@/hooks/useAnalyses', () => ({ useAnalyses: () => ({ analyses: [] }) }));
@@ -40,7 +41,9 @@ vi.mock('@/components/dashboard/SetupsSection', () => ({
 }));
 
 const FUTURE = '2099-01-01T00:00:00.000Z';
-const PAST = '2026-11-01T00:00:00.000Z';
+// Datas relativas: Reached vence em 24h e Closed some depois de 3 dias (10/12/2026).
+const PAST = new Date(Date.now() - 24 * 3_600_000).toISOString();
+const RECENT = new Date(Date.now() - 3_600_000).toISOString();
 const noJourney: WatchJourney = { priceReached: false, recheck: null, entered: null, end: null };
 const item = (over: Partial<WatchingItem> = {}, w: Partial<WatchSummary> = {}): WatchingItem => ({
   analysisId: 'w1', symbol: 'XAUUSD', timeframe: '15m', createdAt: '2026-11-09T10:00:00Z',
@@ -115,7 +118,7 @@ describe('Aba Watching', () => {
   it('preco chegou: no topo, marca visto e abre a reanalise com o alerta', () => {
     watchingItems = [
       item({ analysisId: 'w2' }),
-      item({ alert: { id: 'al1', setupId: 's1', status: 'triggered', triggeredAt: '2026-11-09T13:00:00.000Z', seenAt: null }, journey: { ...noJourney, priceReached: true } }),
+      item({ alert: { id: 'al1', setupId: 's1', status: 'triggered', triggeredAt: RECENT, seenAt: null }, journey: { ...noJourney, priceReached: true } }),
     ];
     page();
     // Abas (09/12): com preco chegou, a aba Reached abre primeiro; Waiting mostra o resto.
@@ -237,7 +240,7 @@ describe('Esquecer no Vigiando', () => {
   });
 
   it('Clear all no Preco chegou esquece todas de uma vez; com uma linha so, nao aparece', () => {
-    const reached = (id: string) => item({ analysisId: id, alert: { id: `al-${id}`, setupId: 's1', status: 'triggered', triggeredAt: '2026-11-09T12:00:00Z', seenAt: null } });
+    const reached = (id: string) => item({ analysisId: id, alert: { id: `al-${id}`, setupId: 's1', status: 'triggered', triggeredAt: RECENT, seenAt: null } });
     watchingItems = [reached('r1'), reached('r2'), item({ analysisId: 'o1' })];
     page();
     fireEvent.click(screen.getByTestId('watching-reached-clear'));
@@ -246,5 +249,74 @@ describe('Esquecer no Vigiando', () => {
     watchingItems = [reached('r1')];
     page();
     expect(screen.queryByTestId('watching-reached-clear')).toBeNull();
+  });
+});
+
+describe('Vigiando sem coisa velha (Reached vence, Closed por 3 dias)', () => {
+  const H = 3_600_000;
+  const ago = (hours: number) => new Date(Date.now() - hours * H).toISOString();
+  const triggered = (id: string, hours: number, w: Partial<WatchSummary> = {}) =>
+    item({ analysisId: id, alert: { id: `al-${id}`, setupId: 's1', status: 'triggered', triggeredAt: ago(hours), seenAt: null }, journey: { ...noJourney, priceReached: true } }, w);
+  const alertOf = (x: WatchingItem): SetupAlert => ({
+    id: x.alert!.id, setupId: 's1', analysisId: x.analysisId, symbol: 'XAUUSD', timeframe: '15m', level: 4180, label: 'entry', side: 'below',
+    status: 'triggered', createdAt: ago(30), triggeredAt: x.alert!.triggeredAt, triggerPrice: 4180, seenAt: null, lastPrice: 4181, checkedAt: ago(0),
+  });
+  const tabs = () => ['waiting', 'reached', 'closed'].map((id) => screen.getByTestId(`watching-tab-${id}`).textContent);
+
+  it('constantes nomeadas', () => {
+    expect(REACHED_TTL_HOURS).toBe(24);
+    expect(CLOSED_VISIBLE_DAYS).toBe(3);
+  });
+
+  it('Reached com 23h aparece e conta; com 25h vai para Closed e nao conta', () => {
+    watchingItems = [triggered('r23', 23), triggered('r25', 25)];
+    page();
+    expect(tabs()).toEqual(['Waiting', 'Reached1', 'Closed1']);
+    expect(within(screen.getByTestId('watching-reached')).getAllByTestId('watching-item')).toHaveLength(1);
+    fireEvent.click(screen.getByTestId('watching-tab-closed'));
+    const row = within(screen.getByTestId('watching-closed')).getByTestId('watching-item');
+    expect(row.getAttribute('data-state')).toBe('closed');
+    expect(screen.queryByText('Update with new chart')).toBeNull();
+  });
+
+  it('Reached com a validade do nivel vencida vai para Closed antes das 24h', () => {
+    watchingItems = [triggered('exp', 1, { expiresAt: ago(0.5) })];
+    page();
+    expect(tabs()).toEqual(['Waiting', 'Reached', 'Closed1']);
+  });
+
+  it('Closed com 2 dias aparece; com 4 dias some do Vigiando (sem apagar nada)', () => {
+    watchingItems = [
+      item({ analysisId: 'c2', alert: null }, { expiresAt: ago(48), outcome: 'expired' }),
+      item({ analysisId: 'c4', alert: null }, { expiresAt: ago(96), outcome: 'expired' }),
+    ];
+    page();
+    expect(tabs()).toEqual(['Waiting', 'Reached', 'Closed1']);
+    expect(dismissMutate).not.toHaveBeenCalled();
+  });
+
+  it('contador, card do inicio e aba Reached batem', () => {
+    watchingItems = [triggered('a', 2), triggered('b', 23), triggered('c', 25), triggered('d', 3, { expiresAt: ago(1) })];
+    const alerts = watchingItems.map(alertOf);
+    const reachedTab = splitWatching(watchingItems).reached.length;
+    expect(reachedTab).toBe(2);
+    expect(freshReachedAlerts(alerts, watchingItems)).toHaveLength(reachedTab);
+    window.localStorage.setItem('tickrify-language', 'en');
+    // O card do inicio le a lista do Vigiando pelo mesmo cache (useWatching real dentro de lib/setups).
+    const client = new QueryClient();
+    client.setQueryData(['setups', 'watching'], { items: watchingItems });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <LanguageProvider>
+            <ReachedAlerts base="/dashboard" alerts={{ paused: false, pausedSymbol: null, items: alerts, emailEnabled: false }} />
+          </LanguageProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByTestId('reached-card').querySelector('h2')?.textContent).toBe('Price reached (2)');
+    cleanup();
+    page();
+    expect(screen.getByTestId('watching-tab-reached').textContent).toBe('Reached2');
   });
 });

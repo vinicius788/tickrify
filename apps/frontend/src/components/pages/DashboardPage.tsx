@@ -81,7 +81,7 @@ import AgendaPage, { AgendaStrip } from "../dashboard/AgendaPage";
 import SetupPage from "../dashboard/SetupPage";
 import TradePanel from "../dashboard/TradePanel";
 import { displayAsset, tradeQueryKey, type OpenTrade, type RecentSameAsset, type TradeCloseReason } from "@/lib/api";
-import { SETUP_ID_PATTERN, formatSetupDay, useExpiryClock, isWatchOpen, useAlertActions, useAlertTabTitle, useSetupActions, useSetupAlerts, useSetupVersions, useWatchAssets, usePreviousSetupPrint } from "@/lib/setups";
+import { SETUP_ID_PATTERN, formatSetupDay, useExpiryClock, isWatchOpen, useAlertActions, useAlertTabTitle, useSetupActions, useSetupAlerts, useSetupVersions, useReachedAlerts, useWatchAssets, usePreviousSetupPrint } from "@/lib/setups";
 import { useChatThread } from "@/lib/support-chat";
 
 // Textos do dashboard que estavam hardcoded em PT — agora EN por padrão (público global),
@@ -543,7 +543,8 @@ const DashboardPage = () => {
   // My assets: a pessoa pode indicar qual ativo e o grafico que esta enviando.
   const watchAssetsQuery = useWatchAssets(!isDemo);
   const assetHintRef = useRef<{ symbol: string; timeframe: string } | null>(null);
-  const alertsUnseen = alertsQuery.data?.unseen ?? 0;
+  // Mesma regra da aba Reached do Vigiando: some 24h depois do disparo ou no fim da validade.
+  const alertsUnseen = useReachedAlerts(alertsQuery.data?.items, !isDemo).length;
   const newsUnseen = useWhatsNewUnseen();
   const { seen: markAlertSeen } = useAlertActions();
   const watchedSetupIds = useMemo(

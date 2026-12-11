@@ -15,6 +15,7 @@ import {
   formatAlertLevel,
   formatUtcTime,
   isWatchOpen,
+  useReachedAlerts,
   hasActiveLevel,
   useExpiryClock,
   useAlertActions,
@@ -221,7 +222,7 @@ export const ReachedAlerts = ({ base, alerts }: { base: string; alerts: SetupAle
   const locale = DATE_LOCALES[language] ?? 'en-US';
   const navigate = useNavigate();
   const { seen } = useAlertActions();
-  const reached = (alerts?.items ?? []).filter((alert) => alert.status === 'triggered' && !alert.seenAt);
+  const reached = useReachedAlerts(alerts?.items, true);
   if (reached.length === 0) return null;
   const labelText: Record<AlertLabel, string> = {
     entry: a.labelEntry, stop: a.labelStop, tp1: a.labelTp1, invalidation: a.labelInvalidation, custom: a.labelCustom,

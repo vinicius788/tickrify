@@ -281,9 +281,12 @@ describe('Alerta de nivel no resultado', () => {
 });
 
 describe('Today no inicio do painel', () => {
-  const list = (items: SetupAlert[], emailEnabled = true) => ({ paused: false, pausedSymbol: null, items, unseen: items.filter((a) => a.status === 'triggered' && !a.seenAt).length, emailEnabled });
+  const list = (items: SetupAlert[], emailEnabled = true) => ({ paused: false, pausedSymbol: null, items, emailEnabled });
 
   it('disparado nao visto: hora em UTC, aviso de que nao e sinal; Update chart marca visto e abre a atualizacao', async () => {
+    // Relogio 1h depois do disparo: Reached vence em 24h (10/12/2026).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-27T14:42:00.000Z'));
     const user = userEvent.setup();
     const fetchMock = serve({ 'POST /api/setups/alerts/alert-aaaaaaaa/seen': () => json(200, { alert: ALERT }) });
     // Desde 09/12 o disparado fica no proprio card da coluna direita (ReachedAlerts).
@@ -299,6 +302,7 @@ describe('Today no inicio do painel', () => {
     expect(track).toHaveBeenCalledWith('setup_alert_update_clicked', { alertId: ALERT.id, setupId: ALERT.setupId, surface: 'today' });
     expect(screen.getByTestId('where').textContent).toBe('/dashboard/new?setup=setup-aaaaaaaa');
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('https://api.test/api/setups/alerts/alert-aaaaaaaa/seen', expect.anything()));
+    vi.useRealTimers();
   });
 
   it('vigiados: nivel, distancia do ultimo preco e "Last checked" em UTC; operacao aberta com atalho', () => {
@@ -491,7 +495,7 @@ describe('Pagina do setup', () => {
   it('Acompanhamento usa so os GETs existentes, sem analise nem fonte de preco', async () => {
     const fetchMock = serve({
       'GET /api/setups/setup-aaaaaaaa': () => json(200, { setup: SETUP, versions, nextCursor: null }),
-      'GET /api/setups/alerts': () => json(200, { paused: false, items: [], unseen: 0, emailEnabled: false }),
+      'GET /api/setups/alerts': () => json(200, { paused: false, items: [], emailEnabled: false }),
     });
     wrap(<SetupPage setupId="setup-aaaaaaaa" base="/dashboard" onUpdate={vi.fn()} paywall={() => <p>PAYWALL</p>} />);
     expect(await screen.findByRole('region', { name: 'Monitoring' })).toBeTruthy();
@@ -504,7 +508,7 @@ describe('Pagina do setup', () => {
     const active = { ...ALERT, id: 'alert-bbbbbbbb', status: 'active', label: 'entry', level: 4140, side: 'below', triggeredAt: null };
     const fetchMock = serve({
       'GET /api/setups/setup-aaaaaaaa': () => json(200, { setup: SETUP, versions, nextCursor: null }),
-      'GET /api/setups/alerts': () => json(200, { paused: false, pausedSymbol: null, items: [ALERT, active], unseen: 1, emailEnabled: true }),
+      'GET /api/setups/alerts': () => json(200, { paused: false, pausedSymbol: null, items: [ALERT, active], emailEnabled: true }),
       'POST /api/setups/alerts/alert-aaaaaaaa/seen': () => json(200, { alert: ALERT }),
       'POST /api/setups/alerts/alert-bbbbbbbb/cancel': () => json(200, { alert: { ...active, status: 'cancelled' } }),
     });
@@ -522,7 +526,7 @@ describe('Pagina do setup', () => {
   it('so disparado: sem botao de cancelar e sem "No active alert" escondido', async () => {
     serve({
       'GET /api/setups/setup-aaaaaaaa': () => json(200, { setup: SETUP, versions, nextCursor: null }),
-      'GET /api/setups/alerts': () => json(200, { paused: false, pausedSymbol: null, items: [{ ...ALERT, seenAt: '2026-10-27T14:00:00.000Z', checkIntervalMs: 60000 }], unseen: 0, emailEnabled: true }),
+      'GET /api/setups/alerts': () => json(200, { paused: false, pausedSymbol: null, items: [{ ...ALERT, seenAt: '2026-10-27T14:00:00.000Z', checkIntervalMs: 60000 }], emailEnabled: true }),
     });
     wrap(<SetupPage setupId="setup-aaaaaaaa" base="/dashboard" onUpdate={vi.fn()} paywall={() => <p>PAYWALL</p>} />);
     const monitoring = await screen.findByTestId('setup-monitoring');

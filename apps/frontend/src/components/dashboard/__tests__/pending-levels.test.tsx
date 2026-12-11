@@ -31,7 +31,7 @@ vi.mock('@/lib/setups', async (importOriginal) => ({
   useAlertOptions: () => ({ data: { available: priceAvailable, setupId: 's1' } }),
   useSetupForAnalysis: () => ({ data: { setup: null }, isLoading: false }),
   useSetupActions: () => ({ follow: { mutate: vi.fn(), isPending: false }, setStatus: { mutate: vi.fn(), isPending: false } }),
-  useSetupAlerts: () => ({ data: { paused: false, pausedSymbol: null, items: alertItems, unseen: 0, emailEnabled: false } }),
+  useSetupAlerts: () => ({ data: { paused: false, pausedSymbol: null, items: alertItems, emailEnabled: false } }),
   useAlertActions: () => ({ create: { mutate, isPending: false }, cancel: { mutate: vi.fn() }, seen: { mutate: seenMutate } }),
 }));
 
@@ -209,12 +209,12 @@ describe('Today: WATCH pendente mesmo sem alerta', () => {
     expect(screen.queryByText(/Run an analysis and set an alert/)).toBeNull();
     unmount();
     const sameAnalysisOtherLevel = [alert({ level: 78400, label: 'invalidation' })];
-    const other = wrap(<TodaySection base="/dashboard" alerts={{ paused: false, pausedSymbol: null, items: sameAnalysisOtherLevel, unseen: 0, emailEnabled: false }} openTrades={[]} analyses={analyses} />);
+    const other = wrap(<TodaySection base="/dashboard" alerts={{ paused: false, pausedSymbol: null, items: sameAnalysisOtherLevel, emailEnabled: false }} openTrades={[]} analyses={analyses} />);
     expect(screen.getByText('Pending levels')).toBeTruthy();
     other.unmount();
 
     alertItems = [alert()];
-    wrap(<TodaySection base="/dashboard" alerts={{ paused: false, pausedSymbol: null, items: alertItems, unseen: 0, emailEnabled: false }} openTrades={[]} analyses={analyses} />);
+    wrap(<TodaySection base="/dashboard" alerts={{ paused: false, pausedSymbol: null, items: alertItems, emailEnabled: false }} openTrades={[]} analyses={analyses} />);
     expect(screen.queryByText('Pending levels')).toBeNull();
   });
 });

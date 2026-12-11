@@ -332,6 +332,7 @@ Detalhe completo de cada item: `_local/CLAUDE-historico-ate-2026-11-23.md`.
 - **Watching** (`/dashboard/watching`): WATCH e item pendente, nunca operacao;
   My Trades e Diario mostram so operacoes. "I entered" registra entrada num WATCH
   (`Analysis.watchEntry`).
+  Reached vence sozinho (10/12): sem abrir nem dispensar, vai para Closed 24h depois do disparo ou no fim da validade, o que vier primeiro, e para de contar; Closed mostra so os encerrados nos ultimos 3 dias (o servidor manda 7, nada apaga). Regra unica em `lib/setups.ts` (`REACHED_TTL_HOURS`, `CLOSED_VISIBLE_DAYS`, `splitWatching`, `useReachedAlerts`) para a aba, o card "Price reached (N)", a lateral, a ilha e o titulo; o `unseen` do servidor nao tem mais leitor.
 - **Esquecer no Vigiando** (01/12, autorizado pelo dono em `modules/ai`, fora do motor): X por linha e "Clear all" no Preco chegou/Encerrados; `POST /setups/watching/dismiss` grava `WatchDismissal` (SQL no boot), cancela os alertas ativos, marca os disparados como vistos e larga o setup so quando nao sobra WATCH dele.
 - **My assets** (`watch-assets.ts`): niveis do dia sem IA, alerta nos niveis
   (sem setup). Quiz de conta nova (`OnboardingQuiz.tsx`).

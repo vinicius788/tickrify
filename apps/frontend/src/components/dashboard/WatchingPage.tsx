@@ -26,6 +26,9 @@ import {
   useSetupAlerts,
   useWatching,
   watchNeedsReview,
+  splitWatching,
+  watchReachedLapsed,
+  reachedUntil,
   watchTone,
   type WatchingItem,
   armCheckLabel,
@@ -116,10 +119,13 @@ function WatchRow({ item, now, base, imageUrl, agenda }: { item: WatchingItem; n
   const [broken, setBroken] = useState(false);
   const { watch, alert } = item;
   const price = (v: number) => formatAssetPrice(v, item.symbol, locale);
-  const open = isWatchOpen(watch, now);
-  const tone = watchTone(watch, now);
+  // Reached que venceu sem abrir (24h ou fim da validade) aparece como encerrado.
+  const lapsed = watchReachedLapsed(item, now);
+  const open = isWatchOpen(watch, now) && !lapsed;
+  const baseTone = watchTone(watch, now);
+  const tone = lapsed && baseTone === 'watching' ? 'checking' : baseTone;
   const closed = tone !== 'watching';
-  const review = watchNeedsReview(item);
+  const review = watchNeedsReview(item, now);
   // Evento High do ativo antes do fim da validade do nivel (Agenda, so leitura).
   const strong = closed ? null : strongEventBefore(agenda, item.symbol, watch.expiresAt ? Date.parse(watch.expiresAt) : now + 24 * 3_600_000, now);
 
@@ -289,7 +295,7 @@ const WatchingPage = ({ base, eyebrow, onStartAnalysis }: { base: string; eyebro
   const query = useWatching(true);
   const items = query.data?.items ?? [];
   const current = Date.now();
-  const nextExpiry = items.reduce((next, item) => (isWatchOpen(item.watch, current) ? Math.min(next, Date.parse(item.watch.expiresAt as string)) : next), Infinity);
+  const nextExpiry = items.reduce((next, item) => Math.min(next, isWatchOpen(item.watch, current) ? Date.parse(item.watch.expiresAt as string) : Infinity, watchNeedsReview(item, current) && item.alert ? reachedUntil(item.alert, item.watch.expiresAt) : Infinity), Infinity);
   const now = useExpiryClock(nextExpiry);
   // Print de cada analise: a lista do painel (mesmo cache do Inicio e do My Trades). Nada de velas.
   const { analyses } = useAnalyses(40);
@@ -298,9 +304,7 @@ const WatchingPage = ({ base, eyebrow, onStartAnalysis }: { base: string; eyebro
   const images = useMemo(() => new Map(analyses.map((x) => [x.id, typeof x.imageUrl === 'string' && x.imageUrl.trim() ? x.imageUrl : null])), [analyses]);
   const { known, channels } = useAlertChannels(t);
 
-  const reached = items.filter(watchNeedsReview);
-  const open = items.filter((item) => !watchNeedsReview(item) && isWatchOpen(item.watch, now));
-  const closed = items.filter((item) => !watchNeedsReview(item) && !isWatchOpen(item.watch, now));
+  const { reached, open, closed } = splitWatching(items, now);
   // O setup que ja aparece num WATCH acima nao repete na lista de setups.
   const shown = new Set(items.flatMap((item) => [item.alert?.setupId, item.watch.setupId].filter((id): id is string => Boolean(id))));
 
@@ -407,8 +411,8 @@ export default WatchingPage;
 export function WatchingLink() {
   const { t } = useLanguage();
   const items = useWatching(true).data?.items ?? [];
-  const now = Date.now();
-  const n = items.filter((item) => watchNeedsReview(item) || isWatchOpen(item.watch, now)).length;
+  const { reached, open } = splitWatching(items);
+  const n = reached.length + open.length;
   if (n === 0) return null;
   return (
     <Link

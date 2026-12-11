@@ -112,15 +112,89 @@ export interface WatchJourney {
   end: 'entered' | 'skipped' | 'invalidated' | 'expired' | null;
 }
 
-/** O preco chegou ao nivel e a pessoa ainda nao revisou: o que pede acao na aba. */
-export const watchNeedsReview = (item: Pick<WatchingItem, 'alert'>) => item.alert?.status === 'triggered' && !item.alert.seenAt;
+/**
+ * Vigiando sem coisa velha (10/12/2026). Regra unica para a aba, o card "Price
+ * reached (N)" do inicio, o contador da lateral, da ilha do celular e do titulo:
+ * - Reached vence sozinho 24h depois do disparo ou no fim da validade do nivel,
+ *   o que vier primeiro, e vai para Closed;
+ * - Closed mostra so os encerrados nos ultimos 3 dias (nada sai do banco).
+ */
+export const REACHED_TTL_HOURS = 24;
+export const CLOSED_VISIBLE_DAYS = 3;
+const HOUR_MS = 3_600_000;
+
+type ReachedAlertLike = Pick<SetupAlert, 'status' | 'triggeredAt' | 'seenAt'>;
+
+/** Quando o disparo sai de Reached: 24h depois dele ou o fim da validade, o que vier primeiro. */
+export function reachedUntil(alert: Pick<SetupAlert, 'triggeredAt'>, expiresAt: string | null | undefined): number {
+  const ttl = alert.triggeredAt ? Date.parse(alert.triggeredAt) + REACHED_TTL_HOURS * HOUR_MS : 0;
+  const valid = expiresAt ? Date.parse(expiresAt) : Infinity;
+  return Math.min(ttl, valid);
+}
+
+/** Disparado, nao aberto nem dispensado, e ainda dentro do prazo. */
+export function isReachedFresh(alert: ReachedAlertLike | null | undefined, expiresAt: string | null | undefined, now = Date.now()): boolean {
+  return Boolean(alert && alert.status === 'triggered' && !alert.seenAt && reachedUntil(alert, expiresAt) > now);
+}
+
+/** O preco chegou ao nivel e a pessoa ainda nao revisou (dentro do prazo): o que pede acao na aba. */
+export const watchNeedsReview = (item: Pick<WatchingItem, 'alert' | 'watch'>, now = Date.now()) => isReachedFresh(item.alert, item.watch.expiresAt, now);
+
+/** Reached que venceu sem ninguem abrir: vai para Closed mesmo com a validade do WATCH correndo. */
+export const watchReachedLapsed = (item: Pick<WatchingItem, 'alert' | 'watch'>, now = Date.now()) =>
+  Boolean(item.alert && item.alert.status === 'triggered' && !item.alert.seenAt && !watchNeedsReview(item, now));
+
+/**
+ * Quando o WATCH saiu de Waiting/Reached. O servidor nao grava a hora do desfecho:
+ * disparo = quando foi aberto ou quando venceu em Reached; sem disparo = fim da validade.
+ */
+export function watchClosedAt(item: Pick<WatchingItem, 'alert' | 'watch' | 'createdAt'>): number {
+  const alert = item.alert;
+  if (alert?.status === 'triggered' && alert.triggeredAt) {
+    const until = reachedUntil(alert, item.watch.expiresAt);
+    return alert.seenAt ? Math.min(Date.parse(alert.seenAt), until) : until;
+  }
+  return item.watch.expiresAt ? Date.parse(item.watch.expiresAt) : Date.parse(item.createdAt);
+}
+
+/** As tres abas do Vigiando, sempre pela mesma regra. */
+export function splitWatching(items: WatchingItem[], now = Date.now()) {
+  const reached = items.filter((item) => watchNeedsReview(item, now));
+  const waiting = (item: WatchingItem) => isWatchOpen(item.watch, now) && !watchReachedLapsed(item, now);
+  const open = items.filter((item) => !watchNeedsReview(item, now) && waiting(item));
+  const closed = items.filter(
+    (item) => !watchNeedsReview(item, now) && !waiting(item) && now - watchClosedAt(item) < CLOSED_VISIBLE_DAYS * 24 * HOUR_MS,
+  );
+  return { reached, open, closed };
+}
+
+/**
+ * Alertas que contam como "Price reached": o mesmo prazo da aba Reached. A validade
+ * vem do WATCH da mesma analise (lista do Vigiando); alerta sem WATCH usa so as 24h.
+ */
+export function freshReachedAlerts(alerts: SetupAlert[] | undefined, watching: WatchingItem[] | undefined, now = Date.now()): SetupAlert[] {
+  const expires = new Map((watching ?? []).map((item) => [item.analysisId, item.watch.expiresAt]));
+  return (alerts ?? []).filter((alert) => isReachedFresh(alert, expires.get(alert.analysisId), now));
+}
+
+/** Proximo instante em que um Reached vence (para o contador cair sem recarregar). */
+export function nextReachedChange(alerts: SetupAlert[] | undefined, watching: WatchingItem[] | undefined, now = Date.now()): number {
+  const expires = new Map((watching ?? []).map((item) => [item.analysisId, item.watch.expiresAt]));
+  return freshReachedAlerts(alerts, watching, now).reduce((next, alert) => Math.min(next, reachedUntil(alert, expires.get(alert.analysisId))), Infinity);
+}
+
+/** Contador do Vigiando (lateral, ilha do celular, titulo da aba e card do inicio). */
+export function useReachedAlerts(alerts: SetupAlert[] | undefined, enabled: boolean): SetupAlert[] {
+  const watching = useWatching(enabled).data?.items;
+  const now = useExpiryClock(nextReachedChange(alerts, watching));
+  return freshReachedAlerts(alerts, watching, now);
+}
 
 export interface SetupAlertList {
   /** Conta travada (gratis esgotado): alertas pausados, nenhum devolvido. */
   paused: boolean;
   pausedSymbol: string | null;
   items: SetupAlert[];
-  unseen: number;
   emailEnabled: boolean;
 }
 
@@ -329,7 +403,7 @@ export function useDismissWatching() {
   });
 }
 
-/** WATCH valendo e encerrados ha ate 7 dias: aba Watching do painel. */
+/** WATCH valendo e encerrados recentes: aba Watching do painel (a tela filtra por `splitWatching`). */
 export function useWatching(enabled: boolean) {
   const token = useToken();
   return useQuery({
