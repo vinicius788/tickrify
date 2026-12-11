@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
-import { BAR_ITEMS, MORE_GROUPS, MORE_ITEMS, MobileNav, type MobileNavSection } from '@/components/dashboard/MobileNav';
+import { BAR_ITEMS, MORE_GROUPS, MobileNav, type MobileNavSection } from '@/components/dashboard/MobileNav';
 
 const track = vi.fn();
 vi.mock('@/lib/analytics', async (importOriginal) => ({
@@ -104,7 +104,7 @@ describe('ilha de navegacao do celular', () => {
     show('home');
     fireEvent.click(within(nav()).getByRole('button', { name: 'More' }));
     const sheet = screen.getByTestId('bottom-nav-more');
-    expect(within(sheet).getAllByRole('listitem')).toHaveLength(MORE_ITEMS.length);
+    expect(within(sheet).getAllByRole('listitem')).toHaveLength(MORE_GROUPS.flatMap((g) => g.items).length);
     const groups = within(sheet).getAllByRole('region');
     expect(groups.map((g) => g.getAttribute('aria-labelledby'))).toEqual(MORE_GROUPS.map((g) => `more-group-${g.id}`));
     const names = groups.map((g) => [

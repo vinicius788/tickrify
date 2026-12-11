@@ -201,13 +201,6 @@ export function normalizeConfluenceScore(score: number): {
   return { percent, display: `${percent}/100` };
 }
 
-export function signalToneClass(value: unknown): string {
-  const tone = getRecommendationMeta(value).tone;
-  if (tone === 'buy') return 'text-[var(--signal-buy)]';
-  if (tone === 'sell') return 'text-[var(--signal-sell)]';
-  return 'text-[var(--signal-hold)]';
-}
-
 // ─── Print tratado como historico (17/11/2026) ──────────────────────────────
 // So apresentacao: a guarda de print antigo do servidor reteve as velas e a
 // analise foi gravada com o tratamento de historico (evidence.historicalPrintUi;

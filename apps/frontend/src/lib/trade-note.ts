@@ -10,10 +10,6 @@ export const TRADE_EMOTIONS = ['calm', 'confident', 'anxious', 'fomo', 'frustrat
 export const TRADE_MISTAKES = ['early_exit', 'moved_stop', 'late_entry', 'oversized', 'no_stop', 'revenge', 'overtrading'] as const;
 export const TRADE_NOTE_MAX = 1000;
 
-export type TradeSetup = (typeof TRADE_SETUPS)[number];
-export type TradeEmotion = (typeof TRADE_EMOTIONS)[number];
-export type TradeMistake = (typeof TRADE_MISTAKES)[number];
-
 export interface TradeNote {
   note: string | null;
   setup: string | null;

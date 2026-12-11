@@ -90,8 +90,6 @@ export const MORE_GROUPS: NavGroup[] = [
   },
 ];
 
-export const MORE_ITEMS: MoreItem[] = MORE_GROUPS.flatMap((group) => group.items);
-
 const TEXT_ENTRY =
   'input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="file"]):not([type="range"]):not([type="color"]),textarea,select,[contenteditable=""],[contenteditable="true"]';
 
