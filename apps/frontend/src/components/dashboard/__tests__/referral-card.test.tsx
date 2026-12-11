@@ -10,6 +10,14 @@ import { buildComposerShareText, buildReadShareText, composerView, type Composer
 vi.mock('@/lib/api', () => ({ buildApiUrl: (p: string) => `https://api.test${p}` }));
 const track = vi.fn();
 vi.mock('@/lib/analytics', () => ({ track: (...a: unknown[]) => track(...a) }));
+vi.mock('@/hooks/useAffiliates', () => ({
+  useAffiliateDashboard: () => ({
+    query: {
+      isError: false,
+      data: { affiliate: { status: 'ACTIVE', joinedAt: '2026-11-23', referralCode: 'TRADERJOE', couponCode: 'TRADERJOE' }, stats: { clicks: 42, signups: 6, paidCustomers: 2, revenueCents: 5800 } },
+    },
+  }),
+}));
 
 const RULES = { holdDays: 14, minAnalysisDays: 5, maxRewardsPerYear: 12 };
 const mine = (over: Partial<OwnReferral> = {}): OwnReferral => ({
@@ -63,10 +71,21 @@ describe('Indique e ganhe nas Configuracoes', () => {
     expect(track).toHaveBeenCalledWith('referral_link_copied', { surface: 'settings' });
   });
 
-  it('afiliado aprovado nao recebe link de usuario', async () => {
+  it('afiliado aprovado ve o link de afiliado, os 3 numeros e o atalho do programa, sem o indique e ganhe', async () => {
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     mount(mine({ affiliate: true, code: null, stats: null }));
-    await waitFor(() => expect(screen.getByRole('link')).toBeTruthy());
-    expect(screen.queryByRole('textbox')).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('settings-affiliate')).toBeTruthy());
+    expect(screen.getByRole('heading', { name: 'Your affiliate link' })).toBeTruthy();
+    expect(screen.getByDisplayValue('tickrify.com/?ref=TRADERJOE')).toBeTruthy();
+    expect(screen.getByText('42')).toBeTruthy();
+    expect(screen.getByText('6')).toBeTruthy();
+    expect(screen.getByText('Subscribers')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Open affiliate program/ }).getAttribute('href')).toBe('/dashboard/affiliate');
+    expect(screen.queryByText('Refer and earn')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+    expect(writeText).toHaveBeenCalledWith('https://tickrify.com/?ref=TRADERJOE');
+    expect(track).not.toHaveBeenCalledWith('referral_link_copied', expect.anything());
   });
 });
 
