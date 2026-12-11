@@ -6,7 +6,6 @@ export default {
     turnCta: "Meinen Chart analysieren",
     eyebrow: "Beispielanalyse",
     back: "Zurück zu den Beispielen",
-    otherExamples: "Weitere Beispiele",
     bullish: "Bullisch",
     bearish: "Bärisch",
     neutral: "Neutral",
@@ -147,17 +146,6 @@ export default {
     contactSupport: "Kontaktiere den Plattform-Support.",
 
     loading: "Wird geladen",
-    step: "SCHRITT {number}",
-    trademarks: "Alle Marken gehören ihren Eigentümern. Tickrify ist mit keiner davon verbunden oder von ihnen empfohlen.",
-    forex: "KI-Analyse von Forex-Charts",
-    gold: "KI-Analyse von Gold-Charts (XAUUSD)",
-    crypto: "KI-Analyse von Krypto-Charts",
-    tradingview: "Für TradingView",
-    metatrader: "Für MetaTrader",
-    calculators: "Kostenlose Trading-Rechner",
-    about: "Über uns",
-    affiliates: "Partnerprogramm",
-    asset: "Instrument",
     emptyResult: "Derzeit ist kein Ergebnis geladen."
   },
   scenarioLabels: {
@@ -341,31 +329,19 @@ export default {
     freeEligibility: "Eine Gratis-Demo pro Gerät, ohne Konto. Neue Konten bekommen einen 3-tägigen Gratistest mit 7 Analysen, ohne Karte.",
   },
 
-  tryDemo: {
-    heroCta: 'Kostenlos testen, ohne Anmeldung',
-  },
   common: {
     languageSaveError: "Die Sprache konnte nicht in deinem Konto gespeichert werden. Bitte versuche es erneut.",
     globalFailure: "Etwas ist schiefgelaufen. Lade die Seite neu, um fortzufahren.",
     reload: "Neu laden",
 
     loading: 'Laden...',
-    error: 'Fehler',
     retry: 'Erneut versuchen',
     loadFailedTitle: 'Das hat nicht geladen',
     loadFailedBody: 'Prüfe deine Verbindung und versuche es noch einmal.',
-    save: 'Speichern',
-    cancel: 'Abbrechen',
-    confirm: 'Bestätigen',
     close: 'Schließen',
     back: 'Zurück',
-    next: 'Weiter',
     yes: 'Ja',
     no: 'Nein',
-    or: 'oder',
-    and: 'und',
-    of: 'von',
-    na: 'N/V',
   },
   nav: {
     breakevenClosed: "Break-even {be} % · {n} geschlossen",
@@ -413,7 +389,6 @@ export default {
     workArea: 'Arbeitsbereich',
     collapseSidebar: 'Seitenleiste einklappen',
     expandSidebar: 'Seitenleiste ausklappen',
-    centralTitle: 'Analyse-Zentrale',
     greeting: 'Willkommen zurück',
     heatTitle: 'Konsistenz',
     heatStreak: 'Tage in Folge',
@@ -426,19 +401,6 @@ export default {
   },
   plan: {
     elite: 'Elite-Plan',
-    ticksAvailable: 'Ticks verfügbar',
-    renewsMonthly: 'Monatliche Erneuerung',
-  },
-  upload: {
-    title: 'Chart-Analyse',
-    dropzone: 'Chart-Screenshot hier ablegen oder klicken zum Auswählen',
-    dropzoneActive: 'Bild hier ablegen',
-    formats: 'PNG, JPG oder WEBP',
-    button: 'Chart analysieren',
-    analyzing: 'Analyse läuft...',
-    selectImage: 'Wählen Sie ein Bild zum Analysieren',
-    deepAnalysis: 'Tiefenanalyse',
-    deepAnalysisDesc: 'Detailliertere Analyse, verbraucht 3 Ticks',
   },
   analysis: {
     deepReading: 'Marktlektüre',
@@ -1005,7 +967,6 @@ export default {
     notePlaceholder: 'Was passiert ist, was du wiederholen oder ändern würdest.',
     noteSave: 'Speichern',
     noteSaving: 'Speichern...',
-    noteSaved: 'Notiz gespeichert',
     noteError: 'Speichern fehlgeschlagen. Versuch es erneut.',
     notePrivate: 'Nur du siehst das. Es geht nie an die KI.',
     noteCancel: 'Abbrechen',
@@ -1149,9 +1110,6 @@ export default {
     notTaken: 'Nicht genommen',
     seeAll: 'Alle ansehen',
     notNow: 'Jetzt nicht',
-    statsLabel: "Trefferquote erfasster Trades",
-    statsRr: 'Ø vorgeschlagenes R:R',
-    statsBasedOn: 'basierend auf',
     statsSample: "erfasste geschlossene Trades",
   },
   empty: {
@@ -1255,7 +1213,6 @@ export default {
     sectionTitle: 'Setups, denen du folgst',
     firstAnalysis: 'Erste Analyse: {date}',
     waitingFor: 'Wartet auf: {condition} (vom {date})',
-    lastRead: 'Letzte Einschätzung',
     open: 'Öffnen',
     update: 'Aktualisieren',
     archive: 'Archivieren',
@@ -1736,12 +1693,6 @@ export default {
     trialComeBack: "Die kostenlosen Analysen für heute sind aufgebraucht. Dein Test geht an deinem nächsten Nutzungstag weiter, innerhalb von 7 Tagen nach dem Start, oder abonniere, um jetzt weiter zu analysieren.",
     trialEnded: 'Dein Gratis-Test ist beendet. Deine Analysen bleiben zum Lesen offen.',
   },
-  errors: {
-    notChart: 'Das hochgeladene Bild scheint kein Finanz-Chart zu sein.',
-    analysisError: 'Fehler bei der Verarbeitung. Erneut versuchen.',
-    noTicks: 'Nicht genügend Ticks. Kaufen Sie einen Plan, um fortzufahren.',
-    uploadError: 'Fehler beim Hochladen des Bildes.',
-  },
   language: {
     select: 'Sprache',
     pt: 'Português',
@@ -1916,7 +1867,6 @@ export default {
   },
   community: {
     join: 'Tritt unserer Discord-Community bei',
-    footerLink: 'Discord-Community',
   },
   chat: {
     title: 'Schreib Vinícius, dem Gründer von Tickrify',

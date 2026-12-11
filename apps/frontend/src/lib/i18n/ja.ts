@@ -6,7 +6,6 @@ export default {
     turnCta: "自分のチャートを分析",
     eyebrow: "分析例",
     back: "分析例に戻る",
-    otherExamples: "その他の分析例",
     bullish: "強気",
     bearish: "弱気",
     neutral: "中立",
@@ -147,17 +146,6 @@ export default {
     contactSupport: "プラットフォームのサポートにお問い合わせください。",
 
     loading: "読み込み中",
-    step: "ステップ {number}",
-    trademarks: "すべての商標は各所有者に帰属します。Tickrifyはこれらと提携しておらず、推奨も受けていません。",
-    forex: "AIによるFXチャート分析",
-    gold: "AIによる金チャート分析（XAUUSD）",
-    crypto: "AIによる暗号資産チャート分析",
-    tradingview: "TradingView向け",
-    metatrader: "MetaTrader向け",
-    calculators: "無料トレーディング計算ツール",
-    about: "Tickrifyについて",
-    affiliates: "アフィリエイトプログラム",
-    asset: "銘柄",
     emptyResult: "現在、結果は読み込まれていません。"
   },
   scenarioLabels: {
@@ -341,31 +329,19 @@ export default {
     freeEligibility: "アカウントなしの無料デモは1デバイスにつき1回。新規アカウントには分析7回の3日間無料トライアル（カード不要）。",
   },
 
-  tryDemo: {
-    heroCta: '無料で試す、登録不要',
-  },
   common: {
     languageSaveError: "アカウントに言語を保存できませんでした。もう一度お試しください。",
     globalFailure: "問題が発生しました。続行するにはページを再読み込みしてください。",
     reload: "再読み込み",
 
     loading: '読み込み中...',
-    error: 'エラー',
     retry: '再試行',
     loadFailedTitle: '読み込めませんでした',
     loadFailedBody: '接続を確認して、もう一度お試しください。',
-    save: '保存',
-    cancel: 'キャンセル',
-    confirm: '確認',
     close: '閉じる',
     back: '戻る',
-    next: '次へ',
     yes: 'はい',
     no: 'いいえ',
-    or: 'または',
-    and: 'と',
-    of: 'の',
-    na: 'N/A',
   },
   nav: {
     breakevenClosed: "損益分岐 {be}%・決済{n}件",
@@ -413,7 +389,6 @@ export default {
     workArea: '作業エリア',
     collapseSidebar: 'サイドバーを折りたたむ',
     expandSidebar: 'サイドバーを展開',
-    centralTitle: '分析センター',
     greeting: 'おかえりなさい',
     heatTitle: '継続記録',
     heatStreak: '日連続',
@@ -426,19 +401,6 @@ export default {
   },
   plan: {
     elite: 'エリートプラン',
-    ticksAvailable: 'ティック利用可能',
-    renewsMonthly: '毎月更新',
-  },
-  upload: {
-    title: 'チャート分析',
-    dropzone: 'チャートのスクリーンショットをここにドラッグまたはクリックして選択',
-    dropzoneActive: 'ここに画像をドロップ',
-    formats: 'PNG、JPG または WEBP',
-    button: 'チャートを分析',
-    analyzing: '分析中...',
-    selectImage: '分析する画像を選択してください',
-    deepAnalysis: 'ディープ分析',
-    deepAnalysisDesc: 'より詳細な分析、3ティック使用',
   },
   analysis: {
     deepReading: '読み取り',
@@ -1005,7 +967,6 @@ export default {
     notePlaceholder: '何が起きたか、次も続けること・変えること。',
     noteSave: '保存',
     noteSaving: '保存中...',
-    noteSaved: 'メモを保存しました',
     noteError: '保存できませんでした。もう一度お試しください。',
     notePrivate: 'これはあなただけが見られます。AIには送られません。',
     noteCancel: 'キャンセル',
@@ -1149,9 +1110,6 @@ export default {
     notTaken: 'エントリーしなかった',
     seeAll: 'すべて見る',
     notNow: '後で',
-    statsLabel: "記録した取引の勝率",
-    statsRr: '提示された平均R:R',
-    statsBasedOn: '対象:',
     statsSample: "記録された決済済み取引",
   },
   empty: {
@@ -1255,7 +1213,6 @@ export default {
     sectionTitle: 'フォロー中のセットアップ',
     firstAnalysis: '最初の分析: {date}',
     waitingFor: '待機条件: {condition}（{date}時点）',
-    lastRead: '最新の判定',
     open: '開く',
     update: '更新',
     archive: 'アーカイブ',
@@ -1736,12 +1693,6 @@ export default {
     trialComeBack: "本日の無料分析枠を使い切りました。トライアルは開始から7日以内の次の利用日に続きます。今すぐ分析を続けるには登録してください。",
     trialEnded: '無料トライアルが終了しました。分析は引き続き読めます。',
   },
-  errors: {
-    notChart: 'アップロードされた画像は金融チャートではないようです。',
-    analysisError: '分析処理エラー。再試行してください。',
-    noTicks: 'ティックが不足しています。プランを購入して続けてください。',
-    uploadError: '画像のアップロードエラー。',
-  },
   language: {
     select: '言語',
     pt: 'Português',
@@ -1916,7 +1867,6 @@ export default {
   },
   community: {
     join: 'Discordコミュニティに参加する',
-    footerLink: 'Discordコミュニティ',
   },
   chat: {
     title: 'Tickrify創業者のViníciusと話す',

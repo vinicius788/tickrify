@@ -6,7 +6,6 @@ export default {
     turnCta: "Analyze my chart",
     eyebrow: "Example analysis",
     back: "Back to examples",
-    otherExamples: "Other examples",
     bullish: "Bullish",
     bearish: "Bearish",
     neutral: "Neutral",
@@ -147,17 +146,6 @@ export default {
     contactSupport: "Contact platform support.",
 
     loading: "Loading",
-    step: "STEP {number}",
-    trademarks: "All trademarks belong to their owners. Tickrify is not affiliated with, or endorsed by, any of them.",
-    forex: "AI Forex chart analysis",
-    gold: "AI Gold chart analysis (XAUUSD)",
-    crypto: "AI crypto chart analysis",
-    tradingview: "For TradingView",
-    metatrader: "For MetaTrader",
-    calculators: "Free trading calculators",
-    about: "About",
-    affiliates: "Affiliate program",
-    asset: "Asset",
     emptyResult: "No result is currently loaded."
   },
   scenarioLabels: {
@@ -341,31 +329,19 @@ export default {
     freeEligibility: "One free demo per device, no account. New accounts get a 3-day free trial with 7 analyses, no card.",
   },
 
-  tryDemo: {
-    heroCta: 'Try it free, no signup',
-  },
   common: {
     languageSaveError: "Could not save your language to your account. Please try again.",
     globalFailure: "Something went wrong. Reload the page to continue.",
     reload: "Reload",
 
     loading: 'Loading...',
-    error: 'Error',
     retry: 'Try again',
     loadFailedTitle: 'This did not load',
     loadFailedBody: 'Check your connection and try again.',
-    save: 'Save',
-    cancel: 'Cancel',
-    confirm: 'Confirm',
     close: 'Close',
     back: 'Back',
-    next: 'Next',
     yes: 'Yes',
     no: 'No',
-    or: 'or',
-    and: 'and',
-    of: 'of',
-    na: 'N/A',
   },
   nav: {
     breakevenClosed: "Break even {be}% · {n} closed",
@@ -413,7 +389,6 @@ export default {
     workArea: 'Workspace',
     collapseSidebar: 'Collapse sidebar',
     expandSidebar: 'Expand sidebar',
-    centralTitle: 'Analysis hub',
     greeting: 'Welcome back',
     heatTitle: 'Consistency',
     heatStreak: 'day streak',
@@ -426,19 +401,6 @@ export default {
   },
   plan: {
     elite: 'Elite Plan',
-    ticksAvailable: 'ticks available',
-    renewsMonthly: 'Renews monthly',
-  },
-  upload: {
-    title: 'Chart Analysis',
-    dropzone: 'Drag your chart screenshot here or click to select',
-    dropzoneActive: 'Drop the image here',
-    formats: 'PNG, JPG or WEBP',
-    button: 'Analyze Chart',
-    analyzing: 'Analyzing...',
-    selectImage: 'Select an image to analyze',
-    deepAnalysis: 'Deep Analysis',
-    deepAnalysisDesc: 'More detailed analysis, uses 3 ticks',
   },
   analysis: {
     deepReading: 'Reading',
@@ -1005,7 +967,6 @@ export default {
     notePlaceholder: 'What happened, what you would repeat or change.',
     noteSave: 'Save',
     noteSaving: 'Saving...',
-    noteSaved: 'Note saved',
     noteError: 'Could not save. Try again.',
     notePrivate: 'Only you see this. It never goes to the AI.',
     noteCancel: 'Cancel',
@@ -1149,9 +1110,6 @@ export default {
     notTaken: 'Did not take it',
     seeAll: 'See all',
     notNow: 'Not now',
-    statsLabel: "Your logged trade win rate",
-    statsRr: 'avg R:R proposed',
-    statsBasedOn: 'based on',
     statsSample: "recorded closed trades",
   },
   empty: {
@@ -1255,7 +1213,6 @@ export default {
     sectionTitle: "Setups you're following",
     firstAnalysis: 'First analysis {date}',
     waitingFor: 'Waiting for: {condition} (from {date})',
-    lastRead: 'Last read',
     open: 'Open',
     update: 'Update',
     archive: 'Archive',
@@ -1736,12 +1693,6 @@ export default {
     trialComeBack: "Today's free analyses are used up. Your trial continues on your next day of use, within 7 days of starting, or subscribe to keep analyzing now.",
     trialEnded: 'Your free trial has ended. Your analyses stay open to read.',
   },
-  errors: {
-    notChart: 'The uploaded image does not appear to be a financial chart.',
-    analysisError: 'Error processing analysis. Please try again.',
-    noTicks: 'Insufficient ticks. Purchase a plan to continue.',
-    uploadError: 'Error uploading image.',
-  },
   language: {
     select: 'Language',
     pt: 'Português',
@@ -1916,7 +1867,6 @@ export default {
   },
   community: {
     join: 'Join our Discord community',
-    footerLink: 'Discord community',
   },
   chat: {
     title: 'Talk to Vinícius, founder of Tickrify',

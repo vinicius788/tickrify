@@ -6,7 +6,6 @@ export default {
     turnCta: "Analisar meu gráfico",
     eyebrow: "Análise de exemplo",
     back: "Voltar aos exemplos",
-    otherExamples: "Outros exemplos",
     bullish: "Otimista",
     bearish: "Pessimista",
     neutral: "Neutro",
@@ -147,17 +146,6 @@ export default {
     contactSupport: "Contate o suporte da plataforma.",
 
     loading: "Carregando",
-    step: "PASSO {number}",
-    trademarks: "Todas as marcas pertencem aos seus titulares. A Tickrify não é afiliada nem endossada por nenhuma delas.",
-    forex: "Análise de gráfico Forex com IA",
-    gold: "Análise de gráfico de Ouro com IA (XAUUSD)",
-    crypto: "Análise de gráfico cripto com IA",
-    tradingview: "Para TradingView",
-    metatrader: "Para MetaTrader",
-    calculators: "Calculadoras de trading grátis",
-    about: "Sobre",
-    affiliates: "Programa de afiliados",
-    asset: "Ativo",
     emptyResult: "Nenhum resultado carregado no momento."
   },
   scenarioLabels: {
@@ -341,9 +329,6 @@ export default {
     freeEligibility: "Uma demo grátis por dispositivo, sem conta. Conta nova ganha teste grátis de 3 dias com 7 análises, sem cartão.",
   },
 
-  tryDemo: {
-    heroCta: 'Teste grátis, sem cadastro',
-  },
   // ── Common ──────────────────────────────────────────────────────────────────
   common: {
     languageSaveError: "Não foi possível salvar o idioma na sua conta. Tente novamente.",
@@ -351,22 +336,13 @@ export default {
     reload: "Recarregar",
 
     loading: 'Carregando...',
-    error: 'Erro',
     retry: 'Tentar novamente',
     loadFailedTitle: 'Isto não carregou',
     loadFailedBody: 'Confira sua conexão e tente de novo.',
-    save: 'Salvar',
-    cancel: 'Cancelar',
-    confirm: 'Confirmar',
     close: 'Fechar',
     back: 'Voltar',
-    next: 'Próximo',
     yes: 'Sim',
     no: 'Não',
-    or: 'ou',
-    and: 'e',
-    of: 'de',
-    na: 'N/A',
   },
 
   // ── Navigation ───────────────────────────────────────────────────────────────
@@ -416,7 +392,6 @@ export default {
     workArea: 'Área de trabalho',
     collapseSidebar: 'Recolher barra lateral',
     expandSidebar: 'Expandir barra lateral',
-    centralTitle: 'Central de análise',
     greeting: 'Bem-vindo de volta',
     heatTitle: 'Consistência',
     heatStreak: 'dias seguidos',
@@ -431,21 +406,6 @@ export default {
   // ── Plan ─────────────────────────────────────────────────────────────────────
   plan: {
     elite: 'Plano Elite',
-    ticksAvailable: 'ticks disponíveis',
-    renewsMonthly: 'Renova mensalmente',
-  },
-
-  // ── Analysis Upload ───────────────────────────────────────────────────────────
-  upload: {
-    title: 'Análise de Gráfico',
-    dropzone: 'Arraste o print do gráfico aqui ou clique para selecionar',
-    dropzoneActive: 'Solte a imagem aqui',
-    formats: 'PNG, JPG ou WEBP',
-    button: 'Analisar Gráfico',
-    analyzing: 'Analisando...',
-    selectImage: 'Selecione uma imagem para analisar',
-    deepAnalysis: 'Análise Profunda',
-    deepAnalysisDesc: 'Análise mais detalhada, usa 3 ticks',
   },
 
   // ── Analysis Result ───────────────────────────────────────────────────────────
@@ -1018,7 +978,6 @@ export default {
     notePlaceholder: 'O que aconteceu, o que você repetiria ou mudaria.',
     noteSave: 'Salvar',
     noteSaving: 'Salvando...',
-    noteSaved: 'Nota salva',
     noteError: 'Não deu para salvar. Tente de novo.',
     notePrivate: 'Só você vê isto. Nunca vai para a IA.',
     noteCancel: 'Cancelar',
@@ -1162,9 +1121,6 @@ export default {
     notTaken: 'Não operei',
     seeAll: 'Ver todas',
     notNow: 'Agora não',
-    statsLabel: "Acerto das operações registradas",
-    statsRr: 'R:R médio proposto',
-    statsBasedOn: 'com base em',
     statsSample: "operações encerradas registradas",
   },
   empty: {
@@ -1268,7 +1224,6 @@ export default {
     sectionTitle: 'Setups que você segue',
     firstAnalysis: '1ª análise em {date}',
     waitingFor: 'Esperando: {condition} (de {date})',
-    lastRead: 'Última leitura',
     open: 'Abrir',
     update: 'Atualizar',
     archive: 'Arquivar',
@@ -1750,14 +1705,6 @@ export default {
     trialEnded: 'Seu teste grátis terminou. Suas análises continuam abertas para leitura.',
   },
 
-  // ── Errors ────────────────────────────────────────────────────────────────────
-  errors: {
-    notChart: 'A imagem enviada não parece ser um gráfico financeiro.',
-    analysisError: 'Erro ao processar análise. Tente novamente.',
-    noTicks: 'Ticks insuficientes. Adquira um plano para continuar.',
-    uploadError: 'Erro ao enviar imagem.',
-  },
-
   // ── Language ──────────────────────────────────────────────────────────────────
   language: {
     select: 'Idioma',
@@ -1934,7 +1881,6 @@ export default {
   },
   community: {
     join: 'Entre na comunidade no Discord',
-    footerLink: 'Comunidade no Discord',
   },
   chat: {
     title: 'Fale com o Vinícius, fundador da Tickrify',

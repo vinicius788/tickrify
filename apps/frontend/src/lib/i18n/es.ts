@@ -6,7 +6,6 @@ export default {
     turnCta: "Analizar mi gráfico",
     eyebrow: "Análisis de ejemplo",
     back: "Volver a los ejemplos",
-    otherExamples: "Otros ejemplos",
     bullish: "Alcista",
     bearish: "Bajista",
     neutral: "Neutral",
@@ -147,17 +146,6 @@ export default {
     contactSupport: "Contacta con el soporte de la plataforma.",
 
     loading: "Cargando",
-    step: "PASO {number}",
-    trademarks: "Todas las marcas pertenecen a sus propietarios. Tickrify no está afiliada ni respaldada por ninguna de ellas.",
-    forex: "Análisis de gráficos Forex con IA",
-    gold: "Análisis de gráficos de oro con IA (XAUUSD)",
-    crypto: "Análisis de gráficos cripto con IA",
-    tradingview: "Para TradingView",
-    metatrader: "Para MetaTrader",
-    calculators: "Calculadoras de trading gratis",
-    about: "Acerca de",
-    affiliates: "Programa de afiliados",
-    asset: "Activo",
     emptyResult: "No hay ningún resultado cargado."
   },
   scenarioLabels: {
@@ -341,31 +329,19 @@ export default {
     freeEligibility: "Una demo gratis por dispositivo, sin cuenta. Las cuentas nuevas reciben una prueba gratis de 3 días con 7 análisis, sin tarjeta.",
   },
 
-  tryDemo: {
-    heroCta: 'Pruébalo gratis, sin registro',
-  },
   common: {
     languageSaveError: "No se pudo guardar el idioma en tu cuenta. Inténtalo de nuevo.",
     globalFailure: "Algo salió mal. Recarga la página para continuar.",
     reload: "Recargar",
 
     loading: 'Cargando...',
-    error: 'Error',
     retry: 'Intentar de nuevo',
     loadFailedTitle: 'Esto no cargó',
     loadFailedBody: 'Revisa tu conexión e inténtalo de nuevo.',
-    save: 'Guardar',
-    cancel: 'Cancelar',
-    confirm: 'Confirmar',
     close: 'Cerrar',
     back: 'Volver',
-    next: 'Siguiente',
     yes: 'Sí',
     no: 'No',
-    or: 'o',
-    and: 'y',
-    of: 'de',
-    na: 'N/D',
   },
   nav: {
     breakevenClosed: "Equilibrio {be}% · {n} cerradas",
@@ -413,7 +389,6 @@ export default {
     workArea: 'Área de trabajo',
     collapseSidebar: 'Contraer barra lateral',
     expandSidebar: 'Expandir barra lateral',
-    centralTitle: 'Central de análisis',
     greeting: 'Bienvenido de vuelta',
     heatTitle: 'Consistencia',
     heatStreak: 'días seguidos',
@@ -426,19 +401,6 @@ export default {
   },
   plan: {
     elite: 'Plan Elite',
-    ticksAvailable: 'ticks disponibles',
-    renewsMonthly: 'Se renueva mensualmente',
-  },
-  upload: {
-    title: 'Análisis de Gráfico',
-    dropzone: 'Arrastra la captura del gráfico aquí o haz clic para seleccionar',
-    dropzoneActive: 'Suelta la imagen aquí',
-    formats: 'PNG, JPG o WEBP',
-    button: 'Analizar Gráfico',
-    analyzing: 'Analizando...',
-    selectImage: 'Selecciona una imagen para analizar',
-    deepAnalysis: 'Análisis Profundo',
-    deepAnalysisDesc: 'Análisis más detallado, usa 3 ticks',
   },
   analysis: {
     deepReading: 'Lectura',
@@ -1005,7 +967,6 @@ export default {
     notePlaceholder: 'Qué pasó, qué repetirías o cambiarías.',
     noteSave: 'Guardar',
     noteSaving: 'Guardando...',
-    noteSaved: 'Nota guardada',
     noteError: 'No se pudo guardar. Inténtalo de nuevo.',
     notePrivate: 'Solo tú ves esto. Nunca va a la IA.',
     noteCancel: 'Cancelar',
@@ -1149,9 +1110,6 @@ export default {
     notTaken: 'No lo operé',
     seeAll: 'Ver todas',
     notNow: 'Ahora no',
-    statsLabel: "Acierto de operaciones registradas",
-    statsRr: 'R:R medio propuesto',
-    statsBasedOn: 'con base en',
     statsSample: "operaciones cerradas registradas",
   },
   empty: {
@@ -1255,7 +1213,6 @@ export default {
     sectionTitle: 'Setups que sigues',
     firstAnalysis: 'Primer análisis: {date}',
     waitingFor: 'Esperando: {condition} (del {date})',
-    lastRead: 'Última lectura',
     open: 'Abrir',
     update: 'Actualizar',
     archive: 'Archivar',
@@ -1736,12 +1693,6 @@ export default {
     trialComeBack: "Se agotaron los análisis gratis de hoy. Tu prueba sigue en tu próximo día de uso, dentro de los 7 días desde el inicio, o suscríbete para seguir analizando ahora.",
     trialEnded: 'Tu prueba gratis terminó. Tus análisis siguen abiertos para leer.',
   },
-  errors: {
-    notChart: 'La imagen enviada no parece ser un gráfico financiero.',
-    analysisError: 'Error al procesar el análisis. Inténtalo de nuevo.',
-    noTicks: 'Ticks insuficientes. Adquiere un plan para continuar.',
-    uploadError: 'Error al subir la imagen.',
-  },
   language: {
     select: 'Idioma',
     pt: 'Português',
@@ -1916,7 +1867,6 @@ export default {
   },
   community: {
     join: 'Únete a nuestra comunidad en Discord',
-    footerLink: 'Comunidad en Discord',
   },
   chat: {
     title: 'Habla con Vinícius, fundador de Tickrify',
