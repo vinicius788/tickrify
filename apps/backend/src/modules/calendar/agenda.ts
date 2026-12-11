@@ -28,8 +28,9 @@ export interface EventFamily {
 export const EVENT_FAMILIES: readonly EventFamily[] = [
   { id: 'press_conference', kind: 'speech', pattern: /press conference/i, aboveStrengthens: null },
   { id: 'minutes', kind: 'speech', pattern: /\bminutes\b/i, aboveStrengthens: null },
-  { id: 'policy_statement', kind: 'speech', pattern: /(monetary policy|rate|fomc|policy) statement|monetary policy report/i, aboveStrengthens: null },
-  { id: 'cb_speech', kind: 'speech', pattern: /\bspeaks\b|testifies|testimony/i, aboveStrengthens: null },
+  { id: 'policy_statement', kind: 'speech', pattern: /(monetary policy|rate|fomc|policy) statement|monetary policy (report|assessment)/i, aboveStrengthens: null },
+  // So fala de banco central (sigla do banco no titulo, como o ForexFactory escreve); "President Trump Speaks" fica sem familia.
+  { id: 'cb_speech', kind: 'speech', pattern: /\b(fed|fomc|ecb|buba|boe|mpc|boj|snb|rba|rbnz|boc)\b.*\b(speaks|testifies)\b|\b(fed|fomc|ecb|boe|boj|snb|rba|rbnz|boc)\b.*testimony/i, aboveStrengthens: null },
   { id: 'rate_decision', kind: 'numeric', pattern: /federal funds rate|main refinancing rate|official bank rate|policy rate|cash rate|overnight rate|interest rate decision/i, aboveStrengthens: true },
   { id: 'core_cpi', kind: 'numeric', pattern: /\bcore cpi\b|trimmed mean cpi|median cpi/i, aboveStrengthens: true },
   { id: 'cpi', kind: 'numeric', pattern: /\bcpi\b|consumer price index|inflation rate/i, aboveStrengthens: true },
@@ -46,6 +47,18 @@ export const EVENT_FAMILIES: readonly EventFamily[] = [
 
 export function matchFamily(title: string): EventFamily | null {
   return EVENT_FAMILIES.find((f) => f.pattern.test(title)) ?? null;
+}
+
+/** Familias de banco central: o banco sai da moeda do evento (o ForexFactory lista o evento na moeda do banco). */
+const CENTRAL_BANK_FAMILIES = new Set(['press_conference', 'minutes', 'policy_statement', 'cb_speech', 'rate_decision']);
+export type CentralBank = 'fed' | 'ecb' | 'boe' | 'boj' | 'snb' | 'rba' | 'rbnz' | 'boc';
+const BANK_BY_CURRENCY: Record<string, CentralBank> = {
+  USD: 'fed', EUR: 'ecb', GBP: 'boe', JPY: 'boj', CHF: 'snb', AUD: 'rba', NZD: 'rbnz', CAD: 'boc',
+};
+
+export function centralBankOf(family: EventFamily | null, currency: string): CentralBank | null {
+  if (!family || !CENTRAL_BANK_FAMILIES.has(family.id)) return null;
+  return BANK_BY_CURRENCY[currency] ?? null;
 }
 
 /** Numero da previsao ("0.3%", "215K", "<0.1%"): so para saber se ha previsao comparavel. */
@@ -131,7 +144,8 @@ export interface WeekEvent {
   previous: string | null;
   minutesUntil: number;
   affectedSymbols: string[];
-  family: { id: string; kind: FamilyKind } | null;
+  /** `bank` = banco central do evento (decisao, fala, ata, comunicado, coletiva); a tela usa para a frase "What it is". */
+  family: { id: string; kind: FamilyKind; bank: CentralBank | null } | null;
   scenarios: Scenarios | null;
 }
 
@@ -169,7 +183,7 @@ export async function readAgendaWeek(calendar: CalendarReader, now: Date): Promi
         previous: e.previous?.trim() || null,
         minutesUntil: Math.round((at.getTime() - nowMinute) / 60_000),
         affectedSymbols: symbols,
-        family: family ? { id: family.id, kind: family.kind } : null,
+        family: family ? { id: family.id, kind: family.kind, bank: centralBankOf(family, e.country) } : null,
         scenarios: buildScenarios(family, e.country, forecast, symbols),
       });
     }

@@ -2,7 +2,7 @@
  * Agenda (10/12/2026): familias por titulo do ForexFactory, sinal do dado e
  * direcao do ativo pela posicao da moeda no par. Sem rede.
  */
-import { affectedSymbols, buildAgendaWeek, buildScenarios, matchFamily, readAgendaWeek, tendencyIfStrengthens } from './agenda';
+import { affectedSymbols, buildAgendaWeek, buildScenarios, centralBankOf, matchFamily, readAgendaWeek, tendencyIfStrengthens } from './agenda';
 import type { CalendarQueryResult, EconomicEvent } from './calendar.service';
 
 describe('agenda: familia pelo titulo', () => {
@@ -26,8 +26,42 @@ describe('agenda: familia pelo titulo', () => {
     ['FOMC Statement', 'policy_statement'],
     ['Fed Chair Powell Speaks', 'cb_speech'],
     ['ECB President Lagarde Speaks', 'cb_speech'],
+    ['SNB Policy Rate', 'rate_decision'],
+    ['SNB Monetary Policy Assessment', 'policy_statement'],
+    ['SNB Press Conference', 'press_conference'],
+    ['SNB Chairman Schlegel Speaks', 'cb_speech'],
+    ['Cash Rate', 'rate_decision'],
+    ['RBA Rate Statement', 'policy_statement'],
+    ['RBA Monetary Policy Statement', 'policy_statement'],
+    ['RBA Press Conference', 'press_conference'],
+    ['RBA Gov Bullock Speaks', 'cb_speech'],
+    ['Official Cash Rate', 'rate_decision'],
+    ['RBNZ Monetary Policy Statement', 'policy_statement'],
+    ['RBNZ Rate Statement', 'policy_statement'],
+    ['RBNZ Press Conference', 'press_conference'],
+    ['RBNZ Gov Orr Speaks', 'cb_speech'],
+    ['Overnight Rate', 'rate_decision'],
+    ['BOC Rate Statement', 'policy_statement'],
+    ['BOC Monetary Policy Report', 'policy_statement'],
+    ['BOC Press Conference', 'press_conference'],
+    ['BOC Gov Macklem Speaks', 'cb_speech'],
+    ['FOMC Member Waller Speaks', 'cb_speech'],
+    ['BOE Gov Bailey Speaks', 'cb_speech'],
   ])('%s -> %s', (title, family) => {
     expect(matchFamily(title)?.id).toBe(family);
+  });
+
+  it('banco central pela moeda so nas familias de banco', () => {
+    expect(centralBankOf(matchFamily('SNB Monetary Policy Assessment'), 'CHF')).toBe('snb');
+    expect(centralBankOf(matchFamily('Cash Rate'), 'AUD')).toBe('rba');
+    expect(centralBankOf(matchFamily('Official Cash Rate'), 'NZD')).toBe('rbnz');
+    expect(centralBankOf(matchFamily('Overnight Rate'), 'CAD')).toBe('boc');
+    expect(centralBankOf(matchFamily('Federal Funds Rate'), 'USD')).toBe('fed');
+    expect(centralBankOf(matchFamily('CPI m/m'), 'USD')).toBeNull();
+  });
+
+  it('fala fora de banco central nao vira fala de banco', () => {
+    expect(matchFamily('President Trump Speaks')).toBeNull();
   });
 
   it('titulo fora das familias nao tem cenario', () => {
@@ -45,6 +79,13 @@ describe('agenda: direcao pelo par', () => {
     ['EURUSD', 'EUR', 'up'],
     ['GBPJPY', 'JPY', 'down'],
     ['XAUUSDm', 'USD', 'down'],
+    ['USDCHF', 'CHF', 'down'],
+    ['USDCHF', 'USD', 'up'],
+    ['AUDUSD', 'AUD', 'up'],
+    ['AUDUSD', 'USD', 'down'],
+    ['NZDUSD', 'NZD', 'up'],
+    ['USDCAD', 'CAD', 'down'],
+    ['USDCAD', 'USD', 'up'],
   ])('%s com %s forte tende a %s', (symbol, currency, tendency) => {
     expect(tendencyIfStrengthens(symbol, currency)).toBe(tendency);
   });
@@ -122,5 +163,19 @@ describe('agenda: semana', () => {
     const db = { $queryRawUnsafe: jest.fn(async () => { throw new Error('relation does not exist'); }), $executeRawUnsafe: jest.fn() };
     const week = await buildAgendaWeek(calendar(), db as any, [], [], NOW);
     expect(week.events.every((e) => e.history.length === 0)).toBe(true);
+  });
+});
+
+describe('agenda: decisao de juros dos bancos novos', () => {
+  it.each([
+    ['SNB Policy Rate', 'CHF', 'USDCHF', 'down'],
+    ['Cash Rate', 'AUD', 'AUDUSD', 'up'],
+    ['Official Cash Rate', 'NZD', 'NZDUSD', 'up'],
+    ['Overnight Rate', 'CAD', 'USDCAD', 'down'],
+  ])('%s acima da previsao: %s fortalece, %s tende a %s', (title, currency, symbol, tendency) => {
+    const s = buildScenarios(matchFamily(title), currency, '1.00%', [symbol])!;
+    expect(s.above.currency).toBe('strengthen');
+    expect(s.above.assets).toEqual([{ symbol, tendency }]);
+    expect(s.below.assets).toEqual([{ symbol, tendency: tendency === 'up' ? 'down' : 'up' }]);
   });
 });
