@@ -58,13 +58,13 @@ function RouteFallback() {
  * pré-render já escreve a meta no HTML cru; sem um componente aqui não havia
  * onde chamar o hook, e a hidratação apagava a meta ao navegar dentro da SPA.
  */
-function AuthScreen({ seoPath, children }: { seoPath: "/sign-in" | "/sign-up"; children: ReactNode }) {
+export function AuthScreen({ seoPath, children }: { seoPath: "/sign-in" | "/sign-up"; children: ReactNode }) {
   useSeo(seoFor(seoPath));
   const page = seoPath === "/sign-in" ? "sign-in" : "sign-up";
   const slotRef = useRef<HTMLDivElement>(null);
-  const failure = useClerkMountFailure(slotRef);
+  const { isLoaded, isSignedIn } = useAuth();
+  const failure = useClerkMountFailure(slotRef, isLoaded);
   const [clerkError, setClerkError] = useState(false);
-  const { isSignedIn } = useAuth();
   const reason = clerkError ? "error" : failure;
   const show = reason !== null && !isSignedIn;
 
@@ -99,18 +99,24 @@ function AuthScreen({ seoPath, children }: { seoPath: "/sign-in" | "/sign-up"; c
 const CLERK_MOUNT_TIMEOUT_MS = 10_000;
 let clerkFailureReported = false;
 // O Clerk tenta o script de novo e a tela remonta no meio: os 10 s contam da
-// primeira montagem deste carregamento, nao de cada remontagem.
+// primeira montagem, nao de cada remontagem. Zera quando o Clerk monta, para a
+// troca sign-in -> sign-up depois de 10 s nao contar como falha.
 let authFirstMountAt: number | null = null;
 
 function slotHasClerk(slot: HTMLElement | null): boolean {
   return Boolean(slot?.querySelector('[class*="cl-"]'));
 }
 
-function useClerkMountFailure(slotRef: React.RefObject<HTMLDivElement | null>): "timeout" | null {
+function useClerkMountFailure(slotRef: React.RefObject<HTMLDivElement | null>, clerkLoaded: boolean): "timeout" | null {
   const [timedOut, setTimedOut] = useState(false);
   useEffect(() => {
     const slot = slotRef.current;
-    if (!slot || slotHasClerk(slot)) return;
+    if (!slot) return;
+    if (clerkLoaded || slotHasClerk(slot)) {
+      authFirstMountAt = null;
+      setTimedOut(false);
+      return;
+    }
     authFirstMountAt ??= Date.now();
     const wait = Math.max(0, authFirstMountAt + CLERK_MOUNT_TIMEOUT_MS - Date.now());
     const timer = window.setTimeout(() => setTimedOut(!slotHasClerk(slot)), wait);
@@ -118,6 +124,7 @@ function useClerkMountFailure(slotRef: React.RefObject<HTMLDivElement | null>): 
       if (!slotHasClerk(slot)) return;
       window.clearTimeout(timer);
       observer.disconnect();
+      authFirstMountAt = null;
       setTimedOut(false);
     });
     observer.observe(slot, { childList: true, subtree: true });
@@ -125,7 +132,7 @@ function useClerkMountFailure(slotRef: React.RefObject<HTMLDivElement | null>): 
       window.clearTimeout(timer);
       observer.disconnect();
     };
-  }, [slotRef]);
+  }, [slotRef, clerkLoaded]);
   return timedOut ? "timeout" : null;
 }
 
