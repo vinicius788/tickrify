@@ -90,15 +90,12 @@ describe('resultado do WATCH', () => {
     expect(card).not.toContain('--signal-buy');
   });
 
-  it('a escada traz rotulo inteiro, preco, stop e R nos alvos', () => {
+  it('Key levels do Watch: preco atual, quatro precos com copiar e Position size com entrada e stop do plano', () => {
     show(result(long, { watchLevels: levels, dataMode: 'real_data' }));
-    const rows = [...screen.getByTestId('watch-ladder').querySelectorAll<HTMLElement>('[data-kind]')];
-    expect(rows.map((row) => row.textContent)).toEqual([
-      'Target 227,9102.5R', 'Target 127,8802.1R', 'Price27,832', 'Zone27,710 to 27,730', 'Stop27,644',
-    ]);
-    const tops = rows.map((row) => parseFloat(row.style.top));
-    expect(Math.min(...tops)).toBe(10);
-    expect(Math.max(...tops)).toBe(186);
+    expect(text('watch-current')).toContain('27,832');
+    const copies = [...screen.getByTestId('watch-plan').querySelectorAll('button')].map((b) => b.getAttribute('aria-label'));
+    expect(copies).toEqual(['Copy price: 27,832', 'Copy price: 27,720', 'Copy price: 27,644', 'Copy price: 27,880', 'Copy price: 27,910']);
+    expect(screen.getByTestId('result-aside').textContent).toContain('Position calculator');
   });
 
   it('venda: chip, linha e rotulos de venda', () => {
@@ -115,7 +112,7 @@ describe('resultado do WATCH', () => {
     show(result(long, { watchLevels: null, dataMode: 'real_data' }));
     expect(text('targets-rejected')).toBe('The targets did not pass the risk check, so none are shown.');
     expect(text('watch-numbers')).toBe('Buy zone27,710 to 27,730Invalidation27,650');
-    expect(text('watch-ladder')).not.toContain('Target');
+    expect(text('watch-plan')).not.toContain('Target');
     expect(text('watch-plan')).not.toMatch(/\dR/);
   });
 

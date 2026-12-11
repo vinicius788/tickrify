@@ -1,7 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AnalysisResult from '@/components/dashboard/AnalysisResult';
-import { spreadLabels } from '@/components/dashboard/WatchPlanCard';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import type { AIAnalysisResponse, WatchPlan } from '@/lib/api';
 import { openTechnicalPanel } from './technical-panel';
@@ -50,7 +49,7 @@ describe('plano do WATCH (v10.1)', () => {
     const text = card.textContent ?? '';
     expect(text).not.toMatch(/limit/i);
     expect(text).toContain('A sweep of 2340 that closes back above it.');
-    for (const label of ['Plan if price reaches', 'Zone', 'Invalidation', 'Target 1', 'Target 2']) expect(text).toContain(label);
+    for (const label of ['Plan if price reaches', 'Buy zone', 'Invalidation', 'Target 1', 'Target 2']) expect(text).toContain(label);
     expect(card.innerHTML).not.toContain('--signal-buy');
     expect(screen.queryByTestId('levels-card')).toBeNull();
   });
@@ -266,19 +265,13 @@ describe('modo leitura: onde esta o preco e o motivo do No trade', () => {
     expect(document.body.textContent).toContain('Rk48');
   });
 
-  it('rotulos de niveis a menos de 1 ATR se afastam; linhas ficam onde estao', () => {
-    const ys = spreadLabels([60, 62, 140]);
-    expect(ys[1] - ys[0]).toBeGreaterThanOrEqual(13);
-    expect(ys[2]).toBe(140);
-    const low = spreadLabels([160, 162, 165]);
-    expect(Math.max(...low)).toBeLessThanOrEqual(166);
-    expect(low[1] - low[0]).toBeGreaterThanOrEqual(13);
-    expect(low[2] - low[1]).toBeGreaterThanOrEqual(13);
-    // Na escada: invalidacao colada na area com o alvo longe, sem rotulo por cima do outro.
-    renderResult('WATCH', { ...plan, invalidation: 2339.9, target1: 2420, target2: null });
-    const rows = [...screen.getByTestId('watch-ladder').querySelectorAll<HTMLElement>('[data-kind]')];
-    const top = (kind: string) => parseFloat(rows.find((row) => row.dataset.kind === kind)!.style.top);
-    expect(Math.abs(top('zone') - top('stop'))).toBeGreaterThanOrEqual(26);
+  it('plano do Watch aberto e o Key levels da coluna direita, com copiar em cada preco e nada repetido na esquerda', () => {
+    renderResult('WATCH', plan);
+    const aside = screen.getByTestId('result-aside');
+    const card = screen.getByTestId('watch-plan');
+    expect(aside.contains(card)).toBe(true);
+    expect(card.querySelectorAll('button[aria-label^="Copy"]').length).toBeGreaterThanOrEqual(3);
+    expect(screen.getAllByTestId('watch-plan')).toHaveLength(1);
   });
 
   it('modelo diz WATCH e o codigo decidiu NO_TRADE: so o estado do codigo aparece, o checklist fica sem rotulo de estado', () => {
@@ -369,7 +362,7 @@ describe('modo leitura: onde esta o preco e o motivo do No trade', () => {
     expect(card).not.toContain('Target 2');
     expect(card).not.toMatch(/\dR\)/);
     expect(card).toContain('Invalidation');
-    expect(card).toContain('Zone');
+    expect(card).toMatch(/(Buy|Sell) zone/);
     openTechnicalPanel();
     const body = document.body.textContent ?? '';
     expect(body).not.toContain('Rk48');

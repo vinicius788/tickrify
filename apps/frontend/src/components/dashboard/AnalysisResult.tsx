@@ -1271,6 +1271,45 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
   const watchActionsFor = alertsEnabled && !sample && !isDemo && !historicalPrint && analysisData.id ? String(analysisData.id) : null;
   const actionBtn = 'inline-flex items-center gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-4 py-2.5 text-[13px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)]';
 
+  // No trade (11/12/2026): a coluna direita tem pouco (o gatilho e o alerta) e acabava muito antes
+  // da esquerda. Os votos dos leitores e os dados usados passam para a direita.
+  const noTradeLayout = isWaitVerdict && !watchLayout;
+  const readersCard = readerRows.length > 1 ? (
+    <section key="readers" data-testid="readers-card" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-sm font-semibold text-[var(--text-primary)]">{r.readersTitle}</h3>
+        {agreementMatch ? (
+          <span key="agreed" className="text-xs tabular-nums text-[var(--text-faint)]">
+            {r.readersAgreed.replace('{agree}', agreementMatch[1]).replace('{total}', agreementMatch[2])}
+          </span>
+        ) : null}
+      </div>
+      <ul className="mt-2.5 flex flex-col gap-1.5">
+        {readerRows.map((row, index) => {
+          const state = canonicalState(row.state);
+          const side = sideOf(row.direction);
+          const veto = vetoText(row.veto);
+          return (
+            <li key={index} className="flex items-start gap-3 rounded-[12px] bg-[var(--bg-base)] p-3">
+              <span className="inline-flex flex-none items-center gap-1.5 rounded-full bg-[var(--bg-card)] px-[9px] py-1 text-xs font-semibold text-[var(--text-primary)]">
+                <span aria-hidden="true" className="h-[7px] w-[7px] rounded-full" style={{ background: stateDotColor(state, side) }} />
+                {r.readerN.replace('{n}', String(index + 1))}
+                {state ? <span key="state" className="font-normal text-[var(--text-secondary)]">{signalStateLabel(t.analysis, state, side)}</span> : null}
+              </span>
+              {veto ? <span key="veto" className="text-[13px] leading-relaxed text-[var(--text-secondary)]">{veto}</span> : null}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  ) : null;
+  const inputsCard = (
+    <section data-testid="inputs-card" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-[18px]">
+      <h3 className="text-sm font-semibold text-[var(--text-primary)]">{t.analysis.evidenceTitle}</h3>
+      <div className="mt-2.5"><AnalysisEvidencePanel evidence={fullResponse.evidence} /></div>
+    </section>
+  );
+
   return (
     <div className="space-y-3.5">
       {/* ── Demo notice (subtle) ────────────────────────────────────── */}
@@ -1482,28 +1521,24 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
 
       <div className="flex flex-col gap-3.5 lg:flex-row lg:items-start">
         <div className="flex min-w-0 flex-1 flex-col gap-3.5">
-          {/* WATCH: o plano do nivel vem logo abaixo do veredito, na largura toda da coluna. */}
-          {watchLayout && watchPlan && watchText ? (
-            <span key="watch-plan" className="contents">
-          <WatchPlanCard
-            plan={watchPlan}
-            levels={watchLevels}
-            currentPrice={currentPrice}
-            symbol={symbol}
-            formatPrice={formatPrice}
-            estimated={levelsEstimated}
-            pending={pendingEntry}
-            targetMoved={fullResponse.targetMoved === true && isWatchLevels(fullResponse.watchLevels)}
-            watch={analysisData.watch}
-            reach={analysisData.fullResponse?.watchReach ?? null}
-            condition={watchText.condition}
-            closed={watchClosed}
-            now={now}
-            footer={entryLogFor && isWatchLevels(watchLevels) ? (
-              <div id="your-trade" className="scroll-mt-4"><WatchEntryLog analysisId={entryLogFor} plan="level" levels={watchLevels} entry={watchEntry} onChange={setWatchEntry} formatPrice={formatPrice} base={base} closed={watchClosed} /></div>
-            ) : null}
-          />
-            </span>
+          {/* WATCH encerrado: o nivel e o desfecho no topo da coluna. Aberto, o plano e o Key levels
+              da coluna direita (ResultWatch.dc.html, 11/12/2026). */}
+          {watchLayout && watchPlan && watchText && watchClosed ? (
+            <WatchPlanCard
+              key="watch-plan"
+              plan={watchPlan}
+              levels={watchLevels}
+              currentPrice={currentPrice}
+              symbol={symbol}
+              formatPrice={formatPrice}
+              condition={watchText.condition}
+              watch={analysisData.watch}
+              closed
+              now={now}
+              footer={entryLogFor && isWatchLevels(watchLevels) ? (
+                <WatchEntryLog analysisId={entryLogFor} plan="level" levels={watchLevels} entry={watchEntry} onChange={setWatchEntry} formatPrice={formatPrice} base={base} closed />
+              ) : null}
+            />
           ) : null}
           {/* Resumo executivo do Analysis.dc.html: a leitura, a linha do codigo e os chips do plano
               anterior e da estrategia; o guia de leitura fecha o cartao. */}
@@ -1542,35 +1577,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
             ) : null}
           </section>
 
-          {readerRows.length > 1 ? (
-            <section key="readers" data-testid="readers-card" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="text-sm font-semibold text-[var(--text-primary)]">{r.readersTitle}</h3>
-                {agreementMatch ? (
-                  <span key="agreed" className="text-xs tabular-nums text-[var(--text-faint)]">
-                    {r.readersAgreed.replace('{agree}', agreementMatch[1]).replace('{total}', agreementMatch[2])}
-                  </span>
-                ) : null}
-              </div>
-              <ul className="mt-2.5 flex flex-col gap-1.5">
-                {readerRows.map((row, index) => {
-                  const state = canonicalState(row.state);
-                  const side = sideOf(row.direction);
-                  const veto = vetoText(row.veto);
-                  return (
-                    <li key={index} className="flex items-start gap-3 rounded-[12px] bg-[var(--bg-base)] p-3">
-                      <span className="inline-flex flex-none items-center gap-1.5 rounded-full bg-[var(--bg-card)] px-[9px] py-1 text-xs font-semibold text-[var(--text-primary)]">
-                        <span aria-hidden="true" className="h-[7px] w-[7px] rounded-full" style={{ background: stateDotColor(state, side) }} />
-                        {r.readerN.replace('{n}', String(index + 1))}
-                        {state ? <span key="state" className="font-normal text-[var(--text-secondary)]">{signalStateLabel(t.analysis, state, side)}</span> : null}
-                      </span>
-                      {veto ? <span key="veto" className="text-[13px] leading-relaxed text-[var(--text-secondary)]">{veto}</span> : null}
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ) : null}
+          {noTradeLayout ? null : readersCard}
 
           {/* What would change my mind: entrada, onde a leitura morre, cenario alternativo e
               por que nao o outro lado, so com o que o motor gravou. Sem campo, sem cartao. */}
@@ -2049,10 +2056,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
         />
       )}
 
-      <section data-testid="inputs-card" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-[18px]">
-        <h3 className="text-sm font-semibold text-[var(--text-primary)]">{t.analysis.evidenceTitle}</h3>
-        <div className="mt-2.5"><AnalysisEvidencePanel evidence={fullResponse.evidence} /></div>
-      </section>
+      {noTradeLayout ? null : inputsCard}
       {leftFooter}
         </div>
 
@@ -2067,6 +2071,36 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
             {followable ? (
               <FollowSetupButton key="follow" analysisId={String(analysisData.id)} recommendation="WAIT" className="mt-3.5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--inverse-bg)] px-4 py-2.5 text-[13px] font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60" />
             ) : null}
+          </section>
+        ) : null}
+        {/* Coluna direita do Watch (ResultWatch.dc.html, 11/12/2026), como no Enter now: Key levels
+            com copiar, Position size e Your trade ("I entered this plan"), depois o que mudaria
+            a leitura e o alerta do nivel. */}
+        {watchLayout && watchPlan && watchText && !watchClosed ? (
+          <WatchPlanCard
+            key="watch-plan"
+            plan={watchPlan}
+            levels={watchLevels}
+            currentPrice={currentPrice}
+            symbol={symbol}
+            formatPrice={formatPrice}
+            estimated={levelsEstimated}
+            pending={pendingEntry}
+            targetMoved={fullResponse.targetMoved === true && isWatchLevels(fullResponse.watchLevels)}
+            watch={analysisData.watch}
+            reach={analysisData.fullResponse?.watchReach ?? null}
+            condition={watchText.condition}
+            closed={false}
+            now={now}
+          />
+        ) : null}
+        {watchLayout && watchPlan && !watchClosed && isWatchLevels(watchLevels) ? (
+          <PositionSizingCalculator key="watch-sizing" entry={watchLevels.entry} stopLoss={watchLevels.stopLoss} variant="card" />
+        ) : null}
+        {watchLayout && watchPlan && !watchClosed && entryLogFor && isWatchLevels(watchLevels) ? (
+          <section key="watch-trade" id="your-trade" data-testid="watch-your-trade" className="scroll-mt-4 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
+            <p className="text-sm font-semibold text-[var(--text-primary)]">{t.trade.title}</p>
+            <WatchEntryLog analysisId={entryLogFor} plan="level" levels={watchLevels} entry={watchEntry} onChange={setWatchEntry} formatPrice={formatPrice} base={base} />
           </section>
         ) : null}
         {/* Watch: "What changes the plan" vira o "What would change it" da coluna direita (Analysis.dc.html). */}
@@ -2286,6 +2320,8 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
         />
       ) : null}
 
+          {noTradeLayout ? readersCard : null}
+          {noTradeLayout ? inputsCard : null}
           {aside}
         </div>
       </div>

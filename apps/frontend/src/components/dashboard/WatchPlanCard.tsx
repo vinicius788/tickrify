@@ -22,14 +22,10 @@ import {
 import { AlertLevelButton, WatchVerdict } from './PendingLevels';
 import { CopyPrice } from './CopyPrice';
 
-// Cartao do plano do WATCH: o que a pessoa faz se o preco chegar la, com os
-// numeros do servidor num lugar so. Aberto, nunca usa as cores de compra/venda:
-// nao e um sinal ativo. Verde e vermelho so no desfecho, com a janela encerrada.
-
-const LADDER_HEIGHT = 196;
-const LADDER_PAD = 10;
-const LADDER_GAP = 26;
-const LABEL_GAP = 13;
+// Plano do WATCH: o que a pessoa faz se o preco chegar la, com os numeros do
+// servidor num lugar so. Aberto, e o Key levels da coluna direita (ResultWatch.dc.html,
+// 11/12/2026); nunca usa as cores de compra/venda: nao e um sinal ativo. Verde e
+// vermelho so no desfecho, com a janela encerrada.
 
 export function isWatchPlan(value: unknown): value is WatchPlan {
   if (!value || typeof value !== 'object') return false;
@@ -56,47 +52,6 @@ export function watchWindowOpen(watch: WatchSummary | null | undefined, now: num
 
 /** Borda da area que o preco alcanca primeiro: o nivel do alerta. */
 export const watchPlanLevel = (plan: WatchPlan) => (plan.direction === 'long' ? plan.zoneHigh : plan.zoneLow);
-
-/**
- * Afasta rotulos de niveis proximos: na ordem vertical, cada rotulo fica a pelo
- * menos `gap` do anterior, dentro do desenho.
- */
-export function spreadLabels(ys: readonly number[], min = 14, max = 166, gap = LABEL_GAP): number[] {
-  const order = ys.map((y, i) => ({ y, i })).sort((a, b) => a.y - b.y);
-  const out = new Array<number>(ys.length);
-  let last = -Infinity;
-  for (const { y, i } of order) {
-    out[i] = Math.max(y, last + gap, min);
-    last = out[i];
-  }
-  // Passou do fundo: empurra de baixo para cima.
-  let next = Infinity;
-  for (const { i } of [...order].reverse()) {
-    out[i] = Math.min(out[i], next - gap, max);
-    next = out[i];
-  }
-  return out;
-}
-
-/** Posicao vertical (de cima para baixo): quase proporcional, com um pouco de ordem para nao abrir buraco. */
-export function ladderPositions(prices: readonly number[]): number[] {
-  const top = Math.max(...prices);
-  const span = top - Math.min(...prices) || 1;
-  const order = prices.map((price, i) => ({ price, i })).sort((a, b) => b.price - a.price);
-  const rank = new Array<number>(prices.length);
-  order.forEach(({ i }, position) => { rank[i] = prices.length > 1 ? position / (prices.length - 1) : 0; });
-  const usable = LADDER_HEIGHT - 2 * LADDER_PAD;
-  const ys = prices.map((price, i) => LADDER_PAD + (0.75 * ((top - price) / span) + 0.25 * rank[i]) * usable);
-  return spreadLabels(ys, LADDER_PAD, LADDER_HEIGHT - LADDER_PAD, LADDER_GAP);
-}
-
-type LadderKind = 'target' | 'price' | 'zone' | 'stop';
-
-function LadderMarker({ kind }: { kind: LadderKind }) {
-  if (kind === 'price') return <span className="block h-2 w-2 rounded-full bg-[var(--text-primary)]" />;
-  if (kind === 'zone') return <span className="block h-3.5 w-3 rounded-[2px] border border-[var(--signal-hold-border)] bg-[var(--signal-hold-bg)]" />;
-  return <span className={`block h-px w-3 ${kind === 'stop' ? 'bg-[var(--tone-warn-2)]' : 'bg-[var(--text-secondary)]'}`} />;
-}
 
 export function WatchPlanActions({
   analysisId,
@@ -219,7 +174,7 @@ interface WatchPlanCardProps {
   /** Janela encerrada: so o nivel e o desfecho, nunca o plano nem o alerta. */
   closed: boolean;
   now: number;
-  /** Registro de entrada do trader neste plano. */
+  /** Registro de entrada do trader no plano, com a janela encerrada (aberta, ele fica no Your trade). */
   footer?: ReactNode;
 }
 
@@ -254,9 +209,6 @@ export function WatchPlanCard({
   const rejected = levels === null;
   const target1 = rejected ? null : levels ? levels.takeProfit1 : plan.target1;
   const target2 = rejected ? null : levels ? levels.takeProfit2 : plan.target2;
-  const tp2R = levels && levels.takeProfit2 !== null
-    ? Math.abs(levels.takeProfit2 - levels.entry) / Math.abs(levels.entry - levels.stopLoss)
-    : null;
 
   const tiles: Array<{ key: string; label: string; value: string; raw?: number; note?: string }> = [
     levels
@@ -266,16 +218,6 @@ export function WatchPlanCard({
   ];
   if (target1 !== null) tiles.push({ key: 't1', label: w.target1, value: money(target1), raw: target1, note: levels ? rText(levels.tp1R) : undefined });
   if (target2 !== null) tiles.push({ key: 't2', label: w.target2, value: money(target2), raw: target2 });
-
-  const ladder: Array<{ key: string; kind: LadderKind; label: string; value: string; r: string | null; at: number; raw?: number }> = [
-    ...(target2 !== null ? [{ key: 't2', kind: 'target' as const, label: w.target2, value: formatPrice(target2), r: tp2R !== null ? rText(tp2R) : null, at: target2, raw: target2 }] : []),
-    ...(target1 !== null ? [{ key: 't1', kind: 'target' as const, label: w.target1, value: formatPrice(target1), r: levels ? rText(levels.tp1R) : null, at: target1, raw: target1 }] : []),
-    ...(currentPrice !== null ? [{ key: 'price', kind: 'price' as const, label: w.price, value: formatPrice(currentPrice), r: null, at: currentPrice, raw: currentPrice }] : []),
-    { key: 'zone', kind: 'zone', label: w.zone, value: zone, r: null, at: (plan.zoneLow + plan.zoneHigh) / 2 },
-    { key: 'stop', kind: 'stop', label: stopLabel, value: formatPrice(stopPrice), r: null, at: stopPrice, raw: stopPrice },
-  ];
-  ladder.sort((a, b) => b.at - a.at);
-  const ladderY = ladderPositions(ladder.map((row) => row.at));
 
   const distance = currentPrice === null
     ? null
@@ -308,56 +250,43 @@ export function WatchPlanCard({
   }
 
   return (
-    <Card className="surface-terminal-elevated rounded-xl border border-[var(--border-accent)] fade-in-stagger" data-testid="watch-plan" style={{ animationDelay: '40ms' }}>
-      <CardContent className="p-5 md:p-6">
-        <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(250px,300px)] md:gap-8">
-          <div className="min-w-0">
-            <h3 data-testid="watch-plan-title" className="tk-display text-base text-[var(--text-primary)]">{pending ? (long ? w.pendingBuy : w.pendingSell) : w.planTitle.replace('{zone}', zone)}</h3>
-            <p data-testid="watch-not-signal" className="mt-1 text-xs text-[var(--text-secondary)]">{pending ? w.pendingNote : w.notSignal}</p>
-            <dl data-testid="watch-numbers" className={`mt-4 grid grid-cols-2 gap-x-4 gap-y-4 ${tiles.length > 2 ? '2xl:grid-cols-4' : ''}`}>
-              {tiles.map((tile) => (
-                <div key={tile.key} className="min-w-0">
-                  <dt className="tabular-nums text-xs font-medium text-[var(--text-secondary)]">{tile.label}</dt>
-                  <dd className="mt-1 tabular-nums text-[17px] font-semibold leading-tight text-[var(--text-primary)]">
-                    <CopyPrice value={tile.raw} text={tile.value} field={tile.key === 't1' ? 'tp1' : tile.key === 't2' ? 'tp2' : tile.key} />
-                    {tile.note ? <span key="note" className="mt-0.5 block text-xs font-normal text-[var(--text-secondary)]">{`(${tile.note})`}</span> : null}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-            {rejected ? <p key="rejected" data-testid="targets-rejected" className="mt-3 text-xs text-[var(--text-secondary)]">{w.targetsRejected}</p> : null}
-            {estimated ? <p key="estimated" data-testid="levels-estimated" className="mt-3 text-xs text-[var(--text-secondary)]">{t.analysis.result.levelsEstimated}</p> : null}
-            {targetMoved ? <p key="target-moved" data-testid="target-moved" className="mt-3 text-xs text-[var(--accent-yellow)]">{t.analysis.result.entryWarningNextTarget}</p> : null}
-            {condition ? <p key="condition" data-testid="watch-condition" className="mt-4 text-sm leading-relaxed text-[var(--text-primary)]">{condition}</p> : null}
-            {distance || validity ? (
-              <p key="timing" data-testid="watch-timing" className="mt-2 tabular-nums text-xs text-[var(--text-secondary)]">
-                {[distance, validity].filter(Boolean).join(' · ')}
-              </p>
-            ) : null}
-            {reach ? (
-              <p key="reach" data-testid="watch-reach" className="mt-1 text-xs text-[var(--text-secondary)]">
-                {t.analysis.result.readMode.reach.replace('{pct}', String(Math.round(reach.probability * 100))).replace('{n}', String(reach.candles))}
-              </p>
-            ) : null}
-          </div>
-
-          <div data-testid="watch-ladder" className="relative" style={{ height: LADDER_HEIGHT }}>
-            <span className="absolute bottom-2.5 left-[7px] top-2.5 w-px bg-[var(--border-subtle)]" aria-hidden />
-            {ladder.map((row, i) => (
-              <div key={row.key} data-kind={row.kind} className="absolute inset-x-0 flex -translate-y-1/2 items-center gap-2 text-[12px]" style={{ top: ladderY[i] }}>
-                <span className="flex w-[15px] shrink-0 justify-center"><LadderMarker kind={row.kind} /></span>
-                <span className={`shrink-0 ${row.kind === 'price' ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'}`}>{row.label}</span>
-                <span className="ml-auto whitespace-nowrap text-right tabular-nums text-[var(--text-primary)]">
-                  <CopyPrice value={row.raw} text={row.value} field={row.key === 't1' ? 'tp1' : row.key === 't2' ? 'tp2' : row.key === 'price' ? 'current' : row.key} />
-                  {row.r ? <span key="r" className="ml-1.5 text-[var(--text-secondary)]">{row.r}</span> : null}
-                </span>
-              </div>
-            ))}
-          </div>
+    <section data-testid="watch-plan" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 text-sm">
+      <h3 className="text-sm font-semibold text-[var(--text-primary)]">{t.analysis.levels}</h3>
+      <p data-testid="watch-plan-title" className="mt-1 text-[13px] font-semibold text-[var(--text-primary)]">{pending ? (long ? w.pendingBuy : w.pendingSell) : w.planTitle.replace('{zone}', zone)}</p>
+      <p data-testid="watch-not-signal" className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">{pending ? w.pendingNote : w.notSignal}</p>
+      {currentPrice !== null ? (
+        <div key="price" data-testid="watch-current" className="mt-1.5 flex items-center gap-2 border-b border-[var(--border-subtle)] py-2.5">
+          <span className="flex-1 text-[13px] text-[var(--text-secondary)]">{t.analysis.currentPrice}</span>
+          <span className="text-[15px] font-semibold tabular-nums text-[var(--text-secondary)]">{formatPrice(currentPrice)}</span>
+          <CopyPrice variant="icon" value={currentPrice} text={formatPrice(currentPrice)} field="current" className="ml-1" />
         </div>
-
-        {footer}
-      </CardContent>
-    </Card>
+      ) : null}
+      <dl data-testid="watch-numbers" className={currentPrice === null ? 'mt-1.5 flex flex-col' : 'flex flex-col'}>
+        {tiles.map((tile) => (
+          <div key={tile.key} className="flex items-center gap-2 border-b border-[var(--border-subtle)] py-2.5">
+            <dt className="flex-1 text-[13px] text-[var(--text-primary)]">{tile.label}</dt>
+            <dd className="flex items-center gap-1.5 tabular-nums">
+              <span className="text-[15px] font-semibold text-[var(--text-primary)]">{tile.value}</span>
+              {tile.note ? <span key="note" className="text-[11px] text-[var(--text-faint)]">{`(${tile.note})`}</span> : null}
+              <CopyPrice variant="icon" value={tile.raw} text={tile.value} field={tile.key === 't1' ? 'tp1' : tile.key === 't2' ? 'tp2' : tile.key} className="ml-1" />
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {rejected ? <p key="rejected" data-testid="targets-rejected" className="mt-2.5 text-xs text-[var(--text-secondary)]">{w.targetsRejected}</p> : null}
+      {estimated ? <p key="estimated" data-testid="levels-estimated" className="mt-2.5 text-xs text-[var(--text-secondary)]">{t.analysis.result.levelsEstimated}</p> : null}
+      {targetMoved ? <p key="target-moved" data-testid="target-moved" className="mt-2.5 text-xs text-[var(--accent-yellow)]">{t.analysis.result.entryWarningNextTarget}</p> : null}
+      {condition ? <p key="condition" data-testid="watch-condition" className="mt-3 text-[13px] leading-relaxed text-[var(--text-primary)]">{condition}</p> : null}
+      {distance || validity ? (
+        <p key="timing" data-testid="watch-timing" className="mt-2 tabular-nums text-xs text-[var(--text-secondary)]">
+          {[distance, validity].filter(Boolean).join(' · ')}
+        </p>
+      ) : null}
+      {reach ? (
+        <p key="reach" data-testid="watch-reach" className="mt-1 text-xs text-[var(--text-secondary)]">
+          {t.analysis.result.readMode.reach.replace('{pct}', String(Math.round(reach.probability * 100))).replace('{n}', String(reach.candles))}
+        </p>
+      ) : null}
+    </section>
   );
 }
