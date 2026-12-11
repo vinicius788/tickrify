@@ -264,36 +264,53 @@ export class MailService {
   }
 
   /**
-   * Renovacao recusada (20/10/2026): o cartao nao passou e as funcoes do plano
-   * ficam pausadas ate trocar o cartao em Settings. Transacional (sem
+   * Renovacao recusada (20/10/2026; carencia e semanal em 11/12/2026): o cartao
+   * nao passou, o acesso fica ate o fim da carencia, o botao abre Settings ja
+   * no portal da Stripe e, no mensal/anual, um link troca para o semanal.
+   * Transacional (sem
    * descadastro). Atras da chave EMAIL_PAYMENT_FAILED, decidida no StripeService.
    */
   async sendPaymentFailed(
     to: string,
     name: string | null | undefined,
-    charge: { amount: number; currency: string; nextAttempt: Date | null },
+    charge: {
+      amount: number;
+      currency: string;
+      /** Fim da carencia de 7 dias (acesso mantido ate la). */
+      accessUntil: Date | null;
+      /** Mensal/anual: oferta de passar para o semanal, no valor da moeda da assinatura. */
+      weeklyOffer: { amount: number; currency: string } | null;
+    },
   ): Promise<boolean> {
     const first = String(name ?? '').trim().split(/\s+/)[0]?.replace(/[<>&"]/g, '') || '';
-    let amount = '';
-    try {
-      amount = new Intl.NumberFormat('en-US', { style: 'currency', currency: charge.currency.toUpperCase() }).format(charge.amount);
-    } catch {
-      amount = '';
-    }
-    const retry = charge.nextAttempt
-      ? ` We will try the card again on <b>${charge.nextAttempt.toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' })}</b>.`
+    const money = (value: number, currency: string) => {
+      try {
+        return new Intl.NumberFormat('en-US', { style: 'currency', currency: currency.toUpperCase() }).format(value);
+      } catch {
+        return '';
+      }
+    };
+    const amount = money(charge.amount, charge.currency);
+    const until = charge.accessUntil
+      ? charge.accessUntil.toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' })
       : '';
+    const weekly = charge.weeklyOffer ? money(charge.weeklyOffer.amount, charge.weeklyOffer.currency) : '';
     const subject = "Your Tickrify payment didn't go through";
     const html = this.wrap(
       subject,
       `${first ? `Hi ${first},<br><br>` : ''}` +
         `We couldn't charge your card for your Tickrify subscription${amount ? ` (${amount})` : ''}. ` +
-        `This usually happens when a card expires, has insufficient funds, or the bank declines the charge.<br><br>` +
-        `Until your card is updated, your plan features are paused.${retry}<br><br>` +
-        `To get your access back, update your card in Settings. It takes less than a minute, and your plan and history stay the same.<br><br>` +
-        `Questions? Reply to this email or write to support@tickrify.com.`,
+        `This usually means the card has insufficient funds, has expired, or the bank declined it.<br><br>` +
+        (until
+          ? `Your access stays on until <b>${until}</b>, and we will try the card again in the meantime. `
+          : `We will try the card again over the next days. `) +
+        `Update your card to keep your plan and history as they are.` +
+        (weekly
+          ? `<br><br>Prefer a smaller charge? <a href="${this.appUrl}/dashboard/settings?billing=switch-weekly" style="color:#1f8a55;font-weight:600;">Switch to the weekly plan (${weekly} a week)</a> and keep your access.`
+          : '') +
+        `<br><br>Questions? Reply to this email or write to support@tickrify.com.`,
       'Update card',
-      `${this.appUrl}/dashboard/settings`,
+      `${this.appUrl}/dashboard/settings?billing=update-card`,
     );
     return this.send(to, subject, html, { kind: 'payment_failed' });
   }

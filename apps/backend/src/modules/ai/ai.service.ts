@@ -65,7 +65,7 @@ import {
   sendRecoveryEmailOnce,
   type RecoveryEmailDeps,
 } from '../mail/recovery-email';
-import { StripeService } from '../payments/stripe.service';
+import { PAID_ACCESS_STATUSES, StripeService } from '../payments/stripe.service';
 import { SetupsService, recordSetupVersion } from './setups.service';
 import { createEntryAlerts, createWatchAlert } from './setup-alerts.service';
 import { canonicalWatchSymbol, loadAssetHint } from './watch-assets';
@@ -85,8 +85,6 @@ import {
 } from './analysis-pipeline';
 import { buildEngineRecord, type AnalysisIntakeTimings } from './engine-contract';
 import { registerCandleStore } from '../market/candle-store';
-
-const ACTIVE_SUBSCRIPTION_STATUSES = ['active', 'trialing'];
 
 type ApiAnalysisStatus = 'pending' | 'processing' | 'completed' | 'failed';
 
@@ -1725,7 +1723,7 @@ export class AiService implements OnModuleInit {
    */
   private async resolvePaidPlan(userId: string): Promise<{ plan: string; billingCycle: string | null }> {
     const activeSub = await this.prisma.subscription.findFirst({
-      where: { userId, status: { in: ACTIVE_SUBSCRIPTION_STATUSES } },
+      where: { userId, status: { in: PAID_ACCESS_STATUSES } },
       select: { priceId: true },
       orderBy: { updatedAt: 'desc' },
     });
@@ -1952,14 +1950,16 @@ export class AiService implements OnModuleInit {
 
   // Publico: a rota de estrategia (ai.controller) consome para checar acesso pago.
   async hasPaidAccess(userId: string): Promise<boolean> {
+    // `past_due` entra para a carencia de 7 dias; quem decide e o StripeService.
     const activeSubscription = await this.prisma.subscription.findFirst({
       where: {
         userId,
         status: {
-          in: ACTIVE_SUBSCRIPTION_STATUSES,
+          in: PAID_ACCESS_STATUSES,
         },
       },
-      select: { id: true, priceId: true, stripeId: true, currentPeriodStart: true, currentPeriodEnd: true },
+      select: { id: true, priceId: true, stripeId: true, status: true, currentPeriodStart: true, currentPeriodEnd: true },
+      orderBy: { updatedAt: 'desc' },
     });
 
     if (activeSubscription) {

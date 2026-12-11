@@ -80,6 +80,12 @@ export function formatUsd(value: number, language: Language): string {
   return `$${formatNumber(value, language, { minimumFractionDigits: digits, maximumFractionDigits: 2, useGrouping: false })}`;
 }
 
+/** Valor em qualquer moeda de cobranca: USD no formato da casa, as outras pelo Intl. */
+export function formatMoney(value: number, currency: string | null | undefined, language: Language): string {
+  const code = (currency ?? 'usd').toUpperCase();
+  return code === 'USD' ? formatUsd(value, language) : value.toLocaleString(LOCALES[language], { style: 'currency', currency: code });
+}
+
 export function interpolate(text: string, params: Record<string, string | number>): string {
   return text.replace(/\{(\w+)\}/g, (match, key: string) => String(params[key] ?? match));
 }

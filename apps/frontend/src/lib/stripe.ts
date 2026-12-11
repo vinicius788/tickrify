@@ -259,9 +259,72 @@ export interface SubscriptionSummary {
   nextChargeAt: number | null;
   amount: number | null;
   currency: string | null;
-  /** Ainda da para abrir o portal (cartao, faturas, cancelar). */
+  /** Ainda da para abrir o portal (cartao e faturas). */
   manageable: boolean;
   canReactivate: boolean;
+  /** Renovacao recusada: acesso mantido ate aqui (segundos). */
+  graceEndsAt?: number | null;
+  /** Pausa de 1 mes: sem cobranca e sem acesso entre `from` e `until` (segundos). */
+  pause?: { from: number; until: number } | null;
+  canCancel?: boolean;
+  offers?: RetentionOffers;
+  weeklyPrice?: { amount: number; currency: string } | null;
+}
+
+export interface RetentionOffers {
+  pause: boolean;
+  switchWeekly: boolean;
+}
+
+/** Motivos do fluxo de cancelamento (mesma lista da Stripe, `cancellation_details.feedback`). */
+export const CANCEL_REASONS = [
+  'too_expensive',
+  'unused',
+  'missing_features',
+  'low_quality',
+  'switched_service',
+  'too_complex',
+  'customer_service',
+  'other',
+] as const;
+export type CancelReason = (typeof CANCEL_REASONS)[number];
+
+export interface CancelFlowInfo {
+  offers: RetentionOffers;
+  weeklyPrice: { amount: number; currency: string } | null;
+  accessEndsAt: number;
+}
+
+const postJson = <T>(path: string, token: string, body: unknown, fallback: string) =>
+  requestStripeApi<T>(
+    path,
+    { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
+    fallback,
+  );
+
+/** Passos do fluxo de cancelamento que so registram (abrir, motivo). */
+export function cancelFlowStep(
+  token: string,
+  step: { step: 'started' } | { step: 'reason'; reason: CancelReason; comment?: string },
+): Promise<CancelFlowInfo> {
+  return postJson('/api/stripe/subscription/cancel-flow', token, step, 'Could not continue.');
+}
+
+/** Cancela no fim do periodo pago (o servidor nunca cancela na hora). */
+export function cancelSubscription(token: string, reason: CancelReason, comment?: string): Promise<SubscriptionSummary> {
+  return postJson('/api/stripe/subscription/cancel', token, { reason, ...(comment ? { comment } : {}) }, 'Could not cancel your subscription.');
+}
+
+export function pauseSubscription(token: string, reason?: CancelReason): Promise<SubscriptionSummary> {
+  return postJson('/api/stripe/subscription/pause', token, { source: 'cancel_flow', ...(reason ? { reason } : {}) }, 'Could not pause your subscription.');
+}
+
+export function switchToWeekly(
+  token: string,
+  source: 'cancel_flow' | 'payment_failed',
+  reason?: CancelReason,
+): Promise<SubscriptionSummary> {
+  return postJson('/api/stripe/subscription/switch-weekly', token, { source, ...(reason ? { reason } : {}) }, 'Could not switch your plan.');
 }
 
 /** Acesso concedido a mao (`manual_*`): sem dados de cobranca para mostrar. */
@@ -279,7 +342,7 @@ export async function getSubscription(token: string): Promise<SubscriptionSummar
 }
 
 /** Abre o portal da Stripe (o servidor escolhe o customer pelo token). */
-export async function openBillingPortal(token: string, intent?: 'upgrade'): Promise<void> {
+export async function openBillingPortal(token: string, intent?: 'upgrade' | 'update_card'): Promise<void> {
   const data = await requestStripeApi<{ url?: string }>(
     '/api/stripe/create-customer-portal',
     { method: 'POST', headers: { Authorization: `Bearer ${token}`, ...(intent ? { 'Content-Type': 'application/json' } : {}) }, ...(intent ? { body: JSON.stringify({ intent }) } : {}) },

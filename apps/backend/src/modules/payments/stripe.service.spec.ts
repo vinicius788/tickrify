@@ -280,7 +280,8 @@ describe('StripeService webhooks', () => {
       expect(stripe.billingPortal.configurations.create).toHaveBeenCalledWith(
         expect.objectContaining({
           features: expect.objectContaining({
-            subscription_cancel: expect.objectContaining({ enabled: true, mode: 'at_period_end' }),
+            // Cancelar e no fluxo do painel (motivo, pausa, semanal), nao no portal.
+            subscription_cancel: { enabled: false },
             payment_method_update: { enabled: true },
             invoice_history: { enabled: true },
           }),
@@ -291,7 +292,7 @@ describe('StripeService webhooks', () => {
         return_url: 'https://tickrify.com/dashboard/settings',
         configuration: 'bpc_1',
       });
-      expect(captureServer).toHaveBeenCalledWith('clerk_1', 'billing_portal_opened', { subscriptionId: 'sub_1' });
+      expect(captureServer).toHaveBeenCalledWith('clerk_1', 'billing_portal_opened', expect.objectContaining({ subscriptionId: 'sub_1', intent: 'manage' }));
     });
 
     it('reativar desfaz o cancelamento agendado na Stripe', async () => {
@@ -1043,18 +1044,20 @@ describe('StripeService webhooks', () => {
         );
       });
 
-      it('chave ligada: manda uma vez com valor e proxima tentativa, e grava a marca da fatura', async () => {
+      it('chave ligada: manda uma vez com valor, e grava a marca da fatura', async () => {
         process.env.EMAIL_PAYMENT_FAILED = 'true';
 
         await deliver('invoice.payment_failed', renewalFailed());
 
+        // Fixture sem periodo nem preco semanal na Stripe: sem data de carencia e sem oferta.
         expect(mail.sendPaymentFailed).toHaveBeenCalledWith('ana@example.com', 'Ana Souza', {
           amount: 29,
           currency: 'usd',
-          nextAttempt: new Date(1790259200 * 1000),
+          accessUntil: null,
+          weeklyOffer: null,
         });
         expect(prisma.adminAudit.create).toHaveBeenCalledWith({
-          data: { action: 'payment_failed_email:in_9', targetUserId: 'usr_1', details: { invoiceId: 'in_9' } },
+          data: { action: 'payment_failed_email:in_9', targetUserId: 'usr_1', details: { invoiceId: 'in_9', weeklyOffer: false } },
         });
       });
 

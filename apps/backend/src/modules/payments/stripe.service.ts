@@ -105,24 +105,118 @@ export type PublicPrices = {
 const MANAGEABLE_SUBSCRIPTION_STATUSES = ['active', 'trialing', 'past_due', 'unpaid'];
 const ENDED_SUBSCRIPTION_STATUSES = ['canceled', 'incomplete_expired'];
 
-function hasCurrentStripeAccess(subscription: Pick<Stripe.Subscription, 'status' | 'current_period_end'>): boolean {
-  return ['active', 'trialing'].includes(subscription.status) &&
-    Number.isFinite(subscription.current_period_end) && subscription.current_period_end * 1000 > Date.now();
+/**
+ * Renovacao recusada (11/12/2026): a assinatura fica `past_due`, a Stripe
+ * segue tentando (Smart Retries) e a pessoa mantem o acesso por ate 7 dias
+ * contados do inicio do periodo que nao foi pago. Sem saldo novo nesse tempo:
+ * o pacote do periodo so entra quando a fatura for paga.
+ */
+export const PAYMENT_GRACE_DAYS = 7;
+const PAYMENT_GRACE_MS = PAYMENT_GRACE_DAYS * 86_400_000;
+/** Status em que a linha do banco ainda pode dar acesso pago (o `past_due` so dentro da carencia). */
+export const PAID_ACCESS_STATUSES = ['active', 'trialing', 'past_due'];
+
+/** Fim da carencia (ms), ou null fora de `past_due`. */
+export function paymentGraceEndsAt(status: string | null | undefined, periodStart: Date | number | null | undefined): number | null {
+  if (status !== 'past_due' || periodStart === null || periodStart === undefined) return null;
+  const startMs = periodStart instanceof Date ? periodStart.getTime() : periodStart * 1000;
+  return Number.isFinite(startMs) ? startMs + PAYMENT_GRACE_MS : null;
+}
+
+export function inPaymentGrace(status: string | null | undefined, periodStart: Date | number | null | undefined, now = Date.now()): boolean {
+  const end = paymentGraceEndsAt(status, periodStart);
+  return end !== null && now < end;
 }
 
 /**
- * Portal da Stripe criado por API (13/10/2026), identificado pela metadata.
- * Cancelamento no FIM do periodo pago, motivo em lista fechada, troca de
- * cartao e faturas; sem troca de plano e sem tela de retencao. Mudar algo
- * aqui = subir a versao, para criar uma configuracao nova em vez de editar a
- * que ja esta em uso.
+ * Pausa de 1 mes oferecida no fluxo de cancelamento. A Stripe nao guarda
+ * quando a pausa COMECA para nos (o periodo ja pago segue com acesso), entao o
+ * intervalo sem acesso vai na metadata da assinatura e e copiado para as
+ * colunas `pausedFrom`/`pausedUntil` (fora do schema.prisma).
  */
-const PORTAL_CONFIG_TAG = 'portal_v1';
+export type PauseWindow = { from: number; until: number };
+export function pauseWindowOf(subscription: Pick<Stripe.Subscription, 'metadata'>): PauseWindow | null {
+  const from = Number(subscription.metadata?.tickrify_paused_from);
+  const until = Number(subscription.metadata?.tickrify_paused_until);
+  return Number.isFinite(from) && Number.isFinite(until) && from > 0 && until > from ? { from, until } : null;
+}
+
+export function inPauseWindow(window: { from: Date | number | null; until: Date | number | null } | null, now = Date.now()): boolean {
+  if (!window?.from || !window.until) return false;
+  const ms = (value: Date | number) => (value instanceof Date ? value.getTime() : value * 1000);
+  return now >= ms(window.from) && now < ms(window.until);
+}
+
+/** Fim do periodo sem cobranca: 4 semanas no semanal, 1 mes de calendario (UTC) no mensal. */
+export function pauseUntilFor(cycle: BillingCycle | null, pausedFrom: number): number {
+  if (cycle === 'weekly') return pausedFrom + 28 * 86_400;
+  const d = new Date(pausedFrom * 1000);
+  const target = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1, d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()));
+  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  target.setUTCDate(Math.min(d.getUTCDate(), lastDay));
+  return Math.floor(target.getTime() / 1000);
+}
+
+/** Motivos do fluxo de cancelamento = lista da Stripe (`cancellation_details.feedback`). */
+export const CANCEL_REASONS = [
+  'too_expensive',
+  'unused',
+  'missing_features',
+  'low_quality',
+  'switched_service',
+  'too_complex',
+  'customer_service',
+  'other',
+] as const;
+export type CancelReason = (typeof CANCEL_REASONS)[number];
+
+/** Acesso pago AGORA, lido na Stripe: ativa fora da pausa, ou `past_due` na carencia. */
+function hasCurrentStripeAccess(subscription: Pick<Stripe.Subscription, 'status' | 'current_period_end' | 'current_period_start' | 'metadata'>): boolean {
+  if (subscription.status === 'past_due') return inPaymentGrace(subscription.status, subscription.current_period_start);
+  return ['active', 'trialing'].includes(subscription.status) &&
+    Number.isFinite(subscription.current_period_end) && subscription.current_period_end * 1000 > Date.now() &&
+    !inPauseWindow(pauseWindowOf(subscription));
+}
+
+/** Pode abrir saldo novo: so assinatura paga em dia (nunca na carencia nem na pausa). */
+function opensAllowance(subscription: Pick<Stripe.Subscription, 'status' | 'current_period_end' | 'current_period_start' | 'metadata'>): boolean {
+  return subscription.status !== 'past_due' && hasCurrentStripeAccess(subscription);
+}
+
+/**
+ * Portal da Stripe criado por API (13/10/2026), identificado pela metadata:
+ * troca de cartao e faturas. Desde a v1b (11/12/2026) sem cancelar: o
+ * cancelamento e o fluxo do painel (`cancelSubscription`). Mudar algo aqui =
+ * subir a versao, para criar uma configuracao nova em vez de editar a que ja
+ * esta em uso.
+ */
+const PORTAL_CONFIG_TAG = 'portal_v1b';
 
 /** Cancelamento agendado, nos dois modos de cobranca da Stripe (classico e flexivel). */
 export function cancelScheduled(subscription: Pick<Stripe.Subscription, 'cancel_at_period_end' | 'cancel_at' | 'status'>): boolean {
   if (subscription.status === 'canceled') return false;
   return Boolean(subscription.cancel_at_period_end) || typeof subscription.cancel_at === 'number';
+}
+
+/**
+ * O que o fluxo de cancelamento pode oferecer no lugar de cancelar.
+ * - Pausa de 1 mes: mensal ou semanal em dia, sem troca agendada nem pausa.
+ * - Semanal (US$ 7,99): mensal ou anual sem desconto (no Founding Member e no
+ *   afiliado o semanal sai mais caro e o cupom nao vale para ele).
+ */
+export function retentionOffers(
+  subscription: Pick<Stripe.Subscription, 'status' | 'items' | 'schedule' | 'pause_collection' | 'cancel_at_period_end' | 'cancel_at' | 'metadata' | 'discount'>,
+): { pause: boolean; switchWeekly: boolean } {
+  const items = subscription.items?.data ?? [];
+  const priceId = items[0]?.price?.id ?? null;
+  const cycle = billingCycleForPriceId(priceId);
+  const simple = items.length === 1 && (items[0]?.quantity ?? 1) === 1 && !subscription.schedule && !cancelScheduled(subscription);
+  const pauseAhead = pauseWindowOf(subscription);
+  const pause = simple && subscription.status === 'active' && !subscription.pause_collection &&
+    !(pauseAhead && Date.now() < pauseAhead.until * 1000) && (cycle === 'monthly' || cycle === 'weekly');
+  const switchWeekly = simple && ['active', 'past_due'].includes(subscription.status) && !subscription.discount &&
+    (cycle === 'monthly' || cycle === 'yearly');
+  return { pause, switchWeekly };
 }
 
 @Injectable()
@@ -203,6 +297,13 @@ export class StripeService implements OnModuleInit {
           ADD COLUMN IF NOT EXISTS "endedAt" TIMESTAMP(3),
           ADD COLUMN IF NOT EXISTS "cancelReason" TEXT,
           ADD COLUMN IF NOT EXISTS "cancelFeedback" TEXT
+      `);
+      // Fluxo de cancelamento e pausa (11/12/2026). Mesmo conteudo da migracao 20261211120000.
+      await this.prisma.$executeRawUnsafe(`
+        ALTER TABLE "tickrify"."Subscription"
+          ADD COLUMN IF NOT EXISTS "cancelComment" TEXT,
+          ADD COLUMN IF NOT EXISTS "pausedFrom" TIMESTAMP(3),
+          ADD COLUMN IF NOT EXISTS "pausedUntil" TIMESTAMP(3)
       `);
       this.logger.log('[webhook] Registro de eventos pronto.');
     } catch (error) {
@@ -929,7 +1030,7 @@ export class StripeService implements OnModuleInit {
    * usuario do token, nunca do navegador. Quem nunca assinou (ou so abriu um
    * checkout) recebe 403 e a tela nem mostra o botao.
    */
-  async createCustomerPortal(clerkUserId: string, upgrade = false) {
+  async createCustomerPortal(clerkUserId: string, upgrade = false, updateCard = false) {
     try {
       const stripe = this.getStripeClient();
       const user = await this.prisma.user.findUnique({
@@ -939,7 +1040,8 @@ export class StripeService implements OnModuleInit {
       const subscription = user
         ? await this.prisma.subscription.findFirst({
             where: { userId: user.id, stripeId: { startsWith: 'sub_' }, status: { in: MANAGEABLE_SUBSCRIPTION_STATUSES } },
-            select: { stripeId: true },
+            orderBy: { updatedAt: 'desc' },
+            select: { stripeId: true, status: true },
           })
         : null;
       if (!user?.stripeCustomerId || !subscription) {
@@ -978,12 +1080,22 @@ export class StripeService implements OnModuleInit {
           type: 'subscription_update_confirm' as const,
           subscription_update_confirm: { subscription: live.id, items: [{ id: live.items.data[0].id, price: portalCatalog().monthly, quantity: 1 }] },
         } } : {}),
+        // Trocar o cartao. Com a renovacao recusada o portal abre na pagina
+        // inicial, que mostra a fatura em aberto para pagar com o cartao novo;
+        // em dia, vai direto ao formulario do cartao.
+        ...(updateCard && !v2 && !['past_due', 'unpaid'].includes(String(subscription.status)) ? {
+          flow_data: { type: 'payment_method_update' as const },
+        } : {}),
       };
       const session = v2
         ? await stripe.billingPortal.sessions.create(params, { apiVersion: PORTAL_V2_API_VERSION })
         : await stripe.billingPortal.sessions.create(params);
 
-      captureServer(clerkUserId, 'billing_portal_opened', { subscriptionId: subscription.stripeId });
+      captureServer(clerkUserId, 'billing_portal_opened', {
+        subscriptionId: subscription.stripeId,
+        intent: upgrade ? 'upgrade' : updateCard ? 'update_card' : 'manage',
+        status: subscription.status ?? null,
+      });
       return { url: session.url };
     } catch (error) {
       if (error instanceof ForbiddenException || error instanceof ConflictException) throw error;
@@ -1019,24 +1131,9 @@ export class StripeService implements OnModuleInit {
         },
         default_return_url: `${base}/dashboard/settings`,
         features: {
-          subscription_cancel: {
-            enabled: true,
-            mode: 'at_period_end',
-            proration_behavior: 'none',
-            cancellation_reason: {
-              enabled: true,
-              options: [
-                'too_expensive',
-                'missing_features',
-                'switched_service',
-                'unused',
-                'low_quality',
-                'too_complex',
-                'customer_service',
-                'other',
-              ],
-            },
-          },
+          // Cancelar e no fluxo do painel (motivo, pausa ou semanal, fim do
+          // periodo pago). Com o cancelamento aqui, a pessoa pulava o motivo.
+          subscription_cancel: { enabled: false },
           payment_method_update: { enabled: true },
           invoice_history: { enabled: true },
           // Sem troca de plano pelo portal (fica desligada por padrao) e sem
@@ -1163,6 +1260,8 @@ export class StripeService implements OnModuleInit {
     return { ...view,
       canChangePlans: Boolean(process.env.STRIPE_PORTAL_V2_CONFIG_ID) && portalUpgradeEnabled(userId) && subscription.status === 'active' && !subscription.schedule && !subscription.pending_update && !cancelScheduled(subscription) && subscription.items.data.length === 1 && subscription.items.data[0].quantity === 1 && subscription.items.data[0].price.id === portalCatalog().weekly,
       pendingPayment: Boolean(subscription.pending_update),
+      /** Valor do semanal na moeda da assinatura, quando a troca e oferecida. */
+      weeklyPrice: view.offers.switchWeekly ? await this.weeklyPriceFor(subscription.currency) : null,
       scheduledChange: next && nextPrice ? { billingCycle: billingCycleForPriceId(nextPrice), effectiveAt: next.start_date } : null,
     };
   }
@@ -1178,18 +1277,29 @@ export class StripeService implements OnModuleInit {
       : status === 'canceled'
         ? subscription.ended_at ?? subscription.canceled_at
         : null;
+    const now = Date.now();
+    const graceEnd = paymentGraceEndsAt(status, subscription.current_period_start);
+    const pause = pauseWindowOf(subscription);
+    const pauseAhead = pause && now < pause.until * 1000 ? pause : null;
+    const offers = retentionOffers(subscription);
     return {
       id: subscription.id,
       status: subscription.status,
-      plan: isActive ? (resolvePlanForPriceId(priceId) ?? 'pro') : 'free',
+      plan: isActive || (graceEnd !== null && now < graceEnd) ? (resolvePlanForPriceId(priceId) ?? 'pro') : 'free',
       billingCycle: billingCycleForPriceId(priceId),
       currentPeriodStart: subscription.current_period_start,
       currentPeriodEnd: subscription.current_period_end,
       cancelAtPeriodEnd: canceling,
       /** Fim do acesso (agendado ou ja encerrado), em segundos. */
       accessEndsAt: accessEndsAt ?? null,
-      /** Proxima cobranca: so existe para assinatura viva e sem cancelamento agendado. */
-      nextChargeAt: isActive && !canceling ? subscription.current_period_end : null,
+      /** Proxima cobranca: so existe para assinatura viva e sem cancelamento agendado (pausada: quando a pausa acaba). */
+      nextChargeAt: isActive && !canceling ? (pauseAhead ? pauseAhead.until : subscription.current_period_end) : null,
+      /** Renovacao recusada: acesso mantido ate aqui (segundos), ou null. */
+      graceEndsAt: graceEnd !== null && now < graceEnd ? Math.floor(graceEnd / 1000) : null,
+      /** Pausa de 1 mes (sem acesso e sem cobranca entre `from` e `until`, em segundos). */
+      pause: pauseAhead,
+      canCancel: ['active', 'trialing', 'past_due'].includes(status) && !canceling,
+      offers,
       // Assinatura em outra moeda (currency_options): o `unit_amount` do item e
       // o do USD. O valor certo vem do `subscriptionViewWithSchedule`.
       amount: typeof price?.unit_amount === 'number' && (!subscription.currency || price.currency === subscription.currency)
@@ -1233,6 +1343,222 @@ export class StripeService implements OnModuleInit {
     } catch (error) {
       if (error instanceof ConflictException) throw error;
       this.rethrowStripeError(error, 'Falha ao reativar a assinatura.');
+    }
+  }
+
+  /**
+   * Assinatura viva da pessoa, relida na Stripe (nunca o id vindo do navegador).
+   * Base do fluxo de cancelamento, da pausa e da troca para o semanal.
+   */
+  private async liveSubscriptionFor(clerkUserId: string): Promise<{ userId: string; live: Stripe.Subscription }> {
+    const user = await this.prisma.user.findUnique({ where: { clerkUserId }, select: { id: true } });
+    const record = user
+      ? await this.prisma.subscription.findFirst({
+          where: { userId: user.id, stripeId: { startsWith: 'sub_' }, status: { in: MANAGEABLE_SUBSCRIPTION_STATUSES } },
+          orderBy: { updatedAt: 'desc' },
+          select: { stripeId: true },
+        })
+      : null;
+    if (!user || !record) {
+      throw new ForbiddenException({ code: 'no_subscription', message: 'There is no subscription to manage.' });
+    }
+    const live = await this.getStripeClient().subscriptions.retrieve(record.stripeId);
+    return { userId: user.id, live };
+  }
+
+  /** Semanal na moeda da assinatura (a tela e o e-mail mostram o valor), ou null. */
+  private async weeklyPriceFor(currency: string | null | undefined): Promise<{ amount: number; currency: string } | null> {
+    const code = String(currency || 'usd').toLowerCase();
+    try {
+      const amounts = await this.priceAmounts(portalCatalog().weekly);
+      const unit = amounts[code as ChargeCurrency];
+      return typeof unit === 'number' ? { amount: toMajorUnits(unit, code), currency: code } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Passos do fluxo de cancelamento que nao mexem na cobranca: abrir (o que
+   * da para oferecer) e mandar o motivo. Texto livre NUNCA vai ao PostHog: so
+   * o motivo da lista fechada e se houve comentario.
+   */
+  async cancelFlowStep(clerkUserId: string, step: 'started' | 'reason', reason?: CancelReason, comment?: string) {
+    const { userId, live } = await this.liveSubscriptionFor(clerkUserId);
+    const offers = retentionOffers(live);
+    const billingCycle = billingCycleForPriceId(live.items.data[0]?.price?.id ?? null);
+    if (step === 'started') {
+      await this.captureForUser(userId, 'cancel_flow_started', {
+        subscriptionId: live.id,
+        status: live.status,
+        billingCycle,
+        offer_pause: offers.pause,
+        offer_switch_weekly: offers.switchWeekly,
+      }, {});
+    } else {
+      await this.captureForUser(userId, 'cancel_reason_submitted', {
+        subscriptionId: live.id,
+        status: live.status,
+        billingCycle,
+        reason: reason ?? null,
+        comment_given: Boolean(comment?.trim()),
+      }, {});
+    }
+    return {
+      offers,
+      weeklyPrice: offers.switchWeekly ? await this.weeklyPriceFor(live.currency) : null,
+      accessEndsAt: live.current_period_end,
+    };
+  }
+
+  /**
+   * Cancelar pelo painel: SEMPRE no fim do periodo pago (`cancel_at_period_end`),
+   * nunca na hora. Motivo e comentario vao para `cancellation_details` na
+   * Stripe e, pelo upsert, para as colunas `cancelFeedback`/`cancelComment`.
+   * Troca para o semanal agendada sai junto (a assinatura acaba antes dela).
+   * A confirmacao por e-mail e o `subscription_cancel_scheduled` seguem no webhook.
+   */
+  async cancelSubscription(clerkUserId: string, reason: CancelReason, comment?: string) {
+    const { userId, live } = await this.liveSubscriptionFor(clerkUserId);
+    if (cancelScheduled(live)) return this.subscriptionView(live);
+    if (!['active', 'trialing', 'past_due'].includes(live.status)) {
+      throw new ConflictException({ code: 'not_cancelable', message: 'This subscription cannot be canceled.' });
+    }
+    try {
+      const stripe = this.getStripeClient();
+      const scheduleId = this.refId(live.schedule);
+      if (scheduleId) await stripe.subscriptionSchedules.release(scheduleId);
+      const text = comment?.trim().slice(0, 1000) || '';
+      const updated = await stripe.subscriptions.update(live.id, {
+        cancel_at_period_end: true,
+        cancellation_details: { feedback: reason, ...(text ? { comment: text } : {}) },
+      });
+      await this.upsertSubscriptionForUser(userId, updated);
+      await this.captureForUser(
+        userId,
+        'subscription_canceled',
+        {
+          subscriptionId: updated.id,
+          status: updated.status,
+          billingCycle: billingCycleForPriceId(updated.items.data[0]?.price?.id ?? null),
+          reason,
+          comment_given: Boolean(text),
+          access_ends_at: new Date(updated.current_period_end * 1000).toISOString(),
+          source: 'cancel_flow',
+        },
+        { dedupeKey: `subscription_canceled:${updated.id}:${updated.current_period_end}` },
+      );
+      return this.subscriptionView(updated);
+    } catch (error) {
+      this.rethrowStripeError(error, 'Falha ao cancelar a assinatura.');
+    }
+  }
+
+  /**
+   * Pausa de 1 mes no lugar de cancelar: o periodo ja pago segue com acesso; do
+   * fim dele ate `until` nao ha cobranca (faturas anuladas, `void`) nem acesso.
+   * A Stripe volta a cobrar 1 dia antes de `until`, entao a 1a fatura depois da
+   * pausa (em `until`) ja e cobrada.
+   */
+  async pauseSubscription(clerkUserId: string, reason?: CancelReason) {
+    const { userId, live } = await this.liveSubscriptionFor(clerkUserId);
+    if (!retentionOffers(live).pause) {
+      throw new ConflictException({ code: 'pause_unavailable', message: 'This subscription cannot be paused.' });
+    }
+    const cycle = billingCycleForPriceId(live.items.data[0]?.price?.id ?? null);
+    const from = live.current_period_end;
+    const until = pauseUntilFor(cycle, from);
+    try {
+      const updated = await this.getStripeClient().subscriptions.update(live.id, {
+        pause_collection: { behavior: 'void', resumes_at: until - 86_400 },
+        metadata: { tickrify_paused_from: String(from), tickrify_paused_until: String(until) },
+      });
+      await this.upsertSubscriptionForUser(userId, updated);
+      await this.captureForUser(
+        userId,
+        'cancel_saved',
+        {
+          subscriptionId: updated.id,
+          offer: 'pause',
+          reason: reason ?? null,
+          billingCycle: cycle,
+          paused_from: new Date(from * 1000).toISOString(),
+          paused_until: new Date(until * 1000).toISOString(),
+        },
+        { dedupeKey: `cancel_saved:pause:${updated.id}:${from}` },
+      );
+      return this.subscriptionView(updated);
+    } catch (error) {
+      this.rethrowStripeError(error, 'Falha ao pausar a assinatura.');
+    }
+  }
+
+  /**
+   * Passar para o semanal (US$ 7,99), mantendo o acesso.
+   * - `past_due` (veio do e-mail ou do aviso de pagamento recusado): troca NA
+   *   HORA, novo ciclo semanal a partir de agora, sem prorrata. A fatura aberta
+   *   do plano antigo e anulada; a semanal e cobrada no cartao atual e, se
+   *   falhar, a Stripe segue tentando (a carencia conta do novo periodo).
+   * - `active` (fluxo de cancelamento): o periodo ja pago fica; o semanal
+   *   comeca no fim dele (schedule de 2 fases, liberado depois da 1a semana).
+   */
+  async switchToWeekly(clerkUserId: string, source: 'cancel_flow' | 'payment_failed', reason?: CancelReason) {
+    const { userId, live } = await this.liveSubscriptionFor(clerkUserId);
+    if (!retentionOffers(live).switchWeekly) {
+      throw new ConflictException({ code: 'switch_unavailable', message: 'This subscription cannot switch to weekly.' });
+    }
+    const stripe = this.getStripeClient();
+    const item = live.items.data[0];
+    const weekly = portalCatalog().weekly;
+    const fromCycle = billingCycleForPriceId(item.price.id);
+    try {
+      let updated: Stripe.Subscription;
+      if (live.status === 'past_due') {
+        const openInvoiceId = this.refId(live.latest_invoice);
+        updated = await stripe.subscriptions.update(live.id, {
+          items: [{ id: item.id, price: weekly, quantity: 1 }],
+          proration_behavior: 'none',
+          billing_cycle_anchor: 'now',
+          payment_behavior: 'allow_incomplete',
+        });
+        if (openInvoiceId && openInvoiceId !== this.refId(updated.latest_invoice)) {
+          try {
+            const old = await stripe.invoices.retrieve(openInvoiceId);
+            if (old.status === 'open') await stripe.invoices.voidInvoice(openInvoiceId);
+          } catch (error) {
+            this.logger.warn(`[billing] Fatura ${openInvoiceId} nao anulada na troca para o semanal: ${error instanceof Error ? error.message : String(error)}`);
+          }
+        }
+      } else {
+        const schedule = await stripe.subscriptionSchedules.create({ from_subscription: live.id });
+        await stripe.subscriptionSchedules.update(schedule.id, {
+          end_behavior: 'release',
+          phases: [
+            {
+              items: [{ price: item.price.id, quantity: 1 }],
+              start_date: schedule.phases[0].start_date,
+              end_date: live.current_period_end,
+              proration_behavior: 'none',
+            },
+            { items: [{ price: weekly, quantity: 1 }], iterations: 1, proration_behavior: 'none' },
+          ],
+        });
+        updated = await stripe.subscriptions.retrieve(live.id);
+      }
+      await this.upsertSubscriptionForUser(userId, updated);
+      const properties = {
+        subscriptionId: updated.id,
+        from_cycle: fromCycle,
+        status_before: live.status,
+        effective: live.status === 'past_due' ? 'now' : 'period_end',
+      };
+      await this.captureForUser(userId, 'plan_switched_weekly', { ...properties, source }, { dedupeKey: `plan_switched_weekly:${updated.id}:${item.price.id}` });
+      if (source === 'cancel_flow') {
+        await this.captureForUser(userId, 'cancel_saved', { ...properties, offer: 'switch_weekly', reason: reason ?? null }, { dedupeKey: `cancel_saved:weekly:${updated.id}:${item.price.id}` });
+      }
+      return this.subscriptionViewWithSchedule(updated, userId);
+    } catch (error) {
+      this.rethrowStripeError(error, 'Falha ao trocar para o plano semanal.');
     }
   }
 
@@ -1319,6 +1645,13 @@ export class StripeService implements OnModuleInit {
         return;
       case 'invoice.payment_failed':
         await this.handleInvoicePaymentFailed(event.data.object as Stripe.Invoice, event.created);
+        return;
+      // Cartao trocado no portal (so chega se estiver marcado no endpoint).
+      case 'customer.updated':
+        await this.handleCustomerUpdated(
+          event.data.object as Stripe.Customer,
+          (event.data as { previous_attributes?: Record<string, unknown> }).previous_attributes,
+        );
         return;
       // Os dois abaixo so chegam se estiverem marcados no endpoint da Stripe.
       // Recusa DENTRO da pagina de checkout nao gera fatura: sem este evento,
@@ -1851,6 +2184,47 @@ export class StripeService implements OnModuleInit {
     );
   }
 
+  /**
+   * Cartao padrao do customer trocado (portal, fluxo `payment_method_update`).
+   * A assinatura criada pelo Checkout tem cartao PROPRIO
+   * (`subscription.default_payment_method`), que vence o do customer: sem isto
+   * as retentativas seguiam no cartao recusado. Aponta as assinaturas vivas para
+   * o cartao novo e, na renovacao recusada, cobra a fatura aberta na hora.
+   */
+  private async handleCustomerUpdated(customer: Stripe.Customer, previous?: Record<string, unknown>) {
+    if (!previous || !('invoice_settings' in previous)) return;
+    const paymentMethod = this.refId(customer.invoice_settings?.default_payment_method as string | { id: string } | null);
+    if (!paymentMethod) return;
+    const stripe = this.getStripeClient();
+    const subscriptions = await stripe.subscriptions.list({ customer: customer.id, status: 'all', limit: 10 });
+    for (const subscription of subscriptions.data) {
+      if (!['active', 'trialing', 'past_due', 'unpaid'].includes(subscription.status)) continue;
+      await this.adoptPaymentMethod(subscription, paymentMethod);
+      if (subscription.status !== 'past_due' && subscription.status !== 'unpaid') continue;
+      const invoiceId = this.refId(subscription.latest_invoice);
+      if (!invoiceId) continue;
+      try {
+        const invoice = await stripe.invoices.retrieve(invoiceId);
+        if (invoice.status === 'open') await stripe.invoices.pay(invoiceId, { payment_method: paymentMethod });
+      } catch (error) {
+        // Recusa do cartao novo: a Stripe manda `invoice.payment_failed` e segue tentando.
+        this.logger.warn(`[billing] Cobranca com o cartao novo falhou (${invoiceId}): ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+  }
+
+  /** Assinatura passa a cobrar no cartao dado. Nunca derruba o webhook. */
+  private async adoptPaymentMethod(subscription: Stripe.Subscription, paymentMethod: string): Promise<void> {
+    const current = this.refId(subscription.default_payment_method as string | { id: string } | null);
+    if (!current || current === paymentMethod) return;
+    try {
+      await this.getStripeClient().subscriptions.update(subscription.id, { default_payment_method: paymentMethod });
+      this.logger.log(`[billing] Assinatura ${subscription.id} passou a usar o cartao novo.`);
+    } catch (error) {
+      this.logger.warn(`[billing] Cartao novo nao aplicado em ${subscription.id}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
   /** Recusa dentro da pagina de checkout (sem fatura): so observabilidade. */
   private async handlePaymentIntentFailed(intent: Stripe.PaymentIntent) {
     const userId = await this.findUserIdByCustomer(intent.customer as string | Stripe.Customer | null);
@@ -1937,6 +2311,9 @@ export class StripeService implements OnModuleInit {
     // nunca entram.
     const recoveredBy = await this.recoveryEvidence(invoice, synced.userId);
     if (recoveredBy) {
+      // Pagou com outro cartao (fatura paga no portal): as proximas renovacoes usam ele.
+      const paidWith = await this.invoicePaymentMethod(invoice.id);
+      if (paidWith) await this.adoptPaymentMethod(synced.subscription, paidWith);
       await this.captureForUser(
         synced.userId,
         'payment_recovered',
@@ -2092,6 +2469,17 @@ export class StripeService implements OnModuleInit {
     }
   }
 
+  /** Cartao que pagou a fatura (id do PaymentMethod), ou null. */
+  private async invoicePaymentMethod(invoiceId: string): Promise<string | null> {
+    try {
+      const expanded = await this.getStripeClient().invoices.retrieve(invoiceId, { expand: ['payment_intent'] });
+      const pi = expanded.payment_intent as Stripe.PaymentIntent | string | null;
+      return pi && typeof pi !== 'string' ? this.refId(pi.payment_method as string | { id: string } | null) : null;
+    } catch {
+      return null;
+    }
+  }
+
   private refId(ref: string | { id: string } | null | undefined): string | null {
     if (!ref) return null;
     return typeof ref === 'string' ? ref : ref.id ?? null;
@@ -2190,11 +2578,12 @@ export class StripeService implements OnModuleInit {
       },
     );
 
-    await this.sendPaymentFailedEmail(userId, invoice, details.subscriptionStatus);
+    await this.sendPaymentFailedEmail(userId, invoice, synced?.subscription ?? null);
   }
 
   /**
-   * Aviso de renovacao recusada pela Resend. So renovacao (`subscription_cycle`)
+   * Aviso de renovacao recusada pela Resend (acesso mantido na carencia, botao
+   * para trocar o cartao e, no mensal/anual, a troca para o semanal). So renovacao (`subscription_cycle`)
    * com assinatura em `past_due`/`unpaid`: a 1a cobranca nao gera fatura recusada
    * (o Checkout so cria a assinatura quando o pagamento passa). Uma vez por
    * fatura (AdminAudit): as retentativas da Stripe e o reenvio do webhook nao
@@ -2203,9 +2592,10 @@ export class StripeService implements OnModuleInit {
   private async sendPaymentFailedEmail(
     userId: string | null,
     invoice: Stripe.Invoice,
-    subscriptionStatus: string | null,
+    subscription: Stripe.Subscription | null,
   ): Promise<void> {
     try {
+      const subscriptionStatus = subscription?.status ?? null;
       if (!userId || invoice.billing_reason !== 'subscription_cycle') return;
       if ((invoice.amount_due ?? 0) <= 0) return;
       if (subscriptionStatus !== 'past_due' && subscriptionStatus !== 'unpaid') return;
@@ -2218,13 +2608,18 @@ export class StripeService implements OnModuleInit {
       if (already || !this.mail) return;
       const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { email: true, name: true } });
       if (!user?.email) return;
+      const graceEnd = paymentGraceEndsAt(subscriptionStatus, subscription?.current_period_start);
+      const weekly = subscription && retentionOffers(subscription).switchWeekly
+        ? await this.weeklyPriceFor(subscription.currency)
+        : null;
       const sent = await this.mail.sendPaymentFailed(user.email, user.name, {
         amount: toMajorUnits(invoice.amount_due, invoice.currency),
         currency: String(invoice.currency || 'usd'),
-        nextAttempt: invoice.next_payment_attempt ? new Date(invoice.next_payment_attempt * 1000) : null,
+        accessUntil: graceEnd !== null && graceEnd > Date.now() ? new Date(graceEnd) : null,
+        weeklyOffer: weekly,
       });
       if (sent) {
-        await this.prisma.adminAudit.create({ data: { action: marker, targetUserId: userId, details: { invoiceId: invoice.id } } });
+        await this.prisma.adminAudit.create({ data: { action: marker, targetUserId: userId, details: { invoiceId: invoice.id, weeklyOffer: Boolean(weekly) } } });
       }
     } catch (error) {
       this.logger.warn(`[mail] Falha no e-mail de pagamento recusado: ${error instanceof Error ? error.message : String(error)}`);
@@ -2484,6 +2879,7 @@ export class StripeService implements OnModuleInit {
     subscription: {
       stripeId: string;
       priceId: string | null;
+      status?: string | null;
       currentPeriodStart?: Date | null;
       currentPeriodEnd?: Date | null;
     },
@@ -2494,8 +2890,15 @@ export class StripeService implements OnModuleInit {
       let priceId = subscription.priceId;
 
       if (subscription.stripeId.startsWith('sub_')) {
+        const now = Date.now();
+        const pastDue = subscription.status === 'past_due';
         const periodEnd = subscription.currentPeriodEnd?.getTime();
-        accessConfirmed = typeof periodEnd === 'number' && Number.isFinite(periodEnd) && periodEnd > Date.now();
+        // Renovacao recusada: acesso so na carencia, contada do periodo nao pago.
+        accessConfirmed = pastDue
+          ? inPaymentGrace('past_due', periodStart, now)
+          : typeof periodEnd === 'number' && Number.isFinite(periodEnd) && periodEnd > now;
+        // Pausa do fluxo de cancelamento: a Stripe mantem `active`, sem acesso.
+        if (accessConfirmed && !pastDue && (await this.storedPauseActive(subscription.stripeId, now))) return false;
         const stale =
           !periodStart || !Number.isFinite(periodStart.getTime()) || !accessConfirmed;
         if (stale) {
@@ -2515,8 +2918,12 @@ export class StripeService implements OnModuleInit {
           accessConfirmed = hasCurrentStripeAccess(live);
           await this.upsertSubscriptionForUser(userId, live);
           if (!accessConfirmed) return false;
+          // Carencia: acesso sem saldo novo (o pacote entra quando a fatura for paga).
+          if (!opensAllowance(live)) return true;
           periodStart = new Date(live.current_period_start * 1000);
           priceId = live.items.data[0]?.price.id ?? priceId;
+        } else if (pastDue) {
+          return true;
         }
       } else {
         periodStart = null;
@@ -2538,6 +2945,21 @@ export class StripeService implements OnModuleInit {
       // So a reposicao falhou: preserva acesso ja confirmado e saldo existente.
     }
     return true;
+  }
+
+  /** Intervalo de pausa gravado no banco (colunas fora do schema). Leitura falhou = sem pausa. */
+  private async storedPauseActive(stripeId: string, now = Date.now()): Promise<boolean> {
+    if (typeof this.prisma.$queryRawUnsafe !== 'function') return false;
+    try {
+      const rows = await this.prisma.$queryRawUnsafe<Array<{ pausedFrom: Date | null; pausedUntil: Date | null }>>(
+        'SELECT "pausedFrom", "pausedUntil" FROM "tickrify"."Subscription" WHERE "stripeId" = $1 LIMIT 1',
+        stripeId,
+      );
+      const row = rows?.[0];
+      return row ? inPauseWindow({ from: row.pausedFrom, until: row.pausedUntil }, now) : false;
+    } catch {
+      return false;
+    }
   }
 
   /**
@@ -2562,7 +2984,9 @@ export class StripeService implements OnModuleInit {
       }
 
       // Mesma janela do webhook: se ele chegar depois, a chave ja existe.
-      const first = active[0];
+      // Na carencia (`past_due`) o acesso fica, mas sem saldo novo.
+      const first = active.find(opensAllowance);
+      if (!first) return true;
       await this.applyMonthlyAllowance(
         userId,
         {
@@ -2607,11 +3031,13 @@ export class StripeService implements OnModuleInit {
    */
   private async recordCancellationColumns(subscription: Stripe.Subscription): Promise<void> {
     const toDate = (value: number | null | undefined) => (typeof value === 'number' ? new Date(value * 1000) : null);
+    const pause = pauseWindowOf(subscription);
     try {
       await this.prisma.$executeRawUnsafe(
         `UPDATE "tickrify"."Subscription"
             SET "cancelAtPeriodEnd" = $2, "cancelAt" = $3, "canceledAt" = $4, "endedAt" = $5,
-                "cancelReason" = $6, "cancelFeedback" = $7
+                "cancelReason" = $6, "cancelFeedback" = $7, "cancelComment" = $8,
+                "pausedFrom" = $9, "pausedUntil" = $10
           WHERE "stripeId" = $1`,
         subscription.id,
         cancelScheduled(subscription),
@@ -2620,6 +3046,9 @@ export class StripeService implements OnModuleInit {
         toDate(subscription.ended_at),
         subscription.cancellation_details?.reason ?? null,
         subscription.cancellation_details?.feedback ?? null,
+        subscription.cancellation_details?.comment ?? null,
+        toDate(pause?.from),
+        toDate(pause?.until),
       );
     } catch (error) {
       this.logger.warn(`[webhook] Colunas de cancelamento nao gravadas (${subscription.id}): ${error instanceof Error ? error.message : String(error)}`);

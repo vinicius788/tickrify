@@ -34,10 +34,19 @@ vi.mock('@/lib/analytics', () => ({ track: (...a: unknown[]) => track(...a) }));
 const getSubscription = vi.fn();
 const openBillingPortal = vi.fn();
 const reactivateSubscription = vi.fn();
+const cancelFlowStep = vi.fn();
+const cancelSubscription = vi.fn();
+const pauseSubscription = vi.fn();
+const switchToWeekly = vi.fn();
 vi.mock('@/lib/stripe', () => ({
+  CANCEL_REASONS: ['too_expensive', 'unused', 'missing_features', 'low_quality', 'switched_service', 'too_complex', 'customer_service', 'other'],
   getSubscription: (...a: unknown[]) => getSubscription(...a),
   openBillingPortal: (...a: unknown[]) => openBillingPortal(...a),
   reactivateSubscription: (...a: unknown[]) => reactivateSubscription(...a),
+  cancelFlowStep: (...a: unknown[]) => cancelFlowStep(...a),
+  cancelSubscription: (...a: unknown[]) => cancelSubscription(...a),
+  pauseSubscription: (...a: unknown[]) => pauseSubscription(...a),
+  switchToWeekly: (...a: unknown[]) => switchToWeekly(...a),
 }));
 
 // 20/10/2026 12:00 UTC: data no meio do dia, igual em qualquer fuso do CI.
@@ -61,10 +70,10 @@ function sub(over: Partial<SubscriptionSummary> = {}): SubscriptionSummary {
   };
 }
 
-function renderPage() {
+function renderPage(entry = '/dashboard/settings') {
   window.localStorage.setItem('tickrify-language', 'en');
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[entry]}>
       <LanguageProvider>
         <SettingsPage eyebrow={null} />
       </LanguageProvider>
@@ -83,6 +92,78 @@ describe('Configuracoes: assinatura e tema', () => {
     getSubscription.mockReset();
     openBillingPortal.mockReset();
     reactivateSubscription.mockReset();
+    cancelFlowStep.mockReset();
+    cancelSubscription.mockReset();
+    pauseSubscription.mockReset();
+    switchToWeekly.mockReset();
+  });
+
+  const monthly = (over: Partial<SubscriptionSummary> = {}) =>
+    sub({
+      billingCycle: 'monthly', amount: 29, canCancel: true,
+      offers: { pause: true, switchWeekly: true }, weeklyPrice: { amount: 7.99, currency: 'usd' }, ...over,
+    });
+
+  it('fluxo de cancelamento: motivo obrigatorio, ofertas, e cancela no fim do periodo', async () => {
+    const user = userEvent.setup();
+    getSubscription.mockResolvedValue(monthly());
+    cancelFlowStep.mockResolvedValue({ offers: { pause: true, switchWeekly: true }, weeklyPrice: { amount: 7.99, currency: 'usd' }, accessEndsAt: PERIOD_END });
+    cancelSubscription.mockResolvedValue(monthly({ cancelAtPeriodEnd: true, accessEndsAt: PERIOD_END, canCancel: false }));
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Cancel subscription' }));
+    expect(cancelFlowStep).toHaveBeenCalledWith('tok', { step: 'started' });
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByText('Choose a reason to continue.')).toBeTruthy();
+
+    await user.click(screen.getByRole('radio', { name: 'I am not using it enough' }));
+    await user.type(screen.getByRole('textbox'), 'Busy month');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(cancelFlowStep).toHaveBeenCalledWith('tok', { step: 'reason', reason: 'unused', comment: 'Busy month' });
+    expect(await screen.findByText('Pause billing for 1 month')).toBeTruthy();
+    expect(screen.getByText('Switch to weekly ($7.99 a week)')).toBeTruthy();
+    expect(screen.getByText('You keep full access until October 20, 2026. There are no charges after that.')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Cancel subscription' }));
+    expect(cancelSubscription).toHaveBeenCalledWith('tok', 'unused', 'Busy month');
+    expect(await screen.findByText('Canceled, access until October 20, 2026', { selector: '[role=status]' })).toBeTruthy();
+    expect(screen.queryByTestId('cancel-flow')).toBeNull();
+  });
+
+  it('fluxo de cancelamento: pausar no lugar de cancelar', async () => {
+    const user = userEvent.setup();
+    getSubscription.mockResolvedValue(monthly());
+    cancelFlowStep.mockResolvedValue({ offers: { pause: true, switchWeekly: false }, weeklyPrice: null, accessEndsAt: PERIOD_END });
+    pauseSubscription.mockResolvedValue(monthly({ pause: { from: PERIOD_END, until: PERIOD_END + 31 * 86400 } }));
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Cancel subscription' }));
+    await user.click(screen.getByRole('radio', { name: 'It costs too much' }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(await screen.findByRole('button', { name: 'Pause for 1 month' }));
+
+    expect(pauseSubscription).toHaveBeenCalledWith('tok', 'too_expensive');
+    expect(cancelSubscription).not.toHaveBeenCalled();
+    expect(await screen.findByText('Done. Your plan is paused from October 20, 2026 to November 20, 2026.')).toBeTruthy();
+  });
+
+  it('link do e-mail ?billing=switch-weekly: pagamento recusado passa para o semanal com um clique', async () => {
+    const user = userEvent.setup();
+    getSubscription.mockResolvedValue(monthly({ status: 'past_due', graceEndsAt: PERIOD_END }));
+    switchToWeekly.mockResolvedValue(sub({ status: 'past_due' }));
+    renderPage('/dashboard/settings?billing=switch-weekly');
+
+    expect(await screen.findByTestId('weekly-prompt')).toBeTruthy();
+    expect(screen.getByText(/Payment failed\. You keep access until October 20, 2026/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Switch to weekly' }));
+    expect(switchToWeekly).toHaveBeenCalledWith('tok', 'payment_failed');
+    expect(await screen.findByText('Done. You are on the weekly plan now.')).toBeTruthy();
+  });
+
+  it('link do e-mail ?billing=update-card: abre o portal direto para trocar o cartao', async () => {
+    getSubscription.mockResolvedValue(monthly({ status: 'past_due', graceEndsAt: PERIOD_END }));
+    renderPage('/dashboard/settings?billing=update-card');
+    await vi.waitFor(() => expect(openBillingPortal).toHaveBeenCalledWith('tok', 'update_card'));
   });
 
   it('assinatura ativa: renova em, valor, proxima cobranca e o botao do portal', async () => {

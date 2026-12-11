@@ -296,13 +296,14 @@ export class AdminController {
         currentPeriodEnd: Date | null;
         cancelReason: string | null;
         cancelFeedback: string | null;
+        cancelComment: string | null;
         createdAt: Date;
         affiliateCode: string | null;
       }>
     >(
       `SELECT s."stripeId" AS "subscriptionId", u."email", s."status", s."priceId", s."cancelAtPeriodEnd",
               s."canceledAt", s."cancelAt", s."endedAt", s."currentPeriodEnd", s."cancelReason", s."cancelFeedback",
-              s."createdAt", a."referralCode" AS "affiliateCode"
+              s."cancelComment", s."createdAt", a."referralCode" AS "affiliateCode"
          FROM "tickrify"."Subscription" s
          JOIN "tickrify"."User" u ON u."id" = s."userId"
          LEFT JOIN "tickrify"."AffiliateReferral" r ON r."userId" = s."userId"

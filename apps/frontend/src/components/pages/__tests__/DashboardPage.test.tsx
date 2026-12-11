@@ -1478,7 +1478,7 @@ describe('DashboardPage', () => {
 
       expect(await screen.findByText('O pagamento falhou. Atualize o cartão para manter o acesso.')).toBeTruthy();
       await user.click(mainNow().getByRole('button', { name: 'Atualizar cartão' }));
-      expect(mockOpenBillingPortal).toHaveBeenCalledWith('token');
+      expect(mockOpenBillingPortal).toHaveBeenCalledWith('token', 'update_card');
     });
 
     it('em Configuracoes o aviso nao se repete: a propria tela ja mostra o status', async () => {

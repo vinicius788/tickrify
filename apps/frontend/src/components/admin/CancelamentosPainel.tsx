@@ -14,10 +14,12 @@ type Cancelamento = {
   createdAt: string;
   cancelReason: string | null;
   cancelFeedback: string | null;
+  /** Texto livre do fluxo de cancelamento do painel (11/12/2026). */
+  cancelComment: string | null;
   affiliateCode: string | null;
 };
 
-/** As opcoes fixas do portal da Stripe (configuracao `portal_v1`). */
+/** Motivos da lista da Stripe (`cancellation_details.feedback`): fluxo do painel e portal antigo. */
 const MOTIVO: Record<string, string> = {
   too_expensive: 'Caro demais',
   missing_features: 'Falta recurso',
@@ -121,7 +123,10 @@ export default function CancelamentosPainel() {
                     </td>
                     <td className="py-1.5 pr-3">{data(c.accessEndsAt)}</td>
                     <td className="py-1.5 pr-3">{c.status === 'canceled' ? 'encerrada' : 'agendada'}</td>
-                    <td className="py-1.5 pr-3">{c.cancelFeedback ? MOTIVO[c.cancelFeedback] ?? c.cancelFeedback : '·'}</td>
+                    <td className="py-1.5 pr-3">
+                      {c.cancelFeedback ? MOTIVO[c.cancelFeedback] ?? c.cancelFeedback : '·'}
+                      {c.cancelComment ? <span className="mt-0.5 block max-w-[320px] text-xs text-[var(--text-faint)]">{c.cancelComment}</span> : null}
+                    </td>
                     <td className="py-1.5 tabular-nums">{c.affiliateCode ?? '·'}</td>
                   </tr>
                 ))}
