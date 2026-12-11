@@ -119,40 +119,6 @@
     opacity: 0;
     animation: tickrify-fade-in 320ms ease forwards;
   }
-
-
-  .marquee-track,
-  .ticker-track {
-    width: max-content;
-    animation: ticker-scroll 30s linear infinite;
-  }
-
-  .live-pulse {
-    animation: pulse 2s ease-in-out infinite;
-  }
-
-  .grid-background {
-    position: relative;
-    isolation: isolate;
-    background-image:
-      linear-gradient(var(--grid-color) 1px, transparent 1px),
-      linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
-    background-size: 40px 40px;
-  }
-
-  .grain-overlay {
-    position: relative;
-  }
-
-  .grain-overlay::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 1;
-    opacity: 0.025;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='%23ffffff'%3E%3Ccircle cx='6' cy='18' r='1'/%3E%3Ccircle cx='34' cy='52' r='1'/%3E%3Ccircle cx='58' cy='14' r='1'/%3E%3Ccircle cx='82' cy='76' r='1'/%3E%3Ccircle cx='110' cy='36' r='1'/%3E%3Ccircle cx='144' cy='20' r='1'/%3E%3Ccircle cx='20' cy='96' r='1'/%3E%3Ccircle cx='48' cy='122' r='1'/%3E%3Ccircle cx='78' cy='110' r='1'/%3E%3Ccircle cx='104' cy='140' r='1'/%3E%3Ccircle cx='132' cy='98' r='1'/%3E%3Ccircle cx='150' cy='132' r='1'/%3E%3C/g%3E%3C/svg%3E");
-  }
 }
 
 @keyframes tickrify-fade-in {
@@ -163,26 +129,6 @@
   to {
     opacity: 1;
     transform: translateY(0);
-  }
-}
-
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(24px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes ticker-scroll {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
   }
 }
 
@@ -364,7 +310,6 @@
 .site-h2 { font-size: clamp(36px, 4.6vw, 56px); line-height: 1.02; letter-spacing: -0.045em; }
 .site-h3 { font-size: clamp(28px, 3vw, 36px); letter-spacing: -0.045em; }
 .site-lead { font-size: clamp(17px, 1.6vw, 18px); line-height: 1.55; color: var(--s-body); }
-.site-muted { color: var(--s-body); }
 .site-faint { color: var(--s-faint); }
 .site-chip {
   display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px;
@@ -404,11 +349,6 @@
   display: inline-grid; place-items: center; color: var(--s-ink); cursor: pointer;
 }
 @media (min-width: 1024px) { .site-burger { display: none; } }
-.site-sheet { display: flex; flex-direction: column; gap: 4px; margin-top: 28px; }
-.tk-site .site-sheet a, .tk-site .site-sheet button.site-sheet-link {
-  display: block; padding: 14px 4px; border-bottom: 1px solid var(--s-hair); font-size: 17px; font-weight: 600; color: var(--s-ink);
-  background: none; border-left: 0; border-right: 0; border-top: 0; text-align: left; cursor: pointer; font-family: var(--font-sans);
-}
 .site-lang select {
   appearance: none; border: 1px solid var(--s-hair-2); background: #fff; border-radius: 999px;
   padding: 8px 14px; font: 500 13px var(--font-sans); color: var(--s-ink-2); cursor: pointer;
@@ -549,7 +489,6 @@
 .site-trust { display: flex; flex-direction: column; gap: 10px; font-size: 14px; color: #3f3f46; }
 .site-trust > div { display: flex; gap: 10px; align-items: center; }
 .site-trust > div::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--s-ink); flex: none; }
-.site-price-error { margin-top: 14px; font-size: 13px; color: #c42b30; }
 
 /* ---- FAQ ---- */
 .site-faq > div { border-top: 1px solid var(--s-hair-2); }
@@ -590,7 +529,6 @@
 .site-kpi.is-dark small, .site-kpi.is-dark span { color: var(--s-night-mute); }
 .site-kpi b { display: block; margin-top: 6px; font-size: 44px; font-weight: 700; letter-spacing: -0.05em; line-height: 1.05; font-variant-numeric: tabular-nums; }
 .site-kpi span { display: block; margin-top: 6px; font-size: 12px; color: var(--s-mute); }
-.site-table-wrap { margin-top: 20px; border-radius: 26px; border: 1px solid var(--s-hair); overflow: auto; }
 .site-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .site-table th, .site-table td { padding: 14px 18px; border-bottom: 1px solid var(--s-hair); text-align: left; white-space: nowrap; }
 .site-table th { font-size: 12px; font-weight: 600; color: var(--s-mute); background: var(--s-foot); }
@@ -677,9 +615,6 @@
 }
 
 /* /affiliate (painel do afiliado; layout do AffiliateHome entra na etapa da area logada) */
-.site-aff-body { max-width: var(--s-maxw); margin: 0 auto; padding: 10px var(--s-pad) 100px; }
-.site-aff-body .site-eyebrow { display: block; margin-bottom: 12px; }
-.tk-site .site-aff-body select, .tk-site .site-aff-body input, .tk-site .site-aff-body textarea { background: #fff; border-radius: 14px; font-size: 16px; }
 
 /* /affiliates */
 .tk-site .site-step-dark { background: var(--s-ink); border-color: var(--s-ink); color: #fff; }
@@ -749,8 +684,6 @@
 .site-try-levels b { display: block; margin-top: 3px; font: 600 15px var(--font-mono); font-variant-numeric: tabular-nums; }
 
 /* Afiliados */
-.site-preview { padding: 22px; border-radius: 28px; background: var(--s-ink); color: #fff; box-shadow: 0 30px 70px rgba(10, 10, 15, 0.22); }
-.site-preview p { color: #d4d4dc; }
 
 /* 404 */
 .site-404 { position: relative; padding: 80px 24px 140px; text-align: center; overflow: hidden; }
@@ -758,12 +691,6 @@
 
 /* Telas do Clerk */
 .site-auth { position: relative; min-height: 100vh; display: flex; flex-direction: column; }
-.site-auth-main { position: relative; flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 48px; padding: 30px 24px 80px; }
-.site-auth-copy { flex: 0 1 420px; }
-.site-auth-copy h1 { margin-top: 12px; font-size: clamp(40px, 5vw, 56px); line-height: 1; letter-spacing: -0.05em; }
-.site-auth-copy ul { list-style: none; margin: 24px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; font-size: 15px; }
-.site-auth-copy li { display: flex; gap: 10px; }
-@media (max-width: 900px) { .site-auth-copy { display: none; } }
 
 /* ---- banner de cookies ---- */
 .site-cookie {
