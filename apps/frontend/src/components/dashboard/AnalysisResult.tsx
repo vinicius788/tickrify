@@ -1258,8 +1258,9 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
     : stateTone === 'buy' ? 'var(--on-panel-buy)' : stateTone === 'sell' ? 'var(--on-panel-sell)' : signalState === 'WATCH' ? 'var(--on-panel-warn)' : 'var(--panel-muted)';
   const realCandles = fullResponse.dataMode === 'real_data';
   const showAsk = !sample && alertsEnabled && Boolean(analysisData.id) && analysisData.status === 'completed';
-  // Seguir e "I'm in this trade" so na analise real da conta, com o plano vivo.
-  const followable = alertsEnabled && !sample && !isDemo && !historicalPrint && Boolean(analysisData.id) && analysisData.status === 'completed' && !watchLayout;
+  // Seguir e "I'm in this trade" so na analise real da conta, com o plano vivo. Seguir vale nos tres
+  // veredictos (Enter now, Watch e No trade), como no modelo.
+  const followable = alertsEnabled && !sample && !isDemo && !historicalPrint && Boolean(analysisData.id) && analysisData.status === 'completed';
   const tradeAnchor = alertsEnabled && !sample && !isDemo && !historicalPrint && Boolean(analysisData.id) && analysisData.status === 'completed' && (stripEnter || (watchLayout && !watchClosed));
   // O gatilho do lado (entrada valida quando / cenario alternativo); sem gatilho, o cartao nao aparece.
   const sideItem = !watchLayout && isWaitVerdict && !watchClosed && !historicalPrint
@@ -1461,7 +1462,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
       {/* Fileira de acoes do modelo: Follow setup, Save setup, I'm in this trade, Ask, Share card; "Read at" a direita. */}
       <div className="flex flex-wrap items-center gap-2">
         {followable ? (
-          <FollowSetupButton key="follow" analysisId={String(analysisData.id)} recommendation={tradeTone === 'buy' ? 'BUY' : tradeTone === 'sell' ? 'SELL' : 'WAIT'} className={actionBtn} />
+          <FollowSetupButton key="follow" analysisId={String(analysisData.id)} recommendation={tradeTone === 'buy' ? 'BUY' : tradeTone === 'sell' ? 'SELL' : 'WAIT'} className={actionBtn} update={{ base }} />
         ) : null}
         {favorite ? (
           <button key="save" type="button" data-testid="favorite-button" aria-pressed={favorite.on} title={favorite.on ? t.trades.unfavorite : t.trades.favorite} onClick={favorite.toggle} className={actionBtn}>

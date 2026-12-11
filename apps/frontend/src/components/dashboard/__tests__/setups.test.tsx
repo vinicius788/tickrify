@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import SetupAlertBar from '@/components/dashboard/SetupAlertBar';
+import SetupAlertBar, { FollowSetupButton } from '@/components/dashboard/SetupAlertBar';
 import TodaySection, { ReachedAlerts } from '@/components/dashboard/TodaySection';
 import Paywall from '@/components/dashboard/Paywall';
 import { parseAlertLevel, type SetupAlert } from '@/lib/setups';
@@ -266,6 +266,25 @@ describe('Alerta de nivel no resultado', () => {
     await user.click(screen.getByRole('button', { name: /Follow setup/ }));
     expect(track).toHaveBeenCalledWith('setup_follow_clicked', { surface: 'result', recommendation: 'BUY' });
     expect(await screen.findByText('Following this setup')).toBeTruthy();
+  });
+
+  it('fileira de acoes: sem seguir mostra Follow setup; seguindo mostra Following e Update setup, que abre a nova analise com o setupId', async () => {
+    const user = userEvent.setup();
+    let followed = false;
+    serve({
+      'GET /api/setups/by-analysis/analysis00003': () => json(200, { setup: followed ? SETUP : null }),
+      'POST /api/setups': () => {
+        followed = true;
+        return json(201, { setup: SETUP });
+      },
+    });
+    wrap(<FollowSetupButton analysisId="analysis00003" recommendation="WAIT" className="x" update={{ base: '/dashboard' }} />);
+    await user.click(await screen.findByRole('button', { name: 'Follow setup' }));
+    expect(track).toHaveBeenCalledWith('setup_follow_clicked', { surface: 'result', recommendation: 'WAIT' });
+    expect(await screen.findByRole('button', { name: 'Following' })).toBeTruthy();
+    await user.click(screen.getByRole('link', { name: 'Update setup' }));
+    expect(track).toHaveBeenCalledWith('setup_update_clicked', { setupId: SETUP.id });
+    expect(screen.getByTestId('where').textContent).toBe(`/dashboard/new?setup=${SETUP.id}`);
   });
 
   it('gratis esgotado (402): o cartao nao aparece', async () => {

@@ -1214,6 +1214,8 @@ export default {
   setups: {
     follow: 'Seguir setup',
     following: 'Você segue este setup',
+    followingShort: 'Seguindo',
+    updateSetup: 'Atualizar setup',
     unfollow: 'Deixar de seguir',
     openSetup: 'Abrir setup',
     followHint: 'Siga este setup para atualizar com um gráfico novo depois.',

@@ -1203,6 +1203,8 @@ export default {
   setups: {
     follow: 'Setup folgen',
     following: 'Du folgst diesem Setup',
+    followingShort: 'Folge ich',
+    updateSetup: 'Setup aktualisieren',
     unfollow: 'Nicht mehr folgen',
     openSetup: 'Setup öffnen',
     followHint: 'Folge diesem Setup, um es später mit einem neuen Chart zu aktualisieren.',

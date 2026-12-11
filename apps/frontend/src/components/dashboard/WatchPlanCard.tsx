@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { BellRing, BookmarkCheck, BookmarkPlus, X } from 'lucide-react';
+import { BellRing, BookmarkCheck, X } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { LOCALES, formatNumber } from '@/lib/i18n';
 import { usePush } from '@/lib/push';
@@ -8,14 +8,13 @@ import { PushInvite } from './PushCard';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { useToast } from '@/hooks/use-toast';
 import { track } from '@/lib/analytics';
-import { APIError, type WatchLevels, type WatchPlan, type WatchReach, type WatchSummary } from '@/lib/api';
+import { type WatchLevels, type WatchPlan, type WatchReach, type WatchSummary } from '@/lib/api';
 import { formatAssetDistance } from '@/lib/trading-ui';
 import {
   formatTimeLeft,
   formatUtcTime,
   useAlertActions,
   useAlertOptions,
-  useSetupActions,
   useSetupForAnalysis,
   watchTone,
 } from '@/lib/setups';
@@ -71,7 +70,6 @@ export function WatchPlanActions({
   const { toast } = useToast();
   const options = useAlertOptions(analysisId);
   const setupQuery = useSetupForAnalysis(analysisId);
-  const { follow } = useSetupActions();
   const { cancel } = useAlertActions();
   const push = usePush();
   const data = options.data;
@@ -81,17 +79,6 @@ export function WatchPlanActions({
   const setup = setupQuery.data?.setup ?? null;
   const following = setup?.status === 'tracking';
   const alertOn = data.watchAlert ?? data.alerts.find((alert) => alert.status === 'active' && alert.level === level) ?? null;
-  const onFollow = () => {
-    track('setup_follow_clicked', { surface: 'result', recommendation: 'WAIT' });
-    follow.mutate(analysisId, {
-      onError: (error) => toast(
-        error instanceof APIError && error.code === 'setup_limit'
-          ? { title: s.limitTitle, description: s.limitDesc }
-          : { title: s.followFailed, variant: 'destructive' },
-      ),
-    });
-  };
-
   return (
     <div data-testid="watch-actions" className="mt-3 flex flex-col gap-3">
       {!data.available ? (
@@ -135,18 +122,7 @@ export function WatchPlanActions({
           <BookmarkCheck className="h-3.5 w-3.5" />
           <span>{s.openSetup}</span>
         </Link>
-      ) : (
-        <button
-          key="follow"
-          type="button"
-          onClick={onFollow}
-          disabled={follow.isPending}
-          className="inline-flex w-fit shrink-0 items-center gap-1.5 rounded-lg border border-[var(--border-default)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-60"
-        >
-          <BookmarkPlus className="h-3.5 w-3.5" />
-          <span>{s.follow}</span>
-        </button>
-      )}
+      ) : null}
       {data.available && alertOn ? <PushInvite /> : null}
     </div>
   );

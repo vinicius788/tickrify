@@ -1203,6 +1203,8 @@ export default {
   setups: {
     follow: 'セットアップをフォロー',
     following: 'このセットアップをフォロー中',
+    followingShort: '追跡中',
+    updateSetup: 'セットアップを更新',
     unfollow: 'フォロー解除',
     openSetup: 'セットアップを開く',
     followHint: 'このセットアップをフォローすると、後で新しいチャートで更新できます。',

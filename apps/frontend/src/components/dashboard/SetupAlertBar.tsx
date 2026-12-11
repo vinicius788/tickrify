@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { BellPlus, BellRing, BookmarkCheck, BookmarkPlus, X } from 'lucide-react';
+import { Link, useInRouterContext } from 'react-router-dom';
+import { BellPlus, BellRing, BookmarkCheck, BookmarkPlus, RefreshCw, X } from 'lucide-react';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { useToast } from '@/hooks/use-toast';
 import { track } from '@/lib/analytics';
@@ -310,13 +310,21 @@ const SetupAlertBar = ({ analysisId, recommendation, base, readHasLevels = false
 };
 
 /**
- * "Follow setup" da fileira de acoes do resultado (Analysis.dc.html): a mesma acao e o mesmo
- * evento do cartao de alertas; seguindo, o clique para de seguir.
+ * "Follow setup" da fileira de acoes do resultado (Analysis.dc.html), o mesmo em Enter now, Watch
+ * e No trade. Seguindo (11/12/2026): "Following" (o clique para de seguir) e, com `update`,
+ * "Update setup", que abre a nova analise com o setupId (o mesmo fluxo da Home).
  */
-export function FollowSetupButton({ analysisId, recommendation, className }: { analysisId: string; recommendation: SetupVerdict; className: string }) {
+export function FollowSetupButton({ analysisId, recommendation, className, update = null }: {
+  analysisId: string;
+  recommendation: SetupVerdict;
+  className: string;
+  /** Base do painel: mostra "Update setup" ao lado de "Following". */
+  update?: { base: string } | null;
+}) {
   const { t } = useLanguage();
   const s = t.setups;
   const { toast } = useToast();
+  const inRouter = useInRouterContext();
   const setupQuery = useSetupForAnalysis(analysisId);
   const { follow, setStatus } = useSetupActions();
   const setup = setupQuery.data?.setup ?? null;
@@ -344,11 +352,30 @@ export function FollowSetupButton({ analysisId, recommendation, className }: { a
       },
     });
   };
+  const updateTo = following && setup && update ? `${update.base}/new?setup=${encodeURIComponent(setup.id)}` : null;
+  const onUpdate = () => {
+    if (setup) track('setup_update_clicked', { setupId: setup.id });
+  };
   return (
-    <button type="button" data-testid="follow-setup" aria-pressed={following} onClick={onClick} disabled={busy || setupQuery.isLoading} className={className}>
-      {following ? <BookmarkCheck key="on" className="h-3.5 w-3.5" /> : <BookmarkPlus key="off" className="h-3.5 w-3.5" />}
-      <span key={following ? 'on' : 'off'}>{following ? s.following : s.follow}</span>
-    </button>
+    <>
+      <button type="button" data-testid="follow-setup" aria-pressed={following} title={following ? s.unfollow : undefined} onClick={onClick} disabled={busy || setupQuery.isLoading} className={className}>
+        {following ? <BookmarkCheck key="on" className="h-3.5 w-3.5" /> : <BookmarkPlus key="off" className="h-3.5 w-3.5" />}
+        <span key={following ? 'on' : 'off'}>{following ? (update ? s.followingShort : s.following) : s.follow}</span>
+      </button>
+      {updateTo ? (
+        inRouter ? (
+          <Link key="update" to={updateTo} data-testid="update-setup" onClick={onUpdate} className={className}>
+            <RefreshCw className="h-3.5 w-3.5" />
+            <span>{s.updateSetup}</span>
+          </Link>
+        ) : (
+          <a key="update" href={updateTo} data-testid="update-setup" onClick={onUpdate} className={className}>
+            <RefreshCw className="h-3.5 w-3.5" />
+            <span>{s.updateSetup}</span>
+          </a>
+        )
+      ) : null}
+    </>
   );
 }
 

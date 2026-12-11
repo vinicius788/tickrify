@@ -128,7 +128,8 @@ describe('resultado do WATCH', () => {
     options = { ...options, available: false };
     show(result(long));
     expect(text('watch-broker')).toBe('Set an alert at 27,730 on your broker, then re-check here.');
-    expect(screen.getByRole('button', { name: 'Follow setup' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Follow setup' })).toHaveLength(1);
+    expect(screen.getByTestId('watch-actions').textContent).not.toContain('Follow setup');
     expect(screen.queryByRole('button', { name: /Alert me/ })).toBeNull();
   });
 
@@ -204,7 +205,9 @@ describe('resultado do WATCH', () => {
       expect(screen.queryByTestId('watch-headline')).toBeNull();
       expect(screen.queryByTestId('watch-why-changes')).toBeNull();
       expect(screen.queryByTestId('watch-actions')).toBeNull();
-      expect(screen.queryByRole('button', { name: /Alert me|Follow setup/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: /Alert me/ })).toBeNull();
+      // Seguir fica na fileira de acoes tambem com a janela encerrada (Analysis.dc.html), uma vez so.
+      expect(screen.getAllByRole('button', { name: 'Follow setup' })).toHaveLength(1);
       expect(document.body.textContent).not.toMatch(/Plan if price reaches|Wait for a pullback|Not a signal/);
       expect(text('signal-state')).toBe('Watch closed');
     });
@@ -246,7 +249,7 @@ describe('resultado do WATCH', () => {
       show(result(short, plan, { ...summary, direction: 'short', level: 27930, outcome: 'expired' }));
       expect(screen.queryByTestId('watch-broker')).toBeNull();
       expect(text('watch-closed-level')).toBe('Sell level 27,930');
-      expect(screen.queryByRole('button', { name: 'Follow setup' })).toBeNull();
+      expect(screen.getAllByRole('button', { name: 'Follow setup' })).toHaveLength(1);
       cleanup();
       options = { ...options, available: true, watchAlert: { id: 'al', level: 27730, status: 'active' } };
       show(result(long, plan));
