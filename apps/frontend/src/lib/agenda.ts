@@ -89,12 +89,12 @@ export function formatEventDay(iso: string | number, locale: string): string {
   return new Intl.DateTimeFormat(locale, { weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(iso));
 }
 
-/** "05:30" (24h) no fuso do aparelho. */
+/** Hora no padrao do idioma ("5:30 AM" no ingles, 24h nos outros), no fuso do aparelho. */
 export function formatEventTime(iso: string | number, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
+  return new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
 }
 
-/** "Fri, Dec 12 · 05:30"; dia todo vira "Fri, Dec 12 · All day". */
+/** "Fri, Dec 12 · 5:30 AM"; dia todo vira "Fri, Dec 12 · All day". */
 export function formatEventWhen(event: Pick<AgendaEvent, 'eventAt' | 'allDay'>, locale: string, allDayLabel: string): string {
   return `${formatEventDay(event.eventAt, locale)} · ${event.allDay ? allDayLabel : formatEventTime(event.eventAt, locale)}`;
 }

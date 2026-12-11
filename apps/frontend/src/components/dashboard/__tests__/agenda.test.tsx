@@ -76,7 +76,7 @@ describe('Agenda', () => {
     expect(screen.queryByText('Scenarios and risk')).toBeNull();
     fireEvent.click(screen.getByTestId('agenda-card'));
     const open = screen.getByTestId('agenda-open');
-    expect(open.textContent).toMatch(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2} · \d{2}:\d{2} · /);
+    expect(open.textContent).toMatch(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2} · \d{1,2}:\d{2} [AP]M · /);
     expect(open.textContent).toContain('· USD · High impact: CPI m/m');
     expect(screen.getByTestId('agenda-numbers').textContent).toBe('Forecast 0.3% · Previous 0.2%');
     expect(screen.getByTestId('agenda-what').textContent).toContain('Consumer inflation; a higher number tends to support the dollar');
@@ -202,27 +202,27 @@ describe('Agenda: dia, data e hora no fuso do aparelho', () => {
   const at = { eventAt: '2026-12-12T08:30:00.000Z', allDay: false };
 
   it.each([
-    ['America/Sao_Paulo', 'Sat, Dec 12 · 05:30', 'GMT-3'],
-    ['Asia/Jerusalem', 'Sat, Dec 12 · 10:30', 'GMT+2'],
-    ['Europe/Rome', 'Sat, Dec 12 · 09:30', 'GMT+1'],
+    ['America/Sao_Paulo', 'Sat, Dec 12 · 5:30 AM', 'GMT-3'],
+    ['Asia/Jerusalem', 'Sat, Dec 12 · 10:30 AM', 'GMT+2'],
+    ['Europe/Rome', 'Sat, Dec 12 · 9:30 AM', 'GMT+1'],
   ])('%s', (tz, when, offset) => {
     process.env.TZ = tz;
     expect(formatEventWhen(at, 'en-US', 'All day')).toBe(when);
     expect(deviceOffsetLabel(Date.parse(at.eventAt))).toBe(offset);
   });
 
-  it('formato de cada idioma, 24h, e dia todo', () => {
+  it('formato de cada idioma: 24h fora do ingles, e dia todo', () => {
     process.env.TZ = 'America/Sao_Paulo';
-    expect(formatEventWhen(at, 'pt-BR', 'Dia todo')).toMatch(/^sáb\.?, 12 de dez\.? · 05:30$/);
-    expect(formatEventWhen(at, 'de-DE', 'Ganztägig')).toContain('05:30');
-    expect(formatEventWhen(at, 'ja-JP', '終日')).toMatch(/12月12日.*05:30$/);
+    expect(formatEventWhen(at, 'pt-BR', 'Dia todo')).toMatch(/^sáb\.?, 12 de dez\.? · 0?5:30$/);
+    expect(formatEventWhen(at, 'de-DE', 'Ganztägig')).toMatch(/ · 0?5:30$/);
+    expect(formatEventWhen(at, 'ja-JP', '終日')).toMatch(/12月12日.*[^\d]0?5:30$/);
     expect(formatEventWhen({ ...at, allDay: true }, 'en-US', 'All day')).toBe('Sat, Dec 12 · All day');
   });
 
   it('cartao mostra data e hora, grupo com a data e a linha do fuso', () => {
     state = { data: week([ev()]) };
     show(<AgendaPage onStartAnalysis={() => {}} />);
-    expect(screen.getAllByTestId('agenda-when')[0].textContent).toMatch(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2} · \d{2}:\d{2}$/);
+    expect(screen.getAllByTestId('agenda-when')[0].textContent).toMatch(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2} · \d{1,2}:\d{2} [AP]M$/);
     expect(screen.getByTestId('agenda-timezone').textContent).toMatch(/^Times in your time zone \(GMT/);
     expect(screen.getAllByRole('heading', { level: 2 })[0].textContent).toMatch(/^(Today|Tomorrow) · [A-Z][a-z]{2} \d{1,2}$/);
   });
