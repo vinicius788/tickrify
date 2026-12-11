@@ -5,7 +5,7 @@ import { formatNumber } from '@/lib/i18n';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { track } from '@/lib/analytics';
 import { displayAsset } from '@/lib/api';
-import { eventTouches, formatCountdown, localDayKey, minutesFromNow, nextStrongEvent, useAgendaWeek, type AgendaEvent, type AgendaWeek } from '@/lib/agenda';
+import { deviceOffsetLabel, eventTouches, formatCountdown, formatEventTime, formatEventWhen, localDayKey, minutesFromNow, nextStrongEvent, useAgendaWeek, type AgendaEvent, type AgendaWeek } from '@/lib/agenda';
 import EmptyState, { ErrorState, LoadingState } from './EmptyState';
 import AssetMark from './AssetMark';
 
@@ -82,10 +82,12 @@ const AgendaPage = ({ eyebrow, onStartAnalysis }: { eyebrow?: ReactNode; onStart
   const dayLabel = (key: string) => {
     const today = localDayKey(now);
     const tomorrow = localDayKey(now + 24 * 3_600_000);
-    if (key === today) return g.today;
-    if (key === tomorrow) return g.tomorrow;
     const [y, m, d] = key.split('-').map(Number);
-    return new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'short' }).format(new Date(y, m - 1, d));
+    const date = new Date(y, m - 1, d);
+    const short = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(date);
+    if (key === today) return `${g.today} · ${short}`;
+    if (key === tomorrow) return `${g.tomorrow} · ${short}`;
+    return new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'short' }).format(date);
   };
   const earlierCount = earlier.reduce((n, [, list]) => n + list.length, 0);
   const renderDays = (days: Array<[string, AgendaEvent[]]>) =>
@@ -93,7 +95,7 @@ const AgendaPage = ({ eyebrow, onStartAnalysis }: { eyebrow?: ReactNode; onStart
       <section key={key} aria-label={dayLabel(key)} data-testid={`agenda-day-${key}`} className="flex flex-col gap-2">
         <h2 className="tk-eyebrow px-1 text-[13px] font-semibold text-[var(--text-secondary)]">{dayLabel(key)}</h2>
         <ul className="flex flex-col gap-2.5">
-          {list.map((e) => <EventCard key={e.id} event={e} week={week as AgendaWeek} onlyMine={onlyMine} now={now} locale={locale} day={dayLabel(key)} />)}
+          {list.map((e) => <EventCard key={e.id} event={e} week={week as AgendaWeek} onlyMine={onlyMine} now={now} locale={locale} />)}
         </ul>
       </section>
     ));
@@ -104,6 +106,7 @@ const AgendaPage = ({ eyebrow, onStartAnalysis }: { eyebrow?: ReactNode; onStart
         {eyebrow}
         <h1 className="mt-0.5 text-[26px] font-bold tracking-[-0.045em] text-[var(--text-primary)] md:text-[30px]">{g.title}</h1>
         <p className="mt-1.5 max-w-2xl text-[13px] text-[var(--text-secondary)]">{g.subtitle}</p>
+        <p data-testid="agenda-timezone" className="mt-1 text-xs text-[var(--text-faint)]">{fill(g.timeZoneNote, { tz: deviceOffsetLabel(now) })}</p>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -172,7 +175,7 @@ export default AgendaPage;
  * direcao pela posicao da moeda no par), historico de cripto/indice e o aviso
  * de risco. Sem familia: so a frase generica e o aviso.
  */
-function EventCard({ event, week, onlyMine, now, locale, day }: { event: AgendaEvent; week: AgendaWeek; onlyMine: boolean; now: number; locale: string; day: string }) {
+function EventCard({ event, week, onlyMine, now, locale }: { event: AgendaEvent; week: AgendaWeek; onlyMine: boolean; now: number; locale: string }) {
   const { t, language } = useLanguage();
   const g = t.agenda;
   const [open, setOpen] = useState(false);
@@ -182,7 +185,7 @@ function EventCard({ event, week, onlyMine, now, locale, day }: { event: AgendaE
   // Os ativos da pessoa primeiro; depois o resto do mapa do calendario, sem repetir.
   const assets = [...new Set([...mine, ...event.affectedSymbols])];
   const shown = assets.slice(0, ASSETS_SHOWN);
-  const time = event.allDay ? g.allDay : new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(new Date(event.eventAt));
+  const when = formatEventWhen(event, locale, g.allDay);
   const countdown = minutes >= 0 && minutes < 24 * 60 ? (minutes === 0 ? g.now : fill(g.inTime, { time: formatCountdown(minutes, g) })) : null;
   const num = (v: number) => formatNumber(v, language, { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 2 });
   const signed = (v: number) => `${v > 0 ? '+' : ''}${num(v)}`;
@@ -256,7 +259,7 @@ function EventCard({ event, week, onlyMine, now, locale, day }: { event: AgendaE
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[15px] font-semibold leading-snug text-[var(--text-primary)]">
-                  <span className="tabular-nums">{`${day} ${time}`}</span>
+                  <span className="tabular-nums">{when}</span>
                   {` · ${event.currency} · ${impactLabel}: `}
                   <span className="font-bold tracking-[-0.02em]">{event.title}</span>
                 </p>
@@ -289,7 +292,7 @@ function EventCard({ event, week, onlyMine, now, locale, day }: { event: AgendaE
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] tabular-nums text-[var(--text-secondary)]">
-                  <span className="font-semibold text-[var(--text-primary)]">{time}</span>
+                  <span data-testid="agenda-when" className="font-semibold text-[var(--text-primary)]">{when}</span>
                   {countdown ? (
                     <span key="countdown" data-testid="agenda-countdown" className="rounded-full bg-[var(--fill-2)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-primary)]">{countdown}</span>
                   ) : null}
@@ -352,7 +355,7 @@ export function AgendaStrip({ base }: { base: string }) {
   const { event, assets } = next;
   const minutes = minutesFromNow(event, now);
   const day = localDayKey(event.eventAt) === localDayKey(now) ? g.today : g.tomorrow;
-  const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(new Date(event.eventAt));
+  const time = formatEventTime(event.eventAt, locale);
   const when = `${day.toLocaleLowerCase(locale)} ${time} (${fill(g.inTime, { time: formatCountdown(minutes, g) })})`;
   return (
     <Link

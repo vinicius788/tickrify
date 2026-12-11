@@ -1714,6 +1714,7 @@ export default {
     impactAll: "高と中",
     today: "今日",
     tomorrow: "明日",
+    timeZoneNote: "時刻はお使いのタイムゾーン ({tz})",
     earlier: "今週の過去分 ({n})",
     hideEarlier: "過去の日を隠す",
     now: "今",

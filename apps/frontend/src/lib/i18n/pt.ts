@@ -1728,6 +1728,7 @@ export default {
     impactAll: "Alto e médio",
     today: "Hoje",
     tomorrow: "Amanhã",
+    timeZoneNote: "Horários no seu fuso ({tz})",
     earlier: "Antes nesta semana ({n})",
     hideEarlier: "Esconder dias anteriores",
     now: "Agora",

@@ -1714,6 +1714,7 @@ export default {
     impactAll: "Hoch und mittel",
     today: "Heute",
     tomorrow: "Morgen",
+    timeZoneNote: "Zeiten in deiner Zeitzone ({tz})",
     earlier: "Früher in dieser Woche ({n})",
     hideEarlier: "Frühere Tage ausblenden",
     now: "Jetzt",

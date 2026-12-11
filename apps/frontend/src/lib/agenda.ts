@@ -84,6 +84,27 @@ export function localDayKey(iso: string | number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+/** "Fri, Dec 12" no idioma, no fuso do aparelho. */
+export function formatEventDay(iso: string | number, locale: string): string {
+  return new Intl.DateTimeFormat(locale, { weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(iso));
+}
+
+/** "05:30" (24h) no fuso do aparelho. */
+export function formatEventTime(iso: string | number, locale: string): string {
+  return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
+}
+
+/** "Fri, Dec 12 · 05:30"; dia todo vira "Fri, Dec 12 · All day". */
+export function formatEventWhen(event: Pick<AgendaEvent, 'eventAt' | 'allDay'>, locale: string, allDayLabel: string): string {
+  return `${formatEventDay(event.eventAt, locale)} · ${event.allDay ? allDayLabel : formatEventTime(event.eventAt, locale)}`;
+}
+
+/** "GMT-3" do aparelho (sem `timeZone` fixo). */
+export function deviceOffsetLabel(at: number = Date.now()): string {
+  const part = new Intl.DateTimeFormat('en-US', { timeZoneName: 'shortOffset' }).formatToParts(new Date(at)).find((p) => p.type === 'timeZoneName');
+  return part?.value ?? 'GMT';
+}
+
 /** Proximo evento High dos ativos da pessoa nas proximas 24h (faixa do inicio). */
 export function nextStrongEvent(week: AgendaWeek | undefined, now: number): { event: AgendaEvent; assets: string[] } | null {
   if (!week || week.degraded || week.myAssets.length === 0) return null;

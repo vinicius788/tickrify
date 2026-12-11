@@ -1714,6 +1714,7 @@ export default {
     impactAll: "Fort et moyen",
     today: "Aujourd'hui",
     tomorrow: "Demain",
+    timeZoneNote: "Heures dans votre fuseau horaire ({tz})",
     earlier: "Plus tôt cette semaine ({n})",
     hideEarlier: "Masquer les jours passés",
     now: "Maintenant",
