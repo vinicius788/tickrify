@@ -1,4 +1,5 @@
 import {
+  CHECKOUT_EXPIRED_AUDIT_ACTION,
   LifecycleDeps,
   LifecycleKind,
   lifecycleAuditAction,
@@ -259,6 +260,35 @@ describe('lifecycle emails', () => {
     // Segunda volta: ja recebeu, nao repete.
     await runLifecycleSweep(deps);
     expect(sent.filter((m) => m.kind === 'checkout_winback')).toHaveLength(1);
+  });
+
+  it('winback: nao sai para quem recebeu o link de recuperacao depois desse checkout; quem nao recebeu continua recebendo', async () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const checkoutAt = new Date(NOW.getTime() - 4 * DAY);
+    const { deps, sent } = makeDeps({
+      enabled: true,
+      users: [
+        { id: 'linked', email: 'linked@x.com', name: null },
+        { id: 'nolink', email: 'nolink@x.com', name: null },
+        { id: 'oldlink', email: 'oldlink@x.com', name: null },
+      ],
+      audits: [
+        // Link da Stripe 24h depois deste checkout: mesmo ciclo.
+        { action: CHECKOUT_EXPIRED_AUDIT_ACTION, targetUserId: 'linked', createdAt: new Date(checkoutAt.getTime() + DAY) },
+        // Link de um ciclo ANTERIOR (antes deste checkout): nao conta.
+        { action: CHECKOUT_EXPIRED_AUDIT_ACTION, targetUserId: 'oldlink', createdAt: new Date(checkoutAt.getTime() - 9 * DAY) },
+      ],
+      checkoutSessions: [
+        { targetUserId: 'linked', createdAt: checkoutAt },
+        { targetUserId: 'nolink', createdAt: checkoutAt },
+        { targetUserId: 'oldlink', createdAt: checkoutAt },
+      ],
+    });
+
+    const counts = await runLifecycleSweep(deps);
+    expect(counts.checkout_winback).toBe(2);
+    const winback = sent.filter((m) => m.kind === 'checkout_winback').map((m) => m.to).sort();
+    expect(winback).toEqual(['nolink@x.com', 'oldlink@x.com']);
   });
 
   it('winback: texto honesto, sem erro inventado, link do semanal e descadastro', () => {

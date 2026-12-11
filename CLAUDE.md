@@ -256,7 +256,8 @@ Detalhe de cada item: `_local/CLAUDE-historico-ate-2026-12-10.md` (grep pelo nom
 - **Recuperacao (11/12):** sessao com `after_expiration.recovery`; webhook
   `checkout.session.expired` manda o link (`mail/checkout-expired-email.ts`, chave
   `EMAIL_CHECKOUT_RECOVERY`, 1 a cada 7 dias); PostHog `checkout_recovery_email_sent`
-  e `checkout_recovered` (`recovered_from`). Portal por API (`ensurePortalConfiguration`, cancelar no fim do periodo).
+  e `checkout_recovered` (`recovered_from`). Abandono = e-mail de 1h (semanal) + link
+  em 24h; winback de 3 dias so para quem nao recebeu o link depois daquele checkout. Portal por API (`ensurePortalConfiguration`, cancelar no fim do periodo).
   Ex-assinante = modo leitura.
 - **Afiliados** (`modules/affiliates`): aprovar no /admin so libera se a Stripe criar
   o promotion code no cupom de `STRIPE_AFFILIATE_COUPON_ID`. 20% por 12 meses, saque

@@ -7,6 +7,8 @@
  *                      (texto muda se a Stripe registrou recusa do banco)
  *   checkout_winback   3 a 30 dias depois de abrir o checkout, sem assinatura
  *                      (05/10/2026): segundo e ultimo toque, com o semanal.
+ *                      Nao sai para quem recebeu o link de recuperacao da Stripe
+ *                      (checkout-expired-email.ts) depois desse checkout (11/12/2026).
  *                      Honesto de proposito: nao inventa erro do nosso lado
  *                      (a Stripe registrou saldo insuficiente e recusa do banco).
  *   second_analysis    24h a 72h depois da UNICA analise concluida, sem
@@ -88,6 +90,8 @@ export const TRIAL_EMAIL_KINDS: readonly TrialEmailKind[] = [
 
 export const UNSUBSCRIBE_AUDIT_ACTION = 'email_unsubscribed';
 export const lifecycleAuditAction = (kind: LifecycleKind) => `lifecycle:${kind}`;
+/** E-mail do link de recuperacao da Stripe (checkout-expired-email.ts, pelo webhook). */
+export const CHECKOUT_EXPIRED_AUDIT_ACTION = 'lifecycle:checkout_expired';
 
 const HOUR = 60 * 60 * 1000;
 export const WINDOWS: Record<LifecycleKind, { minAgeMs: number; maxAgeMs: number }> = {
@@ -763,6 +767,13 @@ async function winbackCandidates(deps: LifecycleDeps, now: Date) {
       select: { id: true },
     });
     if (recent) continue;
+    // Recebeu o link de recuperacao deste checkout (decisao do dono, 11/12/2026):
+    // o link ja foi o segundo toque, o winback fica so para quem nao o recebeu.
+    const gotRecoveryLink = await deps.prisma.adminAudit.findFirst({
+      where: { action: CHECKOUT_EXPIRED_AUDIT_ACTION, targetUserId: userId, createdAt: { gte: row.createdAt } },
+      select: { id: true },
+    });
+    if (gotRecoveryLink) continue;
     const user = await deps.prisma.user.findUnique({ where: { id: userId }, select: { email: true, name: true } });
     if (!user?.email) continue;
     out.push({ userId, email: user.email, name: user.name });

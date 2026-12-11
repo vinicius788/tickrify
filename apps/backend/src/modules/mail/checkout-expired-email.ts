@@ -15,6 +15,9 @@
  * - No maximo 1 por pessoa a cada 7 dias (AdminAudit `lifecycle:checkout_expired`).
  *   O prefixo `lifecycle:` tambem entra na regra geral dos e-mails de ciclo
  *   de vida: nunca dois em 20h para a mesma pessoa, nos dois sentidos.
+ * - Sequencia do abandono: 1h (checkout_recovery, semanal), 24h (este, link da
+ *   Stripe). O winback de 3 dias nao sai para quem recebeu este depois do
+ *   mesmo checkout (lifecycle-email.ts, winbackCandidates).
  * - Nunca para quem tem assinatura ativa, nunca para quem se descadastrou,
  *   nunca sem link de descadastro.
  * - Marca gravada ANTES de enviar; envio recusado pelo provedor tira a marca.
@@ -22,6 +25,7 @@
  */
 import type { PrismaClient } from '@prisma/client';
 import {
+  CHECKOUT_EXPIRED_AUDIT_ACTION,
   ONE_EMAIL_PER_MS,
   UNSUBSCRIBE_AUDIT_ACTION,
   letter,
@@ -30,7 +34,7 @@ import {
 } from './lifecycle-email';
 import { cleanFirstName } from './welcome-email';
 
-export const CHECKOUT_EXPIRED_AUDIT_ACTION = 'lifecycle:checkout_expired';
+export { CHECKOUT_EXPIRED_AUDIT_ACTION };
 export const CHECKOUT_EXPIRED_EVERY_MS = 7 * 24 * 60 * 60 * 1000;
 /** Sessao expirada antes disto do `expires_at` foi expirada por alguem, nao pelo tempo. */
 const NATURAL_EXPIRY_SLACK_S = 5 * 60;
