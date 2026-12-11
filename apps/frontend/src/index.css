@@ -886,25 +886,6 @@
 }
 .tk-scanbox img { display: block; width: 100%; }
 .tk-scan { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-/* Banda larga e quase invisível com um fio nítido na frente: é o fio que lê
-   como "passando por cima", a banda só dá a direção. */
-.tk-scan::before {
-  content: '';
-  position: absolute; top: 0; bottom: 0; left: 0; width: 34%;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    var(--scan-sweep-faint) 62%,
-    var(--scan-sweep-soft) 93%,
-    var(--scan-sweep) 100%
-  );
-  transform: translateX(-100%);
-  animation: tk-scan-sweep 2.8s cubic-bezier(0.45, 0, 0.25, 1) infinite;
-}
-@keyframes tk-scan-sweep {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(194%); }
-}
 .tk-scan-meta {
   display: flex; justify-content: space-between; align-items: center; gap: 16px;
   margin-top: 16px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--scan-meta);
@@ -925,31 +906,22 @@
 .tk-phase.is-now i { animation: tk-phase-pulse 1.5s ease-in-out infinite; }
 @keyframes tk-phase-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
 @media (prefers-reduced-motion: reduce) {
-  .tk-scan::before { animation: none; opacity: 0; }
   .tk-phase.is-now i { animation: none; }
 }
 
-/* Laser do modelo (tkaScan, 09/12/2026): faixa verde que desce sozinha, em loop,
-   sobre o grafico em leitura. Forte no carregamento, suave na area de soltar. */
-@keyframes tk-laser { 0% { top: -12%; } 100% { top: 100%; } }
-.tk-scanwrap--app .tk-scan::before { content: none; }
-.tk-scanwrap--app .tk-scan::after,
+/* Laser (tkaScan, 11/12/2026): linha fina de 2px com brilho curto, descendo em loop sobre o
+   grafico. O mesmo no carregamento do painel, no /try e, mais fraco, na area de soltar. */
+@keyframes tk-laser { 0% { top: -2%; } 100% { top: 101%; } }
+.tk-scan::after,
 .tk-drop-scan {
-  content: ''; position: absolute; left: 0; right: 0; pointer-events: none;
+  content: ''; position: absolute; left: 0; right: 0; top: -2%; height: 2px; pointer-events: none;
+  background: var(--laser);
+  box-shadow: 0 0 6px 1px var(--laser-glow);
+  animation: tk-laser 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
-.tk-scanwrap--app .tk-scan::after {
-  height: 14%;
-  background: linear-gradient(180deg, var(--laser-clear), var(--laser-mid) 70%, var(--laser) 100%);
-  box-shadow: 0 2px 18px var(--laser-glow);
-  animation: tk-laser 2.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
-}
-.tk-drop-scan {
-  height: 18%;
-  background: linear-gradient(180deg, var(--laser-clear), var(--laser-soft-mid) 80%, var(--laser-soft));
-  animation: tk-laser 3.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
-}
+.tk-drop-scan { opacity: 0.45; animation-duration: 3.6s; }
 @media (prefers-reduced-motion: reduce) {
-  .tk-scanwrap--app .tk-scan::after, .tk-drop-scan { animation: none; display: none; }
+  .tk-scan::after, .tk-drop-scan { animation: none; display: none; }
 }
 
 /* Carregamento no painel (visual de 07/12/2026): cartao escuro e etapas em pilulas. */
