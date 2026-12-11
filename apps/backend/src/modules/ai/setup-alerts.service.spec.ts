@@ -386,7 +386,7 @@ describe('alerta do My assets (sem analise)', () => {
     await expect(off.setAssetAlerts(user, { symbol: 'BTCUSDT', referencePrice: 100, levels: [104] }, { isSubscriber: true }))
       .rejects.toMatchObject({ response: { code: 'alerts_unavailable' } });
     // Os alertas de setup seguem valendo.
-    await expect(off.list('u1')).resolves.toEqual({ items: [], unseen: 0 });
+    await expect(off.list('u1')).resolves.toEqual({ items: [] });
   });
 
   it('lista so os sem setup: ativos valendo e disparados nao vistos de um dia', async () => {
@@ -432,7 +432,7 @@ describe('SetupsController (alertas): conta travada', () => {
 
   it('a lista responde pausada, com o ativo para o paywall e nenhum alerta', async () => {
     const { controller, alerts } = locked();
-    await expect(controller.listAlerts(me, {})).resolves.toMatchObject({ paused: true, pausedSymbol: 'XAUUSD', items: [], unseen: 0 });
+    await expect(controller.listAlerts(me, {})).resolves.toMatchObject({ paused: true, pausedSymbol: 'XAUUSD', items: [] });
     expect(alerts.list).not.toHaveBeenCalled();
   });
 });
@@ -830,8 +830,8 @@ describe('SetupAlertsService.watching', () => {
     expect((await service.watching('u1')).items[0].watch).toMatchObject({ outcome: 'reached', afterReach: 'target' });
   });
 
-  it('encerrado ha mais de 7 dias sai da secao', async () => {
-    const { service } = await serviceWith({ rows: [row('w1', ago(9 * 24 * 60 * MIN))], tracks: [context('w1')] });
+  it('encerrado ha mais de 3 dias sai da secao (igual ao CLOSED_VISIBLE_DAYS da tela)', async () => {
+    const { service } = await serviceWith({ rows: [row('w1', ago(4 * 24 * 60 * MIN))], tracks: [context('w1')] });
     expect((await service.watching('u1')).items).toEqual([]);
   });
 
@@ -1161,7 +1161,7 @@ describe('options: alerta automatico na tela do WATCH', () => {
 
   async function options(analysis: unknown, alerts: unknown[], following = true) {
     const made = await ready({ analysis });
-    (made.service as any).list = jest.fn(async () => ({ items: alerts, unseen: 0 }));
+    (made.service as any).list = jest.fn(async () => ({ items: alerts }));
     made.setups.findForAnalysis.mockResolvedValue({ setup: following ? SETUP : null } as any);
     return made.service.options('u', WATCH_BTC.id, false);
   }

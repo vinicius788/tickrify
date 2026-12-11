@@ -77,7 +77,7 @@ export class SetupsController {
     const userId = this.requireId(user);
     const emailEnabled = flagBool(SETUP_ALERT_EMAIL_FLAG);
     if (await this.ai.isFreeLocked(userId)) {
-      return { paused: true, pausedSymbol: await this.alerts.pausedSymbol(userId), items: [], unseen: 0, emailEnabled };
+      return { paused: true, pausedSymbol: await this.alerts.pausedSymbol(userId), items: [], emailEnabled };
     }
     return { paused: false, pausedSymbol: null, ...(await this.alerts.list(userId, { setupId: query.setupId ?? null })), emailEnabled };
   }

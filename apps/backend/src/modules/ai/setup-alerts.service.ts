@@ -105,8 +105,8 @@ export const ALERT_RULES = {
 /** Aba Watching do painel. */
 export const WATCHING_RULES = {
   lookbackMs: 21 * 24 * HOUR,
-  /** WATCH encerrado continua na secao por este tempo. */
-  closedVisibleMs: 7 * 24 * HOUR,
+  /** WATCH encerrado continua na secao por este tempo (igual ao CLOSED_VISIBLE_DAYS da tela). */
+  closedVisibleMs: 3 * 24 * HOUR,
   /** Preco mais velho que isto nao vira "distancia atual" (fora do fim de semana do forex). */
   priceFreshMs: 2 * HOUR,
   maxItems: 20,
@@ -1034,8 +1034,7 @@ export class SetupAlertsService implements OnModuleInit {
 
   /**
    * Alertas da pessoa: ativos e disparados recentes (7 dias; 30 na pagina do
-   * setup), com o ultimo preco checado do ativo. `unseen` = disparados que a
-   * pessoa ainda nao abriu.
+   * setup), com o ultimo preco checado do ativo.
    */
   async list(userId: string, options: { setupId?: string | null } = {}) {
     this.assertReady();
@@ -1053,13 +1052,12 @@ export class SetupAlertsService implements OnModuleInit {
       ORDER BY (a."status" = 'triggered' AND a."seenAt" IS NULL) DESC, a."triggeredAt" DESC NULLS LAST, a."createdAt" DESC, a."id" DESC
       LIMIT 100
     `;
-    const items = rows.map(toView);
-    return { items, unseen: items.filter((a) => a.status === 'triggered' && !a.seenAt).length };
+    return { items: rows.map(toView) };
   }
 
   /**
    * Aba Watching do painel: os WATCH valendo e os encerrados
-   * ha ate 7 dias, com o alerta do nivel e o ultimo preco checado. O que o preco
+   * ha ate 3 dias, com o alerta do nivel e o ultimo preco checado. O que o preco
    * fez vem so do rastreador (ou do proprio alerta, antes da linha existir).
    * Informacao de mercado: nada aqui entra em acerto, P&L ou estatistica.
    */
