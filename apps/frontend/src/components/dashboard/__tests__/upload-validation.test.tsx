@@ -93,8 +93,12 @@ describe('chart upload validation', () => {
       await screen.findByAltText('Your entry chart');
     };
 
-    it('os 3 espacos tem rotulo e dica', async () => {
+    it('os 2 espacos extras tem rotulo na tela e as dicas dos 3 ficam no guia', async () => {
       await open();
+      expect(screen.getByText('Higher timeframe: direction')).toBeTruthy();
+      expect(screen.getByText('Middle timeframe: setup')).toBeTruthy();
+      expect(screen.queryByText('Between the two. Example: 1H for a 5m entry.')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'How to choose your charts' }));
       expect(screen.getByText("The timeframe you'll trade. Your plan (entry, stop, target) comes from this one.")).toBeTruthy();
       expect(screen.getByText('Higher timeframe: direction')).toBeTruthy();
       expect(screen.getByText('About 4 to 6 times your entry timeframe or more. Example: 4H for a 5m entry.')).toBeTruthy();

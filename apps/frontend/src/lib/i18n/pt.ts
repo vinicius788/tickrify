@@ -514,7 +514,6 @@ export default {
       directionChartHint: "Cerca de 4 a 6 vezes o seu tempo de entrada ou mais. Exemplo: 4H para uma entrada no 5m.",
       setupChart: "Tempo do meio: setup",
       setupChartHint: "Entre os dois. Exemplo: 1H para uma entrada no 5m.",
-      optional: "opcional",
       guideTitle: "Como escolher seus gráficos",
       guideIntro: "Leia o mercado de cima para baixo: o tempo maior define a direção, o do meio mostra o setup e o seu gráfico de entrada marca o momento do trade.",
       guideExamplesTitle: "Exemplos:",

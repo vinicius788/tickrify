@@ -507,7 +507,6 @@ export default {
       directionChartHint: "エントリー足の約4〜6倍以上。例：5分足のエントリーなら4時間足。",
       setupChart: "中間足：セットアップ",
       setupChartHint: "2つの間の時間足。例：5分足のエントリーなら1時間足。",
-      optional: "任意",
       guideTitle: "チャートの選び方",
       guideIntro: "相場は上から下へ読みます。上位足が方向を決め、中間足がセットアップを示し、エントリー用チャートでタイミングを計ります。",
       guideExamplesTitle: "例：",

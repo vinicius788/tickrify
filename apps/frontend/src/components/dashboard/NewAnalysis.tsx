@@ -434,10 +434,11 @@ const NewAnalysis = ({ onStartAnalysis, allowHigherTimeframes = true, setupUpdat
       {setupUpdate ? <SetupUpdateBanner context={setupUpdate} deep={null} /> : null}
       <Stepper active={2} />
       {fileError && <p role="alert" className="text-sm leading-relaxed text-[var(--signal-sell)]">{t.commercial[fileError]}</p>}
-      <div className="flex flex-wrap items-start gap-2.5">
-        {/* Grafico principal: fundo escuro, selo "Chart ready" e trocar. */}
-        <div className="relative aspect-[16/10] min-w-0 flex-[999_1_520px] overflow-hidden rounded-[24px] bg-[var(--media-bg)]">
-          {mainPreview && <img src={mainPreview} alt={u.mainChart} className="h-full w-full object-contain" />}
+      {/* NewAnalysis.dc.html: as duas colunas com a mesma altura. O print ocupa a area inteira do
+          grafico (object-contain, centralizado, fundo neutro), sem corte nem distorcao. */}
+      <div className="flex flex-col gap-2.5 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-stretch xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div data-testid="main-chart" className="relative aspect-[16/10] min-w-0 overflow-hidden rounded-[24px] bg-[var(--media-bg)] lg:aspect-auto lg:min-h-[400px]">
+          {mainPreview && <img src={mainPreview} alt={u.mainChart} className="absolute inset-0 h-full w-full object-contain" />}
           <span className="absolute left-3.5 top-3.5 inline-flex items-center gap-1.5 rounded-full bg-[var(--island-btn-bg)] px-[11px] py-1.5 text-xs font-semibold text-[var(--island-btn-fg)]">
             <Check className="h-3.5 w-3.5" /> {u.chartReady}
           </span>
@@ -449,7 +450,7 @@ const NewAnalysis = ({ onStartAnalysis, allowHigherTimeframes = true, setupUpdat
             {u.change}
           </button>
         </div>
-        <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-2.5 md:max-w-[380px]">
+        <div className="flex min-w-0 flex-col gap-2.5">
         <div className="flex flex-col rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
           {/* Qual ativo e este: so para quem tem lista no My assets, e fora da atualizacao de setup. */}
           {assetChoices && assetChoices.symbols.length > 0 && !setupUpdate ? (
@@ -538,23 +539,23 @@ const NewAnalysis = ({ onStartAnalysis, allowHigherTimeframes = true, setupUpdat
             )}
           </div>
         </div>
-          {/* Timeframes maiores (top-down) — somente assinante */}
+          {/* Timeframes maiores (top-down), so assinante: os dois espacos lado a lado numa linha;
+              as explicacoes de cada um ficam no "How to choose your charts". */}
           {allowHigherTimeframes && (
-            <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3.5">
+            <div data-testid="higher-tfs" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3.5">
               <p className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--text-primary)]">
                 <Layers className="h-4 w-4 text-[var(--text-faint)]" />
                 {u.higherTfs} <span className="font-normal text-[var(--text-secondary)]">({u.higherTfsTag})</span>
               </p>
-              <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-faint)]">{u.mainChartHint}</p>
 
-              <div className="mt-2.5 grid gap-1.5">
+              <div className="mt-2.5 grid grid-cols-2 gap-1.5">
                 {EXTRA_SLOTS.map((role, i) => {
                   const h = htf[i];
                   const label = role === 'direction' ? u.directionChart : u.setupChart;
                   return (
-                    <div key={role} className="flex items-start gap-2.5 rounded-xl bg-[var(--fill-2)] p-2">
+                    <div key={role} className="flex min-w-0 flex-col gap-1.5 rounded-xl bg-[var(--fill-2)] p-2">
                       {h ? (
-                        <div className="relative h-12 w-[72px] shrink-0 overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-base)]">
+                        <div className="relative h-12 w-full overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-base)]">
                           <img src={h.url} alt={label} className="h-full w-full object-contain" />
                           <button
                             type="button"
@@ -572,40 +573,33 @@ const NewAnalysis = ({ onStartAnalysis, allowHigherTimeframes = true, setupUpdat
                             e.preventDefault();
                             pushHtf(i, e.dataTransfer.files?.[0]);
                           }}
-                          className="flex h-12 w-[72px] shrink-0 cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-[var(--border-default)] text-[var(--text-secondary)] transition-colors hover:border-[var(--signal-buy-border)] hover:text-[var(--text-primary)]"
+                          className="flex h-12 w-full cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-[var(--border-default)] text-[var(--text-secondary)] transition-colors hover:border-[var(--signal-buy-border)] hover:text-[var(--text-primary)]"
                         >
                           <Plus className="h-4 w-4" aria-hidden="true" />
                           <span className="sr-only">{u.dragOrClick}</span>
                           <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" aria-label={label} onChange={addHtf(i)} />
                         </label>
                       )}
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold text-[var(--text-primary)]">
-                          {label} <span className="font-normal text-[var(--text-secondary)]">({u.optional})</span>
-                        </p>
-                        <p className="mt-0.5 text-[11px] leading-snug text-[var(--text-secondary)]">
-                          {role === 'direction' ? u.directionChartHint : u.setupChartHint}
-                        </p>
-                        {h ? (
-                          <div key="tf" role="group" aria-label={`${u.extraTimeframeLabel}: ${label}`} className="mt-1.5 flex flex-wrap gap-1">
-                            {TIMEFRAMES.map((tf) => (
-                              <button
-                                key={tf}
-                                type="button"
-                                aria-pressed={h.tf === tf}
-                                onClick={() => setSlot(i, { ...h, tf: h.tf === tf ? null : tf })}
-                                className={`rounded-full border px-2 py-0.5 text-[11px] transition-colors ${
-                                  h.tf === tf
-                                    ? 'border-transparent bg-[var(--fill-5)] text-[var(--text-primary)]'
-                                    : 'border-[var(--border-default)] text-[var(--text-secondary)] hover:bg-[var(--fill-2)]'
-                                }`}
-                              >
-                                {tf}
-                              </button>
-                            ))}
-                          </div>
-                        ) : null}
-                      </div>
+                      <p className="text-[11px] font-semibold leading-snug text-[var(--text-primary)]">{label}</p>
+                      {h ? (
+                        <div key="tf" role="group" aria-label={`${u.extraTimeframeLabel}: ${label}`} className="flex flex-wrap gap-1">
+                          {TIMEFRAMES.map((tf) => (
+                            <button
+                              key={tf}
+                              type="button"
+                              aria-pressed={h.tf === tf}
+                              onClick={() => setSlot(i, { ...h, tf: h.tf === tf ? null : tf })}
+                              className={`rounded-full border px-2 py-0.5 text-[11px] transition-colors ${
+                                h.tf === tf
+                                  ? 'border-transparent bg-[var(--fill-5)] text-[var(--text-primary)]'
+                                  : 'border-[var(--border-default)] text-[var(--text-secondary)] hover:bg-[var(--fill-2)]'
+                              }`}
+                            >
+                              {tf}
+                            </button>
+                          ))}
+                        </div>
+                      ) : null}
                     </div>
                   );
                 })}
@@ -617,7 +611,7 @@ const NewAnalysis = ({ onStartAnalysis, allowHigherTimeframes = true, setupUpdat
                 </p>
               ) : null}
 
-              <div className="mt-3">
+              <div className="mt-2.5">
                 <button
                   type="button"
                   aria-expanded={guideOpen}
@@ -630,6 +624,11 @@ const NewAnalysis = ({ onStartAnalysis, allowHigherTimeframes = true, setupUpdat
                 {guideOpen ? (
                   <div key="guide" className="mt-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2.5 text-xs leading-relaxed text-[var(--text-secondary)]">
                     <p>{u.guideIntro}</p>
+                    <ul className="mt-2 flex flex-col gap-1">
+                      <li><b className="font-medium text-[var(--text-primary)]">{u.mainChart}:</b> {u.mainChartHint}</li>
+                      <li><b className="font-medium text-[var(--text-primary)]">{u.directionChart}:</b> {u.directionChartHint}</li>
+                      <li><b className="font-medium text-[var(--text-primary)]">{u.setupChart}:</b> {u.setupChartHint}</li>
+                    </ul>
                     <p className="mt-2 font-medium text-[var(--text-primary)]">{u.guideExamplesTitle}</p>
                     <ul className="mt-1 flex flex-col gap-0.5 tabular-nums">
                       {u.guideExamples.map((line) => (

@@ -507,7 +507,6 @@ export default {
       directionChartHint: "Etwa 4- bis 6-mal dein Einstiegs-Timeframe oder mehr. Beispiel: 4H für einen 5m-Einstieg.",
       setupChart: "Mittlerer Timeframe: Setup",
       setupChartHint: "Zwischen beiden. Beispiel: 1H für einen 5m-Einstieg.",
-      optional: "optional",
       guideTitle: "So wählst du deine Charts",
       guideIntro: "Lies den Markt von oben nach unten: Der höhere Timeframe gibt die Richtung vor, der mittlere zeigt das Setup und dein Einstiegs-Chart bestimmt den Zeitpunkt des Trades.",
       guideExamplesTitle: "Beispiele:",

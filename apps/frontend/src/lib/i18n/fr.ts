@@ -507,7 +507,6 @@ export default {
       directionChartHint: "Environ 4 à 6 fois votre unité d'entrée, ou plus. Exemple : 4H pour une entrée en 5m.",
       setupChart: "Unité intermédiaire : setup",
       setupChartHint: "Entre les deux. Exemple : 1H pour une entrée en 5m.",
-      optional: "optionnel",
       guideTitle: "Comment choisir vos graphiques",
       guideIntro: "Lisez le marché du haut vers le bas : l'unité supérieure donne la direction, l'intermédiaire montre le setup et votre graphique d'entrée fixe le moment du trade.",
       guideExamplesTitle: "Exemples :",

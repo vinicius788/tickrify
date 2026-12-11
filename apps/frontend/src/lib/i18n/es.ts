@@ -507,7 +507,6 @@ export default {
       directionChartHint: "Unas 4 a 6 veces tu temporalidad de entrada o más. Ejemplo: 4H para una entrada en 5m.",
       setupChart: "Temporalidad intermedia: setup",
       setupChartHint: "Entre las dos. Ejemplo: 1H para una entrada en 5m.",
-      optional: "opcional",
       guideTitle: "Cómo elegir tus gráficos",
       guideIntro: "Lee el mercado de arriba abajo: la temporalidad mayor marca la dirección, la intermedia muestra el setup y tu gráfico de entrada marca el momento del trade.",
       guideExamplesTitle: "Ejemplos:",
