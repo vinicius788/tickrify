@@ -261,14 +261,31 @@ describe('StripeService.createCheckoutSession', () => {
     expect(params.billing_address_collection).toBe('auto');
   });
 
-  it.each(['yearly', 'weekly'] as const)('%s sem campo de codigo digitavel; mensal mantem o campo', async (cycle) => {
-    await service.createCheckoutSession('clerk_1', 'starter', cycle, 'usd');
-    (service as any).checkoutInFlight.clear();
-    await service.createCheckoutSession('clerk_1', 'starter', 'monthly', 'usd');
-    const [[other], [monthly]] = stripe.checkout.sessions.create.mock.calls;
-    expect(other.allow_promotion_codes).toBeUndefined();
-    expect(monthly.allow_promotion_codes).toBe(true);
-    expect(monthly.discounts).toBeUndefined();
+  it.each([
+    ['weekly', 'pricing'],
+    ['monthly', 'pricing'],
+    ['yearly', 'pricing'],
+    ['weekly', 'locked_value'],
+    ['monthly', 'locked_value'],
+    ['yearly', 'last_free_result'],
+    ['monthly', 'upgrade_modal'],
+  ] as const)('%s pela origem %s: campo de codigo aberto e recuperacao ligada', async (cycle, source) => {
+    await service.createCheckoutSession('clerk_1', 'starter', cycle, 'usd', source);
+    const params = stripe.checkout.sessions.create.mock.calls[0][0];
+    expect(params.allow_promotion_codes).toBe(true);
+    expect(params.discounts).toBeUndefined();
+    expect(params.after_expiration).toEqual({ recovery: { enabled: true, allow_promotion_codes: true } });
+    expect(params.metadata).toMatchObject({ userId: 'usr_1', clerkUserId: 'clerk_1', billingCycle: cycle, checkoutSource: source });
+  });
+
+  it('com desconto pre-aplicado: recuperacao ligada, sem campo de codigo (a Stripe nao aceita os dois)', async () => {
+    affiliates.checkoutDiscountFor.mockResolvedValue({ affiliateId: 'aff_1', discount: { promotion_code: 'promo_1' } });
+    await service.createCheckoutSession('clerk_1', 'starter', 'weekly', 'usd', 'locked_value');
+    const params = stripe.checkout.sessions.create.mock.calls[0][0];
+    expect(params.discounts).toEqual([{ promotion_code: 'promo_1' }]);
+    expect(params).not.toHaveProperty('allow_promotion_codes');
+    expect(params.after_expiration).toEqual({ recovery: { enabled: true, allow_promotion_codes: false } });
+    expect(params.metadata).toMatchObject({ affiliateId: 'aff_1', coupon: 'aff:aff_1', checkoutSource: 'locked_value' });
   });
 
   it('a tela de pagamento diz que cancela quando quiser e que as analises chegam logo', async () => {

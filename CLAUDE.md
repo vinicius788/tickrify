@@ -251,8 +251,12 @@ Detalhe de cada item: `_local/CLAUDE-historico-ate-2026-12-10.md` (grep pelo nom
 - **Idempotencia:** `StripeWebhookEvent` por `event.id`; estado sempre RELIDO na
   Stripe; credito com chave `allowance:<assinatura>:<inicio da janela>`.
   **NAO reenviar `invoice.payment_succeeded` antigos pelo painel.**
-- Checkout: cartao, Apple Pay, Google Pay, Link. Recusas sao quase todas falta de
-  saldo. Portal por API (`ensurePortalConfiguration`, cancelar no fim do periodo).
+- Checkout: sem `payment_method_types` (metodos do painel). Campo de codigo em todo
+  ciclo sem desconto pre-aplicado. Recusas sao quase todas falta de saldo.
+- **Recuperacao (11/12):** sessao com `after_expiration.recovery`; webhook
+  `checkout.session.expired` manda o link (`mail/checkout-expired-email.ts`, chave
+  `EMAIL_CHECKOUT_RECOVERY`, 1 a cada 7 dias); PostHog `checkout_recovery_email_sent`
+  e `checkout_recovered` (`recovered_from`). Portal por API (`ensurePortalConfiguration`, cancelar no fim do periodo).
   Ex-assinante = modo leitura.
 - **Afiliados** (`modules/affiliates`): aprovar no /admin so libera se a Stripe criar
   o promotion code no cupom de `STRIPE_AFFILIATE_COUPON_ID`. 20% por 12 meses, saque
@@ -486,7 +490,6 @@ Uma linha cada. Detalhe, SQL e contexto antigos no arquivo historico (grep pela 
 | 03/11 | Supabase Storage: backup local `_local/storage-recompress/backup` apagado em 10/12 (aprovado pelo dono). Ate fim de dezembro decidir Supabase Pro x prints menores. | dono |
 | 13/10 | Antes de ligar Anthropic como provedor principal: atualizar /privacy. Cancelamento: aprovar texto "How to cancel" e e-mail de cancelamento. | dono |
 | 08/10 | Experimento de teste mais longo: so ideia; "3 dias por US$ 1" RECUSADO pelo dono (nao propor de novo). | dono |
-| 05/10 | Decidir `allow_promotion_codes` no anual/semanal (codigo digitado pode valer). | dono |
 | 28/09 | Afiliados: criar cupom 10% `once` e por em `STRIPE_AFFILIATE_COUPON_ID`; marcar `charge.refunded` e `charge.dispute.created` no webhook. | dono |
 | 21/09 | Env vars sem leitor no **Render** (backend; dono decide, conferido em 10/12): `ALLOW_UNAUTHENTICATED`, `CLERK_PUBLISHABLE_KEY`, `CLERK_WEBHOOK_SECRET`, `FREE_ANALYSIS_LIMIT_PER_MONTH`, `STRIPE_PRICE_PRO`, `STRIPE_PRICE_PRO_MONTHLY`, `STRIPE_PRICE_PRO_ANNUAL`, `SUPABASE_ANON_KEY`, `SUPABASE_JWT_SECRET`; e se existirem `AB_PROMPT_V9_PERCENT`, `PROMPT_AUTO_SYNC`, `ENABLE_RR_GUARD`. (`ENABLE_QUICK_GROUNDING` e chave da `FeatureFlag`.) | dono |
 | 21/09 | Env vars sem leitor na **Vercel** (frontend; dono decide, conferido em 10/12): `VITE_ENABLE_DEMO`, `VITE_DEBUG_MODE`. (`VITE_GOOGLE_ADS_ID` TEM leitor em `lib/analytics.ts`.) | dono |

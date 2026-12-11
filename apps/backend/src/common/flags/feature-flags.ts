@@ -170,7 +170,7 @@ export const FLAG_REGISTRY: readonly FlagDefinition[] = [
     type: 'boolean',
     label: 'E-mail de checkout abandonado',
     description:
-      'Um e-mail, uma vez por pessoa, 1h a 24h depois de abrir o checkout sem assinar: link do semanal e, se o banco recusou, a dica de outro cartao ou de liberar compra internacional. DESLIGADO: so loga quem receberia.',
+      'Dois e-mails: (1) uma vez por pessoa, 1h a 24h depois de abrir o checkout sem assinar: link do semanal e, se o banco recusou, a dica de outro cartao ou de liberar compra internacional; (2) quando a sessao expira sozinha (24h), o link de recuperacao da Stripe para o mesmo plano, no maximo 1 a cada 7 dias. DESLIGADO: so loga quem receberia.',
     defaultValue: 'false',
     risk: 'medio',
   },
