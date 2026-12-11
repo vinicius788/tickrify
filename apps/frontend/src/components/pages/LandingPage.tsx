@@ -67,8 +67,8 @@ function Hero() {
   return (
     <section id="top" className="site-hero site-sec-m">
       <div className="site-dots site-hero-dots" aria-hidden="true" />
-      <img className="site-float site-hero-mark site-hero-mark-left" src="/logo.png" alt="" aria-hidden="true" />
-      <img className="site-float site-hero-mark site-hero-mark-right" src="/logo.png" alt="" aria-hidden="true" />
+      <div className="site-float site-hero-mark site-hero-mark-left" aria-hidden="true"><img src="/logo.png" width="507" height="607" decoding="async" fetchPriority="high" alt="" aria-hidden="true" /></div>
+      <div className="site-float site-hero-mark site-hero-mark-right" aria-hidden="true"><img src="/logo.png" width="507" height="607" decoding="async" fetchPriority="high" alt="" aria-hidden="true" /></div>
 
       <div className="site-hero-copy">
         <div className="site-reveal site-chip">

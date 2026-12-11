@@ -375,7 +375,8 @@
 /* ---- seções da landing ---- */
 .site-hero { position: relative; padding: 40px 24px 120px; }
 .site-hero-dots { -webkit-mask-image: radial-gradient(ellipse 55% 60% at 50% 40%, #000 30%, transparent 75%); mask-image: radial-gradient(ellipse 55% 60% at 50% 40%, #000 30%, transparent 75%); }
-.site-hero-mark { position: absolute; pointer-events: none; }
+.site-hero-mark { position: absolute; pointer-events: none; will-change: transform; transform: translateZ(0); }
+.site-hero-mark > img { width: 100%; height: auto; display: block; }
 .site-hero-copy { position: relative; max-width: 880px; margin: 0 auto; text-align: center; }
 .site-hero-copy h1 { margin-top: 28px; }
 .site-words { display: inline-block; height: 1.05em; overflow: hidden; vertical-align: bottom; }
@@ -752,8 +753,10 @@
 @media (min-width: 1024px) { .site-menu { display: none; } }
 .site-promo a b { font-weight: 600; color: var(--s-blue); }
 
-.site-hero-mark-left { left: -170px; top: 40px; width: 430px; --r: -18deg; filter: blur(1.5px) drop-shadow(0 40px 60px rgba(10, 10, 15, 0.25)); opacity: 0.95; }
-.site-hero-mark-right { right: -210px; top: 260px; width: 560px; --r: 14deg; filter: drop-shadow(0 50px 70px rgba(10, 10, 15, 0.3)); animation-delay: -4s; }
+.site-hero-mark-left { left: -170px; top: 40px; width: 430px; --r: -18deg; opacity: 0.95; }
+.site-hero-mark-left > img { filter: blur(1.5px) drop-shadow(0 40px 60px rgba(10, 10, 15, 0.25)); }
+.site-hero-mark-right { right: -210px; top: 260px; width: 560px; --r: 14deg; animation-delay: -4s; }
+.site-hero-mark-right > img { filter: drop-shadow(0 50px 70px rgba(10, 10, 15, 0.3)); }
 .site-hero-copy, .site-floats { z-index: 1; }
 .site-fcard-1 { width: 340px; }
 .site-fcard-2 { width: 340px; margin-top: 70px; }

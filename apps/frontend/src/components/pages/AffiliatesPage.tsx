@@ -66,8 +66,8 @@ const AffiliatesPage = () => {
     <SiteLayout active="affiliates">
       <section className="site-phead">
         <div className="site-dots" aria-hidden="true" />
-        <img className="site-float site-hero-mark site-hero-mark-left" src="/logo.png" alt="" aria-hidden="true" />
-        <img className="site-float site-hero-mark site-hero-mark-right" src="/logo.png" alt="" aria-hidden="true" />
+        <div className="site-float site-hero-mark site-hero-mark-left" aria-hidden="true"><img src="/logo.png" width="507" height="607" decoding="async" fetchPriority="high" alt="" aria-hidden="true" /></div>
+        <div className="site-float site-hero-mark site-hero-mark-right" aria-hidden="true"><img src="/logo.png" width="507" height="607" decoding="async" fetchPriority="high" alt="" aria-hidden="true" /></div>
         <div className="relative" style={{ maxWidth: 860, margin: '0 auto' }}>
           <div className="site-reveal site-chip">Affiliate program</div>
           <h1 className="site-reveal site-h1" style={{ marginTop: 26 }}>
