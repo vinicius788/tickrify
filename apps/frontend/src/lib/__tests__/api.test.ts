@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
-import { APIError, apiClient, fetchWithAuthRetry, useAPIClient } from '@/lib/api';
+import { APIError, apiClient, fetchWithAuthRetry, pollDelayMs, useAPIClient } from '@/lib/api';
 
 const mockGetToken = vi.fn();
 vi.mock('@clerk/clerk-react', () => ({
@@ -208,5 +208,14 @@ describe('apiClient', () => {
     expect((error as APIError).code).toBe('auth_token_failed');
     expect((error as APIError).cause).toBe(original);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('pollDelayMs', () => {
+  it('checa a cada 1 s ate 60 s e a cada 3 s depois', () => {
+    expect(pollDelayMs(0)).toBe(1000);
+    expect(pollDelayMs(30_000)).toBe(1000);
+    expect(pollDelayMs(59_999)).toBe(1000);
+    expect(pollDelayMs(60_000)).toBe(3000);
   });
 });

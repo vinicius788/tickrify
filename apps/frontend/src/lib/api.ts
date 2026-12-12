@@ -701,13 +701,9 @@ class APIClient {
   // 300s cobre 2 tentativas de 120s com backoff. Três tentativas fariam o
   // usuário esperar 6,5 min, o que não é aceitável de qualquer forma.
   private static readonly POLL_TIMEOUT_MS = 300_000;
-  private static readonly POLL_MAX_ATTEMPTS = 90;
-  // Polling rápido: começa em 800ms, cresce 200ms por tentativa, cap de 3s
-  // Antes: 2000ms * attempts (chegava a 10s entre polls — responsável por até 30s de lag)
-  // Agora: análise concluída em 15s é detectada em ~15s (não em 22-30s)
-  private static readonly POLL_BASE_DELAY_MS = 800;
-  private static readonly POLL_DELAY_INCREMENT_MS = 200;
-  private static readonly POLL_MAX_DELAY_MS = 3000;
+  // Com 1 s por tentativa (pollDelayMs), 200 tentativas nunca chegam antes do
+  // teto de tempo acima.
+  private static readonly POLL_MAX_ATTEMPTS = 200;
 
   private getAuthHeader(token: string | null): HeadersInit {
     return token ? { 'Authorization': `Bearer ${token}` } : {};
@@ -1384,16 +1380,19 @@ class APIClient {
         );
       }
 
-      const delayMs = Math.min(
-        APIClient.POLL_BASE_DELAY_MS + APIClient.POLL_DELAY_INCREMENT_MS * attempts,
-        APIClient.POLL_MAX_DELAY_MS,
-      );
-      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      await new Promise((resolve) => setTimeout(resolve, pollDelayMs(Date.now() - startedAt)));
       analysis = await this.getAnalysis(analysisId, token, getFreshToken);
     }
 
     return analysis;
   }
+}
+
+// Intervalo entre checagens da analise pendente. A mediana fica pronta em ~22 s,
+// entao checar a cada 1 s ate 60 s; depois disso so analise que caiu em nova
+// tentativa no servidor, checada a cada 3 s.
+export function pollDelayMs(elapsedMs: number): number {
+  return elapsedMs < 60_000 ? 1000 : 3000;
 }
 
 export const apiClient = new APIClient();
