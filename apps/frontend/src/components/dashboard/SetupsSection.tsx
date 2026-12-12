@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Archive } from 'lucide-react';
+import { Archive, Eye, RefreshCw } from 'lucide-react';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { useToast } from '@/hooks/use-toast';
 import { track } from '@/lib/analytics';
@@ -128,7 +128,7 @@ const SetupsSection = ({
   // fica no cartao de boas-vindas e a frase de como comecar, no Today).
   if (!strategySummary && !showList) return null;
 
-  const btn = 'shrink-0 rounded-[9px] px-2.5 py-1 text-center text-[11px] font-semibold transition-opacity';
+  const iconBtn = 'grid h-[28px] w-[28px] shrink-0 place-items-center rounded-[9px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)] disabled:opacity-50';
   return (
     <section aria-label={s.sectionTitle} className="flex flex-col gap-2.5">
       {strategySummary ? (
@@ -177,9 +177,11 @@ const SetupsSection = ({
                     <Link
                       to={`${base}/setups/${encodeURIComponent(setup.id)}`}
                       onClick={() => track('setup_opened', { setupId: setup.id, surface: 'home' })}
-                      className={`${btn} border border-[var(--border-default)] text-[var(--text-primary)] hover:bg-[var(--fill-2)]`}
+                      aria-label={`${s.open} ${setup.symbol ?? ''}`}
+                      title={s.open}
+                      className={iconBtn}
                     >
-                      {s.open}
+                      <Eye className="h-3.5 w-3.5" aria-hidden />
                     </Link>
                     <button
                       type="button"
@@ -187,9 +189,11 @@ const SetupsSection = ({
                         track('setup_update_clicked', { setupId: setup.id });
                         navigate(`${base}/new?setup=${encodeURIComponent(setup.id)}`);
                       }}
-                      className={`${btn} bg-[var(--inverse-bg)] text-[var(--inverse-fg)] hover:opacity-90`}
+                      aria-label={`${s.update} ${setup.symbol ?? ''}`}
+                      title={s.update}
+                      className={iconBtn}
                     >
-                      {s.update}
+                      <RefreshCw className="h-3.5 w-3.5" aria-hidden />
                     </button>
                     <button
                       type="button"
@@ -197,7 +201,7 @@ const SetupsSection = ({
                       disabled={setStatus.isPending}
                       aria-label={`${s.archive} ${setup.symbol ?? ''}`}
                       title={s.archive}
-                      className="grid h-[28px] w-[28px] shrink-0 place-items-center rounded-[9px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)] disabled:opacity-50"
+                      className={iconBtn}
                     >
                       <Archive className="h-3.5 w-3.5" aria-hidden />
                     </button>
