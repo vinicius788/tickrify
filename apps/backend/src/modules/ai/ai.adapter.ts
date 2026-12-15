@@ -1,4 +1,4 @@
-import { collectReaders, majorityOf, pickDisplayReader, resolveVote, timeframeLadder, VETO_REASONS, type VetoReason } from '../../common/utils/entry-engine';
+import { collectReaders, fullVote, majorityOf, pickDisplayReader, resolveVote, timeframeLadder, VETO_REASONS, type VetoReason } from '../../common/utils/entry-engine';
 import type { EngineReaderRecord, EngineVoteRecord } from './engine-contract';
 import type { ReaderRead } from '../../common/utils/signal-decision';
 import { logObservation, rawObservation, safeObserve } from '../../common/utils/analysis-observation';
@@ -2571,7 +2571,10 @@ export class AIAdapter {
         },
       );
       const modelMsTotal = Date.now() - tReaders;
-      const oks = collected.done.filter((d): d is Extract<typeof d, { ok: true }> => d.ok);
+      // Votacao completa (15/12/2026): a decisao usa so os decisivos; o terceiro que chegou depois da maioria antecipada so e gravado.
+      const decisive = new Set(collected.decisive);
+      const answered = collected.done.filter((d): d is Extract<typeof d, { ok: true }> => d.ok);
+      const oks = answered.filter((d) => decisive.has(d.label));
       if (!oks.length) {
         const failed = collected.done.find((d) => !d.ok) as { error: unknown } | undefined;
         throw failed?.error ?? new AIAnalysisError({ code: 'openai_request_failed', message: 'Nenhum leitor respondeu.', retriable: true });
@@ -2599,23 +2602,31 @@ export class AIAdapter {
       const readerRecords: EngineReaderRecord[] = readerModels.map((r) => {
         const d = collected.done.find((x) => x.label === r.label);
         if (!d) return { label: r.label, provider: r.model.provider, model: null, status: 'ignored', ms: null, costUsd: null, state: null, direction: null, veto: null };
+        // Depois da maioria antecipada: continua 'ignored' (nao decidiu nada; tela e ask_analysis iguais), agora com o voto.
+        const late = !decisive.has(d.label);
+        if (!d.ok && late) return { label: r.label, provider: r.model.provider, model: null, status: 'ignored', ms: d.ms, costUsd: null, state: null, direction: null, veto: null, error: d.error instanceof AIAnalysisError ? d.error.code : d.error instanceof Error ? d.error.message.slice(0, 160) : 'error' };
         if (!d.ok) return { label: r.label, provider: r.model.provider, model: null, status: 'failed', ms: d.ms, costUsd: null, state: null, direction: null, veto: null, error: d.error instanceof AIAnalysisError ? d.error.code : d.error instanceof Error ? d.error.message.slice(0, 160) : 'error' };
         let costUsd: number | null = null;
         try { costUsd = computeCost(d.value.modelResult.model, d.value.modelResult.usage, analysisType === 'deep' ? 3 : 1).costUsd; } catch { /* medir nunca quebra */ }
         return {
-          label: r.label, provider: r.model.provider, model: d.value.modelResult.model, status: 'used', ms: d.ms, costUsd,
+          label: r.label, provider: r.model.provider, model: d.value.modelResult.model, status: late ? 'ignored' : 'used', ms: d.ms, costUsd,
           state: d.outcome.state, direction: d.outcome.direction, veto: d.value.parsed.read?.veto ?? null,
         };
       });
       const used = readerRecords.filter((r) => r.status === 'used');
       const agreeing = majority ? majority.count : 1;
+      const full = fullVote(
+        answered.map((d) => ({ provider: readerModels.find((r) => r.label === d.label)?.model.provider ?? d.label, outcome: d.outcome })),
+        readerModels.length,
+      );
       const vote: EngineVoteRecord = {
         agreement: `${agreeing}/${used.length}`,
         strongRead: used.length === 3 && agreeing === 3,
         earlyMajority: collected.early,
         decidedBy,
+        ...(full ?? {}),
       };
-      this.logger.log(`[readers] ${readerRecords.map((r) => `${r.label}=${r.status}${r.state ? `:${r.state}/${r.direction}` : ''}${r.ms ? `@${r.ms}ms` : ''}`).join(' ')} vote=${vote.agreement} by=${decidedBy}${collected.early ? ' early' : ''}`);
+      this.logger.log(`[readers] ${readerRecords.map((r) => `${r.label}=${r.status}${r.state ? `:${r.state}/${r.direction}` : ''}${r.ms ? `@${r.ms}ms` : ''}`).join(' ')} vote=${vote.agreement} full=${vote.agreementFull ?? '-'}${vote.wouldDowngrade ? ' dissent-opposite' : ''} by=${decidedBy}${collected.early ? ' early' : ''}`);
       // Modo comparacao: a leitura do provedor ativo contra a do outro, ja feitas como leitores.
       const secondaryProvider = this.secondaryModel?.provider ?? null;
       const primaryRead = oks.find((o) => o.label.startsWith(`${primaryModel.provider}-`));

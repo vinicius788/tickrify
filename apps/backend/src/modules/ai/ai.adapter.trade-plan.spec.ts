@@ -186,6 +186,42 @@ describe('AIAdapter trade-plan integrity', () => {
     ]);
     expect(readers![0]).toMatchObject({ state: 'ENTER_NOW', direction: 'long' });
     expect(vote).toMatchObject({ agreement: '2/2', strongRead: false, earlyMajority: true, decidedBy: 'majority' });
+    // Votacao completa (15/12/2026): o terceiro chegou dentro do teto; continua 'ignored', mas o voto dele fica gravado.
+    expect(readers![2]).toMatchObject({ status: 'ignored', state: 'ENTER_NOW', direction: 'long', model: 'slow' });
+    expect(vote).toMatchObject({ agreementFull: '3/3', dissent: null, diversity: 2, wouldDowngrade: false, fullRead: true });
+  });
+
+  it('votacao completa: o terceiro discorda na direcao oposta, a decisao e a mesma dos 2 primeiros e wouldDowngrade fica gravado', async () => {
+    const run = async (third: unknown | null) => {
+      const adapter = new AIAdapter();
+      withFakeOpenAi(adapter, jest.fn().mockResolvedValue(responseFor(110)));
+      withRealCandles(adapter);
+      (adapter as any).secondaryModel = third === null ? null : {
+        provider: 'slow-second',
+        complete: jest.fn(() => new Promise((resolve) => setTimeout(() => resolve({
+          provider: 'slow-second', model: 'slow', content: JSON.stringify(third), finishReason: 'stop', refusal: '',
+          respondedModel: 'slow', modelMs: 100,
+          usage: { promptTokens: 1, cachedTokens: 0, completionTokens: 1, reasoningTokens: 0, totalTokens: 2 },
+        }), 100).unref?.())),
+      };
+      return adapter.analyzeImage('data:image/png;base64,AA==', 'prompt', 'quick');
+    };
+    const body = JSON.parse(responseFor(110).choices[0].message.content);
+    // Venda coerente: niveis do secondaryAnswering, leitura e plano de venda, sem veto.
+    const sell = { ...body, recommendation: 'SELL', read: { direction: 'short', veto: null }, watchPlan: { ...body.watchPlan, direction: 'short', zoneLow: 100.5, zoneHigh: 101, invalidation: 101.2 },
+      analysis: { ...body.analysis, entry: 100, stopLoss: 105, takeProfit1: 90, takeProfit2: 80, entryType: 'market' } };
+    const withDissent = await run(sell);
+    const { readers, vote } = withDissent.engineMeta!;
+    expect(readers!.map((r) => [r.status, r.direction])).toEqual([['used', 'long'], ['used', 'long'], ['ignored', 'short']]);
+    expect(vote).toMatchObject({
+      agreement: '2/2', earlyMajority: true, decidedBy: 'majority',
+      agreementFull: '2/3', wouldDowngrade: true, fullRead: true, diversity: 2,
+      dissent: { provider: 'slow-second', direction: 'short' },
+    });
+    // O que o usuario ve e igual ao de so 2 leitores.
+    const twoOnly = await run(null);
+    expect(withDissent).toMatchObject({ recommendation: twoOnly.recommendation, signalState: twoOnly.signalState, confidence: twoOnly.confidence });
+    expect(withDissent.analysis).toEqual(twoOnly.analysis);
   });
 
   it('v11: entrada a mercado no preco real e stop pela invalidacao, nao os niveis do modelo', async () => {

@@ -1,4 +1,4 @@
-import { againstTrend, breakoutEntry, candleBias, chooseEntry, collectReaders, isStrongBias, majorityOf, nowEntry, pullbackEntry, pickDisplayReader,
+import { againstTrend, breakoutEntry, candleBias, chooseEntry, collectReaders, fullVote, isStrongBias, majorityOf, nowEntry, pullbackEntry, pickDisplayReader,
   resolveVote, timeframeLadder, watchPlanOf, type CandleBias, type CandleView, type ReaderVote } from './entry-engine';
 import { isValidWatchPlan } from './plan-engine';
 
@@ -91,15 +91,37 @@ describe('collectReaders', () => {
   const later = <T,>(ms: number, v: T) => () => new Promise<T>((r) => setTimeout(() => r(v), ms));
   const fail = (ms: number) => () => new Promise<never>((_, j) => setTimeout(() => j(new Error('x')), ms));
   const out = async (v: string) => ({ state: v, direction: 'long' as const });
-  it('os 2 primeiros concordam: sai sem o terceiro', async () => {
-    const r = await collectReaders([{ label: 'a', run: later(5, 'E') }, { label: 'b', run: later(10, 'E') }, { label: 'c', run: later(500, 'W') }], out, 1000);
+  // Votacao completa (15/12/2026): com a maioria antecipada o terceiro ainda tem o teto, so para gravar o voto.
+  it('os 2 primeiros concordam: decidem sozinhos e o terceiro e gravado se chegar no teto', async () => {
+    const r = await collectReaders([{ label: 'a', run: later(5, 'E') }, { label: 'b', run: later(10, 'E') }, { label: 'c', run: later(40, 'W') }], out, 1000);
     expect(r.early).toBe(true);
+    expect(r.decisive).toEqual(['a', 'b']);
+    expect(r.done.map((d) => d.label)).toEqual(['a', 'b', 'c']);
+    expect(r.ignored).toEqual([]);
+  });
+  it('os 2 primeiros concordam e o terceiro passa do teto: segue com 2 e ele fica ignorado', async () => {
+    const t0 = Date.now();
+    const r = await collectReaders([{ label: 'a', run: later(5, 'E') }, { label: 'b', run: later(10, 'E') }, { label: 'c', run: later(500, 'W') }], out, 30);
+    expect(Date.now() - t0).toBeLessThan(300);
+    expect(r.early).toBe(true);
+    expect(r.decisive).toEqual(['a', 'b']);
     expect(r.ignored).toEqual(['c']);
+  });
+  it('sem maioria antecipada, todos os que chegaram sao decisivos', async () => {
+    const r = await collectReaders([{ label: 'a', run: later(5, 'E') }, { label: 'b', run: later(10, 'W') }, { label: 'c', run: later(15, 'W') }], out, 1000);
+    expect(r.early).toBe(false);
+    expect(r.decisive).toEqual(['a', 'b', 'c']);
   });
   it('discordam: espera o terceiro ate o teto', async () => {
     const r = await collectReaders([{ label: 'a', run: later(5, 'E') }, { label: 'b', run: later(10, 'W') }, { label: 'c', run: later(400, 'W') }], out, 30);
     expect(r.early).toBe(false);
     expect(r.ignored).toEqual(['c']);
+  });
+  it('maioria antecipada e terceiro que falha: segue com os 2', async () => {
+    const r = await collectReaders([{ label: 'a', run: later(5, 'E') }, { label: 'b', run: later(10, 'E') }, { label: 'c', run: fail(20) }], out, 1000);
+    expect(r.early).toBe(true);
+    expect(r.decisive).toEqual(['a', 'b']);
+    expect(r.done.find((d) => d.label === 'c')?.ok).toBe(false);
   });
   it('leitor que falha nao derruba', async () => {
     const r = await collectReaders([{ label: 'a', run: fail(5) }, { label: 'b', run: later(10, 'E') }, { label: 'c', run: later(15, 'E') }], out, 30);
@@ -217,5 +239,32 @@ describe('regras de 23/11/2026 (filter-2026-11-23)', () => {
     expect(resolveVote([vote('ENTER_NOW', 'long')], strongLong)).toMatchObject({ decidedBy: 'single', allowNow: true });
     expect(resolveVote([vote('ENTER_NOW', 'short')], strongLong)).toMatchObject({ decidedBy: 'single', allowNow: false });
     expect(resolveVote([vote('ENTER_NOW', 'long')], null)).toEqual({ decidedBy: 'single', chosen: 0 });
+  });
+});
+
+describe('fullVote (votacao completa, 15/12/2026)', () => {
+  const v = (provider: string, state: string, direction: 'long' | 'short' | 'neutral') => ({ provider, outcome: { state, direction } });
+  it('3/3: sem dissidente, sem rebaixar', () => {
+    expect(fullVote([v('openai', 'WATCH', 'long'), v('openai', 'WATCH', 'long'), v('anthropic', 'WATCH', 'long')], 3))
+      .toEqual({ agreementFull: '3/3', dissent: null, diversity: 2, wouldDowngrade: false, fullRead: true });
+  });
+  it('2/3 com o terceiro na direcao oposta: wouldDowngrade', () => {
+    expect(fullVote([v('openai', 'ENTER_NOW', 'short'), v('openai', 'ENTER_NOW', 'short'), v('anthropic', 'WATCH', 'long')], 3))
+      .toEqual({ agreementFull: '2/3', dissent: { provider: 'anthropic', state: 'WATCH', direction: 'long' }, diversity: 2, wouldDowngrade: true, fullRead: true });
+  });
+  it('2/3 com o terceiro em NO_TRADE ou na mesma direcao: nao rebaixa', () => {
+    expect(fullVote([v('openai', 'ENTER_NOW', 'long'), v('openai', 'ENTER_NOW', 'long'), v('anthropic', 'NO_TRADE', 'neutral')], 3)!.wouldDowngrade).toBe(false);
+    expect(fullVote([v('openai', 'ENTER_NOW', 'long'), v('anthropic', 'ENTER_NOW', 'long'), v('openai', 'WATCH', 'long')], 3))
+      .toMatchObject({ agreementFull: '2/3', dissent: { provider: 'openai', state: 'WATCH', direction: 'long' }, wouldDowngrade: false });
+  });
+  it('maioria NO_TRADE e terceiro com direcao: nao e direcao oposta', () => {
+    expect(fullVote([v('openai', 'NO_TRADE', 'neutral'), v('openai', 'NO_TRADE', 'neutral'), v('anthropic', 'WATCH', 'short')], 3)!.wouldDowngrade).toBe(false);
+  });
+  it('1/3, 2/2 e 1 provedor; terceiro que falhou marca fullRead false', () => {
+    expect(fullVote([v('openai', 'ENTER_NOW', 'long'), v('openai', 'WATCH', 'short'), v('anthropic', 'NO_TRADE', 'neutral')], 3))
+      .toMatchObject({ agreementFull: '1/3', dissent: null, wouldDowngrade: false });
+    expect(fullVote([v('openai', 'WATCH', 'long'), v('openai', 'WATCH', 'long')], 3))
+      .toEqual({ agreementFull: '2/2', dissent: null, diversity: 1, wouldDowngrade: false, fullRead: false });
+    expect(fullVote([], 3)).toBeNull();
   });
 });
