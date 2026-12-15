@@ -55,11 +55,21 @@ describe('trackAnalysis', () => {
     expect(row).toMatchObject({ direction: 'long', atr: 1, refOutcome: 'WIN', refFillPrice: 100 });
     // Alvo de 1R: mesmo fill e stop; +1R = 99,5 + risco, abaixo da maxima de 101,5 da 3a vela.
     expect(row).toMatchObject({ outcome1R: 'WIN', r1R: 1 });
+    expect(row?.wouldDowngrade).toBe(false);
   });
 
   it('sem fill: outcome1R e r1R ficam nulos', async () => {
     const row = await trackAnalysis(candidate({ signalState: 'NO_TRADE', watchPlan: null }), after, fetchOk);
     expect(row).toMatchObject({ outcome1R: null, r1R: null });
+  });
+
+  it('filtro de volatilidade: result.volFilter vira wouldDowngrade, sem mudar o resultado medido', async () => {
+    const plain = await trackAnalysis(candidate({}), after, fetchOk);
+    const marked = await trackAnalysis(candidate({ volFilter: { regime: 'low', wouldDowngrade: true, originalState: 'WATCH' } }), after, fetchOk);
+    expect(marked?.wouldDowngrade).toBe(true);
+    expect({ ...marked, wouldDowngrade: false }).toEqual(plain);
+    const skipped = await trackAnalysis(candidate({ signalState: 'NO_TRADE', watchPlan: null }), after, fetchOk);
+    expect(skipped?.wouldDowngrade).toBe(false);
   });
 
   it('NO_TRADE tambem ganha linha (skipped) com o estado e a versao do motor', async () => {
@@ -388,6 +398,9 @@ describe('fila do rastreador (07/12/2026)', () => {
     // $28 e $29: o alvo de 1R, gravado junto na mesma linha.
     expect(String(inserts(viaSource)[0][0])).toContain('"outcome1R", "r1R"');
     expect(inserts(viaSource)[0].slice(28, 30)).toEqual([direct!.outcome1R, direct!.r1R]);
+    // $30: a marca do filtro de volatilidade, na mesma linha.
+    expect(String(inserts(viaSource)[0][0])).toContain('"outcome1R", "r1R", "wouldDowngrade")');
+    expect(inserts(viaSource)[0][30]).toBe(direct!.wouldDowngrade);
     expect(direct).toMatchObject({ status: 'tracked', outcome: 'WIN' });
     expect(source).not.toHaveBeenCalled();
     expect(cols(inserts(viaStore)[0]).slice(0, 7)).toEqual(expected.slice(0, 7));

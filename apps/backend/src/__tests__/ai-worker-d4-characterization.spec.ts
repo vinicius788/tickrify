@@ -119,6 +119,7 @@ function marketFor(market: Market) {
     block: 'REAL DATA', candles: 'injected', marketContext: 'unavailable', assetClass: 'crypto',
     stats: { v: 1, symbol: 'TEST', interval: '30m', coverage: 'injected', numbers: {
       lastClose: price * k, atr14: 2 * k, late: { long: false, short: false },
+      ...((globalThis as any).__volRegime ? { volRegime: (globalThis as any).__volRegime } : {}),
       swings: [{ kind: 'low', price: 98.5 * k }, { kind: 'high', price: 101.5 * k }],
     } },
   };
@@ -505,6 +506,33 @@ describe('worker + adapter real: uma decisao autoritativa (D4)', () => {
 
   // 19/10/2026: o que o worker GRAVA quando o modelo erra a soma (resposta real
   // do luna: 6 ✅ com total 5).
+  // 15/12/2026: filtro de volatilidade so marca. O estado, a recomendacao e o texto gravados sao os mesmos com e sem regime low.
+  it('regime low: o worker grava result.volFilter e nada mais muda; sem low, nenhuma marca', async () => {
+    const scenario = () => ({
+      name: 'vol-filter', market: 'short' as const,
+      replies: [modelReply('SELL', 70, { ...sellPlan, factorsPresent: 6, structureValidation: CHECKLIST })],
+    });
+    const completed = () => (globalThis as any).__prisma.analysis.update.mock.calls
+      .map(([args]: any[]) => args.data).find((d: any) => d.status === 'completed');
+    // Fora da comparacao: a marca nova e o bloco do motor (tempos mudam a cada rodada).
+    const strip = (r: any) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'volFilter' && k !== 'engine'));
+    try {
+      (globalThis as any).__volRegime = 'normal';
+      await run(scenario());
+      const plain = completed();
+      (globalThis as any).__volRegime = 'low';
+      await run(scenario());
+      const low = completed();
+      expect(plain.result.volFilter).toBeUndefined();
+      expect(['ENTER_NOW', 'WATCH']).toContain(low.result.signalState);
+      expect(low.result.volFilter).toEqual({ regime: 'low', wouldDowngrade: true, originalState: low.result.signalState });
+      expect(low.recommendation).toBe(plain.recommendation);
+      expect(strip(low.result)).toEqual(strip(plain.result));
+    } finally {
+      delete (globalThis as any).__volRegime;
+    }
+  });
+
   it('grava o total do checklist pela lista', async () => {
     const checklist = 'C1 PASS: bearish. C2 PASS: premium. C3 PASS: OB 101. C4 PASS: sellers. ' +
       'C5 FAIL: retested. C6 PASS: 1 ATR. C7 PASS: room to 97. → 5/7 → SELL.';

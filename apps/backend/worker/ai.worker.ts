@@ -32,7 +32,7 @@ import {
   type WatchReach,
   validatorReasons,
 } from '../src/common/utils/signal-decision';
-import type { EngineProfile, EntryLevels, WatchPlan } from '../src/common/utils/plan-engine';
+import type { EngineProfile, EntryLevels, VolFilterMark, WatchPlan } from '../src/common/utils/plan-engine';
 import type { AiLevel, LevelMap } from '../src/common/utils/level-map';
 import type { ProfileOutcome, RejectedPlan } from '../src/common/utils/signal-decision';
 import { BROKEN_PLAN_RULES, validateTradePlan } from '../src/common/utils/trade-plan-validator';
@@ -194,6 +194,7 @@ interface WorkerAnalysisResult {
   permissiveEntry?: boolean;
   pendingEntry?: boolean;
   targetMoved?: boolean;
+  volFilter?: VolFilterMark;
   riskProfile?: EngineProfile;
   riskProfiles?: Record<EngineProfile, ProfileOutcome>;
   /** Motor pelas velas (23/11/2026): vies, entrada do codigo e resumo; ausentes no caminho antigo. */
@@ -382,6 +383,7 @@ interface AdapterDecision {
   permissiveEntry?: boolean;
   pendingEntry?: boolean;
   targetMoved?: boolean;
+  volFilter?: VolFilterMark;
   riskProfile?: EngineProfile;
   riskProfiles?: Record<EngineProfile, ProfileOutcome>;
   /** Motor pelas velas (23/11/2026): vies, entrada do codigo e resumo; ausentes no caminho antigo. */
@@ -421,6 +423,7 @@ function adapterDecisionFrom(aiSource: unknown): AdapterDecision | null {
     ...(aiSource.permissiveEntry === true ? { permissiveEntry: true } : {}),
     ...(aiSource.pendingEntry === true ? { pendingEntry: true } : {}),
     ...(aiSource.targetMoved === true ? { targetMoved: true } : {}),
+    ...(isRecord(aiSource.volFilter) ? { volFilter: aiSource.volFilter as VolFilterMark } : {}),
     ...(aiSource.riskProfile && aiSource.riskProfiles
       ? { riskProfile: aiSource.riskProfile as EngineProfile, riskProfiles: aiSource.riskProfiles as Record<EngineProfile, ProfileOutcome> }
       : {}),
@@ -575,6 +578,7 @@ async function toWorkerAnalysisResult(
     ...(decision.permissiveEntry ? { permissiveEntry: true } : {}),
     ...(decision.pendingEntry ? { pendingEntry: true } : {}),
     ...(decision.targetMoved ? { targetMoved: true } : {}),
+    ...(decision.volFilter ? { volFilter: decision.volFilter } : {}),
     ...(decision.riskProfile && decision.riskProfiles ? { riskProfile: decision.riskProfile, riskProfiles: decision.riskProfiles } : {}),
     ...(decision.candleBias ? { candleBias: decision.candleBias } : {}),
     ...(decision.entryPlan !== undefined ? { entryPlan: decision.entryPlan } : {}),
