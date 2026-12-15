@@ -228,6 +228,9 @@ Detalhe de cada item: `_local/CLAUDE-historico-ate-2026-12-10.md` (grep pelo nom
   aviso na aba Motor) e fonte do motor atual; sweeper so do motor antigo. Revisao
   mensal: `replay-variants.ts --review` (ENTER_NOW n >= 30: R >= -0,05 mantem,
   R <= -0,15 desliga). Corte de ouro/forex: so depois de 09/11 14:09:48 UTC.
+- **Alvo fixo em 1R (15/12, so medicao):** `AnalysisTrack.outcome1R`/`r1R` (R bruto) pelo
+  `oneRTarget` do rastreador (mesmo fill e stop, alvo a 1 risco, regua do `resolveTp1`); nao muda
+  `outcome` nem tela. Antigas preenchidas pela simulacao vela a vela (`_local/alvo-1r/`).
 - **Arquivo de noticias e calendario (07/12, `modules/calendar/market-archive.ts`,
   SO GRAVA, a analise nao le):** `CalendarEventArchive` + `MarketBriefing` (GDELT,
   citar com link, + Haiku, teto US$ 0,02/dia), log `[briefing] volta:`, bloco na aba Motor.
@@ -475,6 +478,7 @@ Uma linha cada. Detalhe, SQL e contexto antigos no arquivo historico (grep pela 
 
 | Desde | Item | Quem |
 |---|---|---|
+| 15/12 | Alvo 1R (branch `alvo-1r`): rodar `_local/alvo-1r/preencher-outcome1R.sql` depois do deploy. Validacao: 1R -17,5R x atual -29,7R liquido (98 trades), ainda negativo; tela e /accuracy so com nova decisao. | dono |
 | 11/12 | Renovacao recusada (PR do `CancelFlow`): dono informou em 11/12 que a Stripe ja marca unpaid ao fim das tentativas (antes cancelava), Smart Retries 8 em 2 semanas e webhook com `customer.updated`. Falta: desligar o e-mail de falha da Stripe, rodar o SQL da migracao `20261211120000`, testar no modo de teste antes do deploy. Conferir em Billing > Automations se alguma regra cancelava (os cancelamentos vieram apos 2 tentativas em ~3 dias, o que nao bate com 8 em 2 semanas). | dono |
 | 11/12 | Login: medir `clerk_load_failed` (page, reason, browser) no painel PostHog "Visual novo e Calendar" (dashboard 2492443). Aviso de React "key duplicada" nas telas de resultado (WebKit e Chromium, so dev). Checklist do dono (env vars, iPhone, Twelve Data, depoimentos) ficou para depois. | Claude / dono |
 | 10/12 | Commit de dependencias (`a50050b0`, tira 2 plugins de lint) sem o teste da imagem Docker (regra 1.3): Docker estava desligado. Rodar antes do push. | dono / Claude |
