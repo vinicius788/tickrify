@@ -120,7 +120,7 @@ function Analise({ id, onUsuario }: { id: string; onUsuario: (userId: string) =>
           </div>
 
           <div className="grid gap-4 xl:grid-cols-2">
-            <Painel titulo="Leitores" nota={engine?.vote ? `Concordância ${engine.vote.agreement ?? '-'} · decidido por ${engine.vote.decidedBy ?? '-'}${engine.vote.strongRead ? ' · leitura forte' : ''}${engine.vote.earlyMajority ? ' · maioria antecipada' : ''}` : 'Sem votos: análise do motor anterior.'}>
+            <Painel titulo="Leitores" nota={engine?.vote ? `Concordância ${engine.vote.agreement ?? '-'} · decidido por ${engine.vote.decidedBy ?? '-'}${engine.vote.strongRead ? ' · leitura forte' : ''}${engine.vote.earlyMajority ? ' · 2 primeiros concordaram' : ''}` : 'Sem votos: análise do motor anterior.'}>
               {readers.length ? (
                 <Tabela colunas={[{ rotulo: 'Leitor' }, { rotulo: 'Modelo' }, { rotulo: 'Estado' }, { rotulo: 'Voto' }, { rotulo: 'Veto' }, { rotulo: 'Tempo', direita: true }, { rotulo: 'Custo', direita: true }]}>
                   {readers.map((l) => (

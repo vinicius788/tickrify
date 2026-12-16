@@ -2571,10 +2571,8 @@ export class AIAdapter {
         },
       );
       const modelMsTotal = Date.now() - tReaders;
-      // Votacao completa (15/12/2026): a decisao usa so os decisivos; o terceiro que chegou depois da maioria antecipada so e gravado.
-      const decisive = new Set(collected.decisive);
-      const answered = collected.done.filter((d): d is Extract<typeof d, { ok: true }> => d.ok);
-      const oks = answered.filter((d) => decisive.has(d.label));
+      // Decisao com 3 leitores (16/12/2026): todo leitor que respondeu dentro do teto vota.
+      const oks = collected.done.filter((d): d is Extract<typeof d, { ok: true }> => d.ok);
       if (!oks.length) {
         const failed = collected.done.find((d) => !d.ok) as { error: unknown } | undefined;
         throw failed?.error ?? new AIAnalysisError({ code: 'openai_request_failed', message: 'Nenhum leitor respondeu.', retriable: true });
@@ -2602,21 +2600,18 @@ export class AIAdapter {
       const readerRecords: EngineReaderRecord[] = readerModels.map((r) => {
         const d = collected.done.find((x) => x.label === r.label);
         if (!d) return { label: r.label, provider: r.model.provider, model: null, status: 'ignored', ms: null, costUsd: null, state: null, direction: null, veto: null };
-        // Depois da maioria antecipada: continua 'ignored' (nao decidiu nada; tela e ask_analysis iguais), agora com o voto.
-        const late = !decisive.has(d.label);
-        if (!d.ok && late) return { label: r.label, provider: r.model.provider, model: null, status: 'ignored', ms: d.ms, costUsd: null, state: null, direction: null, veto: null, error: d.error instanceof AIAnalysisError ? d.error.code : d.error instanceof Error ? d.error.message.slice(0, 160) : 'error' };
         if (!d.ok) return { label: r.label, provider: r.model.provider, model: null, status: 'failed', ms: d.ms, costUsd: null, state: null, direction: null, veto: null, error: d.error instanceof AIAnalysisError ? d.error.code : d.error instanceof Error ? d.error.message.slice(0, 160) : 'error' };
         let costUsd: number | null = null;
         try { costUsd = computeCost(d.value.modelResult.model, d.value.modelResult.usage, analysisType === 'deep' ? 3 : 1).costUsd; } catch { /* medir nunca quebra */ }
         return {
-          label: r.label, provider: r.model.provider, model: d.value.modelResult.model, status: late ? 'ignored' : 'used', ms: d.ms, costUsd,
+          label: r.label, provider: r.model.provider, model: d.value.modelResult.model, status: 'used', ms: d.ms, costUsd,
           state: d.outcome.state, direction: d.outcome.direction, veto: d.value.parsed.read?.veto ?? null,
         };
       });
       const used = readerRecords.filter((r) => r.status === 'used');
       const agreeing = majority ? majority.count : 1;
       const full = fullVote(
-        answered.map((d) => ({ provider: readerModels.find((r) => r.label === d.label)?.model.provider ?? d.label, outcome: d.outcome })),
+        oks.map((d) => ({ provider: readerModels.find((r) => r.label === d.label)?.model.provider ?? d.label, outcome: d.outcome })),
         readerModels.length,
       );
       const vote: EngineVoteRecord = {

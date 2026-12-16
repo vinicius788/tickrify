@@ -73,7 +73,7 @@ export interface EngineReaderRecord {
   label: string;
   provider: string;
   model: string | null;
-  /** used = respondeu a tempo; ignored = a maioria saiu antes; failed = erro ou estouro. */
+  /** used = respondeu a tempo e votou; ignored = passou do teto (TIE_WAIT_MS); failed = erro ou estouro. */
   status: 'used' | 'ignored' | 'failed';
   ms: number | null;
   costUsd: number | null;
@@ -88,11 +88,11 @@ export interface EngineVoteRecord {
   agreement: string;
   /** Os 3 leram igual. */
   strongRead: boolean;
-  /** Os 2 primeiros concordaram e o terceiro nao foi esperado. */
+  /** Os 2 primeiros concordaram. So medicao desde 16/12/2026: o terceiro vota mesmo assim. */
   earlyMajority: boolean;
   /** no_majority = leituras divergentes sem vies forte: aguardar. */
   decidedBy: 'majority' | 'candle_bias' | 'single' | 'no_majority';
-  /** Votacao completa (15/12/2026, so medicao): todos os que responderam, inclusive o que chegou depois da maioria antecipada. */
+  /** Votacao completa (15/12/2026): todos os que responderam no teto; desde 16/12/2026 sao os mesmos que decidem. */
   agreementFull?: FullVote['agreementFull'];
   dissent?: FullVote['dissent'];
   diversity?: FullVote['diversity'];

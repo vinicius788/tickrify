@@ -503,26 +503,23 @@ export type ReaderDone<T> =
   | { label: string; ok: false; error: unknown; ms: number };
 
 export interface Collected<T> {
-  /** Todos os que terminaram a tempo, inclusive o terceiro que chegou depois da maioria antecipada. */
+  /** Todos os que terminaram a tempo; todos votam (decisao com 3 leitores, 16/12/2026). */
   done: ReaderDone<T>[];
-  /** Os 2 primeiros concordaram: a decisao usa so os dois (como antes de 15/12/2026). */
+  /** Os 2 primeiros concordaram. So medicao: desde 16/12/2026 eles nao decidem mais sozinhos. */
   early: boolean;
-  /** Leitores cujo voto entra na decisao. Com `early`, so os 2 primeiros; o terceiro so e gravado. */
-  decisive: string[];
   /** Leitores que nao terminaram a tempo. */
   ignored: string[];
 }
 
-/** Espera do terceiro leitor depois de os 2 primeiros discordarem (ms). */
+/** Espera do terceiro leitor depois do segundo, concordando ou nao (ms). */
 export const TIE_WAIT_MS = 6_000;
 
 /**
- * Roda os leitores juntos. Os 2 primeiros que terminarem concordando em estado
- * e direcao decidem (maioria antecipada); discordando, o terceiro tem
- * `tieWaitMs` depois do segundo e vota. Votacao completa (15/12/2026): com a
- * maioria antecipada o terceiro tambem tem `tieWaitMs`, mas so para gravar o
- * voto dele; a decisao continua com os 2 primeiros (`decisive`). Falha de
- * leitor nao derruba: os outros seguem.
+ * Roda os leitores juntos. Depois do segundo que responder, o terceiro tem
+ * `tieWaitMs` e, se chegar, vota (decisao com 3 leitores, 16/12/2026; antes, os
+ * 2 primeiros concordando decidiam sozinhos). Falhou ou passou do teto: decide
+ * com os que chegaram. `early` so registra que os 2 primeiros concordaram.
+ * Falha de leitor nao derruba: os outros seguem.
  */
 export function collectReaders<T>(
   tasks: readonly { label: string; run: () => Promise<T> }[],
@@ -534,7 +531,6 @@ export function collectReaders<T>(
     const done: ReaderDone<T>[] = [];
     let finished = false;
     let early = false;
-    let decisive: string[] | null = null;
     let tieTimer: ReturnType<typeof setTimeout> | null = null;
     const finish = () => {
       if (finished) return;
@@ -544,7 +540,6 @@ export function collectReaders<T>(
       resolve({
         done: [...done],
         early,
-        decisive: decisive ?? done.map((d) => d.label),
         ignored: tasks.map((t) => t.label).filter((l) => !seen.has(l)),
       });
     };
@@ -559,10 +554,7 @@ export function collectReaders<T>(
       if (early) return;
       const oks = done.filter((d): d is Extract<ReaderDone<T>, { ok: true }> => d.ok);
       if (oks.length === 2) {
-        if (sameOutcome(oks[0].outcome, oks[1].outcome)) {
-          early = true;
-          decisive = oks.map((d) => d.label);
-        }
+        early = sameOutcome(oks[0].outcome, oks[1].outcome);
         wait();
       }
     };

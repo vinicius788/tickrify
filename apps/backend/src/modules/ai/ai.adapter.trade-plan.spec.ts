@@ -3,6 +3,7 @@ import { __setTwelveDataForTests } from '../market/twelve-data';
 import { normalizeTimeframe } from '../market/candle-store';
 import { AIAdapter, buildRealDataBlock, buildEventMapLines, classifyRawCurrentPrice, fitIndexPrice, logNewsGuardStatus } from './ai.adapter';
 import { shiftCandles } from '../market/candles';
+import { TIE_WAIT_MS } from '../../common/utils/entry-engine';
 import { toAnalysisEvidence } from './analysis-data-coverage';
 import { FallbackVisionModel, OpenAiVisionModel, type VisionModel } from './vision-model';
 
@@ -164,64 +165,95 @@ describe('AIAdapter trade-plan integrity', () => {
     }
   });
 
-  it('early majority: the two first readers agree, the slow third is ignored and the vote is recorded', async () => {
-    const adapter = new AIAdapter();
-    withFakeOpenAi(adapter, jest.fn().mockResolvedValue(responseFor(110)));
-    withRealCandles(adapter);
-    const body = JSON.parse(responseFor(110).choices[0].message.content);
-    (adapter as any).secondaryModel = {
-      provider: 'slow-second',
-      complete: jest.fn(() => new Promise((resolve) => setTimeout(() => resolve({
-        provider: 'slow-second', model: 'slow', content: JSON.stringify(body), finishReason: 'stop', refusal: '',
-        respondedModel: 'slow', modelMs: 300,
-        usage: { promptTokens: 1, cachedTokens: 0, completionTokens: 1, reasoningTokens: 0, totalTokens: 2 },
-      }), 300).unref?.())),
+  // Decisao com 3 leitores (16/12/2026): os 2 primeiros (OpenAI) concordam em ENTER_NOW de compra e o terceiro
+  // (segundo provedor, 100 ms depois) vota dentro do teto. Falhou ou passou do teto: decide com os 2, como antes.
+  describe('decisao com 3 leitores', () => {
+    const body = () => JSON.parse(responseFor(110).choices[0].message.content);
+    // Venda coerente: niveis do secondaryAnswering, leitura e plano de venda, sem veto.
+    const sell = () => {
+      const b = body();
+      return { ...b, recommendation: 'SELL', read: { direction: 'short', veto: null }, watchPlan: { ...b.watchPlan, direction: 'short', zoneLow: 100.5, zoneHigh: 101, invalidation: 101.2 },
+        analysis: { ...b.analysis, entry: 100, stopLoss: 105, takeProfit1: 90, takeProfit2: 80, entryType: 'market' } };
     };
-
-    const result = await adapter.analyzeImage('data:image/png;base64,AA==', 'prompt', 'quick');
-    expect(result).toMatchObject({ recommendation: 'BUY', signalState: 'ENTER_NOW' });
-    const { readers, vote } = result.engineMeta!;
-    expect(readers!.map((r) => [r.label, r.status])).toEqual([
-      ['openai-1', 'used'], ['openai-2', 'used'], ['slow-second-1', 'ignored'],
-    ]);
-    expect(readers![0]).toMatchObject({ state: 'ENTER_NOW', direction: 'long' });
-    expect(vote).toMatchObject({ agreement: '2/2', strongRead: false, earlyMajority: true, decidedBy: 'majority' });
-    // Votacao completa (15/12/2026): o terceiro chegou dentro do teto; continua 'ignored', mas o voto dele fica gravado.
-    expect(readers![2]).toMatchObject({ status: 'ignored', state: 'ENTER_NOW', direction: 'long', model: 'slow' });
-    expect(vote).toMatchObject({ agreementFull: '3/3', dissent: null, diversity: 2, wouldDowngrade: false, fullRead: true });
-  });
-
-  it('votacao completa: o terceiro discorda na direcao oposta, a decisao e a mesma dos 2 primeiros e wouldDowngrade fica gravado', async () => {
-    const run = async (third: unknown | null) => {
+    const noTrade = () => JSON.parse(responseFor(110, {}, { signalState: 'NO_TRADE', recommendation: 'HOLD', watchPlan: null }).choices[0].message.content);
+    const third = (answer: unknown) => ({
+      provider: 'slow-second',
+      complete: jest.fn(() => new Promise((resolve, reject) => setTimeout(() => (answer === 'fail' ? reject(new Error('down')) : resolve({
+        provider: 'slow-second', model: 'slow', content: JSON.stringify(answer), finishReason: 'stop', refusal: '',
+        respondedModel: 'slow', modelMs: 100,
+        usage: { promptTokens: 1, cachedTokens: 0, completionTokens: 1, reasoningTokens: 0, totalTokens: 2 },
+      })), 100).unref?.())),
+    });
+    const run = async (answer: unknown | null) => {
       const adapter = new AIAdapter();
       withFakeOpenAi(adapter, jest.fn().mockResolvedValue(responseFor(110)));
       withRealCandles(adapter);
-      (adapter as any).secondaryModel = third === null ? null : {
-        provider: 'slow-second',
-        complete: jest.fn(() => new Promise((resolve) => setTimeout(() => resolve({
-          provider: 'slow-second', model: 'slow', content: JSON.stringify(third), finishReason: 'stop', refusal: '',
-          respondedModel: 'slow', modelMs: 100,
-          usage: { promptTokens: 1, cachedTokens: 0, completionTokens: 1, reasoningTokens: 0, totalTokens: 2 },
-        }), 100).unref?.())),
-      };
+      (adapter as any).secondaryModel = answer === null ? null : third(answer);
       return adapter.analyzeImage('data:image/png;base64,AA==', 'prompt', 'quick');
     };
-    const body = JSON.parse(responseFor(110).choices[0].message.content);
-    // Venda coerente: niveis do secondaryAnswering, leitura e plano de venda, sem veto.
-    const sell = { ...body, recommendation: 'SELL', read: { direction: 'short', veto: null }, watchPlan: { ...body.watchPlan, direction: 'short', zoneLow: 100.5, zoneHigh: 101, invalidation: 101.2 },
-      analysis: { ...body.analysis, entry: 100, stopLoss: 105, takeProfit1: 90, takeProfit2: 80, entryType: 'market' } };
-    const withDissent = await run(sell);
-    const { readers, vote } = withDissent.engineMeta!;
-    expect(readers!.map((r) => [r.status, r.direction])).toEqual([['used', 'long'], ['used', 'long'], ['ignored', 'short']]);
-    expect(vote).toMatchObject({
-      agreement: '2/2', earlyMajority: true, decidedBy: 'majority',
-      agreementFull: '2/3', wouldDowngrade: true, fullRead: true, diversity: 2,
-      dissent: { provider: 'slow-second', direction: 'short' },
+    const seen = (r: Awaited<ReturnType<typeof run>>) => ({ recommendation: r.recommendation, signalState: r.signalState, confidence: r.confidence, analysis: r.analysis });
+
+    it('3/3 igual: os 3 votam (used), leitura forte, earlyMajority so registra que os 2 primeiros concordaram', async () => {
+      const result = await run(body());
+      expect(result).toMatchObject({ recommendation: 'BUY', signalState: 'ENTER_NOW' });
+      const { readers, vote } = result.engineMeta!;
+      expect(readers!.map((r) => [r.label, r.status, r.direction])).toEqual([
+        ['openai-1', 'used', 'long'], ['openai-2', 'used', 'long'], ['slow-second-1', 'used', 'long'],
+      ]);
+      expect(vote).toMatchObject({
+        agreement: '3/3', strongRead: true, earlyMajority: true, decidedBy: 'majority',
+        agreementFull: '3/3', dissent: null, diversity: 2, wouldDowngrade: false, fullRead: true,
+      });
     });
-    // O que o usuario ve e igual ao de so 2 leitores.
-    const twoOnly = await run(null);
-    expect(withDissent).toMatchObject({ recommendation: twoOnly.recommendation, signalState: twoOnly.signalState, confidence: twoOnly.confidence });
-    expect(withDissent.analysis).toEqual(twoOnly.analysis);
+
+    it('2/3 com o terceiro oposto: vale a maioria, sem regra nova de rebaixamento (mesmo resultado de so 2)', async () => {
+      const result = await run(sell());
+      const { readers, vote } = result.engineMeta!;
+      expect(readers!.map((r) => [r.status, r.direction])).toEqual([['used', 'long'], ['used', 'long'], ['used', 'short']]);
+      expect(vote).toMatchObject({
+        agreement: '2/3', earlyMajority: true, decidedBy: 'majority',
+        agreementFull: '2/3', wouldDowngrade: true, fullRead: true, dissent: { provider: 'slow-second', direction: 'short' },
+      });
+      expect(seen(result)).toEqual(seen(await run(null)));
+      expect(result.signalState).toBe('ENTER_NOW');
+    });
+
+    it('2/3 com o terceiro em NO_TRADE: a regra de 25/11 que ja existe limita a WATCH (antes saia ENTER_NOW com os 2)', async () => {
+      const twoOnly = await run(null);
+      expect(twoOnly.signalState).toBe('ENTER_NOW');
+      const result = await run(noTrade());
+      expect(result.signalState).toBe('WATCH');
+      const { readers, vote } = result.engineMeta!;
+      expect(readers![2]).toMatchObject({ status: 'used', state: 'NO_TRADE', direction: 'neutral' });
+      expect(vote).toMatchObject({ agreement: '2/3', earlyMajority: true, agreementFull: '2/3', wouldDowngrade: false, fullRead: true });
+    });
+
+    it('terceiro falha: decide com os 2 como antes e grava fullRead false', async () => {
+      const result = await run('fail');
+      const { readers, vote } = result.engineMeta!;
+      expect(readers!.map((r) => r.status)).toEqual(['used', 'used', 'failed']);
+      expect(vote).toMatchObject({ agreement: '2/2', earlyMajority: true, agreementFull: '2/2', dissent: null, fullRead: false });
+      expect(seen(result)).toEqual(seen(await run(null)));
+    });
+
+    it('terceiro passa do teto (TIE_WAIT_MS): decide com os 2, ele fica ignorado e fullRead false', async () => {
+      const adapter = new AIAdapter();
+      withFakeOpenAi(adapter, jest.fn().mockResolvedValue(responseFor(110)));
+      withRealCandles(adapter);
+      (adapter as any).secondaryModel = { provider: 'slow-second', complete: jest.fn(() => new Promise(() => undefined)) };
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+      try {
+        const pending = adapter.analyzeImage('data:image/png;base64,AA==', 'prompt', 'quick');
+        await jest.advanceTimersByTimeAsync(TIE_WAIT_MS + 1_000);
+        const result = await pending;
+        expect(result).toMatchObject({ recommendation: 'BUY', signalState: 'ENTER_NOW' });
+        const { readers, vote } = result.engineMeta!;
+        expect(readers!.map((r) => r.status)).toEqual(['used', 'used', 'ignored']);
+        expect(vote).toMatchObject({ agreement: '2/2', earlyMajority: true, agreementFull: '2/2', fullRead: false });
+      } finally {
+        jest.useRealTimers();
+      }
+    });
   });
 
   it('v11: entrada a mercado no preco real e stop pela invalidacao, nao os niveis do modelo', async () => {
