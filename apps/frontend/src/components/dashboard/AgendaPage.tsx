@@ -360,11 +360,16 @@ const clock = (ms: number) => {
   return s >= 3600 ? `${Math.floor(s / 3600)}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}` : `${Math.floor(s / 60)}:${pad(s % 60)}`;
 };
 
+const HOUR_MS = 60 * 60_000;
+
 /**
  * Monitor de noticia (15/12/2026): de T-10 a T+30 o selo "Monitorando" pulsa
  * com a contagem; por ativo, BUY/SELL da reacao do preco (Tendencia ou
- * Confirmado e o nivel), Sem direcao, Invalidado ou Encerrado. O icone de
- * grafico so abre a nova analise com o ativo; nunca dispara analise.
+ * Confirmado e o nivel), Sem direcao, Invalidado ou Encerrado. Desde 16/12 o
+ * fim diz como terminou: confirmado com o resultado em +1h (verde a favor,
+ * vermelho contra) ou a hora em que ele sai; Encerrado e Invalidado dizem o lado.
+ * Nome do ativo e estado na mesma linha; so o texto do estado quebra.
+ * O icone de grafico so abre a nova analise com o ativo; nunca dispara analise.
  */
 function MonitorPanel({ event, onAnalyze }: { event: AgendaEvent; onAnalyze: (asset?: string) => void }) {
   const { t, language } = useLanguage();
@@ -402,9 +407,24 @@ function MonitorPanel({ event, onAnalyze }: { event: AgendaEvent; onAnalyze: (as
           const status = shownStatus(item, phase === 'done');
           const side = status.endsWith('_buy') ? 'buy' : status.endsWith('_sell') ? 'sell' : null;
           const confirmed = status.startsWith('confirmed');
+          // Lado gravado (leaning); linha antiga sem a coluna cai no lado do status.
+          const leaned = item?.leaning ?? (item?.status === 'leaning_buy' ? 'buy' : item?.status === 'leaning_sell' ? 'sell' : null);
           const label = side
             ? (confirmed ? m.confirmed : m.leaning)
             : status === 'no_direction' ? m.noDirection : status === 'invalidated' ? m.invalidated : status === 'expired' ? m.expired : m.waiting;
+          const result = confirmed ? item?.result1h ?? null : null;
+          const points = result
+            ? `${result.points > 0 ? '+' : ''}${formatNumber(result.points, language, { maximumFractionDigits: Math.abs(result.points) >= 100 ? 0 : 2 })}`
+            : '';
+          const detail = confirmed
+            ? (result
+              ? { key: result.favorable ? 'favor' : 'against', text: fill(result.favorable ? m.result1hFavor : m.result1hAgainst, { points }), tone: result.favorable ? 'text-[var(--signal-buy)]' : 'text-[var(--signal-sell)]' }
+              : { key: 'pending', text: fill(m.resultAt, { time: formatEventTime(at + HOUR_MS, language) }), tone: 'text-[var(--text-secondary)]' })
+            : status === 'expired'
+              ? { key: 'expired', text: leaned ? (leaned === 'buy' ? m.notConfirmedBuy : m.notConfirmedSell) : m.noFirstBar, tone: 'text-[var(--text-secondary)]' }
+              : status === 'invalidated' && leaned
+                ? { key: 'flipped', text: leaned === 'buy' ? m.flippedBuy : m.flippedSell, tone: 'text-[var(--text-secondary)]' }
+                : null;
           const levelText = side && item?.level != null
             ? fill(side === 'buy' ? (confirmed ? m.confirmedAbove : m.confirmAbove) : (confirmed ? m.confirmedBelow : m.confirmBelow), { level: level(item.level) })
             : null;
@@ -412,12 +432,17 @@ function MonitorPanel({ event, onAnalyze }: { event: AgendaEvent; onAnalyze: (as
             <li key={symbol} data-testid="agenda-monitor-item" data-status={status} className="flex items-center gap-2.5 rounded-[12px] bg-[var(--fill-1)] px-3 py-2">
               <AssetMark symbol={symbol} size={18} />
               <div className="min-w-0 flex-1">
-                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
-                  <span className="font-semibold text-[var(--text-primary)]">{displayAsset(symbol)}</span>
+                <p data-testid="agenda-monitor-line" className="flex items-start gap-2 text-[13px]">
+                  <span className="shrink-0 whitespace-nowrap font-semibold text-[var(--text-primary)]">{displayAsset(symbol)}</span>
                   {side ? (
-                    <span key={side} data-testid="agenda-monitor-side" className={`rounded-[7px] border px-1.5 py-px text-[11px] font-bold tracking-[0.02em] ${MONITOR_TONE[side]}`}>{side === 'buy' ? 'BUY' : 'SELL'}</span>
+                    <span key={side} data-testid="agenda-monitor-side" className={`shrink-0 rounded-[7px] border px-1.5 py-px text-[11px] font-bold tracking-[0.02em] ${MONITOR_TONE[side]}`}>{side === 'buy' ? 'BUY' : 'SELL'}</span>
                   ) : null}
-                  <span key={status} className="text-xs font-semibold text-[var(--text-secondary)]">{label}</span>
+                  <span key={status} data-testid="agenda-monitor-state" className="min-w-0 pt-px text-xs font-semibold text-[var(--text-secondary)]">
+                    <span key="label">{label}</span>
+                    {detail ? (
+                      <span key={detail.key} data-testid="agenda-monitor-detail" data-tone={detail.key} className={`tabular-nums ${detail.tone}`}>{` · ${detail.text}`}</span>
+                    ) : null}
+                  </span>
                 </p>
                 {levelText ? <p key="level" className="mt-0.5 text-xs tabular-nums text-[var(--text-secondary)]">{levelText}</p> : null}
               </div>

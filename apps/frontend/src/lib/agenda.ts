@@ -15,7 +15,18 @@ export interface AgendaHistory { symbol: string; n: number; avgAbs1h: number; ma
 export type MonitorStatus =
   | 'monitoring' | 'leaning_buy' | 'leaning_sell' | 'no_direction'
   | 'confirmed_buy' | 'confirmed_sell' | 'invalidated' | 'expired';
-export interface AgendaMonitorItem { symbol: string; status: MonitorStatus; level: number | null; openPrice: number | null; confirmedAt: string | null }
+/** Resultado em +1h do confirmado: do nivel de confirmacao ao preco em +1h, a favor do lado (negativo = contra). */
+export interface MonitorResult1h { points: number; pct: number; favorable: boolean }
+export interface AgendaMonitorItem {
+  symbol: string;
+  status: MonitorStatus;
+  /** Lado da 1a vela de 5 min forte; fica depois do Encerrado. */
+  leaning: 'buy' | 'sell' | null;
+  level: number | null;
+  openPrice: number | null;
+  confirmedAt: string | null;
+  result1h: MonitorResult1h | null;
+}
 
 export interface AgendaEvent {
   id: string;

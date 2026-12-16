@@ -257,8 +257,8 @@ describe('Agenda: monitor de noticia', () => {
 
   it('em monitoramento: selo pulsando, contagem, BUY/SELL com Tendencia/Confirmado e o nivel', () => {
     state = { data: week([monitored(-8, [
-      { symbol: 'BTCUSDT', status: 'confirmed_sell', level: 94210.5, openPrice: 95000, confirmedAt: inMin(-1) },
-      { symbol: 'NAS100', status: 'leaning_buy', level: 21500.25, openPrice: 21400, confirmedAt: null },
+      { symbol: 'BTCUSDT', status: 'confirmed_sell', level: 94210.5, openPrice: 95000, confirmedAt: inMin(-1), leaning: 'sell', result1h: null },
+      { symbol: 'NAS100', status: 'leaning_buy', level: 21500.25, openPrice: 21400, confirmedAt: null, leaning: 'buy', result1h: null },
     ])], { myAssets: [] }) };
     show(<AgendaPage onStartAnalysis={vi.fn()} />);
     expect(screen.getByTestId('agenda-monitoring').textContent).toBe('Monitoring');
@@ -284,11 +284,11 @@ describe('Agenda: monitor de noticia', () => {
   it('Sem direcao, Invalidado e Encerrado; leaning depois de T+30 vira Encerrado', () => {
     state = { data: week([
       monitored(-12, [
-        { symbol: 'BTCUSDT', status: 'no_direction', level: null, openPrice: 1, confirmedAt: null },
-        { symbol: 'NAS100', status: 'invalidated', level: 21500, openPrice: 1, confirmedAt: null },
+        { symbol: 'BTCUSDT', status: 'no_direction', level: null, openPrice: 1, confirmedAt: null, leaning: null, result1h: null },
+        { symbol: 'NAS100', status: 'invalidated', level: 21500, openPrice: 1, confirmedAt: null, leaning: null, result1h: null },
       ]),
       ev({ id: 'USD|PPI m/m|x', title: 'PPI m/m', eventAt: inMin(-45), minutesUntil: -45, monitorSymbols: ['BTCUSDT'],
-        monitor: [{ symbol: 'BTCUSDT', status: 'leaning_sell', level: 94000, openPrice: 1, confirmedAt: null }] }),
+        monitor: [{ symbol: 'BTCUSDT', status: 'leaning_sell', level: 94000, openPrice: 1, confirmedAt: null, leaning: 'sell', result1h: null }] }),
     ], { myAssets: [] }) };
     show(<AgendaPage onStartAnalysis={vi.fn()} />);
     const text = screen.getAllByTestId('agenda-monitor-item').map((i) => i.textContent);
@@ -314,10 +314,112 @@ describe('Agenda: monitor de noticia', () => {
   it('estado do /live passa por cima da semana; evento sem monitor nao mostra nada', () => {
     const e = monitored(-7, []);
     state = { data: week([e, ev({ id: 'EUR|CPI|x', currency: 'EUR' })], { myAssets: [] }) };
-    live = { generatedAt: new Date().toISOString(), events: [{ id: e.id, currency: 'USD', title: e.title, eventAt: e.eventAt, symbols: ['BTCUSDT'], monitor: [{ symbol: 'BTCUSDT', status: 'leaning_sell', level: 94000, openPrice: 95000, confirmedAt: null }] }] };
+    live = { generatedAt: new Date().toISOString(), events: [{ id: e.id, currency: 'USD', title: e.title, eventAt: e.eventAt, symbols: ['BTCUSDT'], monitor: [{ symbol: 'BTCUSDT', status: 'leaning_sell', level: 94000, openPrice: 95000, confirmedAt: null, leaning: 'sell', result1h: null }] }] };
     show(<AgendaPage onStartAnalysis={vi.fn()} />);
     expect(screen.getAllByTestId('agenda-monitor')).toHaveLength(1);
     expect(screen.getAllByTestId('agenda-monitor-item').map((i) => i.getAttribute('data-status'))).toEqual(['leaning_sell']);
+  });
+});
+
+describe('Agenda: como a noticia terminou (16/12/2026)', () => {
+  const showIn = (language: string, node: React.ReactNode) => {
+    window.localStorage.setItem('tickrify-language', language);
+    return render(<MemoryRouter><LanguageProvider>{node}</LanguageProvider></MemoryRouter>);
+  };
+  type Item = AgendaEvent['monitor'][number];
+  const item = (symbol: string, over: Partial<Item>): Item => ({ symbol, status: 'expired', leaning: null, level: null, openPrice: 1, confirmedAt: null, result1h: null, ...over });
+  const ended = (monitor: Item[], minutes = -95) =>
+    ev({ eventAt: inMin(minutes), minutesUntil: minutes, monitorSymbols: monitor.map((i) => i.symbol), monitor });
+  const states = () => screen.getAllByTestId('agenda-monitor-state').map((n) => n.textContent);
+  const detail = (i: number) => screen.getAllByTestId('agenda-monitor-item')[i].querySelector('[data-testid="agenda-monitor-detail"]') as HTMLElement | null;
+
+  it('confirmado com +1h: "SELL confirmado · +1h: +85 pts a favor" em verde; contra em vermelho', () => {
+    state = { data: week([ended([
+      item('NAS100', { status: 'confirmed_sell', leaning: 'sell', level: 21500, result1h: { points: 85, pct: 0.4, favorable: true } }),
+      item('BTCUSDT', { status: 'confirmed_buy', leaning: 'buy', level: 94000, result1h: { points: -120.5, pct: -0.13, favorable: false } }),
+    ])], { myAssets: [] }) };
+    showIn('pt', <AgendaPage onStartAnalysis={vi.fn()} />);
+    const items = screen.getAllByTestId('agenda-monitor-item');
+    expect(items[0].querySelector('[data-testid="agenda-monitor-side"]')?.textContent).toBe('SELL');
+    expect(states()[0]).toBe('confirmado · +1h: +85 pts a favor');
+    expect(detail(0)?.getAttribute('data-tone')).toBe('favor');
+    expect(detail(0)?.className).toContain('text-[var(--signal-buy)]');
+    expect(states()[1]).toBe('confirmado · +1h: -121 pts contra');
+    expect(detail(1)?.getAttribute('data-tone')).toBe('against');
+    expect(detail(1)?.className).toContain('text-[var(--signal-sell)]');
+  });
+
+  it('confirmado sem +1h ainda: "resultado em +1h as HH:MM" (hora do evento + 1h), sem cor', () => {
+    const e = ended([item('NAS100', { status: 'confirmed_sell', leaning: 'sell', level: 21500 })], -40);
+    state = { data: week([e], { myAssets: [] }) };
+    showIn('pt', <AgendaPage onStartAnalysis={vi.fn()} />);
+    const time = new Intl.DateTimeFormat('pt', { hour: 'numeric', minute: '2-digit' }).format(new Date(Date.parse(e.eventAt) + 3_600_000));
+    expect(states()[0]).toBe(`confirmado · resultado em +1h às ${time}`);
+    expect(detail(0)?.className).toContain('text-[var(--text-secondary)]');
+  });
+
+  it('Encerrado diz o lado que nao confirmou, ou que faltou a 1a vela; Invalidado diz o lado que virou', () => {
+    state = { data: week([ended([
+      item('NAS100', { status: 'expired', leaning: 'sell', level: 21500 }),
+      item('BTCUSDT', { status: 'expired', leaning: null }),
+    ]), ev({ id: 'USD|PPI m/m|x', title: 'PPI m/m', eventAt: inMin(-90), minutesUntil: -90, monitorSymbols: ['NAS100', 'BTCUSDT'], monitor: [
+      item('NAS100', { status: 'invalidated', leaning: 'sell', level: 21500 }),
+      item('BTCUSDT', { status: 'no_direction' }),
+    ] })], { myAssets: [] }) };
+    showIn('pt', <AgendaPage onStartAnalysis={vi.fn()} />);
+    expect(states()).toEqual(expect.arrayContaining([
+      'Encerrado · venda não confirmou',
+      'Encerrado · sem dados da 1ª vela',
+      'Invalidado · a venda virou',
+      'Sem direção',
+    ]));
+    expect(screen.queryAllByTestId('agenda-monitor-side')).toHaveLength(0);
+  });
+
+  it('tendencia que passou de T+30 sem linha gravada no fim usa o lado do status', () => {
+    state = { data: week([ended([item('BTCUSDT', { status: 'leaning_buy', leaning: null, level: 94000 })], -45)], { myAssets: [] }) };
+    showIn('pt', <AgendaPage onStartAnalysis={vi.fn()} />);
+    expect(states()[0]).toBe('Encerrado · compra não confirmou');
+  });
+
+  it('ingles: os mesmos estados com o texto do idioma', () => {
+    state = { data: week([ended([
+      item('NAS100', { status: 'confirmed_sell', leaning: 'sell', level: 21500, result1h: { points: 85, pct: 0.4, favorable: true } }),
+      item('BTCUSDT', { status: 'expired', leaning: 'buy' }),
+    ])], { myAssets: [] }) };
+    showIn('en', <AgendaPage onStartAnalysis={vi.fn()} />);
+    expect(states()).toEqual(['confirmed · +1h: +85 pts in favor', 'Ended · buy did not confirm']);
+  });
+
+  it('celular: nome e estado na mesma linha em todo ativo; so o texto do estado quebra', () => {
+    state = { data: week([ended([], 6)].map((e) => ({ ...e, monitorSymbols: ['BTCUSDT', 'NAS100'] })), { myAssets: [] }) };
+    showIn('pt', <AgendaPage onStartAnalysis={vi.fn()} />);
+    const lines = screen.getAllByTestId('agenda-monitor-line');
+    expect(lines).toHaveLength(2);
+    for (const line of lines) {
+      expect(line.className).not.toContain('flex-wrap');
+      const [name, state] = [line.firstElementChild as HTMLElement, line.querySelector('[data-testid="agenda-monitor-state"]') as HTMLElement];
+      expect(name.className).toContain('whitespace-nowrap');
+      expect(name.className).toContain('shrink-0');
+      expect(state.className).toContain('min-w-0');
+      expect(state.textContent).toBe('Esperando a 1ª vela de 5 min');
+    }
+    // As duas linhas com a mesma estrutura: so o nome muda.
+    expect(lines[0].className).toBe(lines[1].className);
+    expect(lines.map((l) => l.firstElementChild?.textContent)).toEqual(['BTCUSDT', 'NAS100']);
+  });
+
+  it('textos novos nos 6 idiomas, sem travessao', () => {
+    for (const lang of ['pt', 'en', 'es', 'fr', 'de', 'ja'] as const) {
+      const m = getTranslations(lang).agenda.monitor;
+      for (const key of ['result1hFavor', 'result1hAgainst', 'resultAt', 'notConfirmedBuy', 'notConfirmedSell', 'flippedBuy', 'flippedSell', 'noFirstBar'] as const) {
+        expect(m[key]).toBeTruthy();
+        expect(m[key]).not.toMatch(/[—–]/);
+      }
+      expect(m.result1hFavor).toContain('{points}');
+      expect(m.result1hAgainst).toContain('{points}');
+      expect(m.resultAt).toContain('{time}');
+    }
   });
 });
 
