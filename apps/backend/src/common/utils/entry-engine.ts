@@ -503,10 +503,13 @@ export type ReaderDone<T> =
   | { label: string; ok: false; error: unknown; ms: number };
 
 export interface Collected<T> {
+  /** Todos os que terminaram a tempo, inclusive o terceiro que chegou depois da maioria antecipada. */
   done: ReaderDone<T>[];
-  /** Os 2 primeiros concordaram e a analise saiu sem esperar o terceiro. */
+  /** Os 2 primeiros concordaram: a decisao usa so os dois (como antes de 15/12/2026). */
   early: boolean;
-  /** Leitores que nao terminaram a tempo (ignorados). */
+  /** Leitores cujo voto entra na decisao. Com `early`, so os 2 primeiros; o terceiro so e gravado. */
+  decisive: string[];
+  /** Leitores que nao terminaram a tempo. */
   ignored: string[];
 }
 
@@ -515,8 +518,11 @@ export const TIE_WAIT_MS = 6_000;
 
 /**
  * Roda os leitores juntos. Os 2 primeiros que terminarem concordando em estado
- * e direcao decidem na hora; discordando, o terceiro tem `tieWaitMs` depois do
- * segundo. Falha de leitor nao derruba: os outros seguem.
+ * e direcao decidem (maioria antecipada); discordando, o terceiro tem
+ * `tieWaitMs` depois do segundo e vota. Votacao completa (15/12/2026): com a
+ * maioria antecipada o terceiro tambem tem `tieWaitMs`, mas so para gravar o
+ * voto dele; a decisao continua com os 2 primeiros (`decisive`). Falha de
+ * leitor nao derruba: os outros seguem.
  */
 export function collectReaders<T>(
   tasks: readonly { label: string; run: () => Promise<T> }[],
@@ -527,24 +533,38 @@ export function collectReaders<T>(
     const started = Date.now();
     const done: ReaderDone<T>[] = [];
     let finished = false;
+    let early = false;
+    let decisive: string[] | null = null;
     let tieTimer: ReturnType<typeof setTimeout> | null = null;
-    const finish = (early: boolean) => {
+    const finish = () => {
       if (finished) return;
       finished = true;
       if (tieTimer) clearTimeout(tieTimer);
       const seen = new Set(done.map((d) => d.label));
-      resolve({ done: [...done], early, ignored: tasks.map((t) => t.label).filter((l) => !seen.has(l)) });
+      resolve({
+        done: [...done],
+        early,
+        decisive: decisive ?? done.map((d) => d.label),
+        ignored: tasks.map((t) => t.label).filter((l) => !seen.has(l)),
+      });
+    };
+    const wait = () => {
+      tieTimer = setTimeout(finish, tieWaitMs);
+      tieTimer.unref?.();
     };
     const settle = (entry: ReaderDone<T>) => {
       if (finished) return;
       done.push(entry);
+      if (done.length === tasks.length) return finish();
+      if (early) return;
       const oks = done.filter((d): d is Extract<ReaderDone<T>, { ok: true }> => d.ok);
-      if (oks.length === 2 && done.length < tasks.length) {
-        if (sameOutcome(oks[0].outcome, oks[1].outcome)) return finish(true);
-        tieTimer = setTimeout(() => finish(false), tieWaitMs);
-        tieTimer.unref?.();
+      if (oks.length === 2) {
+        if (sameOutcome(oks[0].outcome, oks[1].outcome)) {
+          early = true;
+          decisive = oks.map((d) => d.label);
+        }
+        wait();
       }
-      if (done.length === tasks.length) finish(false);
     };
     for (const task of tasks) {
       task
@@ -552,6 +572,35 @@ export function collectReaders<T>(
         .then(async (value) => settle({ label: task.label, ok: true, value, outcome: await outcomeOf(value), ms: Date.now() - started }))
         .catch((error) => settle({ label: task.label, ok: false, error, ms: Date.now() - started }));
     }
-    if (!tasks.length) finish(false);
+    if (!tasks.length) finish();
   });
+}
+
+/** Voto completo (15/12/2026): o que os leitores que responderam pediram, decisivos ou nao. So medicao. */
+export interface FullVote {
+  /** Maior grupo de leitores iguais (estado e direcao) / leitores que responderam. Ex.: "3/3", "2/3". */
+  agreementFull: string;
+  /** Com 2/3, o leitor que ficou de fora. */
+  dissent: { provider: string; state: string; direction: Direction | 'neutral' } | null;
+  /** Provedores diferentes entre os leitores que responderam. */
+  diversity: number;
+  /** 2/3 com o terceiro na direcao oposta a dos outros dois (compra contra venda). */
+  wouldDowngrade: boolean;
+  /** Todos os leitores lancados responderam. false = seguiu com menos (falha ou atraso). */
+  fullRead: boolean;
+}
+
+export function fullVote(answered: readonly { provider: string; outcome: ReaderOutcome }[], launched: number): FullVote | null {
+  if (!answered.length) return null;
+  const top = majorityOf(answered.map((a) => a.outcome));
+  const count = top?.count ?? 1;
+  const odd = answered.length === 3 && count === 2 ? answered.find((a) => !sameOutcome(a.outcome, top!.outcome))! : null;
+  const majorityDir = top?.outcome.direction ?? 'neutral';
+  return {
+    agreementFull: `${count}/${answered.length}`,
+    dissent: odd ? { provider: odd.provider, state: odd.outcome.state, direction: odd.outcome.direction } : null,
+    diversity: new Set(answered.map((a) => a.provider)).size,
+    wouldDowngrade: !!odd && odd.outcome.direction !== 'neutral' && majorityDir !== 'neutral' && odd.outcome.direction !== majorityDir,
+    fullRead: answered.length >= launched,
+  };
 }

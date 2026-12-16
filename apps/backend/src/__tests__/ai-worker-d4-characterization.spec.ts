@@ -547,6 +547,8 @@ describe('worker + adapter real: uma decisao autoritativa (D4)', () => {
     const done = (globalThis as any).__prisma.analysis.update.mock.calls
       .map(([args]: any[]) => args.data).find((d: any) => d.status === 'completed');
     expect(done.result.analysis).toMatchObject({ factorsPresent: 6, confluenceScore: 85.71 });
+    // Votacao completa (15/12/2026): o worker grava o voto inteiro do adapter (aqui, os 2 leitores do provedor ativo).
+    expect(done.result.engine.vote).toMatchObject({ agreement: '2/2', agreementFull: '2/2', dissent: null, diversity: 1, wouldDowngrade: false, fullRead: true });
   });
 
   it('WATCH com velas reais: o worker grava o setup e o alerta entry no nivel do plano', async () => {

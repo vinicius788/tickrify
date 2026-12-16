@@ -1,5 +1,6 @@
 import type { Recommendation } from '../../common/utils/analysis-normalizer';
 import type { SignalDecisionResult, SignalState, ValidatorAction, ValidatorReason } from '../../common/utils/signal-decision';
+import type { FullVote } from '../../common/utils/entry-engine';
 
 // ============================================================================
 // CONTRATO DE SAIDA DO MOTOR (v2, 12/10/2026)
@@ -91,6 +92,12 @@ export interface EngineVoteRecord {
   earlyMajority: boolean;
   /** no_majority = leituras divergentes sem vies forte: aguardar. */
   decidedBy: 'majority' | 'candle_bias' | 'single' | 'no_majority';
+  /** Votacao completa (15/12/2026, so medicao): todos os que responderam, inclusive o que chegou depois da maioria antecipada. */
+  agreementFull?: FullVote['agreementFull'];
+  dissent?: FullVote['dissent'];
+  diversity?: FullVote['diversity'];
+  wouldDowngrade?: FullVote['wouldDowngrade'];
+  fullRead?: FullVote['fullRead'];
 }
 
 export interface EngineRecord {

@@ -56,6 +56,7 @@ describe('trackAnalysis', () => {
     // Alvo de 1R: mesmo fill e stop; +1R = 99,5 + risco, abaixo da maxima de 101,5 da 3a vela.
     expect(row).toMatchObject({ outcome1R: 'WIN', r1R: 1 });
     expect(row?.wouldDowngrade).toBe(false);
+    expect(row).toMatchObject({ voteAgreementFull: null, voteWouldDowngrade: null });
   });
 
   it('sem fill: outcome1R e r1R ficam nulos', async () => {
@@ -70,6 +71,16 @@ describe('trackAnalysis', () => {
     expect({ ...marked, wouldDowngrade: false }).toEqual(plain);
     const skipped = await trackAnalysis(candidate({ signalState: 'NO_TRADE', watchPlan: null }), after, fetchOk);
     expect(skipped?.wouldDowngrade).toBe(false);
+  });
+
+  it('votacao completa: agreementFull e wouldDowngrade do voto vao para a linha, sem mudar o resultado medido', async () => {
+    const plain = await trackAnalysis(candidate({}), after, fetchOk);
+    const vote = { agreement: '2/2', earlyMajority: true, decidedBy: 'majority', agreementFull: '2/3', wouldDowngrade: true };
+    const marked = await trackAnalysis(candidate({ engine: { version: '4.0.0', vote } }), after, fetchOk);
+    expect(marked).toMatchObject({ voteAgreementFull: '2/3', voteWouldDowngrade: true });
+    expect({ ...marked, voteAgreementFull: null, voteWouldDowngrade: null }).toEqual(plain);
+    const skipped = await trackAnalysis(candidate({ signalState: 'NO_TRADE', watchPlan: null, engine: { version: '4.0.0', vote: { ...vote, agreementFull: '3/3', wouldDowngrade: false } } }), after, fetchOk);
+    expect(skipped).toMatchObject({ status: 'skipped', voteAgreementFull: '3/3', voteWouldDowngrade: false });
   });
 
   it('NO_TRADE tambem ganha linha (skipped) com o estado e a versao do motor', async () => {
@@ -399,8 +410,11 @@ describe('fila do rastreador (07/12/2026)', () => {
     expect(String(inserts(viaSource)[0][0])).toContain('"outcome1R", "r1R"');
     expect(inserts(viaSource)[0].slice(28, 30)).toEqual([direct!.outcome1R, direct!.r1R]);
     // $30: a marca do filtro de volatilidade, na mesma linha.
-    expect(String(inserts(viaSource)[0][0])).toContain('"outcome1R", "r1R", "wouldDowngrade")');
+    expect(String(inserts(viaSource)[0][0])).toContain('"outcome1R", "r1R", "wouldDowngrade"');
     expect(inserts(viaSource)[0][30]).toBe(direct!.wouldDowngrade);
+    // $31 e $32: a votacao completa, na mesma linha.
+    expect(String(inserts(viaSource)[0][0])).toContain('"wouldDowngrade", "voteAgreementFull", "voteWouldDowngrade")');
+    expect(inserts(viaSource)[0].slice(31, 33)).toEqual([direct!.voteAgreementFull, direct!.voteWouldDowngrade]);
     expect(direct).toMatchObject({ status: 'tracked', outcome: 'WIN' });
     expect(source).not.toHaveBeenCalled();
     expect(cols(inserts(viaStore)[0]).slice(0, 7)).toEqual(expected.slice(0, 7));
