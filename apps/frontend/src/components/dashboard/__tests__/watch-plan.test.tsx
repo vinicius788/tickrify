@@ -54,6 +54,27 @@ describe('plano do WATCH (v10.1)', () => {
     expect(screen.queryByTestId('levels-card')).toBeNull();
   });
 
+  it('WATCH bom: selo de bom historico, sem aviso de fraco', () => {
+    renderResult('WATCH', plan, { watchQuality: { grade: 'bom', reasons: [] } });
+    expect(screen.getByTestId('watch-quality-good').textContent).toBe('Setup with a good track record');
+    expect(screen.queryByTestId('watch-quality-weak')).toBeNull();
+  });
+
+  it('WATCH fraco: motivo e alerta so como aviso de preco; volatilidade baixa e alta viram um texto so', () => {
+    renderResult('WATCH', plan, { watchQuality: { grade: 'fraco', reasons: ['vol_regime_low', 'reach_above_60'] } });
+    expect(screen.getByTestId('watch-quality-weak').textContent).toBe(
+      'Weak setup by track record: volatility outside normal, over 60% chance of reaching the level. The alert stays as a price alert only.',
+    );
+    expect(screen.queryByTestId('watch-quality-good')).toBeNull();
+    expect(screen.getByTestId('watch-quality-weak').textContent).not.toMatch(/[—–]/);
+  });
+
+  it('sem nota de qualidade (analise antiga): nada de selo nem aviso', () => {
+    renderResult('WATCH', plan);
+    expect(screen.queryByTestId('watch-quality-good')).toBeNull();
+    expect(screen.queryByTestId('watch-quality-weak')).toBeNull();
+  });
+
   it('sem TP2 nao desenha a linha do alvo 2', () => {
     renderResult('WATCH', { ...plan, target2: null });
     expect(screen.getByTestId('watch-plan').textContent).not.toContain('Target 2');

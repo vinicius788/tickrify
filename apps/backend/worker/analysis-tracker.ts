@@ -165,6 +165,8 @@ export const TRACKER_SQL: readonly string[] = [
   // Votacao completa (15/12/2026): mesmo texto da migracao 20261215140000_analysis_track_full_vote.
   `ALTER TABLE "tickrify"."AnalysisTrack" ADD COLUMN IF NOT EXISTS "voteAgreementFull" TEXT`,
   `ALTER TABLE "tickrify"."AnalysisTrack" ADD COLUMN IF NOT EXISTS "voteWouldDowngrade" BOOLEAN`,
+  // Qualidade do WATCH (16/12/2026): mesmo texto da migracao 20261216120000_analysis_track_watch_grade.
+  `ALTER TABLE "tickrify"."AnalysisTrack" ADD COLUMN IF NOT EXISTS "watchGrade" TEXT`,
   `CREATE TABLE IF NOT EXISTS "tickrify"."AnalysisTrackAttempt" (
     "analysisId" TEXT NOT NULL,
     "attempts" INTEGER NOT NULL DEFAULT 0,
@@ -239,6 +241,8 @@ export type TrackRow = {
   voteAgreementFull: string | null;
   /** `result.engine.vote.wouldDowngrade`: 2/3 com o terceiro na direcao oposta. null = sem o campo. */
   voteWouldDowngrade: boolean | null;
+  /** `result.watchQuality.grade` (16/12/2026): "bom" ou "fraco" no WATCH; null = sem o campo. */
+  watchGrade: string | null;
 };
 
 const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
@@ -290,6 +294,7 @@ export async function trackAnalysis(
     wouldDowngrade: (result.volFilter as { wouldDowngrade?: unknown } | undefined)?.wouldDowngrade === true,
     voteAgreementFull: typeof result.engine?.vote?.agreementFull === 'string' ? result.engine.vote.agreementFull : null,
     voteWouldDowngrade: typeof result.engine?.vote?.wouldDowngrade === 'boolean' ? result.engine.vote.wouldDowngrade : null,
+    watchGrade: result.watchQuality?.grade === 'bom' || result.watchQuality?.grade === 'fraco' ? result.watchQuality.grade : null,
   };
   const plan = planOf(result.watchPlan);
   if (!plan || (override && state === 'NO_TRADE')) return { ...base, reason: 'no_plan' };
@@ -399,12 +404,12 @@ async function insert(prisma: PrismaClient, r: TrackRow, dirStretched: boolean |
     `INSERT INTO "tickrify"."AnalysisTrack" ("analysisId", "promptVer", "engineVersion", "symbol", "timeframe", "signalState",
        "dataMode", "status", "reason", "outcome", "touched", "touchedAt", "filled", "fillAt", "fillPrice", "entry", "stopLoss",
        "takeProfit1", "mfeR", "maeR", "missed", "candleInterval", "direction", "atr", "refOutcome", "refFillPrice", "dirStretched",
-       "outcome1R", "r1R", "wouldDowngrade", "voteAgreementFull", "voteWouldDowngrade")
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32)
+       "outcome1R", "r1R", "wouldDowngrade", "voteAgreementFull", "voteWouldDowngrade", "watchGrade")
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33)
      ON CONFLICT ("analysisId") DO NOTHING`,
     r.analysisId, r.promptVer, r.engineVersion, r.symbol, r.timeframe, r.signalState, r.dataMode, r.status, r.reason, r.outcome,
     r.touched, r.touchedAt, r.filled, r.fillAt, r.fillPrice, r.entry, r.stopLoss, r.takeProfit1, r.mfeR, r.maeR, r.missed, r.candleInterval,
-    r.direction, r.atr, r.refOutcome, r.refFillPrice, dirStretched, r.outcome1R, r.r1R, r.wouldDowngrade, r.voteAgreementFull, r.voteWouldDowngrade,
+    r.direction, r.atr, r.refOutcome, r.refFillPrice, dirStretched, r.outcome1R, r.r1R, r.wouldDowngrade, r.voteAgreementFull, r.voteWouldDowngrade, r.watchGrade,
   );
 }
 

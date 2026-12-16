@@ -639,6 +639,9 @@ export default {
         zoneRange: '{low} to {high}',
         planTitle: 'Plan if price reaches {zone}',
         notSignal: 'Not a signal. The plan only counts if price gets there.',
+        qualityGood: "Setup with a good track record",
+        qualityWeak: "Weak setup by track record: {reason}. The alert stays as a price alert only.",
+        qualityReasons: { volatility: "volatility outside normal", reach: "over 60% chance of reaching the level" },
         buyAt: 'Buy at',
         sellAt: 'Sell at',
         buyZone: 'Buy zone',
@@ -1888,6 +1891,7 @@ export default {
       },
     },
     items: {
+      watchQuality: { title: "Watch: quality by track record", body: "Each Watch now shows whether the setup has a good track record or is weak, based on volatility and the chance of price reaching the level. On a weak one, the alert only tells you price got there, with no entry plan." },
       newTickrify: { title: "The new Tickrify", body: "What changed on December 9 and 10, in short. Each block opens the screen." },
       newsMonitor: { title: "Calendar: live price reaction to US news", body: "From 10 minutes before a high-impact US event, the calendar follows how Bitcoin and the Nasdaq 100 react. A strong first 5-minute candle shows BUY or SELL, confirmed by a 1-minute close beyond its level. If they are in My assets or Watching, you get an alert on your phone or Telegram when turned on. It is the direction of the reaction, not a forecast." },
       agenda: { title: "Economic calendar: the week's events", body: "See the week's high-impact events for your assets in your time zone, with what tends to happen above or below the forecast and how crypto and indices reacted." },

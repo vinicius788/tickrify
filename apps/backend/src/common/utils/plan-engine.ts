@@ -260,6 +260,28 @@ export function volFilterMark(state: string, regime: VolRegime | null | undefine
   return { regime: 'low', wouldDowngrade: true, originalState: state };
 }
 
+/** Qualidade do WATCH pelo historico (16/12/2026): por cima da decisao, o estado nao muda. */
+export type WatchQualityReason = 'vol_regime_low' | 'vol_regime_high' | 'reach_above_60';
+export type WatchQuality = { grade: 'bom' | 'fraco'; reasons: WatchQualityReason[] };
+
+export const WATCH_QUALITY_RULES = { reachMax: 0.6 } as const;
+
+/**
+ * WATCH "bom" so com o regime de volatilidade `normal` e a chance de chegar no
+ * nivel ate 60% (sem calibracao conta como ate 60%). Backtest de 16/12/2026 nos
+ * 68 WATCH preenchidos do motor 4: os 15 bons +0,87R (saida atual) contra
+ * -20,70R dos 68; melhor nas duas metades e no grupo dos 3 leitores.
+ * Fora do WATCH ou sem o regime: null.
+ */
+export function watchQuality(state: string, regime: VolRegime | null | undefined, reachProbability: number | null | undefined): WatchQuality | null {
+  if (state !== 'WATCH' || !regime) return null;
+  const reasons: WatchQualityReason[] = [];
+  if (regime === 'low') reasons.push('vol_regime_low');
+  if (regime === 'high') reasons.push('vol_regime_high');
+  if (typeof reachProbability === 'number' && reachProbability > WATCH_QUALITY_RULES.reachMax) reasons.push('reach_above_60');
+  return { grade: reasons.length ? 'fraco' : 'bom', reasons };
+}
+
 /** Margem do stop em ATR: o P80 calibrado do par e do regime, ou o padrao. */
 export function stopMarginAtr(pair: string | null, regime: VolRegime | null): number {
   return (pair && regime ? STOP_MARGIN_P80[`${pair}:${regime}`] : undefined) ?? ENGINE_RULES.stopMarginAtr;

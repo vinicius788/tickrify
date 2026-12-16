@@ -639,6 +639,9 @@ export default {
         zoneRange: '{low} a {high}',
         planTitle: 'Plan si el precio llega a {zone}',
         notSignal: 'No es una señal. El plan solo vale si el precio llega ahí.',
+        qualityGood: "Setup con buen historial",
+        qualityWeak: "Setup débil por el historial: {reason}. La alerta queda solo como aviso de precio.",
+        qualityReasons: { volatility: "volatilidad fuera de lo normal", reach: "más del 60% de probabilidad de llegar al nivel" },
         buyAt: 'Comprar en',
         sellAt: 'Vender en',
         buyZone: 'Zona de compra',
@@ -1888,6 +1891,7 @@ export default {
       },
     },
     items: {
+      watchQuality: { title: "Vigilar: calidad por el historial", body: "Cada Vigilar ahora muestra si el setup tiene buen historial o es débil, por la volatilidad y la probabilidad de que el precio llegue al nivel. En el débil, la alerta solo avisa que el precio llegó, sin plan de entrada." },
       newTickrify: { title: "El nuevo Tickrify", body: "Lo que cambió el 9 y 10 de diciembre, en resumen. Cada bloque abre la pantalla." },
       newsMonitor: { title: "Calendario: reacción del precio a la noticia de EE. UU., en vivo", body: "Desde 10 minutos antes de un evento de alto impacto de EE. UU., el calendario sigue cómo reaccionan Bitcoin y el Nasdaq 100. Una 1.ª vela de 5 min fuerte muestra BUY o SELL, confirmado por un cierre de 1 min más allá de su nivel. Si están en Mis activos o en Vigilando, recibes un aviso en el móvil o en Telegram, si están activados. Es la dirección de la reacción, no una previsión." },
       agenda: { title: "Calendario económico: los eventos de la semana", body: "Mira los eventos de alto impacto de la semana para tus activos, en tu zona horaria, con lo que tiende a pasar por encima o por debajo de la previsión y cómo reaccionaron cripto e índices." },

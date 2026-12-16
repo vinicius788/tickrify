@@ -234,6 +234,8 @@ export interface AIAnalysisResponse {
     location?: PriceLocation | null;
     /** Chance calibrada de o preco chegar ao nivel do WATCH; null sem calibracao. */
     watchReach?: WatchReach | null;
+    /** Qualidade do WATCH pelo historico; ausente fora do WATCH, sem regime de volatilidade ou em analise antiga. */
+    watchQuality?: WatchQuality | null;
     /** Niveis do WATCH calculados pelo motor; ausente em analise antiga, null sem REAL DATA. */
     watchLevels?: WatchLevels | null;
     /** ENTER_NOW com C2 (2) ou C7 (7) em FAIL movimento atrasado (8), contra o 4h (9) ou forex (10); ausente fora disso. */
@@ -391,6 +393,12 @@ export interface PriceLocation {
 export interface WatchReach {
   probability: number;
   candles: number;
+}
+
+/** Qualidade do WATCH pelo historico (16/12/2026): "fraco" = o alerta chega so como aviso de preco. */
+export interface WatchQuality {
+  grade: 'bom' | 'fraco';
+  reasons: Array<'vol_regime_low' | 'vol_regime_high' | 'reach_above_60'>;
 }
 
 /** WATCH: os niveis que o motor usaria se destravasse no nivel (TP1 com teto de 1,5R). */

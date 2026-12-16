@@ -23,7 +23,7 @@ import { extractShadowPlan } from '../../../worker/outcome.sweeper';
 import { UNSUBSCRIBE_AUDIT_ACTION } from '../mail/lifecycle-email';
 import { SetupsService, findSetupOfAnalysis, followInTransaction, lockSetups, readPlan } from './setups.service';
 import {
-  aiLevelExpiresAt, armCheckOf, armCheckView, closedTimeframeBars, conditionalPlanOf, storedAiLevel, loadWatchContexts, loadWatchNext, storedWatchPlan, watchJourneyOf, watchSummaryOf,
+  aiLevelExpiresAt, armCheckOf, armCheckView, closedTimeframeBars, conditionalPlanOf, storedAiLevel, loadWatchContexts, loadWatchNext, storedWatchPlan, watchJourneyOf, watchSummaryOf, weakWatchReasons,
   type ArmCheck, type ArmCheckView, type WatchJourney, type WatchSummary,
 } from './watch-pending';
 import { TIMEFRAME_MS, analysisInterval } from '../market/candle-store';
@@ -593,6 +593,7 @@ export async function createWatchAlert(
         label: 'entry',
         prefilled: true,
         auto: true,
+        ...(weakWatchReasons(result) ? { weak_watch: true } : {}),
         symbol_class: price.symbolClass,
         is_subscriber: isSubscriber,
         trial_day: isSubscriber ? null : (await getFreeQuota(prisma, userId)).trial?.dayIndex ?? null,
@@ -1382,7 +1383,7 @@ async function fineSince(
   return [...out.values()].sort((a, b) => a[0] - b[0]);
 }
 
-/** null = nao e alerta de WATCH conferivel (sem analise, sem plano, sem tempo grafico). */
+/** null = nao e alerta de WATCH conferivel (sem analise, sem plano, sem tempo grafico) ou e WATCH fraco (so aviso de preco). */
 async function armCheckFor(
   row: ArmSourceRow,
   source: CandleSource,
@@ -1390,7 +1391,7 @@ async function armCheckFor(
   fine: (sinceMs: number) => Promise<Candle[]>,
   nowMs: number,
 ): Promise<ArmCheck | null> {
-  if (!row.armSource || !row.analysisAt) return null;
+  if (!row.armSource || !row.analysisAt || weakWatchReasons(row.armSource)) return null;
   const plan = storedWatchPlan(row.armSource, null);
   const interval = analysisInterval(row.groundingInterval, record(record(row.armSource).analysis).timeframe);
   const tfStep = interval ? TIMEFRAME_MS[interval] : undefined;
@@ -1450,7 +1451,7 @@ export async function runAlertMonitor(deps: AlertMonitorDeps): Promise<AlertMoni
     SELECT a."id", a."userId", a."setupId", a."analysisId", a."tradeAlert", a."priceSymbol", a."level", a."label", a."side", a."createdAt", a."watchFrom",
       u."clerkUserId", a."nearAt", NULLIF(an."groundingStats"->'numbers'->>'atr14', '')::float8 AS "atr", ${priceOffsetSql('an')} AS "priceOffset",
       CASE WHEN a."label" = 'entry' AND an."id" IS NOT NULL THEN jsonb_build_object(
-        'signalState', an."result"->'signalState', 'watchPlan', an."result"->'watchPlan', 'watchLevels', an."result"->'watchLevels',
+        'signalState', an."result"->'signalState', 'watchPlan', an."result"->'watchPlan', 'watchLevels', an."result"->'watchLevels', 'watchQuality', an."result"->'watchQuality',
         'analysis', jsonb_build_object('timeframe', an."result"->'analysis'->'timeframe')) END AS "armSource",
       an."createdAt" AS "analysisAt", an."groundingStats"->>'interval' AS "groundingInterval"
     FROM "tickrify"."SetupAlert" a
@@ -1466,7 +1467,7 @@ export async function runAlertMonitor(deps: AlertMonitorDeps): Promise<AlertMoni
   const pendingRows = await deps.prisma.$queryRaw<MonitorRow[]>`
     SELECT a."id", a."userId", a."setupId", a."priceSymbol", a."level", a."label", a."side", a."createdAt", a."watchFrom", a."triggeredAt",
       u."clerkUserId", ${priceOffsetSql('an')} AS "priceOffset",
-      jsonb_build_object('signalState', an."result"->'signalState', 'watchPlan', an."result"->'watchPlan', 'watchLevels', an."result"->'watchLevels',
+      jsonb_build_object('signalState', an."result"->'signalState', 'watchPlan', an."result"->'watchPlan', 'watchLevels', an."result"->'watchLevels', 'watchQuality', an."result"->'watchQuality',
         'analysis', jsonb_build_object('timeframe', an."result"->'analysis'->'timeframe')) AS "armSource",
       an."createdAt" AS "analysisAt", an."groundingStats"->>'interval' AS "groundingInterval"
     FROM "tickrify"."SetupAlert" a
@@ -1645,6 +1646,7 @@ export async function runAlertMonitor(deps: AlertMonitorDeps): Promise<AlertMoni
             ...(alert.tradeAlert ? { trade: true } : {}),
             symbol_class: priceSymbolOf(priceSymbol)?.symbolClass ?? null,
             minutes_to_trigger: Math.max(0, Math.round((hit.at.getTime() - alert.createdAt.getTime()) / MINUTE)),
+            ...(alert.label === 'entry' && weakWatchReasons(alert.armSource) ? { weak_watch: true } : {}),
           }, { dedupeKey: `setup_alert_triggered:${alert.id}` });
         }
       }

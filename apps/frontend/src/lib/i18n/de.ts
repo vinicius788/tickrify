@@ -639,6 +639,9 @@ export default {
         zoneRange: '{low} bis {high}',
         planTitle: 'Plan, wenn der Kurs {zone} erreicht',
         notSignal: 'Kein Signal. Der Plan gilt nur, wenn der Kurs dort ankommt.',
+        qualityGood: "Setup mit guter Bilanz",
+        qualityWeak: "Schwaches Setup laut Bilanz: {reason}. Der Alarm bleibt nur ein Preisalarm.",
+        qualityReasons: { volatility: "Volatilität außerhalb des Normalen", reach: "über 60 % Chance, das Niveau zu erreichen" },
         buyAt: 'Kauf bei',
         sellAt: 'Verkauf bei',
         buyZone: 'Kaufzone',
@@ -1888,6 +1891,7 @@ export default {
       },
     },
     items: {
+      watchQuality: { title: "Beobachten: Qualität nach Bilanz", body: "Jedes Beobachten zeigt jetzt, ob das Setup eine gute Bilanz hat oder schwach ist, nach Volatilität und der Chance, dass der Kurs das Niveau erreicht. Bei einem schwachen meldet der Alarm nur, dass der Kurs dort ist, ohne Einstiegsplan." },
       newTickrify: { title: "Das neue Tickrify", body: "Was sich am 9. und 10. Dezember geändert hat, kurz gefasst. Jeder Block öffnet die Ansicht." },
       newsMonitor: { title: "Kalender: Preisreaktion auf US-Nachrichten, live", body: "Ab 10 Minuten vor einem US-Termin mit hoher Wirkung verfolgt der Kalender, wie Bitcoin und der Nasdaq 100 reagieren. Eine starke erste 5-Min-Kerze zeigt BUY oder SELL, bestätigt durch einen 1-Min-Schluss jenseits ihres Niveaus. Sind sie in Meine Assets oder Beobachtet, bekommst du einen Hinweis aufs Handy oder per Telegram, wenn eingeschaltet. Es ist die Richtung der Reaktion, keine Prognose." },
       agenda: { title: "Wirtschaftskalender: die Termine der Woche", body: "Sieh die Termine mit hoher Wirkung für deine Werte in deiner Zeitzone, mit dem, was über oder unter der Prognose tendenziell passiert, und wie Krypto und Indizes reagiert haben." },

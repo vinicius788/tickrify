@@ -125,6 +125,28 @@ describe('setup-alert email', () => {
     expect(alertPlanOf({ analysis: { entry: 100, stopLoss: 95, takeProfit1: 110, invalidationLevel: 94 } }, 'SELL')).toEqual({ direction: 'short', invalidation: 94, target: 110, conditional: null });
   });
 
+  it('alertPlanOf: WATCH fraco perde direcao e plano condicional e leva os motivos; bom fica igual', () => {
+    const watchResult = { signalState: 'WATCH', watchPlan: { direction: 'long', zoneLow: 99, zoneHigh: 100, invalidation: 95, target1: 110, target2: null, validForCandles: 6, trigger: 'x', triggerType: 'zone_reaction' } };
+    const levels = { entry: 100, stopLoss: 96, takeProfit1: 110, takeProfit2: null, riskAtr: 1, tp1R: 2.5, stopWidened: false };
+    const weak = { ...watchResult, watchLevels: levels, watchQuality: { grade: 'fraco', reasons: ['vol_regime_high', 'reach_above_60'] } };
+    expect(alertPlanOf(weak, 'HOLD')).toEqual({ direction: null, invalidation: 95, target: null, conditional: null, weak: ['vol_regime_high', 'reach_above_60'] });
+    const good = { ...watchResult, watchLevels: levels, watchQuality: { grade: 'bom', reasons: [] } };
+    expect(alertPlanOf(good, 'HOLD')).toEqual({ direction: 'long', invalidation: 95, target: null, conditional: { entry: 100, stopLoss: 96, takeProfit1: 110, tp1R: 2.5 } });
+  });
+
+  it('WATCH fraco: aviso de preco com o motivo, sem direcao, plano de entrada nem conferencia', () => {
+    const plan = { direction: null, invalidation: 4095, target: null, conditional: null, weak: ['vol_regime_low'] };
+    const armed = { status: 'armed', direction: 'long', entry: 4140, stop: 4095, target: 4180, checkedAt: '2026-10-27T13:42:00.000Z' };
+    const r = renderSetupAlertEmail({ appUrl: 'https://tickrify.com', firstName: null, item: { ...pending({ label: 'entry', level: 4140, plan }), armCheck: armed } as any, unsubscribeUrl: 'https://x/u' });
+    expect(r.subject).toBe('Your XAUUSD setup reached 4,140');
+    expect(r.html).toContain('price level from your analysis');
+    expect(r.html).toContain('Weak setup by track record: volatility outside normal. Price alert only, not an entry alert.');
+    expect(r.html).not.toContain('<b>Direction:</b>');
+    expect(r.html).not.toContain('Plan if price reaches');
+    expect(r.html).not.toContain('Setup armed');
+    expect(r.html).not.toMatch(/[—–]/);
+  });
+
   it('alertPlanOf: nivel da IA de um NO_TRADE rebaixado', () => {
     const aiLevel = { price: 99, direction: 'short', invalidation: 104, validForCandles: 6, reason: 'no_valid_geometry' };
     expect(alertPlanOf({ signalState: 'NO_TRADE', aiLevel }, 'HOLD')).toEqual({ direction: 'short', invalidation: 104, target: null, conditional: null });

@@ -25,16 +25,15 @@ import { captureServer } from '../../common/analytics/posthog';
 import {
   alertPlanOf,
   formatLevel,
-  levelDescription,
   setupAlertLink,
   tradeAlertCopy,
   tradeAlertInfoOf,
   tradeAlertLink,
-  ASSET_LEVEL_DESCRIPTION,
+  alertLevelLabel,
   type SetupAlertEmailItem,
   type TradeAlertColumns,
 } from '../mail/setup-alert-email';
-import { armCheckView } from '../ai/watch-pending';
+import { armCheckView, weakWatchText } from '../ai/watch-pending';
 
 const HOUR = 60 * 60 * 1000;
 export const PUSH_RULES = {
@@ -224,10 +223,13 @@ export function renderSetupAlertPush(appUrl: string, item: SetupAlertEmailItem):
     return { title: copy.title, body: `${copy.detail} ${copy.advice}`, url: tradeAlertLink(appUrl, trade, 'push'), tag: `alert-${item.alertId}` };
   }
   const asset = `${item.symbol}${item.timeframe ? ` ${item.timeframe}` : ''}`;
-  const label = item.setupId ? levelDescription(item.label, item.plan.direction) : ASSET_LEVEL_DESCRIPTION;
+  const label = alertLevelLabel(item);
+  const weak = item.setupId ? item.plan.weak ?? null : null;
   return {
     title: `${asset} reached ${formatLevel(item.level)}`,
-    body: `${label.charAt(0).toUpperCase()}${label.slice(1)}. Re-check the chart before you act. This is not a signal to enter.`,
+    body: weak
+      ? `${label.charAt(0).toUpperCase()}${label.slice(1)}. ${weakWatchText(weak)}`
+      : `${label.charAt(0).toUpperCase()}${label.slice(1)}. Re-check the chart before you act. This is not a signal to enter.`,
     url: setupAlertLink(appUrl, item, 'push'),
     tag: `alert-${item.alertId}`,
   };

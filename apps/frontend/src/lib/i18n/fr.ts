@@ -639,6 +639,9 @@ export default {
         zoneRange: '{low} à {high}',
         planTitle: 'Plan si le prix atteint {zone}',
         notSignal: 'Ce n’est pas un signal. Le plan ne compte que si le prix y arrive.',
+        qualityGood: "Setup avec un bon historique",
+        qualityWeak: "Setup faible selon l'historique : {reason}. L'alerte reste une simple alerte de prix.",
+        qualityReasons: { volatility: "volatilité hors de la normale", reach: "plus de 60 % de chances d'atteindre le niveau" },
         buyAt: 'Acheter à',
         sellAt: 'Vendre à',
         buyZone: 'Zone d’achat',
@@ -1888,6 +1891,7 @@ export default {
       },
     },
     items: {
+      watchQuality: { title: "Surveiller : qualité selon l'historique", body: "Chaque Surveiller indique maintenant si le setup a un bon historique ou s'il est faible, selon la volatilité et la probabilité que le prix atteigne le niveau. S'il est faible, l'alerte dit seulement que le prix y est arrivé, sans plan d'entrée." },
       newTickrify: { title: "Le nouveau Tickrify", body: "Ce qui a changé les 9 et 10 décembre, en bref. Chaque bloc ouvre l'écran." },
       newsMonitor: { title: "Calendrier : réaction du prix aux news américaines, en direct", body: "Dès 10 minutes avant un événement américain à fort impact, le calendrier suit la réaction du Bitcoin et du Nasdaq 100. Une 1re bougie de 5 min forte affiche BUY ou SELL, confirmé par une clôture de 1 min au-delà de son niveau. S'ils sont dans Mes actifs ou Surveillance, vous recevez une alerte sur le téléphone ou Telegram, si elles sont activées. C'est la direction de la réaction, pas une prévision." },
       agenda: { title: "Calendrier économique : les événements de la semaine", body: "Voyez les événements à fort impact de la semaine pour vos actifs, dans votre fuseau horaire, avec ce qui tend à se passer au-dessus ou en dessous de la prévision et la réaction de la crypto et des indices." },
