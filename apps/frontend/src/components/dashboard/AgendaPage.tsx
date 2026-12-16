@@ -360,14 +360,13 @@ const clock = (ms: number) => {
   return s >= 3600 ? `${Math.floor(s / 3600)}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}` : `${Math.floor(s / 60)}:${pad(s % 60)}`;
 };
 
-const HOUR_MS = 60 * 60_000;
-
 /**
  * Monitor de noticia (15/12/2026): de T-10 a T+30 o selo "Monitorando" pulsa
  * com a contagem; por ativo, BUY/SELL da reacao do preco (Tendencia ou
  * Confirmado e o nivel), Sem direcao, Invalidado ou Encerrado. Desde 16/12 o
  * fim diz como terminou: confirmado com o resultado em +1h (verde a favor,
- * vermelho contra) ou a hora em que ele sai; Encerrado e Invalidado dizem o lado.
+ * vermelho contra) ou a hora em que ele sai (evento + 4h e folga, do servidor) ou
+ * que ainda nao saiu; Encerrado e Invalidado dizem o lado.
  * Nome do ativo e estado na mesma linha; so o texto do estado quebra.
  * O icone de grafico so abre a nova analise com o ativo; nunca dispara analise.
  */
@@ -413,13 +412,17 @@ function MonitorPanel({ event, onAnalyze }: { event: AgendaEvent; onAnalyze: (as
             ? (confirmed ? m.confirmed : m.leaning)
             : status === 'no_direction' ? m.noDirection : status === 'invalidated' ? m.invalidated : status === 'expired' ? m.expired : m.waiting;
           const result = confirmed ? item?.result1h ?? null : null;
+          // O +1h so e gravado junto com o +4h: a hora prometida e a do servidor (result1hAt).
+          const releaseAt = item?.result1hAt ? Date.parse(item.result1hAt) : null;
           const points = result
             ? `${result.points > 0 ? '+' : ''}${formatNumber(result.points, language, { maximumFractionDigits: Math.abs(result.points) >= 100 ? 0 : 2 })}`
             : '';
           const detail = confirmed
             ? (result
               ? { key: result.favorable ? 'favor' : 'against', text: fill(result.favorable ? m.result1hFavor : m.result1hAgainst, { points }), tone: result.favorable ? 'text-[var(--signal-buy)]' : 'text-[var(--signal-sell)]' }
-              : { key: 'pending', text: fill(m.resultAt, { time: formatEventTime(at + HOUR_MS, language) }), tone: 'text-[var(--text-secondary)]' })
+              : releaseAt !== null && releaseAt > now
+                ? { key: 'pending', text: fill(m.result1hAt, { time: formatEventTime(releaseAt, language) }), tone: 'text-[var(--text-secondary)]' }
+                : { key: 'late', text: m.result1hLate, tone: 'text-[var(--text-secondary)]' })
             : status === 'expired'
               ? { key: 'expired', text: leaned ? (leaned === 'buy' ? m.notConfirmedBuy : m.notConfirmedSell) : m.noFirstBar, tone: 'text-[var(--text-secondary)]' }
               : status === 'invalidated' && leaned

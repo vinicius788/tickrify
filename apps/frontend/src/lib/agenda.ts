@@ -26,6 +26,8 @@ export interface AgendaMonitorItem {
   openPrice: number | null;
   confirmedAt: string | null;
   result1h: MonitorResult1h | null;
+  /** Confirmado sem resultado ainda: hora em que o resultado do +1h sai (evento + 4h e folga). */
+  result1hAt: string | null;
 }
 
 export interface AgendaEvent {

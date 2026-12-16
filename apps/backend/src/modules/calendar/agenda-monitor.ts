@@ -14,7 +14,8 @@
  *   fechamento alem do lado oposto antes = invalidated; passou de T+30 = expired.
  * - O lado da 1a vela forte fica em "leaning" (buy/sell) e nunca se perde, nem no
  *   expired. Confirmado ganha o resultado em +1h (resultAt1h) pelo price1h que ja
- *   e gravado da reacao medida: zero pedido de vela a mais.
+ *   e gravado da reacao medida: zero pedido de vela a mais. A reacao so e medida
+ *   com a vela de +4h fechada, entao o resultado sai em evento + settleMs (result1hAt).
  *
  * Velas: BTCUSDT pela Binance e NAS100 pela Hyperliquid (fetchWindow), 1 pedido
  * por minuto por fonte para TODAS as instancias (reserva no banco pelo minuto),
@@ -33,7 +34,7 @@ import { candleMarketOf, fetchWindow, type StoredCandle } from '../market/candle
 import { cmeOpen } from '../market/hyperliquid';
 import { sendToUser, vapidConfig, type PushMessage } from '../push/web-push';
 import { TELEGRAM_ALERT_FLAG, callTelegram, telegramToken } from '../telegram/telegram-alert';
-import { VISIBLE_MARKETS, measuredSymbols, storedWindow } from './agenda-reactions';
+import { REACTION_RULES, VISIBLE_MARKETS, measuredSymbols, storedWindow } from './agenda-reactions';
 
 type Db = Pick<PrismaClient, '$executeRawUnsafe' | '$queryRawUnsafe'>;
 type Log = (level: 'log' | 'warn', message: string) => void;
@@ -619,6 +620,11 @@ export interface MonitorView {
   confirmedAt: string | null;
   /** So confirmado com o preco em +1h ja gravado; senao null. */
   result1h: Result1h | null;
+  /**
+   * Confirmado ainda sem resultado: hora em que ele sai. O price1h so chega com a
+   * reacao medida, que espera a vela de +4h (REACTION_RULES.settleMs). Senao null.
+   */
+  result1hAt: string | null;
 }
 
 const round = (v: number, digits: number) => Number(v.toFixed(digits));
@@ -629,6 +635,16 @@ export function resultAt1h(r: Pick<MonitorRow, 'status' | 'level' | 'price1h'>):
   if (!side || r.level === null || r.price1h === null || !(r.level > 0) || !Number.isFinite(r.price1h)) return null;
   const move = (r.price1h - r.level) * side;
   return { points: round(move, Math.abs(r.level) >= 100 ? 2 : 5), pct: round((move / r.level) * 100, 2), favorable: move >= 0 };
+}
+
+/** Resultado em +1h e, enquanto ele nao sai, a hora em que sai (evento + settleMs da reacao). */
+export function result1hFields(r: Pick<MonitorRow, 'status' | 'level' | 'price1h' | 'eventAt'>): Pick<MonitorView, 'result1h' | 'result1hAt'> {
+  const result1h = resultAt1h(r);
+  const confirmed = r.status === 'confirmed_buy' || r.status === 'confirmed_sell';
+  return {
+    result1h,
+    result1hAt: confirmed && !result1h ? new Date(r.eventAt.getTime() + REACTION_RULES.settleMs).toISOString() : null,
+  };
 }
 
 /** Linhas do monitor dos eventos pedidos, so ativos monitoraveis. Tabela ausente ou erro = vazio. */
@@ -648,7 +664,7 @@ export async function loadMonitor(db: Db, events: Array<{ currency: string; titl
       out.set(id, [...(out.get(id) ?? []), {
         symbol: r.symbol, status: r.status, leaning: r.leaning, level: r.level, openPrice: r.openPrice,
         confirmedAt: r.confirmedAt ? r.confirmedAt.toISOString() : null,
-        result1h: resultAt1h(r),
+        ...result1hFields(r),
       }]);
     }
   } catch {

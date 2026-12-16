@@ -4,6 +4,7 @@
  * 2 com a vela do minuto atrasada), so de T+5 a T+30.
  */
 import type { StoredCandle } from '../market/candle-store';
+import { REACTION_RULES } from './agenda-reactions';
 import * as candleStore from '../market/candle-store';
 import {
   MONITOR_RULES,
@@ -12,6 +13,7 @@ import {
   loadMonitor,
   monitorSymbols,
   resetAgendaMonitorForTest,
+  result1hFields,
   resultAt1h,
   runAgendaMonitorTick,
   sqlMonitorStore,
@@ -350,6 +352,17 @@ describe('agenda-monitor: lado da tendencia e resultado em +1h', () => {
     expect(resultAt1h({ status: 'invalidated', level: 94.9, price1h: 93 })).toBeNull();
   });
 
+  it('sem +1h: a hora em que o resultado sai e a da reacao medida (evento + settleMs = 4h05), nunca T+1h', () => {
+    expect(REACTION_RULES.settleMs).toBe(245 * MIN);
+    const eventAt = new Date(T);
+    expect(result1hFields({ status: 'confirmed_sell', level: 94.9, price1h: null, eventAt })).toEqual({
+      result1h: null, result1hAt: new Date(T + 245 * MIN).toISOString(),
+    });
+    // Com resultado, ou sem confirmar: sem hora prometida.
+    expect(result1hFields({ status: 'confirmed_sell', level: 94.9, price1h: 93.1, eventAt }).result1hAt).toBeNull();
+    expect(result1hFields({ status: 'expired', level: 94.9, price1h: null, eventAt }).result1hAt).toBeNull();
+  });
+
   it('GET /week e /live leem leaning e resultado do banco', async () => {
     const base = { currency: 'USD', title: 'CPI m/m', eventAt: new Date(T), barHigh: 100.1, barLow: 94.9, openPrice: 100, confirmPrice: 94.5, source: 'binance' };
     const db = {
@@ -361,8 +374,8 @@ describe('agenda-monitor: lado da tendencia e resultado em +1h', () => {
     };
     const out = await loadMonitor(db as any, [{ currency: 'USD', title: 'CPI m/m', eventAt: new Date(T).toISOString() }]);
     const list = [...out.values()][0];
-    expect(list.find((m) => m.symbol === 'BTCUSDT')).toMatchObject({ leaning: 'sell', result1h: { points: 1.8, pct: 1.9, favorable: true } });
-    expect(list.find((m) => m.symbol === 'NAS100')).toMatchObject({ status: 'expired', leaning: 'buy', result1h: null });
+    expect(list.find((m) => m.symbol === 'BTCUSDT')).toMatchObject({ leaning: 'sell', result1h: { points: 1.8, pct: 1.9, favorable: true }, result1hAt: null });
+    expect(list.find((m) => m.symbol === 'NAS100')).toMatchObject({ status: 'expired', leaning: 'buy', result1h: null, result1hAt: null });
   });
 
   it('tabela antiga sem a coluna: o boot so acrescenta "leaning" (nada de recriar) e o save passa a gravar', async () => {

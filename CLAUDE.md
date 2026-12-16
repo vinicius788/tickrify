@@ -331,7 +331,7 @@ Detalhe de cada item: `_local/CLAUDE-historico-ate-2026-12-10.md` (grep pelo nom
   1 pedido/min por fonte (+1 se a vela do minuto atrasou; reserva `CalendarMonitorFetch`), so de T+5 a T+30. `GET /calendar/live`
   le so o banco (tela: 5 s de T+4 a T+31, 10 s de T-10, 30 s fora). Log `[agenda-monitor] volta:`.
   Fim (16/12): coluna `leaning` (lado da 1a vela forte, nunca some no expired; migracao `20261216150000`) e
-  `result1h` (do `level` ao `price1h`, a favor do lado, zero pedido novo). O `price1h` so chega com a reacao medida (+4h).
+  `result1h` (do `level` ao `price1h`, a favor do lado, zero pedido novo). O `price1h` so chega com a reacao medida: a tela mostra a hora (`result1hAt` = evento + `settleMs`).
 - **My assets** (`watch-assets.ts`): niveis do dia sem IA, alerta nos niveis. Quiz de
   conta nova (`OnboardingQuiz.tsx`).
 - **Nova analise:** prints extras so assinante (`NewAnalysis.tsx`); grafico do mesmo

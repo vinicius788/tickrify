@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AgendaPage, { AgendaStrip } from '@/components/dashboard/AgendaPage';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import { getTranslations } from '@/lib/i18n';
@@ -21,6 +21,15 @@ vi.mock('@/lib/agenda', async (importOriginal) => ({
 let live: AgendaLive | undefined;
 
 const inMin = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
+/**
+ * Relogio fixo ao meio-dia local (16/12/2026, quarta): evento de horas atras cai
+ * no mesmo dia em qualquer hora em que a suite rode. So o Date e falso; os
+ * intervalos seguem reais.
+ */
+const fixClockAtNoon = () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 11, 16, 12, 0, 0));
+};
 const ev = (over: Partial<AgendaEvent> = {}): AgendaEvent => ({
   id: 'USD|CPI m/m|x', currency: 'USD', title: 'CPI m/m', impact: 'High', eventAt: inMin(90), allDay: false,
   forecast: '0.3%', previous: '0.2%', minutesUntil: 90, affectedSymbols: ['XAUUSD', 'EURUSD', 'USDJPY', 'GBPUSD', 'BTCUSDT', 'NAS100'],
@@ -42,6 +51,7 @@ const show = (node: React.ReactNode) => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   state = {};
   live = undefined;
   track.mockClear();
@@ -160,6 +170,8 @@ describe('Agenda', () => {
   });
 
   it('evento passado mostra o que aconteceu; historico so quando o servidor manda', () => {
+    // Sem relogio fixo, de 00:00 a ~02:00 o evento de 2h atras caia em ontem (dias anteriores recolhidos).
+    fixClockAtNoon();
     state = {
       data: week([
         ev({ id: 'past', eventAt: inMin(-120), minutesUntil: -120, reaction: { status: 'measured', items: [{ symbol: 'BTCUSDT', move5m: 10, move1h: -420, move4h: 30, pct1h: -0.42 }] } }),
@@ -257,8 +269,8 @@ describe('Agenda: monitor de noticia', () => {
 
   it('em monitoramento: selo pulsando, contagem, BUY/SELL com Tendencia/Confirmado e o nivel', () => {
     state = { data: week([monitored(-8, [
-      { symbol: 'BTCUSDT', status: 'confirmed_sell', level: 94210.5, openPrice: 95000, confirmedAt: inMin(-1), leaning: 'sell', result1h: null },
-      { symbol: 'NAS100', status: 'leaning_buy', level: 21500.25, openPrice: 21400, confirmedAt: null, leaning: 'buy', result1h: null },
+      { symbol: 'BTCUSDT', status: 'confirmed_sell', level: 94210.5, openPrice: 95000, confirmedAt: inMin(-1), leaning: 'sell', result1h: null, result1hAt: null },
+      { symbol: 'NAS100', status: 'leaning_buy', level: 21500.25, openPrice: 21400, confirmedAt: null, leaning: 'buy', result1h: null, result1hAt: null },
     ])], { myAssets: [] }) };
     show(<AgendaPage onStartAnalysis={vi.fn()} />);
     expect(screen.getByTestId('agenda-monitoring').textContent).toBe('Monitoring');
@@ -284,11 +296,11 @@ describe('Agenda: monitor de noticia', () => {
   it('Sem direcao, Invalidado e Encerrado; leaning depois de T+30 vira Encerrado', () => {
     state = { data: week([
       monitored(-12, [
-        { symbol: 'BTCUSDT', status: 'no_direction', level: null, openPrice: 1, confirmedAt: null, leaning: null, result1h: null },
-        { symbol: 'NAS100', status: 'invalidated', level: 21500, openPrice: 1, confirmedAt: null, leaning: null, result1h: null },
+        { symbol: 'BTCUSDT', status: 'no_direction', level: null, openPrice: 1, confirmedAt: null, leaning: null, result1h: null, result1hAt: null },
+        { symbol: 'NAS100', status: 'invalidated', level: 21500, openPrice: 1, confirmedAt: null, leaning: null, result1h: null, result1hAt: null },
       ]),
       ev({ id: 'USD|PPI m/m|x', title: 'PPI m/m', eventAt: inMin(-45), minutesUntil: -45, monitorSymbols: ['BTCUSDT'],
-        monitor: [{ symbol: 'BTCUSDT', status: 'leaning_sell', level: 94000, openPrice: 1, confirmedAt: null, leaning: 'sell', result1h: null }] }),
+        monitor: [{ symbol: 'BTCUSDT', status: 'leaning_sell', level: 94000, openPrice: 1, confirmedAt: null, leaning: 'sell', result1h: null, result1hAt: null }] }),
     ], { myAssets: [] }) };
     show(<AgendaPage onStartAnalysis={vi.fn()} />);
     const text = screen.getAllByTestId('agenda-monitor-item').map((i) => i.textContent);
@@ -314,7 +326,7 @@ describe('Agenda: monitor de noticia', () => {
   it('estado do /live passa por cima da semana; evento sem monitor nao mostra nada', () => {
     const e = monitored(-7, []);
     state = { data: week([e, ev({ id: 'EUR|CPI|x', currency: 'EUR' })], { myAssets: [] }) };
-    live = { generatedAt: new Date().toISOString(), events: [{ id: e.id, currency: 'USD', title: e.title, eventAt: e.eventAt, symbols: ['BTCUSDT'], monitor: [{ symbol: 'BTCUSDT', status: 'leaning_sell', level: 94000, openPrice: 95000, confirmedAt: null, leaning: 'sell', result1h: null }] }] };
+    live = { generatedAt: new Date().toISOString(), events: [{ id: e.id, currency: 'USD', title: e.title, eventAt: e.eventAt, symbols: ['BTCUSDT'], monitor: [{ symbol: 'BTCUSDT', status: 'leaning_sell', level: 94000, openPrice: 95000, confirmedAt: null, leaning: 'sell', result1h: null, result1hAt: null }] }] };
     show(<AgendaPage onStartAnalysis={vi.fn()} />);
     expect(screen.getAllByTestId('agenda-monitor')).toHaveLength(1);
     expect(screen.getAllByTestId('agenda-monitor-item').map((i) => i.getAttribute('data-status'))).toEqual(['leaning_sell']);
@@ -322,12 +334,13 @@ describe('Agenda: monitor de noticia', () => {
 });
 
 describe('Agenda: como a noticia terminou (16/12/2026)', () => {
+  beforeEach(fixClockAtNoon);
   const showIn = (language: string, node: React.ReactNode) => {
     window.localStorage.setItem('tickrify-language', language);
     return render(<MemoryRouter><LanguageProvider>{node}</LanguageProvider></MemoryRouter>);
   };
   type Item = AgendaEvent['monitor'][number];
-  const item = (symbol: string, over: Partial<Item>): Item => ({ symbol, status: 'expired', leaning: null, level: null, openPrice: 1, confirmedAt: null, result1h: null, ...over });
+  const item = (symbol: string, over: Partial<Item>): Item => ({ symbol, status: 'expired', leaning: null, level: null, openPrice: 1, confirmedAt: null, result1h: null, result1hAt: null, ...over });
   const ended = (monitor: Item[], minutes = -95) =>
     ev({ eventAt: inMin(minutes), minutesUntil: minutes, monitorSymbols: monitor.map((i) => i.symbol), monitor });
   const states = () => screen.getAllByTestId('agenda-monitor-state').map((n) => n.textContent);
@@ -349,13 +362,22 @@ describe('Agenda: como a noticia terminou (16/12/2026)', () => {
     expect(detail(1)?.className).toContain('text-[var(--signal-sell)]');
   });
 
-  it('confirmado sem +1h ainda: "resultado em +1h as HH:MM" (hora do evento + 1h), sem cor', () => {
-    const e = ended([item('NAS100', { status: 'confirmed_sell', leaning: 'sell', level: 21500 })], -40);
+  it('confirmado sem +1h ainda: "resultado do +1h sai as HH:MM" com a hora do servidor (evento + 4h e folga), sem cor', () => {
+    // O servidor manda evento + 245 min (settleMs da reacao): o +1h so e gravado junto com o +4h.
+    const e = ended([item('NAS100', { status: 'confirmed_sell', leaning: 'sell', level: 21500, result1hAt: inMin(-40 + 245) })], -40);
     state = { data: week([e], { myAssets: [] }) };
     showIn('pt', <AgendaPage onStartAnalysis={vi.fn()} />);
-    const time = new Intl.DateTimeFormat('pt', { hour: 'numeric', minute: '2-digit' }).format(new Date(Date.parse(e.eventAt) + 3_600_000));
-    expect(states()[0]).toBe(`confirmado · resultado em +1h às ${time}`);
+    const time = new Intl.DateTimeFormat('pt', { hour: 'numeric', minute: '2-digit' }).format(new Date(Date.parse(e.eventAt) + 245 * 60_000));
+    expect(states()[0]).toBe(`confirmado · resultado do +1h sai às ${time}`);
+    expect(detail(0)?.getAttribute('data-tone')).toBe('pending');
     expect(detail(0)?.className).toContain('text-[var(--text-secondary)]');
+  });
+
+  it('hora do resultado ja passou e nada gravado: "resultado do +1h ainda nao saiu"', () => {
+    state = { data: week([ended([item('NAS100', { status: 'confirmed_sell', leaning: 'sell', level: 21500, result1hAt: inMin(-5) })], -250)], { myAssets: [] }) };
+    showIn('pt', <AgendaPage onStartAnalysis={vi.fn()} />);
+    expect(states()[0]).toBe('confirmado · resultado do +1h ainda não saiu');
+    expect(detail(0)?.getAttribute('data-tone')).toBe('late');
   });
 
   it('Encerrado diz o lado que nao confirmou, ou que faltou a 1a vela; Invalidado diz o lado que virou', () => {
@@ -412,13 +434,13 @@ describe('Agenda: como a noticia terminou (16/12/2026)', () => {
   it('textos novos nos 6 idiomas, sem travessao', () => {
     for (const lang of ['pt', 'en', 'es', 'fr', 'de', 'ja'] as const) {
       const m = getTranslations(lang).agenda.monitor;
-      for (const key of ['result1hFavor', 'result1hAgainst', 'resultAt', 'notConfirmedBuy', 'notConfirmedSell', 'flippedBuy', 'flippedSell', 'noFirstBar'] as const) {
+      for (const key of ['result1hFavor', 'result1hAgainst', 'result1hAt', 'result1hLate', 'notConfirmedBuy', 'notConfirmedSell', 'flippedBuy', 'flippedSell', 'noFirstBar'] as const) {
         expect(m[key]).toBeTruthy();
         expect(m[key]).not.toMatch(/[—–]/);
       }
       expect(m.result1hFavor).toContain('{points}');
       expect(m.result1hAgainst).toContain('{points}');
-      expect(m.resultAt).toContain('{time}');
+      expect(m.result1hAt).toContain('{time}');
     }
   });
 });
