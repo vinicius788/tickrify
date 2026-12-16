@@ -1,7 +1,7 @@
 /**
  * Monitor de noticia da Agenda (15/12/2026): estados pelas velas, avisos sem
- * duplicar, ouro/forex escondidos e o teto de 1 pedido por minuto por fonte,
- * so de T+5 a T+30.
+ * duplicar, ouro/forex escondidos e o teto de pedidos por fonte (1 por minuto,
+ * 2 com a vela do minuto atrasada), so de T+5 a T+30.
  */
 import type { StoredCandle } from '../market/candle-store';
 import * as candleStore from '../market/candle-store';
@@ -124,16 +124,17 @@ describe('agenda-monitor: ativos', () => {
 function memoryStore(events: MonitorEvent[], watchers: Array<{ userId: string; symbol: string }>) {
   const rows = new Map<string, MonitorRow>();
   const ticks = new Set<number>();
-  const lastFetch = new Map<string, number>();
+  const attempts = new Map<string, number>();
   const alerts = new Set<string>();
   const key = (r: MonitorRow) => `${r.currency}|${r.title}|${r.eventAt.toISOString()}|${r.symbol}`;
   const store: MonitorStore = {
     ensure: async () => undefined,
     claimTick: async (slot) => (ticks.has(slot.getTime()) ? false : (ticks.add(slot.getTime()), true)),
     claimFetch: async (source, slot) => {
-      const last = lastFetch.get(source);
-      if (last !== undefined && last > slot.getTime() - 60_000) return false;
-      lastFetch.set(source, slot.getTime());
+      const k = `${source}|${slot.getTime()}`;
+      const n = attempts.get(k) ?? 0;
+      if (n >= MONITOR_RULES.maxAttemptsPerMinute) return false;
+      attempts.set(k, n + 1);
       return true;
     },
     highEvents: async (from, to) => events.filter((e) => e.eventAt >= from && e.eventAt <= to),
@@ -149,7 +150,8 @@ function memoryStore(events: MonitorEvent[], watchers: Array<{ userId: string; s
   return { store, rows };
 }
 
-function harness(series: Record<string, StoredCandle[]>, opts: { failAt?: Set<number> } = {}) {
+/** `lateAt` = minutos (desde T) em que a vela do minuto so chega `lateMs` depois da virada. */
+function harness(series: Record<string, StoredCandle[]>, opts: { failAt?: Set<number>; lateAt?: Set<number>; lateMs?: number } = {}) {
   let now = T - 15 * MIN;
   const calls: Array<{ symbol: string; at: number }> = [];
   const sent: Array<{ userId: string; title: string }> = [];
@@ -164,10 +166,13 @@ function harness(series: Record<string, StoredCandle[]>, opts: { failAt?: Set<nu
     readCandles: async (symbol, _from, to) => {
       calls.push({ symbol, at: now });
       if (opts.failAt?.has(Math.floor((now - T) / MIN))) return null;
-      return series[symbol].filter((c) => c[0] < to);
+      const slot = Math.floor(now / MIN) * MIN;
+      const late = opts.lateAt?.has((slot - T) / MIN) && now - slot < (opts.lateMs ?? 6_000);
+      return series[symbol].filter((c) => c[0] < to && !(late && c[0] === slot - MIN));
     },
     notify: async (userId, message) => { sent.push({ userId, title: message.title }); return 1; },
     now: () => new Date(now),
+    sleep: async (ms) => { now += ms; },
     log: () => undefined,
     appUrl: 'https://tickrify.com',
   };
@@ -201,7 +206,7 @@ describe('agenda-monitor: volta', () => {
     expect(confirm.find((s) => s.userId === 'u2')!.title).toContain('NAS100 BUY confirmed');
   });
 
-  it('nunca mais de 1 pedido por minuto por fonte e zero fora de T+5 a T+30', async () => {
+  it('vela do minuto em dia: 1 pedido por minuto por fonte e zero fora de T+5 a T+30', async () => {
     const flat = candles(then(strong(-1), {}, 96));
     const h = harness({ BTCUSDT: flat, NAS100: flat });
     // Volta a cada 7 s (duas instancias, relogio torto): o teto vale por minuto.
@@ -242,5 +247,46 @@ describe('agenda-monitor: volta', () => {
     await h.runUntil(T + 20 * MIN, 20_000);
     expect(h.sent.filter((s) => s.title.includes('in '))).toHaveLength(0);
     expect(statusOf(h.rows, 'BTCUSDT')).toBe('confirmed_sell');
+  });
+
+  it('vela atrasada: a 2a tentativa (5 s depois, no mesmo minuto) traz a vela e decide', async () => {
+    // A vela de T+6 (que confirma o SELL) so chega 4 s depois da virada de T+7.
+    const prep = harness({ BTCUSDT: sell, NAS100: buy }, { lateAt: new Set([7]), lateMs: 4_000 });
+    await prep.runUntil(T + 6 * MIN + 3_000, 60_000);
+    expect(statusOf(prep.rows, 'BTCUSDT')).toBe('leaning_sell');
+    prep.setNow(T + 7 * MIN + 3_000);
+    const result = await runAgendaMonitorTick(prep.deps);
+    // Depois da espera do BTC a vela do NAS100 ja chegou: ele nao precisa da 2a.
+    expect(result.retries).toEqual({ binance: 1 });
+    expect(statusOf(prep.rows, 'BTCUSDT')).toBe('confirmed_sell');
+    const minute7 = prep.calls.filter((c) => Math.floor((c.at - T) / MIN) === 7);
+    expect(minute7.map((c) => c.symbol)).toEqual(['BTCUSDT', 'BTCUSDT', 'NAS100']);
+    expect(minute7[1].at - minute7[0].at).toBe(MONITOR_RULES.retryDelayMs);
+  });
+
+  it('vela sempre atrasada e voltas a cada 7 s: nunca mais de 2 tentativas por minuto por fonte', async () => {
+    const all = new Set(Array.from({ length: 50 }, (_, i) => i - 10));
+    const h = harness({ BTCUSDT: sell, NAS100: buy }, { lateAt: all, lateMs: 60_000 });
+    await h.runUntil(T + 40 * MIN, 7_000);
+    for (const symbol of ['BTCUSDT', 'NAS100']) {
+      const perMinute = new Map<number, number>();
+      for (const c of h.calls.filter((x) => x.symbol === symbol)) {
+        const m = Math.floor(c.at / MIN);
+        perMinute.set(m, (perMinute.get(m) ?? 0) + 1);
+        expect(c.at).toBeGreaterThanOrEqual(T + 5 * MIN);
+        expect(c.at).toBeLessThan(T + 31 * MIN);
+      }
+      expect(Math.max(...perMinute.values())).toBe(2);
+    }
+  });
+
+  it('pedido que falhou nao ganha 2a tentativa', async () => {
+    const h = harness({ BTCUSDT: sell, NAS100: buy }, { failAt: new Set([5]) });
+    await h.runUntil(T + 4 * MIN + 3_000, 60_000);
+    h.setNow(T + 5 * MIN + 3_000);
+    const result = await runAgendaMonitorTick(h.deps);
+    expect(result.fetches).toEqual({ binance: 1, hyperliquid: 1 });
+    expect(result.retries).toEqual({});
+    expect(h.calls.filter((c) => c.symbol === 'BTCUSDT')).toHaveLength(1);
   });
 });

@@ -36,6 +36,8 @@ CREATE TABLE IF NOT EXISTS "tickrify"."CalendarMonitorTick" (
   );
 
 CREATE TABLE IF NOT EXISTS "tickrify"."CalendarMonitorFetch" (
-    "source" TEXT PRIMARY KEY,
-    "lastAt" TIMESTAMPTZ NOT NULL
+    "source" TEXT NOT NULL,
+    "slotAt" TIMESTAMPTZ NOT NULL,
+    "attempts" INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY ("source", "slotAt")
   );

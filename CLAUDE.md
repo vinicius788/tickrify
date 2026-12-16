@@ -327,8 +327,9 @@ Detalhe de cada item: `_local/CLAUDE-historico-ate-2026-12-10.md` (grep pelo nom
   Esquecer: `POST /setups/watching/dismiss` (`WatchDismissal`).
 - **Monitor de noticia** (15/12, `calendar/agenda-monitor.ts`, so por cima, a analise nao le): evento High de USD,
   BTCUSDT/NAS100 (ouro/forex atras de `MONITOR_RULES.includeFx`). T-10 aviso push/Telegram (My assets ou Vigiando),
-  T+5 vela de 5m forte = leaning, fechamento de 1m alem do nivel ate T+30 = confirmed (2o aviso). 1 pedido/min por
-  fonte (reserva `CalendarMonitorFetch`), so de T+5 a T+30. `GET /calendar/live` le so o banco. Log `[agenda-monitor] volta:`.
+  T+5 vela de 5m forte = leaning, fechamento de 1m alem do nivel ate T+30 = confirmed (2o aviso). Volta 3 s apos o minuto,
+  1 pedido/min por fonte (+1 se a vela do minuto atrasou; reserva `CalendarMonitorFetch`), so de T+5 a T+30. `GET /calendar/live`
+  le so o banco (tela: 5 s de T+4 a T+31, 10 s de T-10, 30 s fora). Log `[agenda-monitor] volta:`.
 - **My assets** (`watch-assets.ts`): niveis do dia sem IA, alerta nos niveis. Quiz de
   conta nova (`OnboardingQuiz.tsx`).
 - **Nova analise:** prints extras so assinante (`NewAnalysis.tsx`); grafico do mesmo

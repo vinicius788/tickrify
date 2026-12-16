@@ -86,8 +86,23 @@ export interface AgendaLive {
   events: Array<{ id: string; currency: string; title: string; eventAt: string; symbols: string[]; monitor: AgendaMonitorItem[] }>;
 }
 
-/** `GET /api/calendar/live`: so o banco. A cada 10 s com evento na janela, 30 s fora dela. */
-export function useAgendaLive(enabled: boolean, inWindow: boolean) {
+/**
+ * Intervalo do /live: 5 s de T+4 a T+31 (a 1a vela de 5 min e a confirmacao),
+ * 10 s no resto de T-10 a T+31 e 30 s fora de qualquer janela.
+ */
+export function livePollMs(events: ReadonlyArray<Pick<AgendaEvent, 'eventAt' | 'monitorSymbols'>>, now: number): number {
+  let ms = 30_000;
+  for (const e of events) {
+    if (!e.monitorSymbols?.length) continue;
+    const rel = now - Date.parse(e.eventAt);
+    if (rel >= 4 * 60_000 && rel <= 31 * 60_000) return 5_000;
+    if (rel >= -MONITOR_LEAD_MS && rel <= 31 * 60_000) ms = 10_000;
+  }
+  return ms;
+}
+
+/** `GET /api/calendar/live`: so o banco, no intervalo de `livePollMs`, recalculado a cada consulta. */
+export function useAgendaLive(enabled: boolean, events: ReadonlyArray<Pick<AgendaEvent, 'eventAt' | 'monitorSymbols'>>) {
   const { getToken } = useAuth();
   return useQuery({
     queryKey: ['agenda-live'],
@@ -102,7 +117,7 @@ export function useAgendaLive(enabled: boolean, inWindow: boolean) {
     },
     enabled,
     staleTime: 5_000,
-    refetchInterval: inWindow ? 10_000 : 30_000,
+    refetchInterval: () => livePollMs(events, Date.now()),
     retry: 0,
   });
 }

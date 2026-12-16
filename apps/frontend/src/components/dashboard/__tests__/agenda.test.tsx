@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import AgendaPage, { AgendaStrip } from '@/components/dashboard/AgendaPage';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import { getTranslations } from '@/lib/i18n';
-import { deviceOffsetLabel, formatCountdown, formatEventWhen, nextStrongEvent, strongEventBefore, type AgendaEvent, type AgendaLive, type AgendaWeek } from '@/lib/agenda';
+import { deviceOffsetLabel, formatCountdown, formatEventWhen, livePollMs, nextStrongEvent, strongEventBefore, type AgendaEvent, type AgendaLive, type AgendaWeek } from '@/lib/agenda';
 
 const track = vi.fn();
 vi.mock('@/lib/analytics', async (importOriginal) => ({
@@ -318,5 +318,22 @@ describe('Agenda: monitor de noticia', () => {
     show(<AgendaPage onStartAnalysis={vi.fn()} />);
     expect(screen.getAllByTestId('agenda-monitor')).toHaveLength(1);
     expect(screen.getAllByTestId('agenda-monitor-item').map((i) => i.getAttribute('data-status'))).toEqual(['leaning_sell']);
+  });
+});
+
+describe('Agenda: intervalo do /live', () => {
+  const now = Date.parse('2026-12-16T13:30:00Z');
+  const at = (m: number) => ({ eventAt: new Date(now - m * 60_000).toISOString(), monitorSymbols: ['BTCUSDT'] });
+  it('5 s de T+4 a T+31, 10 s no resto de T-10 a T+31, 30 s fora', () => {
+    expect(livePollMs([at(4)], now)).toBe(5_000);
+    expect(livePollMs([at(31)], now)).toBe(5_000);
+    expect(livePollMs([at(3)], now)).toBe(10_000);
+    expect(livePollMs([at(-10)], now)).toBe(10_000);
+    expect(livePollMs([at(-11)], now)).toBe(30_000);
+    expect(livePollMs([at(32)], now)).toBe(30_000);
+    expect(livePollMs([], now)).toBe(30_000);
+    expect(livePollMs([{ ...at(10), monitorSymbols: [] }], now)).toBe(30_000);
+    // Dois eventos: vale o mais rapido.
+    expect(livePollMs([at(-5), at(10)], now)).toBe(5_000);
   });
 });

@@ -13,12 +13,13 @@
  * - T+6 a T+30: fechamento de 1m alem do nivel = confirmed e UM segundo aviso;
  *   fechamento alem do lado oposto antes = invalidated; passou de T+30 = expired.
  *
- * Velas: BTCUSDT pela Binance e NAS100 pela Hyperliquid (fetchWindow), no maximo
- * 1 pedido por minuto por fonte para TODAS as instancias (reserva no banco pelo
- * minuto), e so de T+5 a T+30 (dentro de T-1 a T+30). Falhou ou estourou o
- * tempo = pula o minuto. Nunca o Twelve Data.
+ * Velas: BTCUSDT pela Binance e NAS100 pela Hyperliquid (fetchWindow), 1 pedido
+ * por minuto por fonte para TODAS as instancias (reserva no banco pelo minuto),
+ * e so de T+5 a T+30 (dentro de T-1 a T+30). Se a vela do minuto ainda nao
+ * chegou, UMA 2a tentativa 5 s depois, no mesmo minuto (teto de 2 na reserva).
+ * Falhou ou estourou o tempo = pula o minuto. Nunca o Twelve Data.
  *
- * Worker embutido: uma volta por minuto, uma instancia por minuto, todo erro
+ * Worker embutido: uma volta 3 s depois de cada minuto fechado, uma instancia por minuto, todo erro
  * contido, timeout em toda chamada. Tabelas por SQL no boot + migracao
  * 20261215120000_calendar_event_monitor.
  */
@@ -43,6 +44,11 @@ export const MONITOR_RULES = {
   rangeMultiple: 1.5,
   priorBars: 12,
   fetchTimeoutMs: 15_000,
+  /** A volta roda 3 s depois do minuto fechado; vela do minuto ainda ausente = 2a tentativa 5 s depois. */
+  tickOffsetMs: 3_000,
+  retryDelayMs: 5_000,
+  /** Pedidos por fonte em cada minuto: o normal e a 2a tentativa. */
+  maxAttemptsPerMinute: 2,
   sendTimeoutMs: 20_000,
   /** Ouro e forex: desligado ate a licenca do Twelve Data (CLAUDE.md 6.2). */
   includeFx: false,
@@ -194,8 +200,10 @@ export const MONITOR_SQL = [
     "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`,
   `CREATE TABLE IF NOT EXISTS "tickrify"."CalendarMonitorFetch" (
-    "source" TEXT PRIMARY KEY,
-    "lastAt" TIMESTAMPTZ NOT NULL
+    "source" TEXT NOT NULL,
+    "slotAt" TIMESTAMPTZ NOT NULL,
+    "attempts" INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY ("source", "slotAt")
   )`,
 ];
 
@@ -211,7 +219,7 @@ export interface MonitorStore {
   ensure(): Promise<void>;
   /** Uma instancia por minuto. */
   claimTick(slotAt: Date): Promise<boolean>;
-  /** Um pedido por minuto e por fonte, para todas as instancias. */
+  /** Tentativa de pedido da fonte no minuto, para todas as instancias: no maximo maxAttemptsPerMinute. */
   claimFetch(source: string, slotAt: Date): Promise<boolean>;
   highEvents(from: Date, to: Date): Promise<MonitorEvent[]>;
   rows(from: Date, to: Date): Promise<MonitorRow[]>;
@@ -242,15 +250,16 @@ export function sqlMonitorStore(db: Db): MonitorStore {
       );
       if (Number(n) === 1) {
         await db.$executeRawUnsafe(`DELETE FROM "tickrify"."CalendarMonitorTick" WHERE "slotAt" < NOW() - INTERVAL '2 days'`);
+        await db.$executeRawUnsafe(`DELETE FROM "tickrify"."CalendarMonitorFetch" WHERE "slotAt" < NOW() - INTERVAL '2 days'`);
       }
       return Number(n) === 1;
     },
     async claimFetch(source, slotAt) {
       const n = await db.$executeRawUnsafe(
-        `INSERT INTO "tickrify"."CalendarMonitorFetch" ("source", "lastAt") VALUES ($1, $2)
-         ON CONFLICT ("source") DO UPDATE SET "lastAt" = EXCLUDED."lastAt"
-         WHERE "CalendarMonitorFetch"."lastAt" <= EXCLUDED."lastAt" - INTERVAL '60 seconds'`,
-        source, slotAt,
+        `INSERT INTO "tickrify"."CalendarMonitorFetch" ("source", "slotAt") VALUES ($1, $2)
+         ON CONFLICT ("source", "slotAt") DO UPDATE SET "attempts" = "CalendarMonitorFetch"."attempts" + 1
+         WHERE "CalendarMonitorFetch"."attempts" < $3`,
+        source, slotAt, MONITOR_RULES.maxAttemptsPerMinute,
       );
       return Number(n) === 1;
     },
@@ -416,6 +425,8 @@ export interface MonitorDeps {
   readCandles: CandleReader;
   notify: Notify;
   now: () => Date;
+  /** Espera da 2a tentativa (o teste avanca o relogio). */
+  sleep: (ms: number) => Promise<void>;
   log: Log;
   appUrl: string;
 }
@@ -427,6 +438,7 @@ export interface TickResult {
   preAlerts: number;
   confirmAlerts: number;
   fetches: Record<string, number>;
+  retries: Record<string, number>;
 }
 
 const rowKey = (r: { currency: string; title: string; eventAt: Date; symbol: string }) => `${r.currency}|${r.title}|${r.eventAt.toISOString()}|${r.symbol}`;
@@ -458,7 +470,7 @@ async function alertWatchers(
 
 /** Uma volta por minuto. Nunca lanca. */
 export async function runAgendaMonitorTick(deps: MonitorDeps): Promise<TickResult> {
-  const out: TickResult = { ran: false, created: 0, updated: 0, preAlerts: 0, confirmAlerts: 0, fetches: {} };
+  const out: TickResult = { ran: false, created: 0, updated: 0, preAlerts: 0, confirmAlerts: 0, fetches: {}, retries: {} };
   const nowMs = deps.now().getTime();
   const slot = Math.floor(nowMs / MINUTE) * MINUTE;
   const { leadMin, firstBarMin, windowEndMin } = MONITOR_RULES;
@@ -512,10 +524,22 @@ export async function runAgendaMonitorTick(deps: MonitorDeps): Promise<TickResul
       if (!source || !(await deps.store.claimFetch(source, new Date(slot)))) continue;
       out.fetches[source] = (out.fetches[source] ?? 0) + 1;
       const earliest = Math.min(...list.map((r) => r.eventAt.getTime()));
-      const candles = await deps.readCandles(symbol, earliest - MONITOR_RULES.priorBars * 5 * MINUTE, nowMs).catch(() => null);
+      const from = earliest - MONITOR_RULES.priorBars * 5 * MINUTE;
+      let candles = await deps.readCandles(symbol, from, nowMs).catch(() => null);
       if (!candles) continue;
+      let evalMs = nowMs;
+      // A vela que fechou no inicio deste minuto ainda nao chegou: uma 2a tentativa, no mesmo minuto.
+      if (!candles.some((c) => c[0] === slot - MINUTE)) {
+        await deps.sleep(MONITOR_RULES.retryDelayMs);
+        evalMs = deps.now().getTime();
+        if (Math.floor(evalMs / MINUTE) * MINUTE === slot && (await deps.store.claimFetch(source, new Date(slot)))) {
+          out.retries[source] = (out.retries[source] ?? 0) + 1;
+          const again = await deps.readCandles(symbol, from, evalMs).catch(() => null);
+          if (again) candles = again;
+        }
+      }
       for (const r of list) {
-        const ev = evaluateReaction(candles, r.eventAt.getTime(), nowMs);
+        const ev = evaluateReaction(candles, r.eventAt.getTime(), evalMs);
         const changed = ev.status !== r.status || ev.openPrice !== r.openPrice || ev.level !== r.level;
         if (!changed) continue;
         await deps.store.save({ ...r, ...ev });
@@ -529,7 +553,7 @@ export async function runAgendaMonitorTick(deps: MonitorDeps): Promise<TickResul
 
     await deps.store.fillPrice1h();
     if (events.length || open.length) {
-      deps.log('log', `[agenda-monitor] volta: eventos=${events.length} novas=${out.created} mudaram=${out.updated} avisos=${out.preAlerts}/${out.confirmAlerts} pedidos=${JSON.stringify(out.fetches)}`);
+      deps.log('log', `[agenda-monitor] volta: eventos=${events.length} novas=${out.created} mudaram=${out.updated} avisos=${out.preAlerts}/${out.confirmAlerts} pedidos=${JSON.stringify(out.fetches)} 2a=${JSON.stringify(out.retries)}`);
     }
   } catch (err) {
     deps.log('warn', `[agenda-monitor] volta falhou: ${(err as Error)?.message ?? err}`);
@@ -537,13 +561,14 @@ export async function runAgendaMonitorTick(deps: MonitorDeps): Promise<TickResul
   return out;
 }
 
-/** Liga o job no worker embutido: uma volta por minuto, aos 8 s, uma por vez. */
+/** Liga o job no worker embutido: uma volta por minuto, 3 s depois do minuto fechado, uma por vez. */
 export function startAgendaMonitor(opts: { db: Db & Pick<PrismaClient, '$queryRaw' | '$executeRaw'>; log: Log }): void {
   const deps: MonitorDeps = {
     store: sqlMonitorStore(opts.db),
     readCandles: defaultCandleReader(opts.db),
     notify: defaultNotifier(opts.db),
     now: () => new Date(),
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms).unref?.()),
     log: opts.log,
     appUrl: publicUrl(process.env.FRONTEND_URL, 'https://tickrify.com'),
   };
@@ -557,7 +582,7 @@ export function startAgendaMonitor(opts: { db: Db & Pick<PrismaClient, '$queryRa
       running = false;
     }
   };
-  const delay = MINUTE - (Date.now() % MINUTE) + 8_000;
+  const delay = MINUTE - (Date.now() % MINUTE) + MONITOR_RULES.tickOffsetMs;
   setTimeout(() => {
     void tick();
     setInterval(() => void tick(), MINUTE).unref();

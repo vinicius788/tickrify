@@ -39,8 +39,7 @@ const AgendaPage = ({ eyebrow, onStartAnalysis }: { eyebrow?: ReactNode; onStart
   const [params] = useSearchParams();
   const query = useAgendaWeek(true);
   const [now, setNow] = useState(() => Date.now());
-  const inWindow = (query.data?.events ?? []).some((e) => monitorPhase(e, now) === 'live');
-  const live = useAgendaLive(Boolean(query.data), inWindow);
+  const live = useAgendaLive(Boolean(query.data), query.data?.events ?? []);
   const week = useMemo(() => mergeLive(query.data, live.data), [query.data, live.data]);
   const hasAssets = (week?.myAssets.length ?? 0) > 0;
   const [mineChoice, setMineChoice] = useState<boolean | null>(null);
