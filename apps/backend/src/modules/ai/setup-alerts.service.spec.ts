@@ -954,6 +954,21 @@ describe('createWatchAlert: todo WATCH vira alerta', () => {
     expect(f.prisma.$transaction).toHaveBeenCalledTimes(1);
   });
 
+  it('WATCH fraco tambem vira alerta entry no mesmo nivel (aviso de preco) e o PostHog marca weak_watch', async () => {
+    const f = fake();
+    const weak = { ...INPUT, result: { ...WATCH, watchQuality: { grade: 'fraco', reasons: ['vol_regime_high'] } } };
+    await expect(createWatchAlert(f.prisma, weak)).resolves.toBe('created');
+    expect(f.alertInsert()?.values).toEqual(expect.arrayContaining(['analysis00002', 77800, 'entry', 'above']));
+    expect(captureServer).toHaveBeenCalledWith('clerk_1', 'setup_alert_created', expect.objectContaining({ auto: true, weak_watch: true }));
+  });
+
+  it('WATCH bom: alerta como sempre, sem weak_watch', async () => {
+    const f = fake();
+    (captureServer as jest.Mock).mockClear();
+    await createWatchAlert(f.prisma, { ...INPUT, result: { ...WATCH, watchQuality: { grade: 'bom', reasons: [] } } });
+    expect(captureServer).toHaveBeenCalledWith('clerk_1', 'setup_alert_created', expect.not.objectContaining({ weak_watch: true }));
+  });
+
   it('o lado sai do preco de agora, como no alerta manual', async () => {
     fetchCrypto1m.mockResolvedValue([[T, 77900, 78000, 77850, 77900]]);
     const f = fake();
@@ -1242,6 +1257,30 @@ describe('Watch que arma sozinho: monitor', () => {
   it('alerta sem analise (My assets) ou que nao e entry: sem conferencia', async () => {
     expect(written(await run({ ...row(), setupId: null, armSource: null, analysisAt: null, label: 'custom' }, hours([110, 105])))).toBeNull();
     expect(written(await run({ ...row(), label: 'tp1', armSource: null }, hours([110, 105])))).toBeNull();
+  });
+
+  it('WATCH fraco: dispara no nivel, mas sem conferencia (so aviso de preco) e marca weak_watch', async () => {
+    const weak = { ...row(), armSource: { ...src('zone_reaction'), watchQuality: { grade: 'fraco', reasons: ['reach_above_60'] } } };
+    const capture = jest.fn();
+    const { prisma, calls } = makePrisma([
+      ['WHERE a."status" = \'active\'\n    ORDER BY', () => [weak]],
+      ['INSERT INTO "tickrify"."AlertPriceCheck"', () => [{ symbol: 'BTCUSDT' }]],
+      ['SET "status" = \'triggered\'', () => 1],
+    ]);
+    await runAlertMonitor({ prisma, now: () => NOW2, fetchCrypto: jest.fn(async () => hours([110, 94])), isPaused: async () => false, log: jest.fn(), capture });
+    expect(calls.some((c) => c.text.includes('SET "status" = \'triggered\''))).toBe(true);
+    expect(written(calls)).toBeNull();
+    expect(capture).toHaveBeenCalledWith('clerk_1', 'setup_alert_triggered', expect.objectContaining({ label: 'entry', weak_watch: true }), expect.anything());
+  });
+
+  it('WATCH bom: conferencia como hoje', async () => {
+    const good = { ...row(), armSource: { ...src('zone_reaction'), watchQuality: { grade: 'bom', reasons: [] } } };
+    expect(written(await run(good, hours([110, 105])))).toMatchObject({ status: 'armed' });
+  });
+
+  it('a varredura le a nota de qualidade junto do plano', async () => {
+    const calls = await run(row(), hours([110, 105]));
+    expect(calls.find((c) => c.text.includes('WHERE a."status" = \'active\'\n    ORDER BY'))?.text).toContain(`'watchQuality', an."result"->'watchQuality'`);
   });
 
   it('cripto: busca as velas de 1m desde a analise sem tocar no Twelve Data', async () => {

@@ -171,4 +171,23 @@ describe('Watch que arma sozinho: Telegram', () => {
   it('sem conferencia: igual a antes', () => {
     expect(renderSetupAlertTelegram('https://tickrify.com', item(null)).text).not.toContain('Your call');
   });
+
+  it('WATCH fraco: aviso de preco com o motivo, sem plano de entrada nem conferencia', () => {
+    const weak = { ...pending(), label: 'entry', level: 74530, plan: { direction: null, invalidation: 74410, target: null, conditional: null, weak: ['reach_above_60'] }, armCheck: armed } as never;
+    const m = renderSetupAlertTelegram('https://tickrify.com', weak);
+    expect(m.text).toContain('reached 74,530');
+    expect(m.text).toContain('Price level from your analysis.');
+    expect(m.text).toContain('Weak setup by track record: price was very likely to reach the level (over 60%). Price alert only, not an entry alert.');
+    expect(m.text).not.toContain('Setup armed');
+    expect(m.text).not.toContain('Plan if price reaches');
+    expect(m.text).not.toMatch(/[—–]/);
+  });
+
+  it('WATCH bom: plano condicional e conferencia como hoje', () => {
+    const good = { ...pending(), label: 'entry', level: 74530, plan: { direction: 'long', invalidation: 74410, target: null, conditional: { entry: 74530, stopLoss: 74380, takeProfit1: 74880, tp1R: 2.3 } }, armCheck: null } as never;
+    const m = renderSetupAlertTelegram('https://tickrify.com', good);
+    expect(m.text).toContain('Possible buy level from your analysis.');
+    expect(m.text).toContain('Plan if price reaches 74,530: buy at 74,530');
+    expect(m.text).not.toContain('Weak setup');
+  });
 });

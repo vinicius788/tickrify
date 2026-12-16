@@ -20,10 +20,9 @@ import { captureServer } from '../../common/analytics/posthog';
 import {
   alertPlanOf,
   formatLevel,
-  levelDescription,
   setupAlertLink,
   ASSET_ALERT_CTA,
-  ASSET_LEVEL_DESCRIPTION,
+  alertLevelLabel,
   TRADE_ALERT_CTA,
   tradeAlertCopy,
   tradeAlertInfoOf,
@@ -31,7 +30,7 @@ import {
   type SetupAlertEmailItem,
   type TradeAlertColumns,
 } from '../mail/setup-alert-email';
-import { armCheckText, armCheckView } from '../ai/watch-pending';
+import { armCheckText, armCheckView, weakWatchText } from '../ai/watch-pending';
 
 export const TELEGRAM_ALERT_FLAG = 'TELEGRAM_SETUP_ALERTS';
 
@@ -104,9 +103,10 @@ export function renderSetupAlertTelegram(appUrl: string, item: SetupAlertEmailIt
   const level = formatLevel(item.level);
   const asset = `${item.symbol}${item.timeframe ? ` ${item.timeframe}` : ''}`;
   const fromAssets = !item.setupId;
-  const label = fromAssets ? ASSET_LEVEL_DESCRIPTION : levelDescription(item.label, item.plan.direction);
+  const label = alertLevelLabel(item);
   const side = item.plan.direction === 'long' ? 'buy' : item.plan.direction === 'short' ? 'sell' : null;
-  const arm = item.armCheck ?? null;
+  const weak = item.plan.weak ?? null;
+  const arm = weak ? null : item.armCheck ?? null;
   const c = arm ? null : item.plan.conditional;
   const lines = [
     `${asset} reached ${level}`,
@@ -114,6 +114,7 @@ export function renderSetupAlertTelegram(appUrl: string, item: SetupAlertEmailIt
     item.plan.invalidation !== null ? `Invalidation ${formatLevel(item.plan.invalidation)}.` : null,
     item.plan.target !== null ? `Target ${formatLevel(item.plan.target)}.` : null,
     c && side ? `Plan if price reaches ${formatLevel(c.entry)}: ${side} at ${formatLevel(c.entry)}, stop ${formatLevel(c.stopLoss)}, target ${formatLevel(c.takeProfit1)} (${c.tp1R.toFixed(1)}R).` : null,
+    weak ? weakWatchText(weak) : null,
     arm ? armCheckText(arm) : null,
     arm ? 'Re-check the chart before you act. This is not a signal to enter. Your call.' : 'Re-check the chart before you act. This is not a signal to enter.',
   ];

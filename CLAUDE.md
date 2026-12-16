@@ -319,6 +319,11 @@ Detalhe de cada item: `_local/CLAUDE-historico-ate-2026-12-10.md` (grep pelo nom
   (`createWatchAlert`) e expira com a validade. Monitor por minuto; envio Telegram,
   push e e-mail `setup_alert` (tetos em `ALERT_RULES`). Operacao aberta ganha alertas
   de stop e TP1 (`syncTradeAlerts`, `tradeAlert`).
+- **Qualidade do WATCH** (16/12, `watchQuality` em `plan-engine.ts`): "bom" so com `volRegime`
+  normal e `watchReach.probability` <= 0,6; senao "fraco" (`result.watchQuality`, `AnalysisTrack.watchGrade`).
+  Fraco: o alerta dispara igual, mas como aviso de preco (sem plano, sem `armCheck`, motivo na mensagem;
+  `weakWatchReasons` em `watch-pending.ts`). Tela: selo ou aviso no `WatchPlanCard`. Medir na consulta 3 de
+  `_local/acompanhar-motor.sql`.
 - **Watching** (`/dashboard/watching`): WATCH e item pendente, nunca operacao.
   "I entered" grava `Analysis.watchEntry` e `TradeState`. Reached vence 24h depois
   do disparo ou no fim da validade; Closed mostra 3 dias (servidor corta igual em

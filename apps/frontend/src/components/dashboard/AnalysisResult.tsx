@@ -2146,6 +2146,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
             targetMoved={fullResponse.targetMoved === true && isWatchLevels(fullResponse.watchLevels)}
             watch={analysisData.watch}
             reach={analysisData.fullResponse?.watchReach ?? null}
+            quality={analysisData.fullResponse?.watchQuality ?? null}
             condition={watchText.condition}
             closed={false}
             now={now}

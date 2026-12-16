@@ -57,6 +57,19 @@ describe('trackAnalysis', () => {
     expect(row).toMatchObject({ outcome1R: 'WIN', r1R: 1 });
     expect(row?.wouldDowngrade).toBe(false);
     expect(row).toMatchObject({ voteAgreementFull: null, voteWouldDowngrade: null });
+    expect(row?.watchGrade).toBeNull();
+  });
+
+  it('qualidade do WATCH: bom e fraco vao para watchGrade e os dois sao rastreados do mesmo jeito', async () => {
+    const plain = await trackAnalysis(candidate({}), after, fetchOk);
+    const good = await trackAnalysis(candidate({ watchQuality: { grade: 'bom', reasons: [] } }), after, fetchOk);
+    const weak = await trackAnalysis(candidate({ watchQuality: { grade: 'fraco', reasons: ['vol_regime_high'] } }), after, fetchOk);
+    expect(good?.watchGrade).toBe('bom');
+    expect(weak?.watchGrade).toBe('fraco');
+    expect({ ...good, watchGrade: null }).toEqual(plain);
+    expect({ ...weak, watchGrade: null }).toEqual(plain);
+    const odd = await trackAnalysis(candidate({ watchQuality: { grade: 'otimo' } }), after, fetchOk);
+    expect(odd?.watchGrade).toBeNull();
   });
 
   it('sem fill: outcome1R e r1R ficam nulos', async () => {
@@ -413,8 +426,12 @@ describe('fila do rastreador (07/12/2026)', () => {
     expect(String(inserts(viaSource)[0][0])).toContain('"outcome1R", "r1R", "wouldDowngrade"');
     expect(inserts(viaSource)[0][30]).toBe(direct!.wouldDowngrade);
     // $31 e $32: a votacao completa, na mesma linha.
-    expect(String(inserts(viaSource)[0][0])).toContain('"wouldDowngrade", "voteAgreementFull", "voteWouldDowngrade")');
+    expect(String(inserts(viaSource)[0][0])).toContain('"wouldDowngrade", "voteAgreementFull", "voteWouldDowngrade"');
     expect(inserts(viaSource)[0].slice(31, 33)).toEqual([direct!.voteAgreementFull, direct!.voteWouldDowngrade]);
+    // $33: a qualidade do WATCH, na mesma linha.
+    expect(String(inserts(viaSource)[0][0])).toContain('"voteWouldDowngrade", "watchGrade")');
+    expect(String(inserts(viaSource)[0][0])).toContain('$32, $33)');
+    expect(inserts(viaSource)[0][33]).toBe(direct!.watchGrade);
     expect(direct).toMatchObject({ status: 'tracked', outcome: 'WIN' });
     expect(source).not.toHaveBeenCalled();
     expect(cols(inserts(viaStore)[0]).slice(0, 7)).toEqual(expected.slice(0, 7));

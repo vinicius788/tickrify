@@ -149,6 +149,18 @@ describe('alerta de nivel no celular', () => {
     expect(m.tag).toBe('alert-alert-1');
   });
 
+  it('WATCH fraco: corpo de aviso de preco com o motivo; bom fica como antes', () => {
+    const weak = renderSetupAlertPush('https://tickrify.com', {
+      ...pending(), label: 'entry', level: 74530, plan: { direction: null, invalidation: 74410, target: null, conditional: null, weak: ['vol_regime_high'] },
+    } as any);
+    expect(weak.title).toBe('BTCUSDT 5m reached 74,530');
+    expect(weak.body).toBe('Price level from your analysis. Weak setup by track record: volatility outside normal. Price alert only, not an entry alert.');
+    const good = renderSetupAlertPush('https://tickrify.com', {
+      ...pending(), label: 'entry', level: 74530, plan: { direction: 'long', invalidation: 74410, target: null, conditional: null },
+    } as any);
+    expect(good.body).toBe('Possible buy level from your analysis. Re-check the chart before you act. This is not a signal to enter.');
+  });
+
   it('alerta da operacao aberta: titulo e corpo da operacao, link para o painel dela', () => {
     const m = renderSetupAlertPush('https://tickrify.com', {
       ...pending(), setupId: null, level: 74300, label: 'stop', plan: { direction: null, invalidation: null, target: null, conditional: null },

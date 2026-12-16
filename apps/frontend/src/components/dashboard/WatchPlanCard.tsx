@@ -8,7 +8,7 @@ import { PushInvite } from './PushCard';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { useToast } from '@/hooks/use-toast';
 import { track } from '@/lib/analytics';
-import { type WatchLevels, type WatchPlan, type WatchReach, type WatchSummary } from '@/lib/api';
+import { type WatchLevels, type WatchPlan, type WatchQuality, type WatchReach, type WatchSummary } from '@/lib/api';
 import { formatAssetDistance } from '@/lib/trading-ui';
 import {
   formatTimeLeft,
@@ -47,6 +47,14 @@ export function isWatchLevels(value: unknown): value is WatchLevels {
 export function watchWindowOpen(watch: WatchSummary | null | undefined, now: number): boolean {
   const expires = Date.parse(watch?.expiresAt ?? '');
   return !(Number.isFinite(expires) && expires <= now) && (watch?.outcome ?? 'pending') === 'pending';
+}
+
+/** Motivos do WATCH fraco em palavras: volatilidade baixa e alta viram um texto so. */
+export function weakReasonText(quality: WatchQuality, words: { volatility: string; reach: string }): string {
+  return [
+    quality.reasons.some((r) => r === 'vol_regime_low' || r === 'vol_regime_high') ? words.volatility : null,
+    quality.reasons.includes('reach_above_60') ? words.reach : null,
+  ].filter(Boolean).join(', ');
 }
 
 /** Borda da area que o preco alcanca primeiro: o nivel do alerta. */
@@ -145,6 +153,8 @@ interface WatchPlanCardProps {
   targetMoved?: boolean;
   watch?: WatchSummary | null;
   reach?: WatchReach | null;
+  /** Qualidade pelo historico: selo no "bom", aviso no "fraco"; null = nada. */
+  quality?: WatchQuality | null;
   /** Condicao em uma linha, escrita pelo modelo. */
   condition: string | null;
   /** Janela encerrada: so o nivel e o desfecho, nunca o plano nem o alerta. */
@@ -165,6 +175,7 @@ export function WatchPlanCard({
   targetMoved = false,
   watch,
   reach,
+  quality = null,
   condition,
   closed,
   now,
@@ -230,6 +241,16 @@ export function WatchPlanCard({
       <h3 className="text-sm font-semibold text-[var(--text-primary)]">{t.analysis.levels}</h3>
       <p data-testid="watch-plan-title" className="mt-1 text-[13px] font-semibold text-[var(--text-primary)]">{pending ? (long ? w.pendingBuy : w.pendingSell) : w.planTitle.replace('{zone}', zone)}</p>
       <p data-testid="watch-not-signal" className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">{pending ? w.pendingNote : w.notSignal}</p>
+      {quality?.grade === 'bom' ? (
+        <span key="quality-good" data-testid="watch-quality-good" className="mt-2 inline-flex w-fit items-center rounded-full border border-[var(--border-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+          {w.qualityGood}
+        </span>
+      ) : null}
+      {quality?.grade === 'fraco' ? (
+        <p key="quality-weak" data-testid="watch-quality-weak" className="mt-2 text-xs leading-relaxed text-[var(--accent-yellow)]">
+          {w.qualityWeak.replace('{reason}', weakReasonText(quality, w.qualityReasons))}
+        </p>
+      ) : null}
       {currentPrice !== null ? (
         <div key="price" data-testid="watch-current" className="mt-1.5 flex items-center gap-2 border-b border-[var(--border-subtle)] py-2.5">
           <span className="flex-1 text-[13px] text-[var(--text-secondary)]">{t.analysis.currentPrice}</span>

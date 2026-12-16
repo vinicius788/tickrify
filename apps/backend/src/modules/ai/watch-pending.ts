@@ -8,7 +8,7 @@
  * (setups.service) montam o mesmo resumo.
  */
 import { Prisma, type PrismaClient } from '@prisma/client';
-import { clampValidity, closesBeyondInvalidation, isValidWatchPlan, nearEdge, type WatchPlan } from '../../common/utils/plan-engine';
+import { clampValidity, closesBeyondInvalidation, isValidWatchPlan, nearEdge, type WatchPlan, type WatchQualityReason } from '../../common/utils/plan-engine';
 import { storedSignalState } from '../../common/utils/signal-decision';
 import type { AiLevel } from '../../common/utils/level-map';
 import { TIMEFRAME_MS, analysisInterval } from '../market/candle-store';
@@ -110,6 +110,29 @@ export function storedAiLevel(result: unknown, recommendation: unknown): AiLevel
 export function aiLevelExpiresAt(ai: AiLevel, result: unknown, createdAt: Date, groundingInterval: string | null): string | null {
   const step = TIMEFRAME_MS[analysisInterval(groundingInterval, record(record(result).analysis).timeframe) ?? ''];
   return step ? new Date(createdAt.getTime() + ai.validForCandles * step).toISOString() : null;
+}
+
+const WEAK_REASONS: readonly WatchQualityReason[] = ['vol_regime_low', 'vol_regime_high', 'reach_above_60'];
+
+/**
+ * WATCH "fraco" pelo historico (16/12/2026): os motivos gravados em
+ * `result.watchQuality`; null quando o WATCH e "bom" ou nao tem a nota. O
+ * alerta dele chega como aviso de preco, sem plano de entrada nem conferencia.
+ */
+export function weakWatchReasons(result: unknown): WatchQualityReason[] | null {
+  const q = record(record(result).watchQuality);
+  if (q.grade !== 'fraco') return null;
+  const reasons = Array.isArray(q.reasons) ? q.reasons.filter((r: unknown): r is WatchQualityReason => WEAK_REASONS.includes(r as WatchQualityReason)) : [];
+  return reasons;
+}
+
+/** Motivo em palavras para o aviso (ingles, como os alertas); volatilidade baixa e alta viram um texto so. */
+export function weakWatchText(reasons: readonly WatchQualityReason[]): string {
+  const parts = [
+    reasons.some((r) => r === 'vol_regime_low' || r === 'vol_regime_high') ? 'volatility outside normal' : null,
+    reasons.includes('reach_above_60') ? 'price was very likely to reach the level (over 60%)' : null,
+  ].filter(Boolean);
+  return `Weak setup by track record${parts.length ? `: ${parts.join(', ')}` : ''}. Price alert only, not an entry alert.`;
 }
 
 /** Os niveis que o motor gravou para o WATCH; null = sem geometria valida no nivel. */

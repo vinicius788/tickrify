@@ -19,6 +19,7 @@ import {
   runLimitOrder,
   type WatchPlan,
   volFilterMark,
+  watchQuality,
 } from './plan-engine';
 import { STOP_MARGIN_P80 } from './engine-calibration';
 
@@ -329,6 +330,36 @@ describe('regime de volatilidade e tabela de alcance', () => {
   });
 });
 
+
+describe('watchQuality (qualidade do WATCH pelo historico, 16/12/2026)', () => {
+  it('bom so com regime normal e chance ate 60%, inclusive', () => {
+    expect(watchQuality('WATCH', 'normal', 0.6)).toEqual({ grade: 'bom', reasons: [] });
+    expect(watchQuality('WATCH', 'normal', 0.2)).toEqual({ grade: 'bom', reasons: [] });
+  });
+
+  it('chance acima de 60% e fraco', () => {
+    expect(watchQuality('WATCH', 'normal', 0.6001)).toEqual({ grade: 'fraco', reasons: ['reach_above_60'] });
+    expect(watchQuality('WATCH', 'normal', 0.95)).toEqual({ grade: 'fraco', reasons: ['reach_above_60'] });
+  });
+
+  it('sem calibracao (chance null) conta como ate 60%', () => {
+    expect(watchQuality('WATCH', 'normal', null)).toEqual({ grade: 'bom', reasons: [] });
+    expect(watchQuality('WATCH', 'normal', undefined)).toEqual({ grade: 'bom', reasons: [] });
+  });
+
+  it('regime low ou high e fraco, com o motivo, somado ao da chance', () => {
+    expect(watchQuality('WATCH', 'low', 0.3)).toEqual({ grade: 'fraco', reasons: ['vol_regime_low'] });
+    expect(watchQuality('WATCH', 'high', 0.3)).toEqual({ grade: 'fraco', reasons: ['vol_regime_high'] });
+    expect(watchQuality('WATCH', 'high', 0.8)).toEqual({ grade: 'fraco', reasons: ['vol_regime_high', 'reach_above_60'] });
+  });
+
+  it('fora do WATCH ou sem regime: null', () => {
+    expect(watchQuality('ENTER_NOW', 'normal', 0.3)).toBeNull();
+    expect(watchQuality('NO_TRADE', 'low', 0.3)).toBeNull();
+    expect(watchQuality('WATCH', null, 0.3)).toBeNull();
+    expect(watchQuality('WATCH', undefined, 0.9)).toBeNull();
+  });
+});
 
 describe('volFilterMark (filtro de volatilidade, 15/12/2026)', () => {
   it('regime low marca o ENTER_NOW e o WATCH, guardando o estado original', () => {

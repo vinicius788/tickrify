@@ -44,6 +44,7 @@ import {
   moveIsLate,
   volatilityRegime,
   volFilterMark,
+  watchQuality,
   type Bar,
   type TriggerType,
   type WatchPlan,
@@ -2676,6 +2677,7 @@ export class AIAdapter {
       const presentedAnalysis = presentAnalysis(decidedAnalysis, 'en', 1); // MTF provenance is added at delivery with its output language.
       // Filtro de volatilidade (15/12/2026): so a marca, depois da decisao; nada do que o usuario ve muda.
       const volFilter = volFilterMark(decision.state, numbers?.volRegime);
+      const quality = watchQuality(decision.state, numbers?.volRegime, decision.watchReach?.probability);
       const signal = {
         displayMessages: decision.stalePrint
           ? { stalePrint: { code: 'stale_print', params: {}, text: stalePrintNote(prompt) } }
@@ -2697,6 +2699,7 @@ export class AIAdapter {
         ...(decision.pendingEntry ? { pendingEntry: true } : {}),
         ...(decision.targetMoved ? { targetMoved: true } : {}),
         ...(volFilter ? { volFilter } : {}),
+        ...(quality ? { watchQuality: quality } : {}),
         riskProfile,
         riskProfiles: profiled.profiles,
         // RSI e volume relativo (volume so existe em cripto) vao junto do vies para o bloco "What the AI saw".

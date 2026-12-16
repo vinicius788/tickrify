@@ -639,6 +639,9 @@ export default {
         zoneRange: '{low} bis {high}',
         planTitle: 'Plan, wenn der Kurs {zone} erreicht',
         notSignal: 'Kein Signal. Der Plan gilt nur, wenn der Kurs dort ankommt.',
+        qualityGood: "Setup mit guter Bilanz",
+        qualityWeak: "Schwaches Setup laut Bilanz: {reason}. Der Alarm bleibt nur ein Preisalarm.",
+        qualityReasons: { volatility: "Volatilität außerhalb des Normalen", reach: "über 60 % Chance, das Niveau zu erreichen" },
         buyAt: 'Kauf bei',
         sellAt: 'Verkauf bei',
         buyZone: 'Kaufzone',
@@ -1898,6 +1901,7 @@ export default {
       },
     },
     items: {
+      watchQuality: { title: "Beobachten: Qualität nach Bilanz", body: "Jedes Beobachten zeigt jetzt, ob das Setup eine gute Bilanz hat oder schwach ist, nach Volatilität und der Chance, dass der Kurs das Niveau erreicht. Bei einem schwachen meldet der Alarm nur, dass der Kurs dort ist, ohne Einstiegsplan." },
       newTickrify: { title: "Das neue Tickrify", body: "Was sich am 9. und 10. Dezember geändert hat, kurz gefasst. Jeder Block öffnet die Ansicht." },
       quickResult: { title: "Kurze Antwort, wenn es keinen Trade gibt", body: "No trade und Watch beginnen jetzt mit zwei Zeilen: der Grund und der Kurs, bei dem sich ein neuer Blick lohnt, mit Kursalarm per Tipp. Die vollständige Analyse ist einen Tipp entfernt." },
       newsOutcome: { title: "Kalender: wie die Nachricht ausging", body: "Nach der Nachricht zeigt die Kalenderkarte, wie jeder Wert ausging. Bestätigt bekommt das Ergebnis 1 Stunde nach dem Ereignis, in Punkten zugunsten oder gegen die Seite des Signals, in Grün oder Rot. Beendet und Ungültig nennen die Seite, die nicht bestätigt hat oder gedreht hat." },

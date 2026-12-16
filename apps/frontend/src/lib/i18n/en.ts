@@ -639,6 +639,9 @@ export default {
         zoneRange: '{low} to {high}',
         planTitle: 'Plan if price reaches {zone}',
         notSignal: 'Not a signal. The plan only counts if price gets there.',
+        qualityGood: "Setup with a good track record",
+        qualityWeak: "Weak setup by track record: {reason}. The alert stays as a price alert only.",
+        qualityReasons: { volatility: "volatility outside normal", reach: "over 60% chance of reaching the level" },
         buyAt: 'Buy at',
         sellAt: 'Sell at',
         buyZone: 'Buy zone',
@@ -1898,6 +1901,7 @@ export default {
       },
     },
     items: {
+      watchQuality: { title: "Watch: quality by track record", body: "Each Watch now shows whether the setup has a good track record or is weak, based on volatility and the chance of price reaching the level. On a weak one, the alert only tells you price got there, with no entry plan." },
       newTickrify: { title: "The new Tickrify", body: "What changed on December 9 and 10, in short. Each block opens the screen." },
       quickResult: { title: "Short answer when there is no trade", body: "No trade and Watch now open with two lines: why, and the price where it is worth looking again, with a one-tap price alert. The full analysis is one tap away." },
       newsOutcome: { title: "Calendar: how the news ended", body: "After the news, the calendar card shows how each asset ended. Confirmed gets the result 1 hour after the event, in points for or against the side of the signal, in green or red. Ended and Invalidated say which side did not confirm or reversed." },

@@ -515,7 +515,7 @@ describe('worker + adapter real: uma decisao autoritativa (D4)', () => {
     const completed = () => (globalThis as any).__prisma.analysis.update.mock.calls
       .map(([args]: any[]) => args.data).find((d: any) => d.status === 'completed');
     // Fora da comparacao: a marca nova e o bloco do motor (tempos mudam a cada rodada).
-    const strip = (r: any) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'volFilter' && k !== 'engine'));
+    const strip = (r: any) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'volFilter' && k !== 'watchQuality' && k !== 'engine'));
     try {
       (globalThis as any).__volRegime = 'normal';
       await run(scenario());
@@ -524,6 +524,8 @@ describe('worker + adapter real: uma decisao autoritativa (D4)', () => {
       await run(scenario());
       const low = completed();
       expect(plain.result.volFilter).toBeUndefined();
+      // Qualidade do WATCH (16/12/2026): fora do WATCH nao ha nota.
+      if (low.result.signalState !== 'WATCH') expect(low.result.watchQuality).toBeUndefined();
       expect(['ENTER_NOW', 'WATCH']).toContain(low.result.signalState);
       expect(low.result.volFilter).toEqual({ regime: 'low', wouldDowngrade: true, originalState: low.result.signalState });
       expect(low.recommendation).toBe(plain.recommendation);
@@ -569,6 +571,7 @@ describe('worker + adapter real: uma decisao autoritativa (D4)', () => {
     const restore = { $queryRaw: client.$queryRaw, $executeRaw: client.$executeRaw, $transaction: client.$transaction, adminAudit: client.adminAudit, count: client.analysis.count };
     Object.assign(client, { $queryRaw: fake.prisma.$queryRaw, $executeRaw: fake.prisma.$executeRaw, $transaction: fake.prisma.$transaction, adminAudit: { findFirst: jest.fn(async () => null) } });
     client.analysis.count = jest.fn(async () => 0);
+    (globalThis as any).__volRegime = 'high';
     try {
       const out = await run({
         name: 'watch-auto', market: 'btc',
@@ -579,6 +582,8 @@ describe('worker + adapter real: uma decisao autoritativa (D4)', () => {
       expect(out.thrown).toBeNull();
       const saved = client.analysis.update.mock.calls.map(([args]: any[]) => args.data).find((d: any) => d.status === 'completed');
       expect(saved.result).toMatchObject({ signalState: 'WATCH', dataMode: 'real_data' });
+      // Qualidade do WATCH (16/12/2026): regime high = fraco, gravado; o alerta entry nasce igual (aviso de preco).
+      expect(saved.result.watchQuality).toMatchObject({ grade: 'fraco', reasons: expect.arrayContaining(['vol_regime_high']) });
       expect(fake.calls.some((c) => c.text.includes('INSERT INTO "tickrify"."TrackedSetup"'))).toBe(true);
       const insert = fake.calls.find((c) => c.text.includes('INSERT INTO "tickrify"."SetupAlert"'));
       expect(insert?.values).toEqual(expect.arrayContaining(['user-1', row.id, 'analysis-d4', 10000, 'entry', 'below', 10120, true]));
@@ -586,6 +591,7 @@ describe('worker + adapter real: uma decisao autoritativa (D4)', () => {
     } finally {
       Object.assign(client, { $queryRaw: restore.$queryRaw, $executeRaw: restore.$executeRaw, $transaction: restore.$transaction, adminAudit: restore.adminAudit });
       client.analysis.count = restore.count;
+      delete (globalThis as any).__volRegime;
     }
   });
 

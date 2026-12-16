@@ -3,7 +3,7 @@ import type { AnalysisObservation } from '../utils/analysis-observation';
 import { Bias, Recommendation } from '../utils/analysis-normalizer';
 import { DrawingPlan } from '../utils/drawing-plan';
 import type { GroundingStats } from '../../modules/ai/analysis-data-coverage';
-import type { EngineProfile, EntryLevels, VolFilterMark } from '../utils/plan-engine';
+import type { EngineProfile, EntryLevels, VolFilterMark, WatchQuality } from '../utils/plan-engine';
 import type { PriceLocation, ProfileOutcome, RejectedPlan, SignalDecisionResult, SignalState, ValidatorAction, ValidatorNote, ValidatorReason, WatchReach } from '../utils/signal-decision';
 import type { WatchPlan } from '../utils/plan-engine';
 import type { AiLevel, LevelMap } from '../utils/level-map';
@@ -63,6 +63,8 @@ export interface AIAnalysisResponse {
   targetMoved?: boolean;
   /** Filtro de volatilidade (15/12/2026): regime low no ENTER_NOW/WATCH. So medicao, o estado nao muda. */
   volFilter?: VolFilterMark;
+  /** Qualidade do WATCH pelo historico (16/12/2026): fraco = alerta so de preco. O estado nao muda. */
+  watchQuality?: WatchQuality;
   bias: Bias;
   confidence: number; // 0-100
   reasoning: string;

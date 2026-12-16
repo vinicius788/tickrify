@@ -646,6 +646,9 @@ export default {
         zoneRange: '{low} a {high}',
         planTitle: 'Plano se o preço chegar a {zone}',
         notSignal: 'Não é um sinal. O plano só vale se o preço chegar lá.',
+        qualityGood: "Setup com bom histórico",
+        qualityWeak: "Setup fraco pelo histórico: {reason}. O alerta fica só como aviso de preço.",
+        qualityReasons: { volatility: "volatilidade fora do normal", reach: "chance de chegar no nível acima de 60%" },
         buyAt: 'Comprar em',
         sellAt: 'Vender em',
         buyZone: 'Zona de compra',
@@ -1912,6 +1915,7 @@ export default {
       },
     },
     items: {
+      watchQuality: { title: "Observar: qualidade pelo histórico", body: "Cada Observar agora mostra se o setup tem bom histórico ou é fraco, pela volatilidade e pela chance de o preço chegar no nível. No fraco, o alerta avisa só que o preço chegou, sem plano de entrada." },
       newTickrify: { title: "O novo Tickrify", body: "O que mudou em 9 e 10 de dezembro, em resumo. Cada bloco abre a tela." },
       quickResult: { title: "Resposta curta quando não há operação", body: "No trade e Watch agora abrem com duas linhas: o motivo e o preço em que vale olhar de novo, com alerta de preço em um toque. A análise completa fica a um toque." },
       newsOutcome: { title: "Agenda: como a notícia terminou", body: "Depois da notícia, o card da agenda mostra como terminou cada ativo. Confirmado ganha o resultado 1 hora depois do evento, em pontos a favor ou contra o lado do sinal, em verde ou vermelho. Encerrado e Invalidado dizem o lado que não confirmou ou que virou." },
