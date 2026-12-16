@@ -247,6 +247,19 @@ export function volatilityRegime(bars: readonly Bar[], atr: readonly number[] = 
   return ratio < R.volRegimeLowBelow ? 'low' : ratio > R.volRegimeHighAbove ? 'high' : 'normal';
 }
 
+/** Marca do filtro de volatilidade (15/12/2026): so medicao, o estado nao muda. */
+export type VolFilterMark = { regime: 'low'; wouldDowngrade: true; originalState: 'ENTER_NOW' | 'WATCH' };
+
+/**
+ * ENTER_NOW ou WATCH com o regime `low` (ATR abaixo de 0,8 da mediana dos
+ * ultimos 100) ganha a marca; o resto, null. Backtest de 15/12/2026 nos 98
+ * trades do motor 4: os 19 `low` somaram -13,08R (-0,69R por trade).
+ */
+export function volFilterMark(state: string, regime: VolRegime | null | undefined): VolFilterMark | null {
+  if (regime !== 'low' || (state !== 'ENTER_NOW' && state !== 'WATCH')) return null;
+  return { regime: 'low', wouldDowngrade: true, originalState: state };
+}
+
 /** Margem do stop em ATR: o P80 calibrado do par e do regime, ou o padrao. */
 export function stopMarginAtr(pair: string | null, regime: VolRegime | null): number {
   return (pair && regime ? STOP_MARGIN_P80[`${pair}:${regime}`] : undefined) ?? ENGINE_RULES.stopMarginAtr;

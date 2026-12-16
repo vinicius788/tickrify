@@ -160,6 +160,8 @@ export const TRACKER_SQL: readonly string[] = [
   // Alvo fixo em 1R (15/12/2026): mesmo texto da migracao 20261215120000_analysis_track_one_r.
   `ALTER TABLE "tickrify"."AnalysisTrack" ADD COLUMN IF NOT EXISTS "outcome1R" TEXT`,
   `ALTER TABLE "tickrify"."AnalysisTrack" ADD COLUMN IF NOT EXISTS "r1R" DOUBLE PRECISION`,
+  // Filtro de volatilidade (15/12/2026): mesmo texto da migracao 20261215130000_analysis_track_vol_filter.
+  `ALTER TABLE "tickrify"."AnalysisTrack" ADD COLUMN IF NOT EXISTS "wouldDowngrade" BOOLEAN`,
   `CREATE TABLE IF NOT EXISTS "tickrify"."AnalysisTrackAttempt" (
     "analysisId" TEXT NOT NULL,
     "attempts" INTEGER NOT NULL DEFAULT 0,
@@ -228,6 +230,8 @@ export type TrackRow = {
   outcome1R: string | null;
   /** R bruto do alvo de 1R (antes do spread, como o mfeR): +1, -1 ou 0 no TIMEOUT. */
   r1R: number | null;
+  /** `result.volFilter.wouldDowngrade` (15/12/2026): regime low marcado depois da decisao; false sem a marca. */
+  wouldDowngrade: boolean;
 };
 
 const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
@@ -276,6 +280,7 @@ export async function trackAnalysis(
     status: 'skipped', reason: null, outcome: null, touched: false, touchedAt: null, filled: false, fillAt: null, fillPrice: null,
     entry: null, stopLoss: null, takeProfit1: null, mfeR: null, maeR: null, missed: false, candleInterval: null,
     direction: null, atr: null, refOutcome: null, refFillPrice: null, outcome1R: null, r1R: null,
+    wouldDowngrade: (result.volFilter as { wouldDowngrade?: unknown } | undefined)?.wouldDowngrade === true,
   };
   const plan = planOf(result.watchPlan);
   if (!plan || (override && state === 'NO_TRADE')) return { ...base, reason: 'no_plan' };
@@ -385,12 +390,12 @@ async function insert(prisma: PrismaClient, r: TrackRow, dirStretched: boolean |
     `INSERT INTO "tickrify"."AnalysisTrack" ("analysisId", "promptVer", "engineVersion", "symbol", "timeframe", "signalState",
        "dataMode", "status", "reason", "outcome", "touched", "touchedAt", "filled", "fillAt", "fillPrice", "entry", "stopLoss",
        "takeProfit1", "mfeR", "maeR", "missed", "candleInterval", "direction", "atr", "refOutcome", "refFillPrice", "dirStretched",
-       "outcome1R", "r1R")
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29)
+       "outcome1R", "r1R", "wouldDowngrade")
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30)
      ON CONFLICT ("analysisId") DO NOTHING`,
     r.analysisId, r.promptVer, r.engineVersion, r.symbol, r.timeframe, r.signalState, r.dataMode, r.status, r.reason, r.outcome,
     r.touched, r.touchedAt, r.filled, r.fillAt, r.fillPrice, r.entry, r.stopLoss, r.takeProfit1, r.mfeR, r.maeR, r.missed, r.candleInterval,
-    r.direction, r.atr, r.refOutcome, r.refFillPrice, dirStretched, r.outcome1R, r.r1R,
+    r.direction, r.atr, r.refOutcome, r.refFillPrice, dirStretched, r.outcome1R, r.r1R, r.wouldDowngrade,
   );
 }
 

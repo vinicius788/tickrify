@@ -3,7 +3,7 @@ import type { AnalysisObservation } from '../utils/analysis-observation';
 import { Bias, Recommendation } from '../utils/analysis-normalizer';
 import { DrawingPlan } from '../utils/drawing-plan';
 import type { GroundingStats } from '../../modules/ai/analysis-data-coverage';
-import type { EngineProfile, EntryLevels } from '../utils/plan-engine';
+import type { EngineProfile, EntryLevels, VolFilterMark } from '../utils/plan-engine';
 import type { PriceLocation, ProfileOutcome, RejectedPlan, SignalDecisionResult, SignalState, ValidatorAction, ValidatorNote, ValidatorReason, WatchReach } from '../utils/signal-decision';
 import type { WatchPlan } from '../utils/plan-engine';
 import type { AiLevel, LevelMap } from '../utils/level-map';
@@ -61,6 +61,8 @@ export interface AIAnalysisResponse {
   riskProfiles?: Record<EngineProfile, ProfileOutcome>;
   /** TP1 no proximo nivel (primeiro nivel perto da entrada). */
   targetMoved?: boolean;
+  /** Filtro de volatilidade (15/12/2026): regime low no ENTER_NOW/WATCH. So medicao, o estado nao muda. */
+  volFilter?: VolFilterMark;
   bias: Bias;
   confidence: number; // 0-100
   reasoning: string;

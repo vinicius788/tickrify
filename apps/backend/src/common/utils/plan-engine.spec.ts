@@ -18,6 +18,7 @@ import {
   trackPlan,
   runLimitOrder,
   type WatchPlan,
+  volFilterMark,
 } from './plan-engine';
 import { STOP_MARGIN_P80 } from './engine-calibration';
 
@@ -328,3 +329,22 @@ describe('regime de volatilidade e tabela de alcance', () => {
   });
 });
 
+
+describe('volFilterMark (filtro de volatilidade, 15/12/2026)', () => {
+  it('regime low marca o ENTER_NOW e o WATCH, guardando o estado original', () => {
+    expect(volFilterMark('ENTER_NOW', 'low')).toEqual({ regime: 'low', wouldDowngrade: true, originalState: 'ENTER_NOW' });
+    expect(volFilterMark('WATCH', 'low')).toEqual({ regime: 'low', wouldDowngrade: true, originalState: 'WATCH' });
+  });
+
+  it('normal, high ou sem regime nao marcam', () => {
+    for (const regime of ['normal', 'high', null, undefined] as const) {
+      expect(volFilterMark('ENTER_NOW', regime)).toBeNull();
+      expect(volFilterMark('WATCH', regime)).toBeNull();
+    }
+  });
+
+  it('NO_TRADE (e qualquer outro estado) nao marca, mesmo com regime low', () => {
+    expect(volFilterMark('NO_TRADE', 'low')).toBeNull();
+    expect(volFilterMark('ARMED', 'low')).toBeNull();
+  });
+});
