@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, HttpCode, Post, Res, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, HttpCode, Logger, Post, Res, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { AuthGuard } from '../auth/auth.guard';
@@ -14,6 +14,8 @@ import { MarketChatService } from './market-chat.service';
  */
 @Controller('market-chat')
 export class MarketChatController {
+  private readonly logger = new Logger(MarketChatController.name);
+
   constructor(
     private readonly chat: MarketChatService,
     private readonly prisma: PrismaService,
@@ -51,7 +53,8 @@ export class MarketChatController {
         if (ev.type === 'done') answered = true;
         res.write(`data: ${JSON.stringify(ev)}\n\n`);
       }
-    } catch {
+    } catch (err) {
+      this.logger.error(`[market-chat] erro=internal user=${userId} ${String((err as Error)?.message ?? err).slice(0, 200)}`);
       res.write(`data: ${JSON.stringify({ type: 'error', code: 'internal' })}\n\n`);
     } finally {
       if (!answered) await this.chat.refund(userId);

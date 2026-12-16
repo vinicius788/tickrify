@@ -124,6 +124,7 @@ export async function* runChat(input: RunChatInput): AsyncGenerator<ChatEvent> {
   let inputTokens = 0;
 
   if (!input.apiKey) {
+    input.logger?.warn('[market-chat] erro=model_unavailable ANTHROPIC_API_KEY vazia ou ausente');
     yield { type: 'error', code: 'model_unavailable' };
     return;
   }
@@ -157,11 +158,14 @@ export async function* runChat(input: RunChatInput): AsyncGenerator<ChatEvent> {
         signal: AbortSignal.timeout(MARKET_CHAT_RULES.modelTimeoutMs),
       });
     } catch (err) {
-      yield { type: 'error', code: (err as Error)?.name === 'TimeoutError' ? 'model_timeout' : 'model_network' };
+      const code = (err as Error)?.name === 'TimeoutError' ? 'model_timeout' : 'model_network';
+      input.logger?.warn(`[market-chat] erro=${code} volta=${round} ${clip((err as Error)?.message)}`);
+      yield { type: 'error', code };
       return;
     }
     if (!res.ok || !res.body) {
-      input.logger?.warn(`[market-chat] modelo http ${res.status}`);
+      const detail = await anthropicError(res);
+      input.logger?.warn(`[market-chat] erro=model_http_${res.status} volta=${round} modelo=${MARKET_CHAT_RULES.model} ${detail}`);
       yield { type: 'error', code: `model_http_${res.status}` };
       return;
     }
@@ -193,11 +197,13 @@ export async function* runChat(input: RunChatInput): AsyncGenerator<ChatEvent> {
           stop = ev.delta?.stop_reason ?? stop;
           outputTokens += Number(ev.usage?.output_tokens) || 0;
         } else if (ev.type === 'error') {
+          input.logger?.warn(`[market-chat] erro=model_stream_error volta=${round} tipo=${clip(ev.error?.type)} msg=${clip(ev.error?.message)}`);
           yield { type: 'error', code: 'model_stream_error' };
           return;
         }
       }
-    } catch {
+    } catch (err) {
+      input.logger?.warn(`[market-chat] erro=model_stream_broken volta=${round} ${clip((err as Error)?.message)}`);
       yield { type: 'error', code: 'model_stream_broken' };
       return;
     }
@@ -231,10 +237,32 @@ export async function* runChat(input: RunChatInput): AsyncGenerator<ChatEvent> {
   const cost = computeCost(MARKET_CHAT_RULES.model, { promptTokens: inputTokens, cachedTokens: 0, completionTokens: outputTokens, reasoningTokens: 0, totalTokens: inputTokens + outputTokens }, 0);
   input.logger?.log(`${formatCostLog(MARKET_CHAT_RULES.model, 'market_chat', cost)} first_token_ms=${firstToken} total_ms=${msTotal} tools=${toolsUsed.join('+') || 'none'}`);
   if (firstToken === null) {
+    input.logger?.warn(`[market-chat] erro=model_empty tools=${toolsUsed.join('+') || 'none'}`);
     yield { type: 'error', code: 'model_empty' };
     return;
   }
   yield { type: 'done', ms_first_token: firstToken, ms_total: msTotal, tools_used: toolsUsed, symbol, timeframe };
+}
+
+/** Texto curto e numa linha para o log (a chave nunca passa por aqui: so corpo de erro e mensagem). */
+function clip(value: unknown, max = 200): string {
+  return String(value ?? '').replace(/\s+/g, ' ').slice(0, max);
+}
+
+/** Tipo e mensagem do erro da Anthropic (`{ error: { type, message } }`), sem cabecalhos. */
+export async function anthropicError(res: Response): Promise<string> {
+  try {
+    const raw = typeof res.text === 'function' ? await res.text() : '';
+    try {
+      const body = JSON.parse(raw) as { error?: { type?: string; message?: string } };
+      if (body?.error) return `tipo=${clip(body.error.type)} msg=${clip(body.error.message)}`;
+    } catch {
+      // corpo nao e JSON
+    }
+    return `corpo=${clip(raw)}`;
+  } catch {
+    return 'corpo=ilegivel';
+  }
 }
 
 /** Eventos SSE da API da Anthropic (`data: {...}` por bloco). */

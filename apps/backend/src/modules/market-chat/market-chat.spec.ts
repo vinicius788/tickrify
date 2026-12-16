@@ -122,6 +122,18 @@ describe('runChat', () => {
     expect(await run('')).toEqual([{ type: 'error', code: 'model_unavailable' }]);
     expect(await run('k', async () => ({ ok: false, status: 529 }))).toEqual([{ type: 'error', code: 'model_http_529' }]);
   });
+
+  it('log do erro traz status, tipo e mensagem da Anthropic, nunca a chave', async () => {
+    const warn = jest.fn();
+    const key = 'sk-ant-segredo-123';
+    const body = JSON.stringify({ type: 'error', error: { type: 'not_found_error', message: 'model: claude-haiku-5-5' } });
+    const fetchImpl = async () => ({ ok: false, status: 404, text: async () => body }) as unknown as Response;
+    const out: ChatEvent[] = [];
+    for await (const ev of runChat({ history: [{ role: 'user', content: 'oi' }], lang: 'pt', tools: { run: jest.fn(), prefetch: jest.fn() }, apiKey: key, fetchImpl, logger: { warn, log: jest.fn() } })) out.push(ev);
+    expect(out).toEqual([{ type: 'error', code: 'model_http_404' }]);
+    expect(warn).toHaveBeenCalledWith('[market-chat] erro=model_http_404 volta=0 modelo=claude-haiku-5-5 tipo=not_found_error msg=model: claude-haiku-5-5');
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(key);
+  });
 });
 
 describe('MarketChatDto', () => {

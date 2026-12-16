@@ -45,7 +45,7 @@ describe('Market chat', () => {
     cleanup();
     show(true);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/market-chat\/warm$/);
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/api\/market-chat\/warm$/);
     expect(screen.getByRole('textbox')).toBeTruthy();
     cleanup();
     show(true);
@@ -72,7 +72,8 @@ describe('Market chat', () => {
     fireEvent.click(screen.getByRole('button', { name: 'SOL on the 4h' }));
     await waitFor(() => expect(screen.getByText('SOL em baixa no 4h.')).toBeTruthy());
     expect(screen.getByTestId('market-card').textContent).toContain('Round number');
-    const chatCall = fetchMock.mock.calls.find((c) => String(c[0]).endsWith('/market-chat'));
+    const chatCall = fetchMock.mock.calls.find((c) => String(c[0]).endsWith('/api/market-chat'));
+    expect(chatCall).toBeTruthy();
     const body = JSON.parse(String((chatCall?.[1] as RequestInit).body));
     expect(body).toEqual({ messages: [{ role: 'user', content: 'SOL on the 4h' }], lang: 'en' });
     expect(track).toHaveBeenCalledWith('market_chat_message_sent', { history: 1 });

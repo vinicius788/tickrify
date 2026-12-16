@@ -94,7 +94,7 @@ export function warmMarketChat(getToken: () => Promise<string | null>): void {
   lastWarmAt = now;
   void getToken()
     .then((token) =>
-      fetch(buildApiUrl('/market-chat/warm'), {
+      fetch(buildApiUrl('/api/market-chat/warm'), {
         method: 'POST',
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         keepalive: true,
@@ -117,7 +117,8 @@ export async function streamMarketChat(input: {
 }): Promise<void> {
   let response: Response;
   try {
-    response = await fetch(buildApiUrl('/market-chat'), {
+    // O backend serve tudo com o prefixo global `api` (main.ts). Sem ele: 404.
+    response = await fetch(buildApiUrl('/api/market-chat'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(input.token ? { Authorization: `Bearer ${input.token}` } : {}) },
       body: JSON.stringify({ messages: input.messages, lang: input.lang }),
