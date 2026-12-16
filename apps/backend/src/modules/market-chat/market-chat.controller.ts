@@ -1,0 +1,51 @@
+import { BadRequestException, Body, Controller, Post, Res, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import type { Response } from 'express';
+import { AuthGuard } from '../auth/auth.guard';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { PrismaService } from '../database/prisma.service';
+import { MarketChatDto } from './market-chat.dto';
+import { MarketChatService } from './market-chat.service';
+
+/**
+ * POST /market-chat: cobra 1 Tick (so assinante) e devolve a resposta em
+ * text/event-stream (`delta`, `tool`, `done`, `error`). Erro de acesso ou de
+ * saldo sai ANTES do stream, como JSON normal (402 / 400 INSUFFICIENT_TICKS).
+ */
+@Controller('market-chat')
+export class MarketChatController {
+  constructor(
+    private readonly chat: MarketChatService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  @Post()
+  @UseGuards(AuthGuard)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  async ask(@CurrentUser() user: { id?: string; clerkUserId: string }, @Body() body: MarketChatDto, @Res() res: Response) {
+    const userId = user.id ?? (await this.prisma.user.findUnique({ where: { clerkUserId: user.clerkUserId }, select: { id: true } }))?.id;
+    if (!userId) throw new UnauthorizedException('Authenticated user not found');
+    if (body.messages[body.messages.length - 1].role !== 'user') throw new BadRequestException('last message must be from the user');
+
+    await this.chat.charge(userId);
+
+    res.status(200);
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders();
+
+    let answered = false;
+    try {
+      for await (const ev of this.chat.answer(body.messages, body.lang)) {
+        if (ev.type === 'done') answered = true;
+        res.write(`data: ${JSON.stringify(ev)}\n\n`);
+      }
+    } catch {
+      res.write(`data: ${JSON.stringify({ type: 'error', code: 'internal' })}\n\n`);
+    } finally {
+      if (!answered) await this.chat.refund(userId);
+      res.end();
+    }
+  }
+}

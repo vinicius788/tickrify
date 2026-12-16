@@ -22,6 +22,7 @@ import { SupportModule } from './modules/support/support.module';
 import { TelegramModule } from './modules/telegram/telegram.module';
 import { PushModule } from './modules/push/push.module';
 import { TrialModule } from './modules/trial/trial.module';
+import { MarketChatModule } from './modules/market-chat/market-chat.module';
 import { AppThrottlerGuard } from './common/guards/app-throttler.guard';
 import { GlobalAuthGuard } from './common/guards/global-auth.guard';
 import { HttpLoggingInterceptor } from './common/interceptors/http-logging.interceptor';
@@ -61,6 +62,7 @@ import { HttpLoggingInterceptor } from './common/interceptors/http-logging.inter
     TelegramModule,
     PushModule,
     TrialModule,
+    MarketChatModule,
     AdminModule,
   ],
   providers: [
