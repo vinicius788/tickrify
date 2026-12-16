@@ -11,6 +11,7 @@
  */
 import { candleMarketOf } from '../market/candle-store';
 import { INDEX_COINS } from '../market/hyperliquid';
+import { loadMonitor, monitorSymbols, type MonitorView } from './agenda-monitor';
 import { REACTION_RULES, isVisibleSymbol, loadReactions, measuredSymbols, type HistoryView, type ReactionView } from './agenda-reactions';
 import { EconomicCalendarService, SYMBOL_CURRENCIES, getCurrenciesForSymbol, type CalendarQueryResult } from './calendar.service';
 
@@ -206,6 +207,10 @@ export interface AgendaWeekEvent extends WeekEvent {
   reaction: { status: 'measured'; items: ReactionView[] } | { status: 'measuring' } | null;
   /** Mesmo evento antes, n >= 3, so cripto/indice. */
   history: HistoryView[];
+  /** Ativos que o monitor de noticia acompanha (evento High; vazio = sem monitor). */
+  monitorSymbols: string[];
+  /** Estado do monitor por ativo (agenda-monitor.ts), lido so do banco. */
+  monitor: MonitorView[];
 }
 
 export interface AgendaWeek {
@@ -229,6 +234,7 @@ export async function buildAgendaWeek(
 ): Promise<AgendaWeek> {
   const { events, degraded } = await readAgendaWeek(calendar, now);
   const { measured, history } = await loadReactions(db, events, now);
+  const monitor = await loadMonitor(db, events.filter((e) => e.impact === 'High'));
   const out: AgendaWeekEvent[] = events.map((e) => {
     const past = e.minutesUntil < 0;
     const items = measured.get(e.id) ?? [];
@@ -241,7 +247,14 @@ export async function buildAgendaWeek(
         : canMeasure && fresh
           ? { status: 'measuring' }
           : null;
-    return { ...e, reaction, history: past ? [] : history.get(`${e.currency}|${e.title}`) ?? [] };
+    const symbols = e.impact === 'High' && !e.allDay ? monitorSymbols(e.currency, new Date(e.eventAt)) : [];
+    return {
+      ...e,
+      reaction,
+      history: past ? [] : history.get(`${e.currency}|${e.title}`) ?? [],
+      monitorSymbols: symbols,
+      monitor: monitor.get(e.id) ?? [],
+    };
   });
   return {
     degraded,

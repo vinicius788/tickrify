@@ -6,6 +6,7 @@ import { AuthGuard } from '../auth/auth.guard';
 import { PrismaService } from '../database/prisma.service';
 import { EconomicCalendarService } from './calendar.service';
 import { buildAgendaWeek } from './agenda';
+import { buildAgendaLive } from './agenda-monitor';
 
 const SYMBOL_PATTERN = /^[A-Za-z0-9./+-]{2,20}$/;
 
@@ -54,6 +55,20 @@ export class CalendarController {
   async getWeek(@CurrentUser() user: { id?: string } | undefined, @Query('symbols') symbols = '') {
     const extra = [...new Set(String(symbols).split(',').map((s) => s.trim().toUpperCase()).filter((s) => SYMBOL_PATTERN.test(s)))].slice(0, 20);
     return buildAgendaWeek(this.calendarService, this.prisma, await this.myAssets(user?.id), extra, new Date());
+  }
+
+  /**
+   * Monitor de noticia (15/12/2026): eventos High entre T-10 e T+30 com o estado
+   * por ativo. So le o banco (o worker grava); nunca busca vela. A tela consulta
+   * a cada 10 s nessa janela e a cada 30 s fora dela.
+   *
+   * GET /api/calendar/live
+   */
+  @Get('live')
+  @UseGuards(AuthGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  async getLive() {
+    return buildAgendaLive(this.prisma, new Date());
   }
 
   /** "My assets" da pessoa; tabela ausente ou erro = lista vazia (filtro desligado). */

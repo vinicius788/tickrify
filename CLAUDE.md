@@ -325,6 +325,10 @@ Detalhe de cada item: `_local/CLAUDE-historico-ate-2026-12-10.md` (grep pelo nom
   `WATCHING_RULES.closedVisibleMs`). Regra unica em `lib/setups.ts`
   (`REACHED_TTL_HOURS`, `CLOSED_VISIBLE_DAYS`, `splitWatching`, `useReachedAlerts`).
   Esquecer: `POST /setups/watching/dismiss` (`WatchDismissal`).
+- **Monitor de noticia** (15/12, `calendar/agenda-monitor.ts`, so por cima, a analise nao le): evento High de USD,
+  BTCUSDT/NAS100 (ouro/forex atras de `MONITOR_RULES.includeFx`). T-10 aviso push/Telegram (My assets ou Vigiando),
+  T+5 vela de 5m forte = leaning, fechamento de 1m alem do nivel ate T+30 = confirmed (2o aviso). 1 pedido/min por
+  fonte (reserva `CalendarMonitorFetch`), so de T+5 a T+30. `GET /calendar/live` le so o banco. Log `[agenda-monitor] volta:`.
 - **My assets** (`watch-assets.ts`): niveis do dia sem IA, alerta nos niveis. Quiz de
   conta nova (`OnboardingQuiz.tsx`).
 - **Nova analise:** prints extras so assinante (`NewAnalysis.tsx`); grafico do mesmo
@@ -488,6 +492,7 @@ Uma linha cada. Detalhe, SQL e contexto antigos no arquivo historico (grep pela 
 
 | Desde | Item | Quem |
 |---|---|---|
+| 15/12 | Monitor de noticia: nivel do NAS100 sai no preco da Hyperliquid (sem o offset da CME). Medir acerto pelo `price1h` do `CalendarEventMonitor` depois de 20 eventos. | Claude / dono |
 | 15/12 | Alvo 1R (branch `alvo-1r`): rodar `_local/alvo-1r/preencher-outcome1R.sql` depois do deploy. Validacao: 1R -17,5R x atual -29,7R liquido (98 trades), ainda negativo; tela e /accuracy so com nova decisao. | dono |
 | 15/12 | Filtro de volatilidade (branch `filtro-volatilidade`): backtest com 19 trades `low` em -13,08R; so marca, sem mudar estado. Medir com `_local/acompanhar-motor.sql`. Rebaixar ENTER_NOW so com 30+ marcados e decisao do dono. | dono / Claude |
 | 16/12 | Decisao com 3 leitores (branch `decisao-3-leitores`, sobre `votacao-completa`): backtest 39 trades com 3 leitores -0,07R/trade x 24 da maioria antecipada -0,54R (IC cruza 0). Fase dos leitores das antecipadas: p50 15,4 s -> ~16,9 s, p90 19,7 s -> ~22,1 s. Medir com `_local/acompanhar-motor.sql`; regra "2/3 oposto vira WATCH" so com 30+ marcados e decisao do dono. | dono / Claude |

@@ -1623,6 +1623,7 @@ startMarketArchive({ db: prisma, log: (level, message) => (level === 'warn' ? co
 // Reacao do preco aos eventos High (agenda-reactions.ts): so para a tela da Agenda,
 // a analise nao le. Sem Twelve Data; ouro/forex so com vela guardada. Log `[agenda] volta:`.
 startAgendaReactions({ db: prisma, log: (level, message) => (level === 'warn' ? console.warn(message) : console.log(message)) });
+void import('../src/modules/calendar/agenda-monitor').then((m) => m.startAgendaMonitor({ db: prisma, log: (level, message) => (level === 'warn' ? console.warn(message) : console.log(message)) }));
 
 // E-mails de ciclo de vida (lifecycle-email.ts): a cada 15 min, primeira volta
 // 5 min depois do boot. Com as chaves do /admin desligadas (padrao), so loga
