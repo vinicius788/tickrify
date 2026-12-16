@@ -1992,6 +1992,8 @@ export default {
       minima_da_semana_passada: "Mínima da semana passada",
       topo_recente: "Topo recente",
       fundo_recente: "Fundo recente",
+      antigo_fundo: "Antigo fundo (resistência)",
+      antigo_topo: "Antigo topo (suporte)",
       numero_redondo: "Número redondo",
     },
   },

@@ -82,6 +82,53 @@ describe('Market chat', () => {
     expect(JSON.parse(String(window.localStorage.getItem('tickrify-market-chat-v1'))).length).toBe(2);
   });
 
+  it('saldo do menu: rele depois da resposta e depois do erro (Tick devolvido), nunca quando faltou Tick', async () => {
+    const refreshed = vi.fn();
+    window.addEventListener('tickrify:analysis-created', refreshed);
+    try {
+      // O aquecimento da aba tambem chama fetch: so o /api/market-chat segue a fila de respostas.
+      const answers: Response[] = [];
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
+        String(url).endsWith('/warm') ? new Response('{}', { status: 202 }) : (answers.shift() as Response));
+      answers.push(sseResponse([
+        { type: 'delta', text: 'BTC lateral.' },
+        { type: 'done', ms_first_token: 900, ms_total: 2000, tools_used: ['visao_geral'], symbol: 'BTCUSDT', timeframe: '1h' },
+      ]));
+      show(true);
+      fireEvent.click(screen.getByRole('button', { name: 'How is BTC doing today?' }));
+      await waitFor(() => expect(screen.getByText('BTC lateral.')).toBeTruthy());
+      await waitFor(() => expect(refreshed).toHaveBeenCalledTimes(1));
+
+      answers.push(sseResponse([{ type: 'error', code: 'model_http_529' }]));
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'E o ETH?' } });
+      fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+      await waitFor(() => expect(refreshed).toHaveBeenCalledTimes(2));
+
+      answers.push(new Response(JSON.stringify({ message: JSON.stringify({ code: 'INSUFFICIENT_TICKS' }) }), { status: 400 }));
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'E o SOL?' } });
+      fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+      await waitFor(() => expect(toast).toHaveBeenCalled());
+      expect(refreshed).toHaveBeenCalledTimes(2);
+    } finally {
+      window.removeEventListener('tickrify:analysis-created', refreshed);
+    }
+  });
+
+  it('rotulo do nivel: fundo acima do preco e topo abaixo trocam de papel', async () => {
+    const card = { ativo: 'BTCUSDT', tempo_grafico: '1h', preco: 100, atr: 1, tendencia: { direcao: 'lateral', preco_vs_mm200_pct: 0 }, niveis: [{ tipo: 'antigo_fundo', preco: 101, dist_pct: 1, dist_atr: 1 }, { tipo: 'antigo_topo', preco: 99, dist_pct: -1, dist_atr: -1 }], faixa_do_dia: null };
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(sseResponse([
+      { type: 'tool', name: 'avaliacao', input: {}, result: card },
+      { type: 'delta', text: 'ok' },
+      { type: 'done', ms_first_token: 1, ms_total: 2, tools_used: ['avaliacao'], symbol: 'BTCUSDT', timeframe: '1h' },
+    ]));
+    show(true);
+    fireEvent.click(screen.getByRole('button', { name: 'How is BTC doing today?' }));
+    await waitFor(() => expect(screen.getByTestId('market-card')).toBeTruthy());
+    const text = screen.getByTestId('market-card').textContent ?? '';
+    expect(text).toContain('Old swing low (resistance)');
+    expect(text).toContain('Old swing high (support)');
+  });
+
   it('sem Ticks: mesmo aviso de hoje e a pergunta nao fica', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ message: JSON.stringify({ code: 'INSUFFICIENT_TICKS' }) }), { status: 400 }),

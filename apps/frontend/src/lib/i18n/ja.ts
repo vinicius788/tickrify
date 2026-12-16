@@ -1978,6 +1978,8 @@ export default {
       minima_da_semana_passada: "先週の安値",
       topo_recente: "直近の高値",
       fundo_recente: "直近の安値",
+      antigo_fundo: "以前の安値（抵抗線）",
+      antigo_topo: "以前の高値（支持線）",
       numero_redondo: "キリの良い価格",
     },
   },

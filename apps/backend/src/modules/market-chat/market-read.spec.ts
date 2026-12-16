@@ -7,6 +7,7 @@ import {
   positionSize,
   roundStep,
   startOfUtcWeek,
+  swingKind,
   swings,
   trend,
   volatilityRegime,
@@ -131,5 +132,12 @@ describe('market-read', () => {
     });
     expect(positionSize('X', 1, 1, 100, 1)).toEqual({ erro: 'entrada_igual_ao_stop' });
     expect(positionSize('X', 1, 0.9, 100, 0)).toEqual({ erro: 'valores_invalidos' });
+  });
+
+  it('topo abaixo do preco vira antigo topo (suporte); fundo acima vira antigo fundo (resistencia)', () => {
+    expect(swingKind('topo', 99, 100)).toBe('antigo_topo');
+    expect(swingKind('topo', 101, 100)).toBe('topo_recente');
+    expect(swingKind('fundo', 101, 100)).toBe('antigo_fundo');
+    expect(swingKind('fundo', 99, 100)).toBe('fundo_recente');
   });
 });

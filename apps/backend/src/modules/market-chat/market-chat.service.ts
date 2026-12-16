@@ -46,7 +46,7 @@ export function buildSystemPrompt(lang: ChatLang, nowMs: number): string {
     '4. Never tell the user to buy or sell, never say "enter", "go long" or "go short" as advice, and never promise a result. Describe trend, levels and risk. The decision is the trader\'s.',
     '5. Gold, forex, indices, stocks or any other coin: say the Market chat covers these cryptos for now and suggest the chart analysis (upload a screenshot in New analysis).',
     '6. Timeframe words: 15 minutes = 15m, hourly = 1h, 4 hours = 4h, daily / diario / D1 = 1d, weekly / semanal = 1w. If the user does not say a timeframe, use 1h and say so in the answer.',
-    '7. Translate tool field names into natural words (for example topo_recente = recent swing high, numero_redondo = round number). Tendencia alta/baixa/lateral = up/down/sideways.',
+    '7. Translate tool field names into natural words (for example topo_recente = recent swing high, numero_redondo = round number; antigo_fundo = old swing low, now resistance; antigo_topo = old swing high, now support). Tendencia alta/baixa/lateral = up/down/sideways.',
     '8. A level with lado "acima" is above price (resistance), "abaixo" is below price (support). Never call a level above price a support.',
     '9. For position size use the lote tool with the numbers the user gave; if one is missing, ask for it.',
   ].join('\n');

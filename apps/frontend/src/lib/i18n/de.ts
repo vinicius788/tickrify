@@ -1978,6 +1978,8 @@ export default {
       minima_da_semana_passada: "Tief der Vorwoche",
       topo_recente: "Jüngstes Hoch",
       fundo_recente: "Jüngstes Tief",
+      antigo_fundo: "Altes Tief (Widerstand)",
+      antigo_topo: "Altes Hoch (Unterstützung)",
       numero_redondo: "Runde Zahl",
     },
   },

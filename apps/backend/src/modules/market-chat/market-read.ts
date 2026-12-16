@@ -241,6 +241,12 @@ export function nearestLevels(candidates: Array<{ tipo: string; preco: number }>
     }));
 }
 
+/** Nome do topo/fundo pelo lado do preco: rompido vira "antigo" e troca de papel. */
+export function swingKind(kind: 'topo' | 'fundo', level: number, price: number): string {
+  if (kind === 'topo') return level < price ? 'antigo_topo' : 'topo_recente';
+  return level > price ? 'antigo_fundo' : 'fundo_recente';
+}
+
 export function evaluate(ativo: ChatSymbol, timeframe: ChatTimeframe, input: EvaluationInput): Evaluation {
   const { nowMs } = input;
   const closed = closedBars(input.tf, timeframe, nowMs);
@@ -255,8 +261,9 @@ export function evaluate(ativo: ChatSymbol, timeframe: ChatTimeframe, input: Eva
   const lastWeek = w1Closed[w1Closed.length - 1];
   if (lastWeek) candidates.push({ tipo: 'maxima_da_semana_passada', preco: lastWeek[2] }, { tipo: 'minima_da_semana_passada', preco: lastWeek[3] });
   const sw = swings(closed.slice(-300));
-  sw.altas.forEach((p) => candidates.push({ tipo: 'topo_recente', preco: p }));
-  sw.baixas.forEach((p) => candidates.push({ tipo: 'fundo_recente', preco: p }));
+  // Topo que ficou abaixo do preco virou suporte; fundo acima virou resistencia.
+  sw.altas.forEach((p) => candidates.push({ tipo: swingKind('topo', p, price), preco: p }));
+  sw.baixas.forEach((p) => candidates.push({ tipo: swingKind('fundo', p, price), preco: p }));
   const atrD1 = lastAtr(d1Closed);
   if (atrD1 && atrD1 > 0) {
     const step = roundStep(atrD1);

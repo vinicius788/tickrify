@@ -1978,6 +1978,8 @@ export default {
       minima_da_semana_passada: "Last week's low",
       topo_recente: "Recent swing high",
       fundo_recente: "Recent swing low",
+      antigo_fundo: "Old swing low (resistance)",
+      antigo_topo: "Old swing high (support)",
       numero_redondo: "Round number",
     },
   },

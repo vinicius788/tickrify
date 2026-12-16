@@ -1978,6 +1978,8 @@ export default {
       minima_da_semana_passada: "Plus bas de la semaine dernière",
       topo_recente: "Sommet récent",
       fundo_recente: "Creux récent",
+      antigo_fundo: "Ancien creux (résistance)",
+      antigo_topo: "Ancien sommet (support)",
       numero_redondo: "Chiffre rond",
     },
   },

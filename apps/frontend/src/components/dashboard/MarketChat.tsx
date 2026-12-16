@@ -3,6 +3,7 @@ import { useAuth } from '@clerk/clerk-react';
 import { Send, Trash2 } from 'lucide-react';
 import AssetMark from '@/components/dashboard/AssetMark';
 import { LoadingState } from '@/components/dashboard/EmptyState';
+import { useIncrementAnalysis } from '@/hooks/useAnalysisLimit';
 import { useToast } from '@/hooks/use-toast';
 import { track } from '@/lib/analytics';
 import { APIError } from '@/lib/api';
@@ -75,6 +76,7 @@ export default function MarketChatPage({ eyebrow, isSubscriber, planLoading, pay
   const m = t.marketChat;
   const { getToken } = useAuth();
   const { toast } = useToast();
+  const refreshBalance = useIncrementAnalysis();
   const [turns, setTurns] = useState<MarketTurn[]>(() => loadMarketChat());
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -146,6 +148,9 @@ export default function MarketChatPage({ eyebrow, isSubscriber, planLoading, pay
       }
       failed = code || (error instanceof APIError && error.status === 429 ? 'rate_limited' : 'network');
     }
+    // Mesmo aviso da analise por print: o contador do menu rele o saldo. O servidor
+    // ja debitou (resposta) ou devolveu o Tick (erro) antes de fechar o stream.
+    refreshBalance();
     if (failed || !done) {
       patch(answerId, (x) => ({ ...x, content: failed === 'rate_limited' ? m.rateLimited : m.failed, card: null, failed: true }));
     } else {
