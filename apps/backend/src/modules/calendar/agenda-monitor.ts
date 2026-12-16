@@ -12,6 +12,9 @@
  *   (maxima ou minima dela). Senao no_direction.
  * - T+6 a T+30: fechamento de 1m alem do nivel = confirmed e UM segundo aviso;
  *   fechamento alem do lado oposto antes = invalidated; passou de T+30 = expired.
+ * - O lado da 1a vela forte fica em "leaning" (buy/sell) e nunca se perde, nem no
+ *   expired. Confirmado ganha o resultado em +1h (resultAt1h) pelo price1h que ja
+ *   e gravado da reacao medida: zero pedido de vela a mais.
  *
  * Velas: BTCUSDT pela Binance e NAS100 pela Hyperliquid (fetchWindow), 1 pedido
  * por minuto por fonte para TODAS as instancias (reserva no banco pelo minuto),
@@ -88,8 +91,12 @@ export function sourceOf(symbol: string): 'binance' | 'hyperliquid' | 'store' | 
 
 // ─── Decisao pelas velas (pura) ──────────────────────────────────────────────
 
+export type Leaning = 'buy' | 'sell';
+
 export interface Evaluation {
   status: MonitorStatus;
+  /** Lado da 1a vela de 5 min forte; null sem ela. */
+  leaning: Leaning | null;
   openPrice: number | null;
   barHigh: number | null;
   barLow: number | null;
@@ -131,7 +138,7 @@ export function evaluateReaction(candles: readonly StoredCandle[], eventAtMs: nu
   };
   const openPrice = at(eventAtMs)?.[1] ?? null;
   const end = eventAtMs + MONITOR_RULES.windowEndMin * MINUTE;
-  const base: Evaluation = { status: 'monitoring', openPrice, barHigh: null, barLow: null, level: null, confirmedAt: null, confirmPrice: null };
+  const base: Evaluation = { status: 'monitoring', leaning: null, openPrice, barHigh: null, barLow: null, level: null, confirmedAt: null, confirmPrice: null };
 
   const firstEnd = eventAtMs + MONITOR_RULES.firstBarMin * MINUTE;
   if (nowMs < firstEnd) return base;
@@ -154,16 +161,17 @@ export function evaluateReaction(candles: readonly StoredCandle[], eventAtMs: nu
   const buy = first.close > first.open;
   const level = buy ? first.high : first.low;
   const opposite = buy ? first.low : first.high;
+  const leaned: Evaluation = { ...withBar, leaning: buy ? 'buy' : 'sell', level };
   for (let t = firstEnd; t < end; t += MINUTE) {
     const c = at(t);
     if (!c) continue;
     const close = c[4];
     if (buy ? close > level : close < level) {
-      return { ...withBar, status: buy ? 'confirmed_buy' : 'confirmed_sell', level, confirmedAt: new Date(t + MINUTE), confirmPrice: close };
+      return { ...leaned, status: buy ? 'confirmed_buy' : 'confirmed_sell', confirmedAt: new Date(t + MINUTE), confirmPrice: close };
     }
-    if (buy ? close < opposite : close > opposite) return { ...withBar, status: 'invalidated', level };
+    if (buy ? close < opposite : close > opposite) return { ...leaned, status: 'invalidated' };
   }
-  return { ...withBar, status: nowMs >= end ? 'expired' : buy ? 'leaning_buy' : 'leaning_sell', level };
+  return { ...leaned, status: nowMs >= end ? 'expired' : buy ? 'leaning_buy' : 'leaning_sell' };
 }
 
 // ─── Armazem ─────────────────────────────────────────────────────────────────
@@ -188,6 +196,8 @@ export const MONITOR_SQL = [
     PRIMARY KEY ("currency", "title", "eventAt", "symbol")
   )`,
   `CREATE INDEX IF NOT EXISTS "CalendarEventMonitor_eventAt_idx" ON "tickrify"."CalendarEventMonitor"("eventAt")`,
+  // 16/12/2026: a tabela ja existe em producao sem a coluna. Migracao 20261216120000_calendar_monitor_leaning.
+  `ALTER TABLE "tickrify"."CalendarEventMonitor" ADD COLUMN IF NOT EXISTS "leaning" TEXT`,
   `CREATE TABLE IF NOT EXISTS "tickrify"."CalendarMonitorAlert" (
     "kind" TEXT NOT NULL,
     "eventId" TEXT NOT NULL,
@@ -281,14 +291,15 @@ export function sqlMonitorStore(db: Db): MonitorStore {
     async save(r) {
       await db.$executeRawUnsafe(
         `INSERT INTO "tickrify"."CalendarEventMonitor"
-          ("currency", "title", "eventAt", "symbol", "status", "openPrice", "barHigh", "barLow", "level", "confirmedAt", "confirmPrice", "price1h", "source")
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+          ("currency", "title", "eventAt", "symbol", "status", "openPrice", "barHigh", "barLow", "level", "confirmedAt", "confirmPrice", "price1h", "source", "leaning")
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
          ON CONFLICT ("currency", "title", "eventAt", "symbol") DO UPDATE SET
            "status" = EXCLUDED."status", "openPrice" = EXCLUDED."openPrice", "barHigh" = EXCLUDED."barHigh",
+           "leaning" = COALESCE(EXCLUDED."leaning", "CalendarEventMonitor"."leaning"),
            "barLow" = EXCLUDED."barLow", "level" = EXCLUDED."level", "confirmedAt" = EXCLUDED."confirmedAt",
            "confirmPrice" = EXCLUDED."confirmPrice", "source" = EXCLUDED."source", "updatedAt" = NOW()`,
         r.currency, r.title, r.eventAt, r.symbol, r.status, r.openPrice, r.barHigh, r.barLow, r.level,
-        r.confirmedAt, r.confirmPrice, r.price1h, r.source,
+        r.confirmedAt, r.confirmPrice, r.price1h, r.source, r.leaning,
       );
     },
     async fillPrice1h() {
@@ -328,6 +339,7 @@ function toRow(r: Record<string, unknown>): MonitorRow {
     eventAt: new Date(r.eventAt as Date),
     symbol: String(r.symbol),
     status: r.status as MonitorStatus,
+    leaning: r.leaning === 'buy' || r.leaning === 'sell' ? r.leaning : null,
     openPrice: num(r.openPrice),
     barHigh: num(r.barHigh),
     barLow: num(r.barLow),
@@ -493,7 +505,7 @@ export async function runAgendaMonitorTick(deps: MonitorDeps): Promise<TickResul
         const key = rowKey({ ...e, symbol });
         if (rows.has(key)) continue;
         const row: MonitorRow = {
-          ...e, symbol, status: 'monitoring', openPrice: null, barHigh: null, barLow: null, level: null,
+          ...e, symbol, status: 'monitoring', leaning: null, openPrice: null, barHigh: null, barLow: null, level: null,
           confirmedAt: null, confirmPrice: null, price1h: null, source: sourceOf(symbol),
         };
         await deps.store.save(row);
@@ -591,12 +603,32 @@ export function startAgendaMonitor(opts: { db: Db & Pick<PrismaClient, '$queryRa
 
 // ─── Leitura para a Agenda (so banco, nunca vela) ────────────────────────────
 
+export interface Result1h {
+  /** Variacao do nivel de confirmacao ao preco em +1h, a favor do lado do sinal (negativo = contra). */
+  points: number;
+  pct: number;
+  favorable: boolean;
+}
+
 export interface MonitorView {
   symbol: string;
   status: MonitorStatus;
+  leaning: Leaning | null;
   level: number | null;
   openPrice: number | null;
   confirmedAt: string | null;
+  /** So confirmado com o preco em +1h ja gravado; senao null. */
+  result1h: Result1h | null;
+}
+
+const round = (v: number, digits: number) => Number(v.toFixed(digits));
+
+/** Resultado em +1h do confirmado, so com o que ja esta gravado (level e price1h). */
+export function resultAt1h(r: Pick<MonitorRow, 'status' | 'level' | 'price1h'>): Result1h | null {
+  const side = r.status === 'confirmed_buy' ? 1 : r.status === 'confirmed_sell' ? -1 : 0;
+  if (!side || r.level === null || r.price1h === null || !(r.level > 0) || !Number.isFinite(r.price1h)) return null;
+  const move = (r.price1h - r.level) * side;
+  return { points: round(move, Math.abs(r.level) >= 100 ? 2 : 5), pct: round((move / r.level) * 100, 2), favorable: move >= 0 };
 }
 
 /** Linhas do monitor dos eventos pedidos, so ativos monitoraveis. Tabela ausente ou erro = vazio. */
@@ -614,8 +646,9 @@ export async function loadMonitor(db: Db, events: Array<{ currency: string; titl
       if (!monitorSymbols(r.currency, r.eventAt).includes(r.symbol)) continue;
       const id = monitorEventId(r);
       out.set(id, [...(out.get(id) ?? []), {
-        symbol: r.symbol, status: r.status, level: r.level, openPrice: r.openPrice,
+        symbol: r.symbol, status: r.status, leaning: r.leaning, level: r.level, openPrice: r.openPrice,
         confirmedAt: r.confirmedAt ? r.confirmedAt.toISOString() : null,
+        result1h: resultAt1h(r),
       }]);
     }
   } catch {

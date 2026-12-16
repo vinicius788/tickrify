@@ -9,8 +9,12 @@ import {
   MONITOR_RULES,
   defaultCandleReader,
   evaluateReaction,
+  loadMonitor,
   monitorSymbols,
+  resetAgendaMonitorForTest,
+  resultAt1h,
   runAgendaMonitorTick,
+  sqlMonitorStore,
   type AlertKind,
   type MonitorDeps,
   type MonitorEvent,
@@ -121,7 +125,7 @@ describe('agenda-monitor: ativos', () => {
 
 // ─── Volta com armazem em memoria ────────────────────────────────────────────
 
-function memoryStore(events: MonitorEvent[], watchers: Array<{ userId: string; symbol: string }>) {
+function memoryStore(events: MonitorEvent[], watchers: Array<{ userId: string; symbol: string }>, price1h?: (r: MonitorRow) => number | null) {
   const rows = new Map<string, MonitorRow>();
   const ticks = new Set<number>();
   const attempts = new Map<string, number>();
@@ -140,7 +144,10 @@ function memoryStore(events: MonitorEvent[], watchers: Array<{ userId: string; s
     highEvents: async (from, to) => events.filter((e) => e.eventAt >= from && e.eventAt <= to),
     rows: async (from, to) => [...rows.values()].filter((r) => r.eventAt >= from && r.eventAt <= to),
     save: async (r) => { rows.set(key(r), { ...r }); },
-    fillPrice1h: async () => undefined,
+    fillPrice1h: async () => {
+      if (!price1h) return;
+      for (const r of rows.values()) if (r.price1h === null) r.price1h = price1h(r);
+    },
     watchers: async () => watchers,
     claimAlert: async (kind: AlertKind, eventId, userId) => {
       const k = `${kind}|${eventId}|${userId}`;
@@ -151,7 +158,7 @@ function memoryStore(events: MonitorEvent[], watchers: Array<{ userId: string; s
 }
 
 /** `lateAt` = minutos (desde T) em que a vela do minuto so chega `lateMs` depois da virada. */
-function harness(series: Record<string, StoredCandle[]>, opts: { failAt?: Set<number>; lateAt?: Set<number>; lateMs?: number } = {}) {
+function harness(series: Record<string, StoredCandle[]>, opts: { failAt?: Set<number>; lateAt?: Set<number>; lateMs?: number; price1h?: (r: MonitorRow) => number | null } = {}) {
   let now = T - 15 * MIN;
   const calls: Array<{ symbol: string; at: number }> = [];
   const sent: Array<{ userId: string; title: string }> = [];
@@ -160,7 +167,7 @@ function harness(series: Record<string, StoredCandle[]>, opts: { failAt?: Set<nu
     { userId: 'u1', symbol: 'BTCUSDT' },
     { userId: 'u2', symbol: 'NQ' },
     { userId: 'u3', symbol: 'XAUUSD' },
-  ]);
+  ], opts.price1h);
   const deps: MonitorDeps = {
     store,
     readCandles: async (symbol, _from, to) => {
@@ -288,5 +295,118 @@ describe('agenda-monitor: volta', () => {
     expect(result.fetches).toEqual({ binance: 1, hyperliquid: 1 });
     expect(result.retries).toEqual({});
     expect(h.calls.filter((c) => c.symbol === 'BTCUSDT')).toHaveLength(1);
+  });
+});
+
+// ─── Como a noticia terminou (16/12/2026) ────────────────────────────────────
+
+describe('agenda-monitor: lado da tendencia e resultado em +1h', () => {
+  const nowOf = (h: { deps: MonitorDeps }) => h.deps.now().getTime();
+
+  it('leaning e gravado na 1a vela forte e sobrevive ao expired (pela vela e pela volta)', async () => {
+    const series = candles(then(strong(-1), {}, 96));
+    expect(evaluateReaction(series, T, T + 6 * MIN)).toMatchObject({ status: 'leaning_sell', leaning: 'sell' });
+    expect(evaluateReaction(series, T, T + 30 * MIN)).toMatchObject({ status: 'expired', leaning: 'sell' });
+    expect(evaluateReaction(candles(then(strong(1), {}, 104)), T, T + 30 * MIN)).toMatchObject({ status: 'expired', leaning: 'buy' });
+    // Sem 1a vela ou sem direcao: leaning null.
+    expect(evaluateReaction(candles((m) => (m === 2 ? null : [100, 100.1, 99.9, 100])), T, T + 31 * MIN).leaning).toBeNull();
+    expect(evaluateReaction(candles((m) => (m < 5 ? [100, 100.6, 99.6, 100.4] : [100, 100.1, 99.9, 100])), T, T + 6 * MIN).leaning).toBeNull();
+
+    // Worker parou depois de T+6 e volta em T+40: a volta fecha em expired sem pedir vela e mantem o lado.
+    const h = harness({ BTCUSDT: series, NAS100: series });
+    await h.runUntil(T + 6 * MIN, 60_000);
+    expect(statusOf(h.rows, 'BTCUSDT')).toBe('leaning_sell');
+    const calls = h.calls.length;
+    h.setNow(T + 40 * MIN);
+    await runAgendaMonitorTick(h.deps);
+    const row = [...h.rows.values()].find((r) => r.symbol === 'BTCUSDT')!;
+    expect(row).toMatchObject({ status: 'expired', leaning: 'sell', level: 94.9 });
+    expect(h.calls.length).toBe(calls);
+    expect(nowOf(h)).toBe(T + 40 * MIN);
+  });
+
+  it('save no banco: leaning vai como parametro e o upsert nunca apaga o lado ja gravado', async () => {
+    const calls: Array<{ sql: string; args: unknown[] }> = [];
+    const db = { $executeRawUnsafe: jest.fn(async (sql: string, ...args: unknown[]) => { calls.push({ sql, args }); return 1; }), $queryRawUnsafe: jest.fn() };
+    const row = { ...EVENT, symbol: 'BTCUSDT', ...evaluateReaction(candles(then(strong(-1), {}, 96)), T, T + 30 * MIN), price1h: null, source: 'binance' };
+    await sqlMonitorStore(db as any).save(row);
+    expect(calls[0].sql).toContain('"leaning" = COALESCE(EXCLUDED."leaning", "CalendarEventMonitor"."leaning")');
+    expect(calls[0].args[13]).toBe('sell');
+  });
+
+  it('resultado a favor: SELL confirmado em 94,9 e preco em +1h 93,1 = +1,8 pts', () => {
+    expect(resultAt1h({ status: 'confirmed_sell', level: 94.9, price1h: 93.1 })).toEqual({ points: 1.8, pct: 1.9, favorable: true });
+    expect(resultAt1h({ status: 'confirmed_buy', level: 21000, price1h: 21085.5 })).toEqual({ points: 85.5, pct: 0.41, favorable: true });
+  });
+
+  it('resultado contra: BUY confirmado em 105,1 e preco em +1h 104 = -1,1 pts', () => {
+    expect(resultAt1h({ status: 'confirmed_buy', level: 105.1, price1h: 104 })).toEqual({ points: -1.1, pct: -1.05, favorable: false });
+    expect(resultAt1h({ status: 'confirmed_sell', level: 21000, price1h: 21040 })).toEqual({ points: -40, pct: -0.19, favorable: false });
+  });
+
+  it('+1h ainda ausente (ou nao confirmado): resultado null', () => {
+    expect(resultAt1h({ status: 'confirmed_sell', level: 94.9, price1h: null })).toBeNull();
+    expect(resultAt1h({ status: 'expired', level: 94.9, price1h: 93 })).toBeNull();
+    expect(resultAt1h({ status: 'invalidated', level: 94.9, price1h: 93 })).toBeNull();
+  });
+
+  it('GET /week e /live leem leaning e resultado do banco', async () => {
+    const base = { currency: 'USD', title: 'CPI m/m', eventAt: new Date(T), barHigh: 100.1, barLow: 94.9, openPrice: 100, confirmPrice: 94.5, source: 'binance' };
+    const db = {
+      $executeRawUnsafe: jest.fn(),
+      $queryRawUnsafe: jest.fn(async () => [
+        { ...base, symbol: 'BTCUSDT', status: 'confirmed_sell', leaning: 'sell', level: 94.9, confirmedAt: new Date(T + 7 * MIN), price1h: 93.1 },
+        { ...base, symbol: 'NAS100', status: 'expired', leaning: 'buy', level: 105.1, confirmedAt: null, price1h: null },
+      ]),
+    };
+    const out = await loadMonitor(db as any, [{ currency: 'USD', title: 'CPI m/m', eventAt: new Date(T).toISOString() }]);
+    const list = [...out.values()][0];
+    expect(list.find((m) => m.symbol === 'BTCUSDT')).toMatchObject({ leaning: 'sell', result1h: { points: 1.8, pct: 1.9, favorable: true } });
+    expect(list.find((m) => m.symbol === 'NAS100')).toMatchObject({ status: 'expired', leaning: 'buy', result1h: null });
+  });
+
+  it('tabela antiga sem a coluna: o boot so acrescenta "leaning" (nada de recriar) e o save passa a gravar', async () => {
+    // Banco de mentira com a tabela de 15/12 (sem leaning).
+    const columns = new Set(['currency', 'title', 'eventAt', 'symbol', 'status', 'openPrice', 'barHigh', 'barLow', 'level', 'confirmedAt', 'confirmPrice', 'price1h', 'source', 'createdAt', 'updatedAt']);
+    const statements: string[] = [];
+    const db = {
+      $queryRawUnsafe: jest.fn(),
+      $executeRawUnsafe: jest.fn(async (sql: string) => {
+        statements.push(sql);
+        expect(sql).not.toMatch(/DROP|TRUNCATE/i);
+        const add = sql.match(/ALTER TABLE "tickrify"\."CalendarEventMonitor" ADD COLUMN IF NOT EXISTS "(\w+)"/);
+        if (add) columns.add(add[1]);
+        const insert = sql.match(/INSERT INTO "tickrify"\."CalendarEventMonitor"\s*\(([^)]*)\)/);
+        if (insert) for (const c of insert[1].split(',').map((x) => x.trim().replace(/"/g, ''))) {
+          if (!columns.has(c)) throw new Error(`column "${c}" does not exist`);
+        }
+        return 1;
+      }),
+    };
+    resetAgendaMonitorForTest();
+    const store = sqlMonitorStore(db as any);
+    await store.ensure();
+    expect(columns.has('leaning')).toBe(true);
+    expect(statements.filter((s) => /CREATE TABLE/.test(s)).every((s) => /IF NOT EXISTS/.test(s))).toBe(true);
+    const row = { ...EVENT, symbol: 'BTCUSDT', ...evaluateReaction(candles(then(strong(-1), {}, 96)), T, T + 6 * MIN), price1h: null, source: 'binance' };
+    await expect(store.save(row)).resolves.toBeUndefined();
+    resetAgendaMonitorForTest();
+  });
+
+  it('resultado em +1h nao pede vela: os mesmos pedidos de antes, todos entre T+5 e T+30', async () => {
+    const sell = candles(then(strong(-1), { 6: 94.5 }, 95.5));
+    const run = async (until: number, price1h?: (r: MonitorRow) => number | null) => {
+      const h = harness({ BTCUSDT: sell, NAS100: sell }, { price1h });
+      await h.runUntil(until, 60_000);
+      return h;
+    };
+    const sem = await run(T + 45 * MIN);
+    // Agora com o price1h preenchido (pela reacao ja medida) e voltas ate T+2h.
+    const com = await run(T + 120 * MIN, (r) => (r.status === 'confirmed_sell' ? 93.1 : null));
+    expect(com.calls).toEqual(sem.calls);
+    for (const c of com.calls) expect(c.at).toBeLessThan(T + 31 * MIN);
+    const row = [...com.rows.values()].find((r) => r.symbol === 'BTCUSDT')!;
+    expect(row).toMatchObject({ status: 'confirmed_sell', leaning: 'sell', price1h: 93.1 });
+    expect(resultAt1h(row)).toEqual({ points: 1.8, pct: 1.9, favorable: true });
   });
 });
