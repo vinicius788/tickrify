@@ -1,9 +1,9 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render as rtlRender, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AnalysisResult, { stripContradictingActions } from '@/components/dashboard/AnalysisResult';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
-import { buildCodeSummaryText, type CodeSummaryTexts } from '@/lib/code-summary';
+import { buildCodeSummaryText, buildQuickTop, type CodeSummaryTexts } from '@/lib/code-summary';
 import en from '@/lib/i18n/en';
 import pt from '@/lib/i18n/pt';
 import es from '@/lib/i18n/es';
@@ -13,6 +13,14 @@ import ja from '@/lib/i18n/ja';
 import type { AIAnalysisResponse, CodeSummary } from '@/lib/api';
 import { openTechnicalPanel } from './technical-panel';
 import { WhatAISaw } from '@/components/dashboard/WhatAISaw';
+// No trade e Watch abrem pelo topo curto (16/12/2026): estes testes leem a analise completa.
+const render = (...args: Parameters<typeof rtlRender>) => {
+  const out = rtlRender(...args);
+  const toggle = screen.queryByTestId('full-analysis-toggle');
+  if (toggle) fireEvent.click(toggle);
+  return out;
+};
+
 
 vi.mock('@/hooks/useEconomicCalendar', () => ({ useEconomicCalendar: () => ({ events: [], loading: false, unreliable: false }) }));
 vi.mock('@/hooks/useMarketContext', () => ({ useMarketContext: () => ({ data: undefined, isLoading: false }) }));
@@ -186,5 +194,88 @@ describe('tela com codeSummary', () => {
     cleanup();
     showSaw(fixture({ dataMode: 'print', candleBias: { direction: 'long', score: 2, structure: 'up', htfTrend: 'uptrend', vsEma50: 'above', htfVsEma50: null, stretched: false }, codeSummary: base }));
     expect(screen.queryByTestId('what-ai-saw')).toBeNull();
+  });
+});
+
+// Topo curto do No trade e do Watch (16/12/2026): no maximo 2 linhas, so com o que o motor gravou.
+describe('topo curto: buildQuickTop', () => {
+  const r = en.analysis.result;
+  const reasons = r.codeSummary.reasons as Record<string, string>;
+  const px = (v: number) => v.toFixed(2);
+  const cs = (extra: Partial<CodeSummary>): CodeSummary => ({
+    action: 'wait', waitReason: 'against_trend', entry: null, stopLoss: null, takeProfit1: null, takeProfit2: null, level: null,
+    turnsBuyAbove: null, turnsSellBelow: null, flippedFromPrior: false, ...extra,
+  });
+  const noTrade = (codeSummary: CodeSummary | null, fallbackReason: string | null = null) =>
+    buildQuickTop({ state: 'NO_TRADE', codeSummary, watchPlan: null, fallbackReason }, reasons, r.quick, px);
+
+  it('No trade com os dois niveis: motivo do codigo e onde olhar de novo', () => {
+    const top = noTrade(cs({ turnsBuyAbove: 1.09, turnsSellBelow: 1.08 }));
+    expect(top.reason).toBe('An entry here would go against the trend of the higher timeframe.');
+    expect(top.next).toBe('Look again if a candle closes above 1.09 or below 1.08.');
+    expect(top.levels).toEqual([{ price: 1.09, kind: 'turn' }, { price: 1.08, kind: 'turn' }]);
+  });
+
+  it('No trade com um nivel so', () => {
+    expect(noTrade(cs({ turnsBuyAbove: 1.09 })).next).toBe('Look again if a candle closes above 1.09.');
+    expect(noTrade(cs({ turnsSellBelow: 1.08 })).next).toBe('Look again if a candle closes below 1.08.');
+  });
+
+  it('No trade sem nivel: so o motivo, sem nivel inventado nem alerta', () => {
+    const top = noTrade(cs({ waitReason: 'news_event' }));
+    expect(top).toEqual({ reason: 'A high-impact news event is close.', next: null, levels: [] });
+    expect(noTrade(null, 'There is no complete setup.')).toEqual({ reason: 'There is no complete setup.', next: null, levels: [] });
+    expect(noTrade(null)).toEqual({ reason: 'No clean setup on this chart right now.', next: null, levels: [] });
+  });
+
+  it('Watch: a linha do plano e o nivel do alerta; rompimento pede o fechamento; dentro da area, so a linha', () => {
+    const plan = { direction: 'long' as const, triggerType: 'zone_reaction', zoneLow: 100, zoneHigh: 102 };
+    const watch = (p: typeof plan, currentPrice: number) =>
+      buildQuickTop({ state: 'WATCH', codeSummary: null, watchPlan: p, watchHeadline: 'No entry at 110. Wait for a pullback.', currentPrice }, reasons, r.quick, px);
+    expect(watch(plan, 110)).toEqual({ reason: 'No entry at 110. Wait for a pullback.', next: 'Look again when price reaches 102.00.', levels: [{ price: 102, kind: 'watch' }] });
+    expect(watch({ ...plan, direction: 'short', triggerType: 'breakout_close' } as never, 110).next).toBe('Look again after a candle closes below 100.00.');
+    expect(watch({ ...plan, triggerType: 'breakout_close' }, 90).next).toBe('Look again after a candle closes above 102.00.');
+    expect(watch(plan, 101)).toEqual({ reason: 'No entry at 110. Wait for a pullback.', next: null, levels: [] });
+  });
+
+  it('textos do topo curto nos 6 idiomas, sem travessao nem chave vazia', () => {
+    for (const lang of [pt, en, es, fr, de, ja]) {
+      const q = lang.analysis.result.quick as Record<string, string>;
+      expect(Object.keys(q).sort()).toEqual(Object.keys(en.analysis.result.quick).sort());
+      for (const value of Object.values(q)) {
+        expect(value.trim()).not.toBe('');
+        expect(value).not.toMatch(/\u2014/);
+      }
+      expect(q.nextBoth).toContain('{buy}');
+      expect(q.nextBoth).toContain('{sell}');
+    }
+  });
+});
+
+describe('topo curto na tela', () => {
+  afterEach(cleanup);
+
+  it('No trade abre com 2 linhas e a analise completa fechada', () => {
+    const data = fixture({ codeSummary: { action: 'wait', waitReason: 'no_geometry', entry: null, stopLoss: null, takeProfit1: null, takeProfit2: null, level: null, turnsBuyAbove: 1.0900, turnsSellBelow: 1.0820, flippedFromPrior: false } });
+    rtlRender(<LanguageProvider><MemoryRouter><AnalysisResult analysisData={data} uploadedImage={null} /></MemoryRouter></LanguageProvider>);
+    expect(screen.getByTestId('quick-reason').textContent).toBe('No entry fits the risk rules right now.');
+    expect(screen.getByTestId('quick-next').textContent).toMatch(/^Look again if a candle closes above 1\.09\d* or below 1\.082\d*\.$/);
+    expect(screen.getByTestId('quick-top').querySelectorAll('p')).toHaveLength(2);
+    // Sem conta com alertas (exemplo, demo), sem botao de alerta.
+    expect(screen.queryByTestId('quick-alerts')).toBeNull();
+    expect(screen.queryByTestId('summary-card')).toBeNull();
+    const toggle = screen.getByTestId('full-analysis-toggle');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.textContent).toBe('View full analysis');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByTestId('summary-card')).toBeTruthy();
+  });
+
+  it('Enter now nao tem topo curto nem analise fechada', () => {
+    rtlRender(<LanguageProvider><MemoryRouter><AnalysisResult analysisData={fixture({}, 'ENTER_NOW')} uploadedImage={null} /></MemoryRouter></LanguageProvider>);
+    expect(screen.queryByTestId('quick-top')).toBeNull();
+    expect(screen.queryByTestId('full-analysis-toggle')).toBeNull();
+    expect(screen.getByTestId('summary-card')).toBeTruthy();
   });
 });

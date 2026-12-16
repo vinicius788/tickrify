@@ -7,6 +7,7 @@ import {
   Bookmark,
   AlertCircle,
   AlertTriangle,
+  ChevronDown,
   Info,
   MessageCircle,
   History,
@@ -24,14 +25,14 @@ import { CopyPrice } from './CopyPrice';
 import { ASK_ANALYSIS_EVENT } from './AnalysisQuestions';
 import { breakevenWinRate } from '@/lib/trading-ui';
 import { WherePriceIs, type ReadModeData } from './ReadModePanel';
-import { LevelMapCard, WatchVerdict } from './PendingLevels';
+import { LevelMapCard, MapAlertButton, WatchVerdict } from './PendingLevels';
 import { ShareComposerButton } from './ShareCard';
 import type { ClosedTrade, ReadShareData } from '@/lib/share-card';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Card, CardContent } from '@/components/ui/card';
 import type { AIAnalysisResponse, WatchEntry, WatchLevels } from '@/lib/api';
-import { buildCodeSummaryText, isCodeSummary, type CodeSummaryTexts } from '@/lib/code-summary';
+import { buildCodeSummaryText, buildQuickTop, isCodeSummary, type CodeSummaryTexts } from '@/lib/code-summary';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import {
   calcStopPercent,
@@ -550,6 +551,9 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
   };
   const [allEvents, setAllEvents] = useState(false);
   const [printTab, setPrintTab] = useState<'current' | 'previous'>('current');
+  // No trade e Watch abrem pelo topo curto; o resto da leitura fica fechado (16/12/2026).
+  const [fullOpen, setFullOpen] = useState(false);
+  useEffect(() => setFullOpen(false), [analysisData?.id]);
   // Entrada registrada pelo trader neste WATCH; segue a analise aberta na tela.
   const [watchEntry, setWatchEntry] = useState<WatchEntry | null>(analysisData?.watchEntry ?? null);
   // "I entered" do Vigiando abre o resultado em #your-trade: rola ate o registro da entrada.
@@ -1272,6 +1276,40 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
   const watchActionsFor = alertsEnabled && !sample && !isDemo && !historicalPrint && analysisData.id ? String(analysisData.id) : null;
   const actionBtn = 'inline-flex items-center gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-4 py-2.5 text-[13px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)]';
 
+  // Topo curto (16/12/2026): No trade e Watch aberto em 2 linhas, so com o que o motor gravou.
+  const quickTop = !historicalPrint && (signalState === 'NO_TRADE' || (watchLayout && !watchClosed))
+    ? buildQuickTop(
+      {
+        state: signalState === 'NO_TRADE' ? 'NO_TRADE' : 'WATCH',
+        codeSummary,
+        watchPlan: signalState === 'NO_TRADE' ? null : watchPlan,
+        watchHeadline: watchText?.headline ?? null,
+        currentPrice,
+        // So o motivo do contrato do motor; a prosa do modelo fica na analise completa.
+        fallbackReason: typeof engineContract.no_trade_reason === 'string' ? readMode.noTradeReason : null,
+      },
+      r.codeSummary.reasons as Record<string, string>,
+      r.quick,
+      formatPrice,
+    )
+    : null;
+  const quickAlertsFor = alertsEnabled && !sample && !isDemo && analysisData.id && analysisData.status === 'completed' ? String(analysisData.id) : null;
+  const wrapFull = (content: ReactNode) => quickTop ? (
+    <section key="full" data-testid="full-analysis" className="flex flex-col gap-3.5">
+      <button
+        type="button"
+        aria-expanded={fullOpen}
+        data-testid="full-analysis-toggle"
+        onClick={() => setFullOpen((open) => !open)}
+        className="flex w-full items-center justify-between gap-2 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-[18px] py-3.5 text-left text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)]"
+      >
+        <span>{r.quick.viewFull}</span>
+        <ChevronDown className={`h-4 w-4 flex-none text-[var(--text-secondary)] transition-transform ${fullOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+      {fullOpen ? <div key="body" className="flex flex-col gap-3.5">{content}</div> : null}
+    </section>
+  ) : content;
+
   // No trade (11/12/2026): a coluna direita tem pouco (o gatilho e o alerta) e acabava muito antes
   // da esquerda. Os votos dos leitores e os dados usados passam para a direita.
   const noTradeLayout = isWaitVerdict && !watchLayout;
@@ -1409,8 +1447,8 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
             <span aria-hidden="true" className="h-3 w-3 flex-none rounded-full" style={{ background: verdictDot }} />
             <span className="text-[26px] font-bold leading-none tracking-[-0.05em] md:text-[32px]">{historicalPrint ? t.analysis.historicalPrintChip : watchClosed ? r.watch.chipClosed : codeSummary ? r.codeSummary.label[codeSummary.action] : watchLayout && breakoutPlan ? (watchPlan?.direction === 'long' ? r.codeSummary.breakoutBuy : r.codeSummary.breakoutSell) : watchLayout ? (watchPlan?.direction === 'long' ? (pendingEntry ? r.watch.pendingBuy : r.watch.chipBuy) : (pendingEntry ? r.watch.pendingSell : r.watch.chipSell)) : signalStateLabel(t.analysis, signalState, entrySide(watchPlan, analysisData.recommendation))}</span>
           </div>
-          {watchText && !watchClosed ? <p key="watch" data-testid="watch-headline" className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-[var(--panel-fg)]">{watchText.headline}</p> : null}
-          {isWaitVerdict && !watchLayout ? (
+          {watchText && !watchClosed && !quickTop ? <p key="watch" data-testid="watch-headline" className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-[var(--panel-fg)]">{watchText.headline}</p> : null}
+          {isWaitVerdict && !watchLayout && !quickTop ? (
             // Explica o WAIT onde ele aparece: sem isto a pessoa le so a palavra e entende que a ferramenta nao respondeu.
             <p key="wait" className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-[var(--panel-muted)]">
               {/* No trade: o motivo do motor em uma linha (como "Readers disagreed" no modelo); sem motivo, a explicacao de sempre. */}
@@ -1541,6 +1579,23 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
               ) : null}
             />
           ) : null}
+          {quickTop ? (
+            <section key="quick" data-testid="quick-top" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-[18px]">
+              <p data-testid={signalState === 'WATCH' ? 'watch-headline' : 'quick-reason'} className="text-base font-semibold leading-relaxed text-[var(--text-primary)]">{quickTop.reason}</p>
+              {quickTop.next ? <p key="next" data-testid="quick-next" className="mt-1 text-sm leading-relaxed tabular-nums text-[var(--text-secondary)]">{quickTop.next}</p> : null}
+              {quickAlertsFor && quickTop.levels.length > 0 ? (
+                <div key="alerts" data-testid="quick-alerts" className="mt-3 flex flex-wrap items-center gap-3">
+                  {/* Watch: o alerta automatico do plano (createWatchAlert), ligado ou com o botao; No trade: alerta de preco nos niveis. */}
+                  {quickTop.levels.map((level) => level.kind === 'watch' ? (
+                    <WatchPlanActions key={`watch-${level.price}`} analysisId={quickAlertsFor} level={level.price} price={formatPrice(level.price)} base={base} />
+                  ) : (
+                    <MapAlertButton key={`turn-${level.price}`} analysisId={quickAlertsFor} level={level.price} format={formatPrice} />
+                  ))}
+                </div>
+              ) : null}
+            </section>
+          ) : null}
+          {wrapFull(<>
           {/* Resumo executivo do Analysis.dc.html: a leitura, a linha do codigo e os chips do plano
               anterior e da estrategia; o guia de leitura fecha o cartao. */}
           <section data-testid="summary-card" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-[18px]">
@@ -2058,6 +2113,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
       )}
 
       {noTradeLayout ? null : inputsCard}
+          </>)}
       {leftFooter}
         </div>
 
@@ -2123,7 +2179,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
               </section>
         ) : null}
         {/* Alerta do nivel do Watch na coluna direita, como o "Alerts for this setup" do modelo (09/12). */}
-        {watchLayout && watchPlan && !watchClosed && watchActionsFor ? (
+        {watchLayout && watchPlan && !watchClosed && watchActionsFor && !(quickAlertsFor && quickTop?.levels.length) ? (
           <section key="watch-alerts" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
             <p className="text-sm font-semibold text-[var(--text-primary)]">{t.alerts.setupTitle}</p>
             <WatchPlanActions analysisId={watchActionsFor} level={watchPlanLevel(watchPlan)} price={formatPrice(watchPlanLevel(watchPlan))} base={base} />

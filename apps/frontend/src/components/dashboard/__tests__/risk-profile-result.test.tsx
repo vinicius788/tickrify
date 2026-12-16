@@ -1,9 +1,17 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render as rtlRender, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AnalysisResult from '@/components/dashboard/AnalysisResult';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import type { AIAnalysisResponse } from '@/lib/api';
+// No trade e Watch abrem pelo topo curto (16/12/2026): estes testes leem a analise completa.
+const render = (...args: Parameters<typeof rtlRender>) => {
+  const out = rtlRender(...args);
+  const toggle = screen.queryByTestId('full-analysis-toggle');
+  if (toggle) fireEvent.click(toggle);
+  return out;
+};
+
 
 vi.mock('@/hooks/useEconomicCalendar', () => ({ useEconomicCalendar: () => ({ events: [], loading: false, unreliable: false }) }));
 vi.mock('@/components/dashboard/WatchEntryLog', () => ({ WatchEntryLog: () => null }));

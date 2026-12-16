@@ -674,6 +674,7 @@ export default {
           c7NoPrice: 'Bis zum ersten Ziel ist wenig Platz.',
         },
       },
+      quick: { noTradeFallback: "Gerade kein sauberes Setup auf diesem Chart.", nextLevel: "Schau wieder hin, wenn der Kurs {price} erreicht.", nextBreakoutAbove: "Schau wieder hin, wenn eine Kerze über {price} schließt.", nextBreakoutBelow: "Schau wieder hin, wenn eine Kerze unter {price} schließt.", nextBoth: "Schau wieder hin, wenn eine Kerze über {buy} oder unter {sell} schließt.", nextAbove: "Schau wieder hin, wenn eine Kerze über {price} schließt.", nextBelow: "Schau wieder hin, wenn eine Kerze unter {price} schließt.", viewFull: "Vollständige Analyse ansehen", title: "Kurz gesagt" },
       codeSummary: {
         label: { buy_now: 'Jetzt kaufen', sell_now: 'Jetzt verkaufen', buy_pullback: 'Kauf beim Rücksetzer', sell_pullback: 'Verkauf beim Rücksetzer', buy_breakout: 'Kauf beim Ausbruch', sell_breakout: 'Verkauf beim Ausbruch', wait: 'Abwarten' },
         lead: { buy_now: 'Jetzt kaufen bei {entry}.', sell_now: 'Jetzt verkaufen bei {entry}.', buy_pullback: 'Kauf beim Rücksetzer: Warten, bis der Preis zu {level} zurückkehrt, dann Einstieg bei {entry}.', sell_pullback: 'Verkauf beim Rücksetzer: Warten, bis der Preis zu {level} zurückkehrt, dann Einstieg bei {entry}.', buy_breakout: 'Kauf beim Ausbruch: Einstieg bei {entry} erst, nachdem eine Kerze über {level} schließt.', sell_breakout: 'Verkauf beim Ausbruch: Einstieg bei {entry} erst, nachdem eine Kerze unter {level} schließt.', wait: 'Abwarten.' },
@@ -1898,6 +1899,7 @@ export default {
     },
     items: {
       newTickrify: { title: "Das neue Tickrify", body: "Was sich am 9. und 10. Dezember geändert hat, kurz gefasst. Jeder Block öffnet die Ansicht." },
+      quickResult: { title: "Kurze Antwort, wenn es keinen Trade gibt", body: "No trade und Watch beginnen jetzt mit zwei Zeilen: der Grund und der Kurs, bei dem sich ein neuer Blick lohnt, mit Kursalarm per Tipp. Die vollständige Analyse ist einen Tipp entfernt." },
       newsOutcome: { title: "Kalender: wie die Nachricht ausging", body: "Nach der Nachricht zeigt die Kalenderkarte, wie jeder Wert ausging. Bestätigt bekommt das Ergebnis 1 Stunde nach dem Ereignis, in Punkten zugunsten oder gegen die Seite des Signals, in Grün oder Rot. Beendet und Ungültig nennen die Seite, die nicht bestätigt hat oder gedreht hat." },
       newsMonitor: { title: "Kalender: Preisreaktion auf US-Nachrichten, live", body: "Ab 10 Minuten vor einem US-Termin mit hoher Wirkung verfolgt der Kalender, wie Bitcoin und der Nasdaq 100 reagieren. Eine starke erste 5-Min-Kerze zeigt BUY oder SELL, bestätigt durch einen 1-Min-Schluss jenseits ihres Niveaus. Sind sie in Meine Assets oder Beobachtet, bekommst du einen Hinweis aufs Handy oder per Telegram, wenn eingeschaltet. Es ist die Richtung der Reaktion, keine Prognose." },
       agenda: { title: "Wirtschaftskalender: die Termine der Woche", body: "Sieh die Termine mit hoher Wirkung für deine Werte in deiner Zeitzone, mit dem, was über oder unter der Prognose tendenziell passiert, und wie Krypto und Indizes reagiert haben." },

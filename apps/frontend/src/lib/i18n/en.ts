@@ -674,6 +674,7 @@ export default {
           c7NoPrice: 'There is little room to the first target.',
         },
       },
+      quick: { noTradeFallback: "No clean setup on this chart right now.", nextLevel: "Look again when price reaches {price}.", nextBreakoutAbove: "Look again after a candle closes above {price}.", nextBreakoutBelow: "Look again after a candle closes below {price}.", nextBoth: "Look again if a candle closes above {buy} or below {sell}.", nextAbove: "Look again if a candle closes above {price}.", nextBelow: "Look again if a candle closes below {price}.", viewFull: "View full analysis", title: "In short" },
       codeSummary: {
         label: { buy_now: 'Buy now', sell_now: 'Sell now', buy_pullback: 'Buy on pullback', sell_pullback: 'Sell on pullback', buy_breakout: 'Buy on breakout', sell_breakout: 'Sell on breakout', wait: 'Wait' },
         lead: { buy_now: 'Buy now at {entry}.', sell_now: 'Sell now at {entry}.', buy_pullback: 'Buy on pullback: wait for price to return to {level} and enter at {entry}.', sell_pullback: 'Sell on pullback: wait for price to return to {level} and enter at {entry}.', buy_breakout: 'Buy on breakout: enter at {entry} only after a candle closes above {level}.', sell_breakout: 'Sell on breakout: enter at {entry} only after a candle closes below {level}.', wait: 'Wait.' },
@@ -1898,6 +1899,7 @@ export default {
     },
     items: {
       newTickrify: { title: "The new Tickrify", body: "What changed on December 9 and 10, in short. Each block opens the screen." },
+      quickResult: { title: "Short answer when there is no trade", body: "No trade and Watch now open with two lines: why, and the price where it is worth looking again, with a one-tap price alert. The full analysis is one tap away." },
       newsOutcome: { title: "Calendar: how the news ended", body: "After the news, the calendar card shows how each asset ended. Confirmed gets the result 1 hour after the event, in points for or against the side of the signal, in green or red. Ended and Invalidated say which side did not confirm or reversed." },
       newsMonitor: { title: "Calendar: live price reaction to US news", body: "From 10 minutes before a high-impact US event, the calendar follows how Bitcoin and the Nasdaq 100 react. A strong first 5-minute candle shows BUY or SELL, confirmed by a 1-minute close beyond its level. If they are in My assets or Watching, you get an alert on your phone or Telegram when turned on. It is the direction of the reaction, not a forecast." },
       agenda: { title: "Economic calendar: the week's events", body: "See the week's high-impact events for your assets in your time zone, with what tends to happen above or below the forecast and how crypto and indices reacted." },

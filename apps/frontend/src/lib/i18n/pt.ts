@@ -681,6 +681,7 @@ export default {
           c7NoPrice: 'Há pouco espaço até o primeiro alvo.',
         },
       },
+      quick: { noTradeFallback: "Nenhum setup limpo neste gráfico agora.", nextLevel: "Olhe de novo quando o preço chegar a {price}.", nextBreakoutAbove: "Olhe de novo depois que um candle fechar acima de {price}.", nextBreakoutBelow: "Olhe de novo depois que um candle fechar abaixo de {price}.", nextBoth: "Olhe de novo se um candle fechar acima de {buy} ou abaixo de {sell}.", nextAbove: "Olhe de novo se um candle fechar acima de {price}.", nextBelow: "Olhe de novo se um candle fechar abaixo de {price}.", viewFull: "Ver análise completa", title: "Em resumo" },
       codeSummary: {
         label: { buy_now: 'Comprar agora', sell_now: 'Vender agora', buy_pullback: 'Comprar no recuo', sell_pullback: 'Vender no recuo', buy_breakout: 'Comprar no rompimento', sell_breakout: 'Vender no rompimento', wait: 'Aguardar' },
         lead: { buy_now: 'Comprar agora em {entry}.', sell_now: 'Vender agora em {entry}.', buy_pullback: 'Comprar no recuo: espere o preço voltar a {level} e entre em {entry}.', sell_pullback: 'Vender no recuo: espere o preço voltar a {level} e entre em {entry}.', buy_breakout: 'Comprar no rompimento: entre em {entry} só depois que um candle fechar acima de {level}.', sell_breakout: 'Vender no rompimento: entre em {entry} só depois que um candle fechar abaixo de {level}.', wait: 'Aguardar.' },
@@ -1912,6 +1913,7 @@ export default {
     },
     items: {
       newTickrify: { title: "O novo Tickrify", body: "O que mudou em 9 e 10 de dezembro, em resumo. Cada bloco abre a tela." },
+      quickResult: { title: "Resposta curta quando não há operação", body: "No trade e Watch agora abrem com duas linhas: o motivo e o preço em que vale olhar de novo, com alerta de preço em um toque. A análise completa fica a um toque." },
       newsOutcome: { title: "Agenda: como a notícia terminou", body: "Depois da notícia, o card da agenda mostra como terminou cada ativo. Confirmado ganha o resultado 1 hora depois do evento, em pontos a favor ou contra o lado do sinal, em verde ou vermelho. Encerrado e Invalidado dizem o lado que não confirmou ou que virou." },
       newsMonitor: { title: "Agenda: reação do preço à notícia dos EUA, ao vivo", body: "Desde 10 minutos antes de um evento de alto impacto dos EUA, a agenda acompanha como o Bitcoin e o Nasdaq 100 reagem. Uma 1ª vela de 5 min forte mostra BUY ou SELL, confirmado por um fechamento de 1 min além do nível dela. Se eles estão em Meus ativos ou no Vigiando, você recebe um aviso no celular ou no Telegram, se estiverem ligados. É a direção da reação, não uma previsão." },
       agenda: { title: "Agenda econômica: os eventos da semana", body: "Veja os eventos de alto impacto da semana para seus ativos, no seu fuso, com o que tende a acontecer acima ou abaixo da previsão e como cripto e índices reagiram." },

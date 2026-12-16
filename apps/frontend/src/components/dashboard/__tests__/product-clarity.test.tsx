@@ -1,10 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render as rtlRender, screen, within, fireEvent } from '@testing-library/react';
 import AnalysisResult from '../AnalysisResult';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import { getTranslations, LANGUAGES } from '@/lib/i18n';
 import type { AIAnalysisResponse } from '@/lib/api';
 import { openTechnicalPanel } from './technical-panel';
+// No trade e Watch abrem pelo topo curto (16/12/2026): estes testes leem a analise completa.
+const render = (...args: Parameters<typeof rtlRender>) => {
+  const out = rtlRender(...args);
+  const toggle = screen.queryByTestId('full-analysis-toggle');
+  if (toggle) fireEvent.click(toggle);
+  return out;
+};
+
 
 vi.mock('@/hooks/useEconomicCalendar', () => ({
   useEconomicCalendar: () => ({ events: [], loading: false, error: false, unreliable: true }),
@@ -115,7 +123,10 @@ describe('product clarity without changing the stored decision', () => {
     const before = JSON.stringify(data);
     const guide = show(data);
     const t = getTranslations('en');
-    const explanation = screen.getByText(state === 'WATCH' ? t.analysis.result.watchExplain : t.analysis.result.noTradeExplain, { exact: false });
+    // No trade abre pelo topo curto (16/12/2026): o motivo vem antes da leitura completa.
+    const explanation = state === 'WATCH'
+      ? screen.getByText(t.analysis.result.watchExplain, { exact: false })
+      : screen.getByTestId('quick-reason');
     const plan = screen.getByText('Only after the stored chart condition.');
     const reading = screen.getAllByText('Stored complete technical reading.').find(el => !guide.contains(el))!;
     const follows = (first: Element, second: Element) =>

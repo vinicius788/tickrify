@@ -1,8 +1,16 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render as rtlRender, screen, fireEvent } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AnalysisResult from '@/components/dashboard/AnalysisResult';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import type { AIAnalysisResponse } from '@/lib/api';
+// No trade e Watch abrem pelo topo curto (16/12/2026): estes testes leem a analise completa.
+const render = (...args: Parameters<typeof rtlRender>) => {
+  const out = rtlRender(...args);
+  const toggle = screen.queryByTestId('full-analysis-toggle');
+  if (toggle) fireEvent.click(toggle);
+  return out;
+};
+
 
 // Dados externos da tela (calendario e mercado ao vivo) nao entram aqui.
 vi.mock('@/hooks/useEconomicCalendar', () => ({ useEconomicCalendar: () => ({ events: [], loading: false, unreliable: false }) }));
@@ -62,12 +70,13 @@ describe('resultado WAIT', () => {
   it('WAIT mostra a explicacao, o plano e a leitura logo abaixo do veredito', () => {
     renderResult('WAIT');
     const text = document.body.textContent ?? '';
-    expect(text).toContain('No trade means the AI found no clean setup on this chart right now.');
+    // Topo curto (16/12/2026): sem motivo do motor, a frase curta; a leitura do modelo fica na analise completa.
+    expect(screen.getByTestId('quick-reason').textContent).toBe('No clean setup on this chart right now.');
     expect(text).toContain('A close above 2365 would set up a long.');
     expect(text).toContain('Price is stuck mid range with no confirmation.');
     // Ordem: explicacao no veredito, leitura na coluna larga; o gatilho mora na coluna direita (09/12).
     const at = (s: string) => text.lastIndexOf(s);
-    expect(at('No trade means')).toBeLessThan(at('Price is stuck mid range'));
+    expect(at('No clean setup')).toBeLessThan(at('Price is stuck mid range'));
     expect(screen.getByTestId('side-change').textContent).toContain('A close above 2365 would set up a long.');
   });
 

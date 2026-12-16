@@ -674,6 +674,7 @@ export default {
           c7NoPrice: '最初の目標までの余地はわずかです。',
         },
       },
+      quick: { noTradeFallback: "今このチャートにきれいなセットアップはありません。", nextLevel: "価格が {price} に届いたらもう一度見てください。", nextBreakoutAbove: "ローソク足が {price} の上で確定したらもう一度見てください。", nextBreakoutBelow: "ローソク足が {price} の下で確定したらもう一度見てください。", nextBoth: "ローソク足が {buy} の上か {sell} の下で確定したらもう一度見てください。", nextAbove: "ローソク足が {price} の上で確定したらもう一度見てください。", nextBelow: "ローソク足が {price} の下で確定したらもう一度見てください。", viewFull: "分析をすべて見る", title: "要点" },
       codeSummary: {
         label: { buy_now: '今すぐ買い', sell_now: '今すぐ売り', buy_pullback: '押し目で買い', sell_pullback: '戻りで売り', buy_breakout: 'ブレイクで買い', sell_breakout: 'ブレイクで売り', wait: '待機' },
         lead: { buy_now: '{entry}で今すぐ買い。', sell_now: '{entry}で今すぐ売り。', buy_pullback: '押し目で買い：価格が{level}に戻るのを待ち、{entry}でエントリー。', sell_pullback: '戻りで売り：価格が{level}に戻るのを待ち、{entry}でエントリー。', buy_breakout: 'ブレイクで買い：ローソク足が{level}を上回って確定してから{entry}でエントリー。', sell_breakout: 'ブレイクで売り：ローソク足が{level}を下回って確定してから{entry}でエントリー。', wait: '待機。' },
@@ -1898,6 +1899,7 @@ export default {
     },
     items: {
       newTickrify: { title: "新しいTickrify", body: "12月9日と10日の変更点をまとめました。各ブロックから画面を開けます。" },
+      quickResult: { title: "トレードがないときは短い答え", body: "No trade と Watch は2行で始まります。理由と、もう一度見る価値のある価格です。価格アラートはワンタップ。分析全体もワンタップで開けます。" },
       newsOutcome: { title: "カレンダー: ニュースの結末", body: "ニュースの後、カレンダーのカードに各銘柄の結末が表示されます。確定は発表の1時間後の結果を、シグナルの方向に対して有利か不利かのポイントで、緑か赤で表示します。終了と無効は、確定しなかった方向や反転した方向を示します。" },
       newsMonitor: { title: "カレンダー: 米国指標への価格の反応をライブで", body: "影響の大きい米国の指標の10分前から、ビットコインとナスダック100の反応を追います。最初の5分足が強ければBUYまたはSELLを表示し、1分足の終値がその水準を超えると確定します。マイ銘柄や監視中にあれば、オンにしている場合はスマホやTelegramに通知します。反応の方向であり、予測ではありません。" },
       agenda: { title: "経済カレンダー: 今週の経済指標", body: "あなたの銘柄に影響の大きい今週のイベントを、あなたのタイムゾーンで確認できます。予想を上回った場合と下回った場合に起こりやすいこと、暗号資産と指数の反応も表示します。" },

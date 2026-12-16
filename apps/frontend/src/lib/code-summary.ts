@@ -93,3 +93,82 @@ export function biasArguments(bias: CandleBias | null | undefined): { buy: BiasL
   if (bias.htfVsEma50 === 'below') sell.push('htfBelowEma');
   return { buy: buy.slice(0, 3), sell: sell.slice(0, 3) };
 }
+
+/** Textos de `t.analysis.result.quick`. */
+export interface QuickTopTexts {
+  noTradeFallback: string;
+  nextLevel: string;
+  nextBreakoutAbove: string;
+  nextBreakoutBelow: string;
+  nextBoth: string;
+  nextAbove: string;
+  nextBelow: string;
+}
+
+export interface QuickTopLevel {
+  price: number;
+  /** watch = nivel do plano (alerta de entrada); turn = nivel que viraria a leitura (alerta de preco). */
+  kind: 'watch' | 'turn';
+}
+
+export interface QuickTop {
+  /** Linha 1: o motivo em linguagem simples. */
+  reason: string;
+  /** Linha 2: onde vale olhar de novo; null sem nivel calculado pelo motor. */
+  next: string | null;
+  /** Niveis do alerta de um toque, os mesmos da linha 2. */
+  levels: QuickTopLevel[];
+}
+
+const positive = (v: number | null | undefined): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
+
+/**
+ * Topo curto do No trade e do Watch (16/12/2026): no maximo 2 linhas, so com o
+ * que o motor ja gravou. No trade: motivo do codigo e os niveis que virariam a
+ * leitura (`turnsBuyAbove`/`turnsSellBelow`). Watch: a linha do plano da tela
+ * (`watchHeadline`) e o nivel do alerta automatico (borda da area); com o preco ja
+ * dentro da area, so a linha. Sem nivel, so o motivo.
+ */
+export function buildQuickTop(
+  input: {
+    state: 'NO_TRADE' | 'WATCH';
+    codeSummary: CodeSummary | null;
+    watchPlan: { direction: 'long' | 'short'; triggerType: string; zoneLow: number; zoneHigh: number } | null;
+    watchHeadline?: string | null;
+    currentPrice?: number | null;
+    fallbackReason?: string | null;
+  },
+  reasons: Record<string, string>,
+  texts: QuickTopTexts,
+  formatPrice: (value: number) => string,
+): QuickTop {
+  const fill = (template: string, values: Record<string, string>) =>
+    template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? '');
+  if (input.state === 'WATCH' && input.watchPlan) {
+    const plan = input.watchPlan;
+    const level = plan.direction === 'long' ? plan.zoneHigh : plan.zoneLow;
+    const reason = input.watchHeadline?.trim() || texts.noTradeFallback;
+    const price = input.currentPrice;
+    const insideZone = positive(price) && price >= plan.zoneLow && price <= plan.zoneHigh;
+    if (!positive(level) || insideZone) return { reason, next: null, levels: [] };
+    const template = plan.triggerType === 'breakout_close'
+      ? plan.direction === 'long' ? texts.nextBreakoutAbove : texts.nextBreakoutBelow
+      : texts.nextLevel;
+    return { reason, next: fill(template, { price: formatPrice(level) }), levels: [{ price: level, kind: 'watch' }] };
+  }
+  const cs = input.codeSummary;
+  const coded = cs?.waitReason ? reasons[cs.waitReason] : undefined;
+  const reason = coded || input.fallbackReason?.trim() || texts.noTradeFallback;
+  const buy = cs && positive(cs.turnsBuyAbove) ? cs.turnsBuyAbove : null;
+  const sell = cs && positive(cs.turnsSellBelow) ? cs.turnsSellBelow : null;
+  const levels: QuickTopLevel[] = [
+    ...(buy !== null ? [{ price: buy, kind: 'turn' as const }] : []),
+    ...(sell !== null ? [{ price: sell, kind: 'turn' as const }] : []),
+  ];
+  const next = buy !== null && sell !== null
+    ? fill(texts.nextBoth, { buy: formatPrice(buy), sell: formatPrice(sell) })
+    : buy !== null ? fill(texts.nextAbove, { price: formatPrice(buy) })
+      : sell !== null ? fill(texts.nextBelow, { price: formatPrice(sell) })
+        : null;
+  return { reason, next, levels };
+}

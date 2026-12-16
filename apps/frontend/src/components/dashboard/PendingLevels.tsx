@@ -237,7 +237,8 @@ export function WatchPending({
   );
 }
 
-function MapAlertButton({ analysisId, level, format }: { analysisId: string; level: number; format: (value: number) => string }) {
+/** Alerta de um toque num nivel da analise; so aparece quando o alerta esta disponivel para a conta. */
+export function MapAlertButton({ analysisId, level, format }: { analysisId: string; level: number; format: (value: number) => string }) {
   const options = useAlertOptions(analysisId);
   if (!options.data?.available || options.isError) return null;
   return <AlertLevelButton analysisId={analysisId} setupId={options.data.setupId} level={level} label="custom" surface="result" kind="level_map" format={format} />;

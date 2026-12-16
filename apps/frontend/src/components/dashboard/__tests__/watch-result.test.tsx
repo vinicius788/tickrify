@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render as rtlRender, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AnalysisResult from '@/components/dashboard/AnalysisResult';
@@ -7,6 +7,14 @@ import { formatAssetDistance, formatAssetPrice } from '@/lib/trading-ui';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import type { AIAnalysisResponse, WatchPlan, WatchSummary } from '@/lib/api';
 import { openTechnicalPanel } from './technical-panel';
+// No trade e Watch abrem pelo topo curto (16/12/2026): estes testes leem a analise completa.
+const render = (...args: Parameters<typeof rtlRender>) => {
+  const out = rtlRender(...args);
+  const toggle = screen.queryByTestId('full-analysis-toggle');
+  if (toggle) fireEvent.click(toggle);
+  return out;
+};
+
 
 let calEvents: Array<Record<string, unknown>> = [];
 vi.mock('@/hooks/useEconomicCalendar', () => ({ useEconomicCalendar: () => ({ events: calEvents, loading: false, unreliable: false }) }));
@@ -339,5 +347,53 @@ describe('card de compartilhar do WATCH', () => {
     expect(view.chips[0].label).toBe(status);
     expect(view.sentence).toBe('Buyers keep control of the session.');
     expect(JSON.stringify(view)).not.toMatch(/27,?\d{3}|\bstop\b|\btarget\b/i);
+  });
+});
+
+describe('topo curto do Watch e do No trade com alerta de um toque', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: Date.parse('2026-11-09T18:03:34Z'), toFake: ['Date'] });
+    options = { available: true, suggestions: [{ label: 'entry', level: 27730 }], alerts: [], watchAlert: null, setupId: null, emailEnabled: true, limits: { maxSetups: 10, perSetup: 3 } };
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it('Watch: a linha do plano, onde olhar de novo e o alerta do plano so no topo', () => {
+    rtlRender(<LanguageProvider><MemoryRouter><AnalysisResult analysisData={result(long, { watchLevels: levels })} uploadedImage={null} alertsEnabled /></MemoryRouter></LanguageProvider>);
+    const top = screen.getByTestId('quick-top');
+    expect(text('watch-headline')).toBe('No entry at 27,832. Wait for a pullback to 27,710 to 27,730.');
+    expect(text('quick-next')).toBe('Look again when price reaches 27,730.');
+    expect(top.contains(screen.getByRole('button', { name: 'Alert me at 27,730' }))).toBe(true);
+    expect(screen.queryByTestId('summary-card')).toBeNull();
+  });
+
+  it('Watch com o alerta automatico ja ligado: o topo mostra ligado', () => {
+    options = { ...options, watchAlert: { id: 'w1', status: 'active', level: 27730 } };
+    rtlRender(<LanguageProvider><MemoryRouter><AnalysisResult analysisData={result(long, { watchLevels: levels })} uploadedImage={null} alertsEnabled /></MemoryRouter></LanguageProvider>);
+    expect(screen.getByTestId('quick-top').textContent).toContain("Alert on at 27,730 · we'll email you");
+  });
+
+  it('No trade com os niveis do motor: um botao de alerta por nivel', () => {
+    const data = result(long, {
+      signalState: 'NO_TRADE',
+      codeSummary: { action: 'wait', waitReason: 'no_geometry', entry: null, stopLoss: null, takeProfit1: null, takeProfit2: null, level: null, turnsBuyAbove: 27900, turnsSellBelow: 27700, flippedFromPrior: false },
+    });
+    rtlRender(<LanguageProvider><MemoryRouter><AnalysisResult analysisData={data} uploadedImage={null} alertsEnabled /></MemoryRouter></LanguageProvider>);
+    expect(text('quick-next')).toBe('Look again if a candle closes above 27,900 or below 27,700.');
+    const buttons = screen.getByTestId('quick-alerts').querySelectorAll('button');
+    expect([...buttons].map((b) => b.textContent)).toEqual(['Alert me at 27,900', 'Alert me at 27,700']);
+  });
+
+  it('No trade sem nivel: so o motivo, sem botao', () => {
+    const data = result(long, {
+      signalState: 'NO_TRADE',
+      codeSummary: { action: 'wait', waitReason: 'news_event', entry: null, stopLoss: null, takeProfit1: null, takeProfit2: null, level: null, turnsBuyAbove: null, turnsSellBelow: null, flippedFromPrior: false },
+    });
+    rtlRender(<LanguageProvider><MemoryRouter><AnalysisResult analysisData={data} uploadedImage={null} alertsEnabled /></MemoryRouter></LanguageProvider>);
+    expect(text('quick-reason')).toBe('A high-impact news event is close.');
+    expect(screen.queryByTestId('quick-next')).toBeNull();
+    expect(screen.queryByTestId('quick-alerts')).toBeNull();
   });
 });

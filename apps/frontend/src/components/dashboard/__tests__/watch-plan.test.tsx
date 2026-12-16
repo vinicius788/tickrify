@@ -1,9 +1,17 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render as rtlRender, screen, fireEvent } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AnalysisResult from '@/components/dashboard/AnalysisResult';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import type { AIAnalysisResponse, WatchPlan } from '@/lib/api';
 import { openTechnicalPanel } from './technical-panel';
+// No trade e Watch abrem pelo topo curto (16/12/2026): estes testes leem a analise completa.
+const render = (...args: Parameters<typeof rtlRender>) => {
+  const out = rtlRender(...args);
+  const toggle = screen.queryByTestId('full-analysis-toggle');
+  if (toggle) fireEvent.click(toggle);
+  return out;
+};
+
 
 vi.mock('@/hooks/useEconomicCalendar', () => ({ useEconomicCalendar: () => ({ events: [], loading: false, unreliable: false }) }));
 // O registro de entrada do trader tem teste proprio (watch-entry.test.tsx).
@@ -199,9 +207,10 @@ describe('modo leitura: onde esta o preco e o motivo do No trade', () => {
     renderResult('ARMED', plan, { dataMode: 'real_data' });
     expect(screen.getByTestId('levels-card').textContent).toContain('$2,345.00');
     cleanup();
-    // NO_TRADE sem contrato do motor: a explicacao de sempre no cartao do veredito, sem inventar motivo.
+    // NO_TRADE sem contrato do motor: a frase curta no topo, sem inventar motivo nem nivel.
     renderResult('NO_TRADE', null, { dataMode: 'real_data' });
-    expect(screen.getByTestId('signal-state').parentElement!.textContent).toContain('No trade means');
+    expect(screen.getByTestId('quick-reason').textContent).toBe('No clean setup on this chart right now.');
+    expect(screen.queryByTestId('quick-next')).toBeNull();
     cleanup();
     // Historico de antes do estado e do dataMode.
     renderResult('ENTER_NOW', null, { signalState: undefined, dataMode: undefined });
@@ -209,11 +218,11 @@ describe('modo leitura: onde esta o preco e o motivo do No trade', () => {
     expect(screen.queryByTestId('read-mode-estimated')).toBeNull();
   });
 
-  it('NO_TRADE: o motivo em uma linha, do contrato do motor, no cartao do veredito', () => {
+  it('NO_TRADE: o motivo em uma linha, do contrato do motor, no topo curto', () => {
     renderResult('NO_TRADE', null, { engine: { contract: { no_trade_reason: 'There is no complete setup.' } } });
-    const text = screen.getByTestId('signal-state').parentElement!.textContent ?? '';
-    expect(text).toContain('No trade');
-    expect(text).toContain('There is no complete setup.');
+    expect(screen.getByTestId('signal-state').textContent).toContain('No trade');
+    const text = screen.getByTestId('quick-reason').textContent ?? '';
+    expect(text).toBe('There is no complete setup.');
     expect(text).not.toMatch(/hit rate|win rate|high probability/i);
   });
 
