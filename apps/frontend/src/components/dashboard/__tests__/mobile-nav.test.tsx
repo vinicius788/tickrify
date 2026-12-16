@@ -13,7 +13,7 @@ vi.mock('@/lib/analytics', async (importOriginal) => ({
 const PATHS: Record<MobileNavSection, string> = {
   home: '/dashboard', new: '/dashboard/new', trades: '/dashboard/trades', journal: '/dashboard/journal', watching: '/dashboard/watching', agenda: '/dashboard/agenda',
   strategy: '/dashboard/strategy', plans: '/dashboard/plans', settings: '/dashboard/settings', news: '/dashboard/news', affiliate: '/dashboard/affiliate',
-  chat: '/dashboard/chat',
+  chat: '/dashboard/chat', market: '/dashboard/market',
 };
 
 function Where() {
@@ -112,7 +112,7 @@ describe('ilha de navegacao do celular', () => {
       within(g).getAllByRole('link').map((a) => a.textContent),
     ]);
     expect(names).toEqual([
-      ['Trading', ['Journal', 'Strategy']],
+      ['Trading', ['Journal', 'Strategy', 'Market chat']],
       ['Account', ['Plans', 'Settings', 'Affiliate program']],
       ['Help', ["What's new", 'Chat with Vinícius', 'Join our Discord community']],
     ]);

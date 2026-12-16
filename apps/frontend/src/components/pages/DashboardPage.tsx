@@ -3,7 +3,7 @@ import { errorText } from '@/lib/i18n/messages';
 import { useState, useEffect, useMemo, useCallback, useRef, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { History, CalendarDays, CalendarClock, Eye, PlusCircle, Crown, AlertCircle, FlaskConical, LayoutGrid, CreditCard, Sliders, Handshake, MessageCircle, Settings, PanelLeftClose, PanelLeftOpen, Sparkles, Sun, Moon, Globe } from "lucide-react";
+import { History, CalendarDays, CalendarClock, Eye, PlusCircle, Crown, AlertCircle, FlaskConical, LayoutGrid, CreditCard, Sliders, Handshake, MessageCircle, MessagesSquare, Settings, PanelLeftClose, PanelLeftOpen, Sparkles, Sun, Moon, Globe } from "lucide-react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import * as Sentry from "@sentry/react";
 import { UserButton, useAuth, useUser } from "@clerk/clerk-react";
@@ -83,6 +83,7 @@ import TradePanel from "../dashboard/TradePanel";
 import { displayAsset, tradeQueryKey, type OpenTrade, type RecentSameAsset, type TradeCloseReason } from "@/lib/api";
 import { SETUP_ID_PATTERN, formatSetupDay, useExpiryClock, isWatchOpen, useAlertActions, useAlertTabTitle, useSetupActions, useSetupAlerts, useSetupVersions, useReachedAlerts, useWatchAssets, usePreviousSetupPrint } from "@/lib/setups";
 import { useChatThread } from "@/lib/support-chat";
+import MarketChatPage from "@/components/dashboard/MarketChat";
 
 // Textos do dashboard que estavam hardcoded em PT — agora EN por padrão (público global),
 // PT quando o idioma for português. Contido neste arquivo (sem mexer nos 6 locales).
@@ -192,7 +193,7 @@ const DATE_LOCALES: Record<string, string> = {
   pt: 'pt-BR', en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', ja: 'ja-JP',
 };
 
-type View = 'dashboard' | 'new-analysis' | 'sample' | 'my-trades' | 'journal' | 'watching' | 'agenda' | 'strategy' | 'plans' | 'settings' | 'news' | 'affiliate' | 'chat' | 'setup' | 'analysis-result' | 'loading' | 'error' | 'locked';
+type View = 'dashboard' | 'new-analysis' | 'sample' | 'my-trades' | 'journal' | 'watching' | 'agenda' | 'strategy' | 'plans' | 'settings' | 'news' | 'affiliate' | 'chat' | 'market' | 'setup' | 'analysis-result' | 'loading' | 'error' | 'locked';
 
 /**
  * Rotas do painel (05/10/2026). Antes era UMA rota so e as areas eram estado
@@ -215,8 +216,8 @@ type View = 'dashboard' | 'new-analysis' | 'sample' | 'my-trades' | 'journal' | 
  *   /dashboard/setups/:id         um setup acompanhado e as versoes dele
  *   /dashboard/new?setup=:id      atualizar esse setup (o envio de sempre)
  */
-type Section = 'home' | 'new' | 'sample' | 'analysis' | 'trades' | 'journal' | 'watching' | 'agenda' | 'strategy' | 'plans' | 'settings' | 'news' | 'affiliate' | 'chat' | 'setups';
-type NavSection = 'home' | 'new' | 'trades' | 'journal' | 'watching' | 'agenda' | 'strategy' | 'plans' | 'settings' | 'news' | 'affiliate' | 'chat';
+type Section = 'home' | 'new' | 'sample' | 'analysis' | 'trades' | 'journal' | 'watching' | 'agenda' | 'strategy' | 'plans' | 'settings' | 'news' | 'affiliate' | 'chat' | 'market' | 'setups';
+type NavSection = 'home' | 'new' | 'trades' | 'journal' | 'watching' | 'agenda' | 'strategy' | 'plans' | 'settings' | 'news' | 'affiliate' | 'chat' | 'market';
 const SECTION_PATH: Record<NavSection, string> = {
   home: '',
   new: '/new',
@@ -230,6 +231,7 @@ const SECTION_PATH: Record<NavSection, string> = {
   news: '/news',
   affiliate: '/affiliate',
   chat: '/chat',
+  market: '/market',
 };
 
 function parseDashboardPath(pathname: string): { base: string; section: Section | null; param: string | null } {
@@ -241,7 +243,7 @@ function parseDashboardPath(pathname: string): { base: string; section: Section 
   if (first === 'new' && second === 'example' && third && rest.length === 3) return { base, section: 'sample', param: third };
   if (first === 'analysis' && second && rest.length === 2) return { base, section: 'analysis', param: decodeURIComponent(second) };
   if (first === 'setups' && second && rest.length === 2) return { base, section: 'setups', param: decodeURIComponent(second) };
-  if (rest.length === 1 && ['trades', 'journal', 'watching', 'agenda', 'strategy', 'plans', 'settings', 'news', 'affiliate', 'chat'].includes(first)) {
+  if (rest.length === 1 && ['trades', 'journal', 'watching', 'agenda', 'strategy', 'plans', 'settings', 'news', 'affiliate', 'chat', 'market'].includes(first)) {
     return { base, section: first as Section, param: null };
   }
   return { base, section: null, param: null };
@@ -736,6 +738,8 @@ const DashboardPage = () => {
         return 'affiliate';
       case 'chat':
         return 'chat';
+      case 'market':
+        return 'market';
       case 'setups':
         return 'setup';
       default:
@@ -1761,6 +1765,8 @@ const DashboardPage = () => {
         return <AffiliateDashboardPage />;
       case 'chat':
         return <SupportChatPage />;
+      case 'market':
+        return <MarketChatPage eyebrow={viewEyebrow()} isSubscriber={isUnlimited} planLoading={isPlanLoading} paywall={() => paywallFor('market_chat')} />;
       case 'plans':
         return (
           <div className="flex flex-col gap-4">
@@ -2038,6 +2044,8 @@ const DashboardPage = () => {
               ? t.nav.affiliates
               : activeNav === 'chat'
               ? t.chat.menu
+              : activeNav === 'market'
+              ? t.marketChat.menu
               : activeNav === 'home'
                 ? t.nav.dashboard
                 : t.nav.newAnalysis;
@@ -2159,6 +2167,9 @@ const DashboardPage = () => {
             </Link>
             <Link to={navLink('agenda')} aria-current={activeNav === 'agenda' ? 'page' : undefined} className={navItemClass('agenda')}>
               <SideItemBody collapsed={sidebarCollapsed} icon={<CalendarClock className="h-4 w-4" />} label={t.nav.agenda} />
+            </Link>
+            <Link to={navLink('market')} aria-current={activeNav === 'market' ? 'page' : undefined} className={navItemClass('market')}>
+              <SideItemBody collapsed={sidebarCollapsed} icon={<MessagesSquare className="h-4 w-4" />} label={t.marketChat.menu} />
             </Link>
             <Link to={navLink('strategy')} aria-current={activeNav === 'strategy' ? 'page' : undefined} className={navItemClass('strategy')}>
               <SideItemBody collapsed={sidebarCollapsed} icon={<Sliders className="h-4 w-4" />} label={t.nav.strategy} />

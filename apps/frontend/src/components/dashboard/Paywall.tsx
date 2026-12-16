@@ -14,7 +14,7 @@ import { useTestimonials } from '@/lib/ratings';
  * `upgrade_cta_clicked`, `upgrade_clicked`, `checkout_started`) para o funil
  * separar "acabou a analise gratis" de "quis abrir o diario".
  */
-export type PaywallSurface = 'new_analysis' | 'trades' | 'journal' | 'history' | 'setups' | 'alerts' | 'watching';
+export type PaywallSurface = 'new_analysis' | 'trades' | 'journal' | 'history' | 'setups' | 'alerts' | 'watching' | 'market_chat';
 
 interface PaywallProps {
   surface: PaywallSurface;
@@ -92,6 +92,7 @@ const Paywall = ({ surface, onWeekly, onMonthly, unlockPending = false, plansHre
     setups: p.descSetups,
     watching: p.descWatching,
     alerts: p.descAlerts,
+    market_chat: p.descMarketChat,
   };
   const dailyLimitDescription =
     alertsOn === 'email' ? p.descDailyLimitAlertsEmail : alertsOn === 'screen' ? p.descDailyLimitAlerts : p.descDailyLimit;

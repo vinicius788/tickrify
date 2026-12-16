@@ -1,0 +1,126 @@
+import { APIError, buildApiUrl } from './api';
+
+/**
+ * Market chat (16/12/2026): cripto spot pelas velas da Binance, conversa pelo
+ * modelo. O historico mora so neste aparelho (localStorage, sem banco); o
+ * servidor recebe as ultimas 10 mensagens. Resposta em text/event-stream.
+ */
+export const MARKET_CHAT_STORAGE_KEY = 'tickrify-market-chat-v1';
+export const MARKET_CHAT_SENT = 10;
+const MARKET_CHAT_KEPT = 60;
+export const MARKET_CHAT_MAX_CHARS = 500;
+
+export type MarketLevel = { tipo: string; preco: number; dist_pct: number; dist_atr: number };
+export type MarketTrend = { direcao: 'alta' | 'baixa' | 'lateral'; preco_vs_mm200_pct: number | null };
+export type MarketEvaluation = {
+  ativo: string;
+  tempo_grafico: string;
+  preco: number;
+  atr: number | null;
+  tendencia: MarketTrend;
+  niveis: MarketLevel[];
+  faixa_do_dia: { maxima: number; minima: number; posicao_pct: number | null } | null;
+};
+
+export type MarketTurn = {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  card?: MarketEvaluation | null;
+  failed?: boolean;
+};
+
+export type MarketChatEvent =
+  | { type: 'delta'; text: string }
+  | { type: 'reset' }
+  | { type: 'tool'; name: string; input: Record<string, unknown>; result: unknown }
+  | { type: 'done'; ms_first_token: number | null; ms_total: number; tools_used: string[]; symbol: string | null; timeframe: string | null }
+  | { type: 'error'; code: string };
+
+export function loadMarketChat(): MarketTurn[] {
+  try {
+    const raw = window.localStorage.getItem(MARKET_CHAT_STORAGE_KEY);
+    const list = raw ? (JSON.parse(raw) as MarketTurn[]) : [];
+    return Array.isArray(list) ? list.filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveMarketChat(turns: MarketTurn[]): void {
+  try {
+    window.localStorage.setItem(MARKET_CHAT_STORAGE_KEY, JSON.stringify(turns.slice(-MARKET_CHAT_KEPT)));
+  } catch {
+    // Sem espaco ou modo privado: a conversa vale so nesta aba.
+  }
+}
+
+/** Ultimas mensagens validas para o modelo: sem respostas que falharam, comecando por uma do usuario. */
+export function historyForModel(turns: MarketTurn[]): Array<{ role: 'user' | 'assistant'; content: string }> {
+  const clean = turns.filter((m) => !m.failed && m.content.trim()).map((m) => ({ role: m.role, content: m.content.slice(0, 2000) }));
+  const last = clean.slice(-MARKET_CHAT_SENT);
+  while (last.length && last[0].role !== 'user') last.shift();
+  return last;
+}
+
+export function isEvaluation(value: unknown): value is MarketEvaluation {
+  const v = value as MarketEvaluation | null;
+  return Boolean(v && typeof v.preco === 'number' && Array.isArray(v.niveis) && v.tendencia);
+}
+
+/** Erro antes do stream: o corpo do 400 de saldo traz o codigo dentro de `message` (JSON). */
+function errorCode(body: { code?: string; message?: unknown }): string | undefined {
+  if (body.code) return body.code;
+  if (typeof body.message === 'string') {
+    try {
+      return (JSON.parse(body.message) as { code?: string }).code;
+    } catch {
+      return undefined;
+    }
+  }
+  return undefined;
+}
+
+export async function streamMarketChat(input: {
+  token: string | null;
+  messages: Array<{ role: 'user' | 'assistant'; content: string }>;
+  lang: string;
+  signal?: AbortSignal;
+  onEvent: (event: MarketChatEvent) => void;
+}): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch(buildApiUrl('/market-chat'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(input.token ? { Authorization: `Bearer ${input.token}` } : {}) },
+      body: JSON.stringify({ messages: input.messages, lang: input.lang }),
+      signal: input.signal,
+    });
+  } catch (error) {
+    throw new APIError('network', 0, 'network_error', error);
+  }
+  if (!response.ok || !response.body) {
+    const body = (await response.json().catch(() => ({}))) as { code?: string; message?: unknown };
+    throw new APIError(typeof body.message === 'string' ? body.message : `market_chat_${response.status}`, response.status, errorCode(body));
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (value) buf += decoder.decode(value, { stream: true });
+    let idx: number;
+    while ((idx = buf.indexOf('\n\n')) >= 0) {
+      const line = buf.slice(0, idx).trim();
+      buf = buf.slice(idx + 2);
+      if (line.startsWith('data:')) {
+        try {
+          input.onEvent(JSON.parse(line.slice(5).trim()) as MarketChatEvent);
+        } catch {
+          // linha quebrada: ignora
+        }
+      }
+    }
+    if (done) return;
+  }
+}

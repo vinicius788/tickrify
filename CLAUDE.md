@@ -349,6 +349,10 @@ Detalhe de cada item: `_local/CLAUDE-historico-ate-2026-12-10.md` (grep pelo nom
   logo abaixo do veredito (`PHONE_QUERY`).
 - **Ask about this analysis** (`analysis-questions.service.ts`): explica a decisao
   gravada, sem imagem, teto 15 s; 3/analise e 10/dia gratis, 10 e 60 assinante.
+- **Market chat** (16/12, `modules/market-chat`, `/dashboard/market`): cripto spot (6 pares) pelas velas
+  de `data-api.binance.vision` (cache 45 s); Haiku 5.5 com tool use e stream, so explica numero das funcoes.
+  So assinante, 1 Tick por pergunta (devolvido se falhar); historico so no navegador. Fora do motor.
+  Medir: `scripts/market-chat-eval.ts`; depois do deploy: `node apps/backend/scripts/check-binance-spot.js` no Render.
 - **Por cima do resultado:** linha do empate (`breakevenWinRate`), Seu espelho
   (`trade-mirror.ts`, `GET /trades/mirror`), Seu mes (`monthly-recap.ts`, dias 1 a 7),
   Rituais (`rituals.ts`: resumo semanal domingo e niveis do dia; dedupe em

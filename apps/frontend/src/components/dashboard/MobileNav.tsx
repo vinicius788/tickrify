@@ -10,6 +10,7 @@ import {
   History,
   LayoutGrid,
   MessageCircle,
+  MessagesSquare,
   MoreHorizontal,
   Plus,
   Settings,
@@ -33,7 +34,7 @@ import { COMMUNITY_URL, track, trackCommunityClick } from '@/lib/analytics';
  * 10/12/2026: barra com Home, My Trades, +, Watching (contador de alertas) e
  * Calendar; o "Mais" em tres grupos com titulo (Trading, Account, Help).
  */
-export type MobileNavSection = 'home' | 'new' | 'trades' | 'journal' | 'watching' | 'agenda' | 'strategy' | 'plans' | 'settings' | 'news' | 'affiliate' | 'chat';
+export type MobileNavSection = 'home' | 'new' | 'trades' | 'journal' | 'watching' | 'agenda' | 'strategy' | 'plans' | 'settings' | 'news' | 'affiliate' | 'chat' | 'market';
 type Messages = ReturnType<typeof useLanguage>['t'];
 type Counter = 'alerts' | 'chat' | 'news';
 interface NavItem {
@@ -68,6 +69,7 @@ export const MORE_GROUPS: NavGroup[] = [
     items: [
       { id: 'journal', icon: BookOpen, label: (t) => t.bottomNav.journal, section: 'journal' },
       { id: 'strategy', icon: Sliders, label: (t) => t.nav.strategy, section: 'strategy' },
+      { id: 'market', icon: MessagesSquare, label: (t) => t.marketChat.menu, section: 'market' },
     ],
   },
   {

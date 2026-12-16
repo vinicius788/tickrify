@@ -497,6 +497,10 @@ export type FunnelEvent =
   | 'chat_message_submitted'
   // Mensagem do chat que nao foi aceita { status, code }.
   | 'chat_send_failed'
+  // Market chat (16/12/2026), com `surface: 'market_chat'` para separar do chat com o fundador.
+  // Nunca leva o texto. Resposta: { symbol, timeframe, tools_used, ms_first_token, ms_total }.
+  | 'chat_message_sent'
+  | 'chat_answer_shown'
   // Funil da demo anônima (/try) — Fase 0 de ativação:
   | 'demo_page_view'
   | 'demo_analysis_started'
