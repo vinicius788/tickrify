@@ -2,7 +2,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { BinanceSpot, parseKlines } from './binance-spot';
 import { MarketChatDto } from './market-chat.dto';
 import { runChat, type ChatEvent } from './market-chat.service';
-import { guessFromText } from './market-tools';
+import { MarketTools, guessFromText } from './market-tools';
 
 const kline = (t: number) => [t, '1', '2', '0.5', '1.5', '10', t + 1, '0', 1, '0', '0', '0'];
 const okJson = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as unknown as Response;
@@ -38,6 +38,30 @@ describe('BinanceSpot', () => {
   it('descarta linha quebrada', () => {
     expect(parseKlines([kline(1), ['x'], 'y'])).toHaveLength(1);
     expect(parseKlines({})).toEqual([]);
+  });
+});
+
+describe('MarketTools.warm', () => {
+  it('6 ativos em 1h e 1d, no maximo 3 pedidos ao mesmo tempo, falha ignorada', async () => {
+    let live = 0;
+    let peak = 0;
+    const seen: string[] = [];
+    const candles = {
+      bars: jest.fn(async (s: string, tf: string) => {
+        live++;
+        peak = Math.max(peak, live);
+        seen.push(`${s}:${tf}`);
+        await new Promise((r) => setTimeout(r, 5));
+        live--;
+        if (s === 'DOGEUSDT' && tf === '1d') throw new Error('binance_timeout');
+        return [];
+      }),
+    };
+    const tools = new MarketTools(candles as unknown as BinanceSpot, async () => ({ eventos: [], fonte_instavel: false }));
+    await expect(tools.warm()).resolves.toBe(11);
+    expect(seen).toHaveLength(12);
+    expect(new Set(seen.map((k) => k.split(':')[1]))).toEqual(new Set(['1h', '1d']));
+    expect(peak).toBe(3);
   });
 });
 

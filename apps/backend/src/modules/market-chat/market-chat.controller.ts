@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Post, Res, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, HttpCode, Post, Res, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { AuthGuard } from '../auth/auth.guard';
@@ -18,6 +18,16 @@ export class MarketChatController {
     private readonly chat: MarketChatService,
     private readonly prisma: PrismaService,
   ) {}
+
+  /** Aba aberta: aquece o cache de velas e responde na hora (202). Nao cobra Tick. */
+  @Post('warm')
+  @UseGuards(AuthGuard)
+  @HttpCode(202)
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  warm() {
+    this.chat.warm();
+    return { ok: true };
+  }
 
   @Post()
   @UseGuards(AuthGuard)

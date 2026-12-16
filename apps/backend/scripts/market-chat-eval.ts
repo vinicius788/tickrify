@@ -2,7 +2,7 @@
  * Market chat: 20 perguntas contra o modelo de verdade e a Binance de verdade.
  * Confere que todo numero da resposta saiu de alguma ferramenta e mede o tempo
  * ate o primeiro token e o total. Gasta ~US$ 0,03 de Haiku. Nao toca no banco.
- * Uso (apps/backend): DOTENV_CONFIG_PATH=.env ./node_modules/.bin/ts-node -r dotenv/config scripts/market-chat-eval.ts
+ * `--frio` pula o aquecimento da aba. Uso (apps/backend): DOTENV_CONFIG_PATH=.env ./node_modules/.bin/ts-node -r dotenv/config scripts/market-chat-eval.ts
  */
 import { EconomicCalendarService } from '../src/modules/calendar/calendar.service';
 import { BinanceSpot } from '../src/modules/market-chat/binance-spot';
@@ -69,6 +69,12 @@ const pctl = (xs: number[], p: number) => {
       eventos: events.filter((e) => e.impact === 'High').map((e) => ({ titulo: e.title, moeda: e.country, em_minutos: e.minutesUntil ?? 0, previsto: e.forecast || null, anterior: e.previous || null })),
     };
   });
+  // Como a aba aberta: aquece 6 ativos em 1h e 1d antes da 1a pergunta (fora do tempo medido).
+  if (!process.argv.includes('--frio')) {
+    const t0 = Date.now();
+    const ok = await tools.warm();
+    console.log(`aquecimento: ${ok} de 12 em ${Date.now() - t0} ms`);
+  }
   const firsts: number[] = [];
   const totals: number[] = [];
   let pass = 0;

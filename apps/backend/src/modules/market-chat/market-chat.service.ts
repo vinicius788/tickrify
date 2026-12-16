@@ -91,6 +91,11 @@ export class MarketChatService {
     );
   }
 
+  /** Aba aberta: aquece as velas em segundo plano. Sem Tick, sem modelo, nunca falha. */
+  warm(): void {
+    this.tools.warm().catch(() => undefined);
+  }
+
   answer(history: ChatTurn[], lang: ChatLang): AsyncGenerator<ChatEvent> {
     return runChat({ history, lang, tools: this.tools, apiKey: process.env.ANTHROPIC_API_KEY || '', logger: this.logger });
   }

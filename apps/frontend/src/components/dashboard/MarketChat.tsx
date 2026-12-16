@@ -14,6 +14,7 @@ import {
   loadMarketChat,
   saveMarketChat,
   streamMarketChat,
+  warmMarketChat,
   type MarketEvaluation,
   type MarketTurn,
 } from '@/lib/market-chat';
@@ -86,6 +87,10 @@ export default function MarketChatPage({ eyebrow, isSubscriber, planLoading, pay
     if (list) list.scrollTop = list.scrollHeight;
   }, [turns]);
   useEffect(() => () => abortRef.current?.abort(), []);
+  // Aba aberta por assinante: velas no cache antes da 1a pergunta (sem Tick, em segundo plano).
+  useEffect(() => {
+    if (isSubscriber && !planLoading) warmMarketChat(getToken);
+  }, [isSubscriber, planLoading, getToken]);
 
   if (planLoading) return <LoadingState label={m.title} />;
   if (!isSubscriber) return <>{paywall()}</>;
@@ -101,7 +106,7 @@ export default function MarketChatPage({ eyebrow, isSubscriber, planLoading, pay
     setTurns([...next, { id: answerId, role: 'assistant', content: '' }]);
     setDraft('');
     setBusy(true);
-    track('chat_message_sent', { surface: 'market_chat', history: historyForModel(next).length });
+    track('market_chat_message_sent', { history: historyForModel(next).length });
     const controller = new AbortController();
     abortRef.current = controller;
     const started = performance.now();
@@ -145,8 +150,7 @@ export default function MarketChatPage({ eyebrow, isSubscriber, planLoading, pay
       patch(answerId, (x) => ({ ...x, content: failed === 'rate_limited' ? m.rateLimited : m.failed, card: null, failed: true }));
     } else {
       const d = done as { tools_used: string[]; symbol: string | null; timeframe: string | null };
-      track('chat_answer_shown', {
-        surface: 'market_chat',
+      track('market_chat_answer_received', {
         symbol: d.symbol,
         timeframe: d.timeframe,
         tools_used: d.tools_used,

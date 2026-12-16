@@ -81,6 +81,33 @@ function errorCode(body: { code?: string; message?: unknown }): string | undefin
   return undefined;
 }
 
+const WARM_EVERY_MS = 40_000;
+let lastWarmAt = 0;
+
+/**
+ * Aba aberta: pede ao servidor para encher o cache de velas (6 ativos em 1h e 1d)
+ * antes da 1a pergunta. Sem Tick. Nao espera, nao mostra erro: falhou, ignora.
+ */
+export function warmMarketChat(getToken: () => Promise<string | null>): void {
+  const now = Date.now();
+  if (now - lastWarmAt < WARM_EVERY_MS) return;
+  lastWarmAt = now;
+  void getToken()
+    .then((token) =>
+      fetch(buildApiUrl('/market-chat/warm'), {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        keepalive: true,
+      }),
+    )
+    .catch(() => undefined);
+}
+
+/** So para testes: esquece o ultimo aquecimento. */
+export function resetMarketChatWarm(): void {
+  lastWarmAt = 0;
+}
+
 export async function streamMarketChat(input: {
   token: string | null;
   messages: Array<{ role: 'user' | 'assistant'; content: string }>;

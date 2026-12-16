@@ -84,6 +84,28 @@ export class MarketTools {
     for (const tf of tfs) this.candles.bars(symbol, tf).catch(() => undefined);
   }
 
+  /**
+   * Aba aberta: enche o cache dos 6 ativos no tempo padrao (1h) e no 1d antes da 1a
+   * pergunta. No maximo 3 pedidos a Binance ao mesmo tempo; falha e ignorada.
+   * Devolve quantos pares (ativo, tempo) ficaram no cache.
+   */
+  async warm(timeframes: ChatTimeframe[] = ['1h', '1d'], concurrency = 3): Promise<number> {
+    const jobs = MARKET_CHAT_SYMBOLS.flatMap((s) => timeframes.map((tf) => [s, tf] as const));
+    let next = 0;
+    let ok = 0;
+    const worker = async () => {
+      while (next < jobs.length) {
+        const [s, tf] = jobs[next++];
+        await this.candles.bars(s, tf).then(
+          () => ok++,
+          () => undefined,
+        );
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(concurrency, jobs.length) }, worker));
+    return ok;
+  }
+
   async run(name: string, input: Record<string, unknown>): Promise<unknown> {
     try {
       switch (name) {

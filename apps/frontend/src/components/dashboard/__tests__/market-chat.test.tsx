@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import MarketChatPage from '@/components/dashboard/MarketChat';
-import { historyForModel, type MarketTurn } from '@/lib/market-chat';
+import { historyForModel, resetMarketChatWarm, type MarketTurn } from '@/lib/market-chat';
 
 vi.mock('@clerk/clerk-react', () => ({ useAuth: () => ({ getToken: vi.fn().mockResolvedValue('tok') }) }));
 const track = vi.fn();
@@ -26,12 +26,31 @@ function sseResponse(events: object[]): Response {
 }
 
 describe('Market chat', () => {
-  beforeEach(() => window.localStorage.clear());
+  beforeEach(() => {
+    window.localStorage.clear();
+    resetMarketChatWarm();
+  });
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
     track.mockClear();
     toast.mockClear();
+  });
+
+  it('aba aberta por assinante aquece as velas uma vez, sem esperar; quem nao assina nao aquece', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
+    show(false);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(fetchMock).not.toHaveBeenCalled();
+    cleanup();
+    show(true);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/market-chat\/warm$/);
+    expect(screen.getByRole('textbox')).toBeTruthy();
+    cleanup();
+    show(true);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('quem nao assina ve o Paywall', () => {
@@ -53,10 +72,12 @@ describe('Market chat', () => {
     fireEvent.click(screen.getByRole('button', { name: 'SOL on the 4h' }));
     await waitFor(() => expect(screen.getByText('SOL em baixa no 4h.')).toBeTruthy());
     expect(screen.getByTestId('market-card').textContent).toContain('Round number');
-    const body = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body));
+    const chatCall = fetchMock.mock.calls.find((c) => String(c[0]).endsWith('/market-chat'));
+    const body = JSON.parse(String((chatCall?.[1] as RequestInit).body));
     expect(body).toEqual({ messages: [{ role: 'user', content: 'SOL on the 4h' }], lang: 'en' });
-    expect(track).toHaveBeenCalledWith('chat_message_sent', expect.objectContaining({ surface: 'market_chat' }));
-    expect(track).toHaveBeenCalledWith('chat_answer_shown', expect.objectContaining({ symbol: 'SOLUSDT', timeframe: '4h', tools_used: ['avaliacao'] }));
+    expect(track).toHaveBeenCalledWith('market_chat_message_sent', { history: 1 });
+    expect(track).toHaveBeenCalledWith('market_chat_answer_received', expect.objectContaining({ symbol: 'SOLUSDT', timeframe: '4h', tools_used: ['avaliacao'] }));
+    expect(track.mock.calls.map((c) => c[0])).not.toContain('chat_message_sent');
     expect(JSON.parse(String(window.localStorage.getItem('tickrify-market-chat-v1'))).length).toBe(2);
   });
 
