@@ -25,7 +25,7 @@
  * idade, ganha a linha `skipped` com o motivo `no_candles`.
  */
 import { PrismaClient } from '@prisma/client';
-import { clampValidity, closedBars, isValidWatchPlan, moveIsLate, resolveTp1, stopMarginAtr, trackPlan, type WatchPlan } from '../src/common/utils/plan-engine';
+import { clampValidity, closedBars, isValidWatchPlan, moveIsLate, resolveTp1, stopMarginAtr, trackPlan, type Bar, type WatchPlan } from '../src/common/utils/plan-engine';
 import { calibrationPair } from '../src/common/utils/signal-decision';
 import { BIAS_RULES, timeframeLadder } from '../src/common/utils/entry-engine';
 import {
@@ -157,6 +157,9 @@ export const TRACKER_SQL: readonly string[] = [
   `ALTER TABLE "tickrify"."AnalysisTrack" ADD COLUMN IF NOT EXISTS "refFillPrice" DOUBLE PRECISION`,
   // Fila (07/12/2026): mesmo texto da migracao 20261207120000_analysis_track_queue.
   `ALTER TABLE "tickrify"."AnalysisTrack" ADD COLUMN IF NOT EXISTS "dirStretched" BOOLEAN`,
+  // Alvo fixo em 1R (15/12/2026): mesmo texto da migracao 20261215120000_analysis_track_one_r.
+  `ALTER TABLE "tickrify"."AnalysisTrack" ADD COLUMN IF NOT EXISTS "outcome1R" TEXT`,
+  `ALTER TABLE "tickrify"."AnalysisTrack" ADD COLUMN IF NOT EXISTS "r1R" DOUBLE PRECISION`,
   `CREATE TABLE IF NOT EXISTS "tickrify"."AnalysisTrackAttempt" (
     "analysisId" TEXT NOT NULL,
     "attempts" INTEGER NOT NULL DEFAULT 0,
@@ -221,6 +224,10 @@ export type TrackRow = {
   /** Referencia: a direcao do plano a mercado na analise, stop e alvo de 1 ATR (WIN, LOSS ou TIMEOUT). */
   refOutcome: string | null;
   refFillPrice: number | null;
+  /** Medicao, fora do `outcome`: o mesmo fill e o mesmo stop com o alvo em +1R (WIN, LOSS ou TIMEOUT). */
+  outcome1R: string | null;
+  /** R bruto do alvo de 1R (antes do spread, como o mfeR): +1, -1 ou 0 no TIMEOUT. */
+  r1R: number | null;
 };
 
 const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
@@ -268,7 +275,7 @@ export async function trackAnalysis(
     symbol, timeframe: interval, signalState: state, dataMode: typeof result.dataMode === 'string' ? result.dataMode : null,
     status: 'skipped', reason: null, outcome: null, touched: false, touchedAt: null, filled: false, fillAt: null, fillPrice: null,
     entry: null, stopLoss: null, takeProfit1: null, mfeR: null, maeR: null, missed: false, candleInterval: null,
-    direction: null, atr: null, refOutcome: null, refFillPrice: null,
+    direction: null, atr: null, refOutcome: null, refFillPrice: null, outcome1R: null, r1R: null,
   };
   const plan = planOf(result.watchPlan);
   if (!plan || (override && state === 'NO_TRADE')) return { ...base, reason: 'no_plan' };
@@ -321,6 +328,7 @@ export async function trackAnalysis(
     const r = resolveTp1(fine.candles, long, fill, long ? fill.price - atr : fill.price + atr, long ? fill.price + atr : fill.price - atr, fine.candles[i0][0] + TRACKER_RULES.resolveMs);
     ref = { outcome: r.outcome, price: fill.price };
   }
+  const oneR = t.fill && t.levels ? oneRTarget(fine.candles, plan.direction === 'long', t.fill, t.levels.stopLoss) : null;
   return {
     ...base,
     status: 'tracked',
@@ -340,7 +348,27 @@ export async function trackAnalysis(
     candleInterval: fineInterval,
     refOutcome: ref?.outcome ?? null,
     refFillPrice: ref?.price ?? null,
+    outcome1R: oneR?.outcome ?? null,
+    r1R: oneR?.r ?? null,
   };
+}
+
+/**
+ * Alvo fixo em 1R pela mesma regua do TP1 (resolveTp1): o fill e o stop do
+ * plano, o alvo a 1 risco do preco executado, 48h depois do fill. So medicao:
+ * nao muda o `outcome` nem o que o motor decide.
+ */
+export function oneRTarget(
+  bars: readonly Bar[],
+  long: boolean,
+  fill: { index: number; price: number },
+  stopLoss: number,
+): { outcome: 'WIN' | 'LOSS' | 'TIMEOUT'; r: number } | null {
+  const risk = Math.abs(fill.price - stopLoss);
+  if (!(risk > 0)) return null;
+  const target = long ? fill.price + risk : fill.price - risk;
+  const { outcome } = resolveTp1(bars, long, fill, stopLoss, target, bars[fill.index][0] + TRACKER_RULES.resolveMs);
+  return { outcome, r: outcome === 'WIN' ? 1 : outcome === 'LOSS' ? -1 : 0 };
 }
 
 /** Niveis do WATCH gravados pelo motor (recuo ou rompimento): o rastreador mede os mesmos que a tela mostrou. */
@@ -356,12 +384,13 @@ async function insert(prisma: PrismaClient, r: TrackRow, dirStretched: boolean |
   await prisma.$executeRawUnsafe(
     `INSERT INTO "tickrify"."AnalysisTrack" ("analysisId", "promptVer", "engineVersion", "symbol", "timeframe", "signalState",
        "dataMode", "status", "reason", "outcome", "touched", "touchedAt", "filled", "fillAt", "fillPrice", "entry", "stopLoss",
-       "takeProfit1", "mfeR", "maeR", "missed", "candleInterval", "direction", "atr", "refOutcome", "refFillPrice", "dirStretched")
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27)
+       "takeProfit1", "mfeR", "maeR", "missed", "candleInterval", "direction", "atr", "refOutcome", "refFillPrice", "dirStretched",
+       "outcome1R", "r1R")
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29)
      ON CONFLICT ("analysisId") DO NOTHING`,
     r.analysisId, r.promptVer, r.engineVersion, r.symbol, r.timeframe, r.signalState, r.dataMode, r.status, r.reason, r.outcome,
     r.touched, r.touchedAt, r.filled, r.fillAt, r.fillPrice, r.entry, r.stopLoss, r.takeProfit1, r.mfeR, r.maeR, r.missed, r.candleInterval,
-    r.direction, r.atr, r.refOutcome, r.refFillPrice, dirStretched,
+    r.direction, r.atr, r.refOutcome, r.refFillPrice, dirStretched, r.outcome1R, r.r1R,
   );
 }
 

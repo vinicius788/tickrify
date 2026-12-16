@@ -3,7 +3,7 @@
  * (trackPlan) e o que fica para a volta seguinte.
  */
 import {
-  TRACKER_RULES, TRACKER_SQL, backoffMs, directionStretched, runAnalysisTracker, trackingWindowEnd, startAnalysisTracker, trackAnalysis, trackProfiles, trackerQueueStatus,
+  TRACKER_RULES, TRACKER_SQL, backoffMs, directionStretched, oneRTarget, runAnalysisTracker, trackingWindowEnd, startAnalysisTracker, trackAnalysis, trackProfiles, trackerQueueStatus,
 } from '../../worker/analysis-tracker';
 import { fetchWindow as realFetchWindow, type CandleFetch, type StoredCandle, type fetchWindow } from '../modules/market/candle-store';
 import * as twelveData from '../modules/market/twelve-data';
@@ -53,6 +53,13 @@ describe('trackAnalysis', () => {
     expect(row?.touchedAt?.getTime()).toBe(t0 + M);
     // Revisao mensal: lado, ATR e a referencia de direcao (a mercado, 1 ATR).
     expect(row).toMatchObject({ direction: 'long', atr: 1, refOutcome: 'WIN', refFillPrice: 100 });
+    // Alvo de 1R: mesmo fill e stop; +1R = 99,5 + risco, abaixo da maxima de 101,5 da 3a vela.
+    expect(row).toMatchObject({ outcome1R: 'WIN', r1R: 1 });
+  });
+
+  it('sem fill: outcome1R e r1R ficam nulos', async () => {
+    const row = await trackAnalysis(candidate({ signalState: 'NO_TRADE', watchPlan: null }), after, fetchOk);
+    expect(row).toMatchObject({ outcome1R: null, r1R: null });
   });
 
   it('NO_TRADE tambem ganha linha (skipped) com o estado e a versao do motor', async () => {
@@ -378,6 +385,9 @@ describe('fila do rastreador (07/12/2026)', () => {
       direct!.direction, direct!.atr, direct!.refOutcome, direct!.refFillPrice,
     ];
     expect(cols(inserts(viaSource)[0])).toEqual(expected);
+    // $28 e $29: o alvo de 1R, gravado junto na mesma linha.
+    expect(String(inserts(viaSource)[0][0])).toContain('"outcome1R", "r1R"');
+    expect(inserts(viaSource)[0].slice(28, 30)).toEqual([direct!.outcome1R, direct!.r1R]);
     expect(direct).toMatchObject({ status: 'tracked', outcome: 'WIN' });
     expect(source).not.toHaveBeenCalled();
     expect(cols(inserts(viaStore)[0]).slice(0, 7)).toEqual(expected.slice(0, 7));
@@ -409,5 +419,39 @@ describe('tempo de direcao esticado (medicao do rastreador)', () => {
 
   it('menos velas fechadas que a analise usou: null (nunca chuta)', () => {
     expect(directionStretched('BTCUSDT', bars((i) => 100 + i).slice(-50), '4h', t0, 'long')).toBeNull();
+  });
+});
+
+describe('alvo fixo em 1R (oneRTarget, 15/12/2026)', () => {
+  const H = 60 * M;
+  it('compra no ouro: +1R numa vela depois do fill = WIN, +1', () => {
+    const bars = [[t0, 3700, 3702, 3698, 3701], [t0 + M, 3701, 3710.2, 3700, 3709]];
+    expect(oneRTarget(bars, true, { index: 0, price: 3700 }, 3690)).toEqual({ outcome: 'WIN', r: 1 });
+  });
+
+  it('venda no ouro: +1R e o stop na mesma vela contam como stop', () => {
+    const bars = [[t0, 3700, 3701, 3699, 3700], [t0 + M, 3700, 3710.5, 3689, 3695]];
+    expect(oneRTarget(bars, false, { index: 0, price: 3700 }, 3710)).toEqual({ outcome: 'LOSS', r: -1 });
+  });
+
+  it('venda no forex: +1R na vela do fill nao conta, o stop depois e LOSS', () => {
+    const bars = [[t0, 1.1, 1.1002, 1.0985, 1.0995], [t0 + M, 1.0995, 1.1011, 1.0994, 1.101]];
+    expect(oneRTarget(bars, false, { index: 0, price: 1.1 }, 1.101)).toEqual({ outcome: 'LOSS', r: -1 });
+  });
+
+  it('compra no forex: nada em 48h = TIMEOUT, 0; vela depois das 48h nao entra', () => {
+    const bars = [[t0, 1.1, 1.1002, 1.0998, 1.1], [t0 + H, 1.1, 1.1005, 1.0995, 1.1], [t0 + 49 * H, 1.1, 1.103, 1.1, 1.102]];
+    expect(oneRTarget(bars, true, { index: 0, price: 1.1 }, 1.099)).toEqual({ outcome: 'TIMEOUT', r: 0 });
+  });
+
+  it('o alvo e medido a partir do preco executado, nao da entrada do plano', () => {
+    // Fill em 3705 (escorregou), stop 3690: risco 15, alvo 3720. 3712 nao basta.
+    const bars = [[t0, 3705, 3706, 3704, 3705], [t0 + M, 3705, 3712, 3703, 3710], [t0 + 2 * M, 3710, 3720, 3709, 3719]];
+    expect(oneRTarget(bars, true, { index: 0, price: 3705 }, 3690)).toEqual({ outcome: 'WIN', r: 1 });
+    expect(oneRTarget(bars.slice(0, 2), true, { index: 0, price: 3705 }, 3690)).toEqual({ outcome: 'TIMEOUT', r: 0 });
+  });
+
+  it('sem risco (fill no stop): null', () => {
+    expect(oneRTarget([[t0, 1, 1, 1, 1]], true, { index: 0, price: 1 }, 1)).toBeNull();
   });
 });
