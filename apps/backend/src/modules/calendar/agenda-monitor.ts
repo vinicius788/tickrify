@@ -196,7 +196,7 @@ export const MONITOR_SQL = [
     PRIMARY KEY ("currency", "title", "eventAt", "symbol")
   )`,
   `CREATE INDEX IF NOT EXISTS "CalendarEventMonitor_eventAt_idx" ON "tickrify"."CalendarEventMonitor"("eventAt")`,
-  // 16/12/2026: a tabela ja existe em producao sem a coluna. Migracao 20261216120000_calendar_monitor_leaning.
+  // 16/12/2026: a tabela ja existe em producao sem a coluna. Migracao 20261216150000_calendar_monitor_leaning.
   `ALTER TABLE "tickrify"."CalendarEventMonitor" ADD COLUMN IF NOT EXISTS "leaning" TEXT`,
   `CREATE TABLE IF NOT EXISTS "tickrify"."CalendarMonitorAlert" (
     "kind" TEXT NOT NULL,
