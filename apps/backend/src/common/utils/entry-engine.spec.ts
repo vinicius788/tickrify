@@ -91,36 +91,35 @@ describe('collectReaders', () => {
   const later = <T,>(ms: number, v: T) => () => new Promise<T>((r) => setTimeout(() => r(v), ms));
   const fail = (ms: number) => () => new Promise<never>((_, j) => setTimeout(() => j(new Error('x')), ms));
   const out = async (v: string) => ({ state: v, direction: 'long' as const });
-  // Votacao completa (15/12/2026): com a maioria antecipada o terceiro ainda tem o teto, so para gravar o voto.
-  it('os 2 primeiros concordam: decidem sozinhos e o terceiro e gravado se chegar no teto', async () => {
+  // Decisao com 3 leitores (16/12/2026): os 2 primeiros concordando nao decidem mais sozinhos; o terceiro vota se chegar no teto.
+  it('os 2 primeiros concordam: o terceiro ainda tem o teto e entra no voto', async () => {
     const r = await collectReaders([{ label: 'a', run: later(5, 'E') }, { label: 'b', run: later(10, 'E') }, { label: 'c', run: later(40, 'W') }], out, 1000);
     expect(r.early).toBe(true);
-    expect(r.decisive).toEqual(['a', 'b']);
     expect(r.done.map((d) => d.label)).toEqual(['a', 'b', 'c']);
     expect(r.ignored).toEqual([]);
   });
-  it('os 2 primeiros concordam e o terceiro passa do teto: segue com 2 e ele fica ignorado', async () => {
+  it('terceiro passa do teto: segue com os 2 e ele fica ignorado', async () => {
     const t0 = Date.now();
     const r = await collectReaders([{ label: 'a', run: later(5, 'E') }, { label: 'b', run: later(10, 'E') }, { label: 'c', run: later(500, 'W') }], out, 30);
     expect(Date.now() - t0).toBeLessThan(300);
     expect(r.early).toBe(true);
-    expect(r.decisive).toEqual(['a', 'b']);
+    expect(r.done.map((d) => d.label)).toEqual(['a', 'b']);
     expect(r.ignored).toEqual(['c']);
   });
-  it('sem maioria antecipada, todos os que chegaram sao decisivos', async () => {
+  it('discordam: early false e os 3 votam', async () => {
     const r = await collectReaders([{ label: 'a', run: later(5, 'E') }, { label: 'b', run: later(10, 'W') }, { label: 'c', run: later(15, 'W') }], out, 1000);
     expect(r.early).toBe(false);
-    expect(r.decisive).toEqual(['a', 'b', 'c']);
+    expect(r.done.map((d) => d.label)).toEqual(['a', 'b', 'c']);
   });
   it('discordam: espera o terceiro ate o teto', async () => {
     const r = await collectReaders([{ label: 'a', run: later(5, 'E') }, { label: 'b', run: later(10, 'W') }, { label: 'c', run: later(400, 'W') }], out, 30);
     expect(r.early).toBe(false);
     expect(r.ignored).toEqual(['c']);
   });
-  it('maioria antecipada e terceiro que falha: segue com os 2', async () => {
+  it('terceiro falha: segue com os 2', async () => {
     const r = await collectReaders([{ label: 'a', run: later(5, 'E') }, { label: 'b', run: later(10, 'E') }, { label: 'c', run: fail(20) }], out, 1000);
     expect(r.early).toBe(true);
-    expect(r.decisive).toEqual(['a', 'b']);
+    expect(r.done.filter((d) => d.ok).map((d) => d.label)).toEqual(['a', 'b']);
     expect(r.done.find((d) => d.label === 'c')?.ok).toBe(false);
   });
   it('leitor que falha nao derruba', async () => {

@@ -202,7 +202,7 @@ Detalhe de cada item: `_local/CLAUDE-historico-ate-2026-12-10.md` (grep pelo nom
     bate com a decisao (`pickDisplayReader`).
   - Entrada pelo plano da IA se o validador aceita, senao `chooseEntry`. Sem velas:
     caminho antigo (`dataMode: print`).
-  - Custo ~US$ 0,0077/analise; p50 ~15 s, p90 ~19 s. **Limite do dono: nao passar
+  - Custo ~US$ 0,0077/analise; leitores p50 ~17 s, p90 ~23 s com os 3 votando (16/12). **Limite do dono: nao passar
     muito de 20 s.** `ask_analysis` ~US$ 0,0002 no Haiku 5.5, sem tick.
 - **Velas reais:** armazem `modules/market/candle-store.ts` (`MarketCandle`). Cripto
   Binance/OKX, forex/metal Twelve Data, B3 brapi, Nasdaq-100 e S&P 500 Hyperliquid.
@@ -235,11 +235,12 @@ Detalhe de cada item: `_local/CLAUDE-historico-ate-2026-12-10.md` (grep pelo nom
   `result.volFilter` quando o estado final e ENTER_NOW/WATCH e `volRegime` e `low`; nada do que o
   usuario ve muda, sem flag (regra 1.2.5). Rastreador copia para `AnalysisTrack.wouldDowngrade`.
   Acompanhar com `_local/acompanhar-motor.sql` (decidir com 30+ trades marcados).
-- **Votacao completa (15/12, so medicao):** com a maioria antecipada o terceiro leitor tem o
-  mesmo teto (`TIE_WAIT_MS`, 6 s) so para gravar o voto; a decisao continua com os 2 primeiros
-  (`collectReaders.decisive`). `result.engine.vote` ganha `agreementFull`, `dissent`, `diversity`,
-  `wouldDowngrade` (2/3 com o terceiro oposto), `fullRead`; rastreador copia para
-  `AnalysisTrack.voteAgreementFull`/`voteWouldDowngrade`. Acompanhar: `_local/acompanhar-motor.sql`.
+- **Decisao com 3 leitores (16/12, muda a tela de proposito):** o terceiro tem `TIE_WAIT_MS` (6 s)
+  depois do segundo e vota pela mesma `resolveVote`; falhou ou passou do teto, decide com os 2 e grava
+  `fullRead: false`. Sem regra nova ("2/3 oposto vira WATCH" ficou de fora); NO_TRADE do terceiro limita
+  a WATCH pela regra de 25/11. `earlyMajority` so registra que os 2 primeiros concordaram.
+  `result.engine.vote` guarda `agreementFull`, `dissent`, `diversity`, `wouldDowngrade`, `fullRead`;
+  rastreador copia para `AnalysisTrack.voteAgreementFull`/`voteWouldDowngrade`. Acompanhar: `_local/acompanhar-motor.sql`.
 - **Arquivo de noticias e calendario (07/12, `modules/calendar/market-archive.ts`,
   SO GRAVA, a analise nao le):** `CalendarEventArchive` + `MarketBriefing` (GDELT,
   citar com link, + Haiku, teto US$ 0,02/dia), log `[briefing] volta:`, bloco na aba Motor.
@@ -489,7 +490,7 @@ Uma linha cada. Detalhe, SQL e contexto antigos no arquivo historico (grep pela 
 |---|---|---|
 | 15/12 | Alvo 1R (branch `alvo-1r`): rodar `_local/alvo-1r/preencher-outcome1R.sql` depois do deploy. Validacao: 1R -17,5R x atual -29,7R liquido (98 trades), ainda negativo; tela e /accuracy so com nova decisao. | dono |
 | 15/12 | Filtro de volatilidade (branch `filtro-volatilidade`): backtest com 19 trades `low` em -13,08R; so marca, sem mudar estado. Medir com `_local/acompanhar-motor.sql`. Rebaixar ENTER_NOW so com 30+ marcados e decisao do dono. | dono / Claude |
-| 15/12 | Votacao completa (branch `votacao-completa`): backtest 39 trades com 3 leitores -0,07R/trade x 24 da maioria antecipada -0,54R (IC cruza 0). So grava; "2/3 oposto vira WATCH" so com 30+ marcados e decisao do dono. Medir com `_local/acompanhar-motor.sql`. | dono / Claude |
+| 16/12 | Decisao com 3 leitores (branch `decisao-3-leitores`, sobre `votacao-completa`): backtest 39 trades com 3 leitores -0,07R/trade x 24 da maioria antecipada -0,54R (IC cruza 0). Fase dos leitores das antecipadas: p50 15,4 s -> ~16,9 s, p90 19,7 s -> ~22,1 s. Medir com `_local/acompanhar-motor.sql`; regra "2/3 oposto vira WATCH" so com 30+ marcados e decisao do dono. | dono / Claude |
 | 11/12 | Renovacao recusada (PR do `CancelFlow`): dono informou em 11/12 que a Stripe ja marca unpaid ao fim das tentativas (antes cancelava), Smart Retries 8 em 2 semanas e webhook com `customer.updated`. Falta: desligar o e-mail de falha da Stripe, rodar o SQL da migracao `20261211120000`, testar no modo de teste antes do deploy. Conferir em Billing > Automations se alguma regra cancelava (os cancelamentos vieram apos 2 tentativas em ~3 dias, o que nao bate com 8 em 2 semanas). | dono |
 | 11/12 | Login: medir `clerk_load_failed` (page, reason, browser) no painel PostHog "Visual novo e Calendar" (dashboard 2492443). Aviso de React "key duplicada" nas telas de resultado (WebKit e Chromium, so dev). Checklist do dono (env vars, iPhone, Twelve Data, depoimentos) ficou para depois. | Claude / dono |
 | 10/12 | Commit de dependencias (`a50050b0`, tira 2 plugins de lint) sem o teste da imagem Docker (regra 1.3): Docker estava desligado. Rodar antes do push. | dono / Claude |
