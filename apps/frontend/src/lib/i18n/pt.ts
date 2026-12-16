@@ -1764,6 +1764,23 @@ export default {
   // Chat com o fundador (12/10/2026), dentro da bolha "Chat, feedback or problem".
   // Novidades do painel (01/12/2026): o que entrou nas ultimas semanas (WhatsNew.tsx).
   agenda: {
+    monitor: {
+      monitoring: "Monitorando",
+      startsIn: "começa em {time}",
+      endsIn: "termina em {time}",
+      leaning: "Tendência",
+      confirmed: "Confirmado",
+      confirmAbove: "Confirma acima de {level}",
+      confirmBelow: "Confirma abaixo de {level}",
+      confirmedAbove: "Confirmou acima de {level}",
+      confirmedBelow: "Confirmou abaixo de {level}",
+      noDirection: "Sem direção",
+      invalidated: "Invalidado",
+      expired: "Encerrado",
+      waiting: "Esperando a 1ª vela de 5 min",
+      note: "Direção da reação do preço, não previsão. Notícia pode dar pico falso.",
+      analyze: "Analisar gráfico",
+    },
     title: "Agenda econômica",
     subtitle: "Eventos econômicos da semana que costumam mexer nos seus ativos, no seu fuso. Uma segunda opinião, não um sinal.",
     onlyMine: "Só meus ativos",
@@ -1886,6 +1903,7 @@ export default {
     },
     items: {
       newTickrify: { title: "O novo Tickrify", body: "O que mudou em 9 e 10 de dezembro, em resumo. Cada bloco abre a tela." },
+      newsMonitor: { title: "Agenda: reação do preço à notícia dos EUA, ao vivo", body: "Desde 10 minutos antes de um evento de alto impacto dos EUA, a agenda acompanha como o Bitcoin e o Nasdaq 100 reagem. Uma 1ª vela de 5 min forte mostra BUY ou SELL, confirmado por um fechamento de 1 min além do nível dela. Se eles estão em Meus ativos ou no Vigiando, você recebe um aviso no celular ou no Telegram, se estiverem ligados. É a direção da reação, não uma previsão." },
       agenda: { title: "Agenda econômica: os eventos da semana", body: "Veja os eventos de alto impacto da semana para seus ativos, no seu fuso, com o que tende a acontecer acima ou abaixo da previsão e como cripto e índices reagiram." },
       chatPage: { title: "Uma página inteira para conversar com o Vinícius", body: "Conversar com o Vinícius agora abre uma página inteira pelo menu lateral, ou pelo Mais no celular. A bolha continua com o chat, a opinião e o relato de problema." },
       assetSymbols: { title: "Símbolo real do ativo", body: "Os ativos agora mostram o símbolo do mercado: as duas bandeiras do par de forex, o logo da moeda na cripto, uma barra de ouro ou prata nos metais e a bandeira do país nos índices. Os outros ativos seguem com as iniciais. Ele aparece nos cards de compartilhar e nas linhas de My Trades, Vigiando e do painel." },

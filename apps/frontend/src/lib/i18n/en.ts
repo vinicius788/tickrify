@@ -1750,6 +1750,23 @@ export default {
   // Chat com o fundador (12/10/2026), dentro da bolha "Chat, feedback or problem".
   // Novidades do painel (01/12/2026): o que entrou nas ultimas semanas (WhatsNew.tsx).
   agenda: {
+    monitor: {
+      monitoring: "Monitoring",
+      startsIn: "starts in {time}",
+      endsIn: "ends in {time}",
+      leaning: "Leaning",
+      confirmed: "Confirmed",
+      confirmAbove: "Confirms above {level}",
+      confirmBelow: "Confirms below {level}",
+      confirmedAbove: "Confirmed above {level}",
+      confirmedBelow: "Confirmed below {level}",
+      noDirection: "No direction",
+      invalidated: "Invalidated",
+      expired: "Ended",
+      waiting: "Waiting for the first 5-min candle",
+      note: "Direction of the price reaction, not a forecast. News can cause a false spike.",
+      analyze: "Analyze chart",
+    },
     title: "Economic calendar",
     subtitle: "Economic events this week that tend to move your assets, in your time zone. A second opinion, not a signal.",
     onlyMine: "Only my assets",
@@ -1872,6 +1889,7 @@ export default {
     },
     items: {
       newTickrify: { title: "The new Tickrify", body: "What changed on December 9 and 10, in short. Each block opens the screen." },
+      newsMonitor: { title: "Calendar: live price reaction to US news", body: "From 10 minutes before a high-impact US event, the calendar follows how Bitcoin and the Nasdaq 100 react. A strong first 5-minute candle shows BUY or SELL, confirmed by a 1-minute close beyond its level. If they are in My assets or Watching, you get an alert on your phone or Telegram when turned on. It is the direction of the reaction, not a forecast." },
       agenda: { title: "Economic calendar: the week's events", body: "See the week's high-impact events for your assets in your time zone, with what tends to happen above or below the forecast and how crypto and indices reacted." },
       chatPage: { title: "A full page to chat with Vinícius", body: "Chat with Vinícius now opens a full page from the side menu, or from More on your phone. The chat bubble still has the chat, feedback and problem report." },
       assetSymbols: { title: "Real asset symbols", body: "Assets now show their market symbol: the two flags of a forex pair, the coin logo for crypto, a gold or silver bar for metals and the country flag for indices. Other assets keep their initials. It shows on your share cards and in the rows of My Trades, Watching and the dashboard." },

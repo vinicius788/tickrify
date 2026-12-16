@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import AgendaPage, { AgendaStrip } from '@/components/dashboard/AgendaPage';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import { getTranslations } from '@/lib/i18n';
-import { deviceOffsetLabel, formatCountdown, formatEventWhen, nextStrongEvent, strongEventBefore, type AgendaEvent, type AgendaWeek } from '@/lib/agenda';
+import { deviceOffsetLabel, formatCountdown, formatEventWhen, nextStrongEvent, strongEventBefore, type AgendaEvent, type AgendaLive, type AgendaWeek } from '@/lib/agenda';
 
 const track = vi.fn();
 vi.mock('@/lib/analytics', async (importOriginal) => ({
@@ -16,7 +16,9 @@ const refetch = vi.fn();
 vi.mock('@/lib/agenda', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/agenda')>()),
   useAgendaWeek: () => ({ data: state.data, isLoading: Boolean(state.isLoading), isError: Boolean(state.isError), refetch }),
+  useAgendaLive: () => ({ data: live }),
 }));
+let live: AgendaLive | undefined;
 
 const inMin = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
 const ev = (over: Partial<AgendaEvent> = {}): AgendaEvent => ({
@@ -27,7 +29,7 @@ const ev = (over: Partial<AgendaEvent> = {}): AgendaEvent => ({
     above: { currency: 'strengthen', assets: [{ symbol: 'XAUUSD', tendency: 'down' }, { symbol: 'EURUSD', tendency: 'down' }, { symbol: 'USDJPY', tendency: 'up' }] },
     below: { currency: 'weaken', assets: [{ symbol: 'XAUUSD', tendency: 'up' }, { symbol: 'EURUSD', tendency: 'up' }, { symbol: 'USDJPY', tendency: 'down' }] },
   },
-  reaction: null, history: [], ...over,
+  reaction: null, history: [], monitorSymbols: [], monitor: [], ...over,
 });
 const week = (events: AgendaEvent[], over: Partial<AgendaWeek> = {}): AgendaWeek => ({
   degraded: false, generatedAt: new Date().toISOString(), myAssets: ['XAUUSD'], currencies: { XAUUSD: ['USD'] }, events, ...over,
@@ -41,6 +43,7 @@ const show = (node: React.ReactNode) => {
 afterEach(() => {
   cleanup();
   state = {};
+  live = undefined;
   track.mockClear();
 });
 
@@ -245,5 +248,75 @@ describe('textos da Agenda nos 6 idiomas', () => {
       expect(g.whatIs.generic).toContain('{currency}');
     }
     expect(Object.values(getTranslations('en').agenda.whatIs).join(' ')).not.toMatch(/\bwill\b/i);
+  });
+});
+
+describe('Agenda: monitor de noticia', () => {
+  const monitored = (minutes: number, monitor: AgendaEvent['monitor']) =>
+    ev({ eventAt: inMin(minutes), minutesUntil: minutes, monitorSymbols: ['BTCUSDT', 'NAS100'], monitor });
+
+  it('em monitoramento: selo pulsando, contagem, BUY/SELL com Tendencia/Confirmado e o nivel', () => {
+    state = { data: week([monitored(-8, [
+      { symbol: 'BTCUSDT', status: 'confirmed_sell', level: 94210.5, openPrice: 95000, confirmedAt: inMin(-1) },
+      { symbol: 'NAS100', status: 'leaning_buy', level: 21500.25, openPrice: 21400, confirmedAt: null },
+    ])], { myAssets: [] }) };
+    show(<AgendaPage onStartAnalysis={vi.fn()} />);
+    expect(screen.getByTestId('agenda-monitoring').textContent).toBe('Monitoring');
+    expect(screen.getByTestId('agenda-monitor-countdown').textContent).toMatch(/^ends in 2[12]:\d\d$/);
+    const items = screen.getAllByTestId('agenda-monitor-item');
+    expect(items.map((i) => i.getAttribute('data-status'))).toEqual(['confirmed_sell', 'leaning_buy']);
+    expect(items[0].textContent).toContain('SELL');
+    expect(items[0].textContent).toContain('Confirmed');
+    expect(items[0].textContent).toContain('Confirmed below 94,210.5');
+    expect(items[1].textContent).toContain('BUY');
+    expect(items[1].textContent).toContain('Leaning');
+    expect(items[1].textContent).toContain('Confirms above 21,500.25');
+    expect(screen.getByText('Direction of the price reaction, not a forecast. News can cause a false spike.')).toBeTruthy();
+  });
+
+  it('antes do horario: contagem para comecar e "esperando a 1a vela"', () => {
+    state = { data: week([monitored(6, [])], { myAssets: [] }) };
+    show(<AgendaPage onStartAnalysis={vi.fn()} />);
+    expect(screen.getByTestId('agenda-monitor-countdown').textContent).toMatch(/^starts in [56]:\d\d$/);
+    expect(screen.getAllByTestId('agenda-monitor-item')[0].textContent).toContain('Waiting for the first 5-min candle');
+  });
+
+  it('Sem direcao, Invalidado e Encerrado; leaning depois de T+30 vira Encerrado', () => {
+    state = { data: week([
+      monitored(-12, [
+        { symbol: 'BTCUSDT', status: 'no_direction', level: null, openPrice: 1, confirmedAt: null },
+        { symbol: 'NAS100', status: 'invalidated', level: 21500, openPrice: 1, confirmedAt: null },
+      ]),
+      ev({ id: 'USD|PPI m/m|x', title: 'PPI m/m', eventAt: inMin(-45), minutesUntil: -45, monitorSymbols: ['BTCUSDT'],
+        monitor: [{ symbol: 'BTCUSDT', status: 'leaning_sell', level: 94000, openPrice: 1, confirmedAt: null }] }),
+    ], { myAssets: [] }) };
+    show(<AgendaPage onStartAnalysis={vi.fn()} />);
+    const text = screen.getAllByTestId('agenda-monitor-item').map((i) => i.textContent);
+    expect(text.some((t) => t?.includes('No direction'))).toBe(true);
+    expect(text.some((t) => t?.includes('Invalidated'))).toBe(true);
+    expect(screen.getAllByTestId('agenda-monitor-item').find((i) => i.textContent?.includes('Ended'))?.getAttribute('data-status')).toBe('expired');
+    expect(screen.queryAllByTestId('agenda-monitor-side')).toHaveLength(0);
+  });
+
+  it('icone de grafico (sem texto, tooltip) abre a analise com o ativo e nao abre o cartao', () => {
+    const onStart = vi.fn();
+    state = { data: week([monitored(-3, [])], { myAssets: [] }) };
+    show(<AgendaPage onStartAnalysis={onStart} />);
+    const buttons = screen.getAllByTestId('agenda-monitor-analyze');
+    expect(buttons[1].getAttribute('title')).toBe('Analyze chart');
+    expect(buttons[1].textContent).toBe('');
+    fireEvent.click(buttons[1]);
+    expect(onStart).toHaveBeenCalledWith('NAS100');
+    expect(onStart).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('agenda-open')).toBeNull();
+  });
+
+  it('estado do /live passa por cima da semana; evento sem monitor nao mostra nada', () => {
+    const e = monitored(-7, []);
+    state = { data: week([e, ev({ id: 'EUR|CPI|x', currency: 'EUR' })], { myAssets: [] }) };
+    live = { generatedAt: new Date().toISOString(), events: [{ id: e.id, currency: 'USD', title: e.title, eventAt: e.eventAt, symbols: ['BTCUSDT'], monitor: [{ symbol: 'BTCUSDT', status: 'leaning_sell', level: 94000, openPrice: 95000, confirmedAt: null }] }] };
+    show(<AgendaPage onStartAnalysis={vi.fn()} />);
+    expect(screen.getAllByTestId('agenda-monitor')).toHaveLength(1);
+    expect(screen.getAllByTestId('agenda-monitor-item').map((i) => i.getAttribute('data-status'))).toEqual(['leaning_sell']);
   });
 });

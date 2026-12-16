@@ -1750,6 +1750,23 @@ export default {
   // Chat com o fundador (12/10/2026), dentro da bolha "Chat, feedback or problem".
   // Novidades do painel (01/12/2026): o que entrou nas ultimas semanas (WhatsNew.tsx).
   agenda: {
+    monitor: {
+      monitoring: "監視中",
+      startsIn: "開始まで {time}",
+      endsIn: "終了まで {time}",
+      leaning: "傾向",
+      confirmed: "確定",
+      confirmAbove: "{level} 超えで確定",
+      confirmBelow: "{level} 割れで確定",
+      confirmedAbove: "{level} 超えで確定済み",
+      confirmedBelow: "{level} 割れで確定済み",
+      noDirection: "方向なし",
+      invalidated: "無効",
+      expired: "終了",
+      waiting: "最初の5分足を待っています",
+      note: "価格の反応の方向であり、予測ではありません。ニュースで一時的な急騰・急落が起きることがあります。",
+      analyze: "チャートを分析",
+    },
     title: "経済カレンダー",
     subtitle: "今週、あなたの銘柄を動かしやすい経済指標を、あなたのタイムゾーンで表示します。シグナルではなく、セカンドオピニオンです。",
     onlyMine: "自分の銘柄のみ",
@@ -1872,6 +1889,7 @@ export default {
     },
     items: {
       newTickrify: { title: "新しいTickrify", body: "12月9日と10日の変更点をまとめました。各ブロックから画面を開けます。" },
+      newsMonitor: { title: "カレンダー: 米国指標への価格の反応をライブで", body: "影響の大きい米国の指標の10分前から、ビットコインとナスダック100の反応を追います。最初の5分足が強ければBUYまたはSELLを表示し、1分足の終値がその水準を超えると確定します。マイ銘柄や監視中にあれば、オンにしている場合はスマホやTelegramに通知します。反応の方向であり、予測ではありません。" },
       agenda: { title: "経済カレンダー: 今週の経済指標", body: "あなたの銘柄に影響の大きい今週のイベントを、あなたのタイムゾーンで確認できます。予想を上回った場合と下回った場合に起こりやすいこと、暗号資産と指数の反応も表示します。" },
       chatPage: { title: "Vinícius とのチャットを1ページで", body: "Vinícius とのチャットは、サイドメニュー(スマートフォンでは「その他」)から1ページで開くようになりました。チャットの吹き出しには、チャット、意見、問題の報告がそのまま残ります。" },
       assetSymbols: { title: "銘柄の実際のシンボル", body: "銘柄に市場のシンボルが表示されるようになりました。FXペアは2つの国旗、暗号資産はコインのロゴ、貴金属は金または銀の延べ棒、指数は国の国旗です。その他の銘柄は頭文字のままです。シェアカードと、My Trades、Watching、ダッシュボードの各行に表示されます。" },

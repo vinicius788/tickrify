@@ -1750,6 +1750,23 @@ export default {
   // Chat com o fundador (12/10/2026), dentro da bolha "Chat, feedback or problem".
   // Novidades do painel (01/12/2026): o que entrou nas ultimas semanas (WhatsNew.tsx).
   agenda: {
+    monitor: {
+      monitoring: "Beobachtung läuft",
+      startsIn: "beginnt in {time}",
+      endsIn: "endet in {time}",
+      leaning: "Tendenz",
+      confirmed: "Bestätigt",
+      confirmAbove: "Bestätigung über {level}",
+      confirmBelow: "Bestätigung unter {level}",
+      confirmedAbove: "Über {level} bestätigt",
+      confirmedBelow: "Unter {level} bestätigt",
+      noDirection: "Keine Richtung",
+      invalidated: "Ungültig",
+      expired: "Beendet",
+      waiting: "Warte auf die erste 5-Min-Kerze",
+      note: "Richtung der Preisreaktion, keine Prognose. Nachrichten können eine falsche Spitze erzeugen.",
+      analyze: "Chart analysieren",
+    },
     title: "Wirtschaftskalender",
     subtitle: "Wirtschaftstermine dieser Woche, die deine Werte oft bewegen, in deiner Zeitzone. Eine zweite Meinung, kein Signal.",
     onlyMine: "Nur meine Werte",
@@ -1872,6 +1889,7 @@ export default {
     },
     items: {
       newTickrify: { title: "Das neue Tickrify", body: "Was sich am 9. und 10. Dezember geändert hat, kurz gefasst. Jeder Block öffnet die Ansicht." },
+      newsMonitor: { title: "Kalender: Preisreaktion auf US-Nachrichten, live", body: "Ab 10 Minuten vor einem US-Termin mit hoher Wirkung verfolgt der Kalender, wie Bitcoin und der Nasdaq 100 reagieren. Eine starke erste 5-Min-Kerze zeigt BUY oder SELL, bestätigt durch einen 1-Min-Schluss jenseits ihres Niveaus. Sind sie in Meine Assets oder Beobachtet, bekommst du einen Hinweis aufs Handy oder per Telegram, wenn eingeschaltet. Es ist die Richtung der Reaktion, keine Prognose." },
       agenda: { title: "Wirtschaftskalender: die Termine der Woche", body: "Sieh die Termine mit hoher Wirkung für deine Werte in deiner Zeitzone, mit dem, was über oder unter der Prognose tendenziell passiert, und wie Krypto und Indizes reagiert haben." },
       chatPage: { title: "Eine ganze Seite für den Chat mit Vinícius", body: "Der Chat mit Vinícius öffnet jetzt eine ganze Seite über das Seitenmenü oder über Mehr auf dem Handy. Die Chatblase behält Chat, Feedback und Problemmeldung." },
       assetSymbols: { title: "Echte Marktsymbole für Assets", body: "Assets zeigen jetzt ihr Marktsymbol: die zwei Flaggen eines Forex-Paars, das Coin-Logo bei Krypto, einen Gold- oder Silberbarren bei Metallen und die Landesflagge bei Indizes. Andere Assets behalten ihre Initialen. Es erscheint auf deinen Share-Karten und in den Zeilen von My Trades, Watching und dem Dashboard." },

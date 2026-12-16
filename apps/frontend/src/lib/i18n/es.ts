@@ -1750,6 +1750,23 @@ export default {
   // Chat com o fundador (12/10/2026), dentro da bolha "Chat, feedback or problem".
   // Novidades do painel (01/12/2026): o que entrou nas ultimas semanas (WhatsNew.tsx).
   agenda: {
+    monitor: {
+      monitoring: "Monitoreando",
+      startsIn: "empieza en {time}",
+      endsIn: "termina en {time}",
+      leaning: "Tendencia",
+      confirmed: "Confirmado",
+      confirmAbove: "Confirma por encima de {level}",
+      confirmBelow: "Confirma por debajo de {level}",
+      confirmedAbove: "Confirmó por encima de {level}",
+      confirmedBelow: "Confirmó por debajo de {level}",
+      noDirection: "Sin dirección",
+      invalidated: "Invalidado",
+      expired: "Terminado",
+      waiting: "Esperando la 1.ª vela de 5 min",
+      note: "Dirección de la reacción del precio, no una previsión. La noticia puede dar un pico falso.",
+      analyze: "Analizar gráfico",
+    },
     title: "Calendario económico",
     subtitle: "Eventos económicos de la semana que suelen mover tus activos, en tu zona horaria. Una segunda opinión, no una señal.",
     onlyMine: "Solo mis activos",
@@ -1872,6 +1889,7 @@ export default {
     },
     items: {
       newTickrify: { title: "El nuevo Tickrify", body: "Lo que cambió el 9 y 10 de diciembre, en resumen. Cada bloque abre la pantalla." },
+      newsMonitor: { title: "Calendario: reacción del precio a la noticia de EE. UU., en vivo", body: "Desde 10 minutos antes de un evento de alto impacto de EE. UU., el calendario sigue cómo reaccionan Bitcoin y el Nasdaq 100. Una 1.ª vela de 5 min fuerte muestra BUY o SELL, confirmado por un cierre de 1 min más allá de su nivel. Si están en Mis activos o en Vigilando, recibes un aviso en el móvil o en Telegram, si están activados. Es la dirección de la reacción, no una previsión." },
       agenda: { title: "Calendario económico: los eventos de la semana", body: "Mira los eventos de alto impacto de la semana para tus activos, en tu zona horaria, con lo que tiende a pasar por encima o por debajo de la previsión y cómo reaccionaron cripto e índices." },
       chatPage: { title: "Una página completa para hablar con Vinícius", body: "Hablar con Vinícius ahora abre una página completa desde el menú lateral, o desde Más en el móvil. La burbuja sigue con el chat, la opinión y el reporte de problemas." },
       assetSymbols: { title: "Símbolo real del activo", body: "Los activos ahora muestran su símbolo de mercado: las dos banderas del par de forex, el logo de la moneda en cripto, una barra de oro o plata en los metales y la bandera del país en los índices. Los demás activos siguen con sus iniciales. Aparece en las tarjetas para compartir y en las filas de My Trades, Watching y el panel." },

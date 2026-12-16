@@ -12,6 +12,10 @@ export type CentralBank = 'fed' | 'ecb' | 'boe' | 'boj' | 'snb' | 'rba' | 'rbnz'
 export interface ScenarioSide { currency: 'strengthen' | 'weaken'; assets: Array<{ symbol: string; tendency: Tendency }> }
 export interface AgendaReactionItem { symbol: string; move5m: number; move1h: number; move4h: number; pct1h: number }
 export interface AgendaHistory { symbol: string; n: number; avgAbs1h: number; maxAbs1h: number }
+export type MonitorStatus =
+  | 'monitoring' | 'leaning_buy' | 'leaning_sell' | 'no_direction'
+  | 'confirmed_buy' | 'confirmed_sell' | 'invalidated' | 'expired';
+export interface AgendaMonitorItem { symbol: string; status: MonitorStatus; level: number | null; openPrice: number | null; confirmedAt: string | null }
 
 export interface AgendaEvent {
   id: string;
@@ -29,6 +33,9 @@ export interface AgendaEvent {
   scenarios: { above: ScenarioSide; below: ScenarioSide } | null;
   reaction: { status: 'measured'; items: AgendaReactionItem[] } | { status: 'measuring' } | null;
   history: AgendaHistory[];
+  /** Ativos do monitor de noticia (evento High; vazio = sem monitor). */
+  monitorSymbols: string[];
+  monitor: AgendaMonitorItem[];
 }
 
 export interface AgendaWeek {
@@ -61,6 +68,56 @@ export function useAgendaWeek(enabled: boolean, symbols: string[] = []) {
     refetchOnWindowFocus: true,
     retry: 1,
   });
+}
+
+/** Monitor de noticia (15/12/2026): de T-10 a T+30, igual ao worker (agenda-monitor.ts). */
+export const MONITOR_LEAD_MS = 10 * 60_000;
+export const MONITOR_END_MS = 30 * 60_000;
+export type MonitorPhase = 'idle' | 'live' | 'done';
+export function monitorPhase(event: Pick<AgendaEvent, 'eventAt' | 'monitorSymbols'>, now: number): MonitorPhase {
+  if (!event.monitorSymbols?.length) return 'idle';
+  const at = Date.parse(event.eventAt);
+  if (now < at - MONITOR_LEAD_MS) return 'idle';
+  return now <= at + MONITOR_END_MS ? 'live' : 'done';
+}
+
+export interface AgendaLive {
+  generatedAt: string;
+  events: Array<{ id: string; currency: string; title: string; eventAt: string; symbols: string[]; monitor: AgendaMonitorItem[] }>;
+}
+
+/** `GET /api/calendar/live`: so o banco. A cada 10 s com evento na janela, 30 s fora dela. */
+export function useAgendaLive(enabled: boolean, inWindow: boolean) {
+  const { getToken } = useAuth();
+  return useQuery({
+    queryKey: ['agenda-live'],
+    queryFn: async (): Promise<AgendaLive> => {
+      const token = await getToken();
+      const res = await fetch(buildApiUrl('/api/calendar/live'), {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!res.ok) throw new Error(`agenda_live_${res.status}`);
+      return (await res.json()) as AgendaLive;
+    },
+    enabled,
+    staleTime: 5_000,
+    refetchInterval: inWindow ? 10_000 : 30_000,
+    retry: 0,
+  });
+}
+
+/** Estado mais novo do /live por cima da semana (mesma chave moeda|titulo|horario). */
+export function mergeLive(week: AgendaWeek | undefined, live: AgendaLive | undefined): AgendaWeek | undefined {
+  if (!week || !live?.events.length) return week;
+  const byId = new Map(live.events.map((e) => [e.id, e]));
+  return {
+    ...week,
+    events: week.events.map((e) => {
+      const l = byId.get(e.id);
+      return l ? { ...e, monitorSymbols: l.symbols, monitor: l.monitor } : e;
+    }),
+  };
 }
 
 /** O evento mexe com o ativo? Pelas moedas do ativo que o servidor devolveu (regra do news guard). */

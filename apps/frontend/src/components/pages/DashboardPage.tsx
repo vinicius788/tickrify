@@ -888,6 +888,12 @@ const DashboardPage = () => {
     setLastAnalysisId(null);
   }, [goTo, route.section]);
 
+  // Agenda (monitor de noticia): o icone de grafico abre a nova analise ja com o ativo.
+  const startAnalysisFor = useCallback((asset?: string) => {
+    resetNewAnalysisView();
+    if (asset) navigate(`${base}/new?asset=${encodeURIComponent(asset)}`, { replace: true });
+  }, [resetNewAnalysisView, navigate, base]);
+
   // Guarda o último envio para o "Try again" refazer a análise sem perder o gráfico.
   const lastAnalysisParamsRef = useRef<{
     imageUrl: string | null;
@@ -1732,7 +1738,7 @@ const DashboardPage = () => {
             </div>
           );
         }
-        return <AgendaPage eyebrow={viewEyebrow()} onStartAnalysis={resetNewAnalysisView} />;
+        return <AgendaPage eyebrow={viewEyebrow()} onStartAnalysis={startAnalysisFor} />;
       case 'strategy':
         return <StrategyProfile />;
       case 'setup':

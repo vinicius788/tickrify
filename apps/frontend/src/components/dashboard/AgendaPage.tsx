@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CalendarClock, ChevronDown, ShieldAlert } from 'lucide-react';
+import { CalendarClock, ChevronDown, LineChart, ShieldAlert } from 'lucide-react';
 import { formatNumber } from '@/lib/i18n';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { track } from '@/lib/analytics';
 import { displayAsset } from '@/lib/api';
-import { deviceOffsetLabel, eventTouches, formatCountdown, formatEventTime, formatEventWhen, localDayKey, minutesFromNow, nextStrongEvent, useAgendaWeek, type AgendaEvent, type AgendaWeek } from '@/lib/agenda';
+import { deviceOffsetLabel, eventTouches, formatCountdown, formatEventTime, formatEventWhen, localDayKey, mergeLive, minutesFromNow, monitorPhase, nextStrongEvent, useAgendaLive, useAgendaWeek, MONITOR_END_MS, type AgendaEvent, type AgendaMonitorItem, type AgendaWeek, type MonitorStatus } from '@/lib/agenda';
 import EmptyState, { ErrorState, LoadingState } from './EmptyState';
 import AssetMark from './AssetMark';
 
@@ -32,19 +32,21 @@ const pill = (on: boolean) =>
  * So leitura. Cenario sempre condicional ("tende a"); nunca manda entrar.
  * Fonte degradada nunca vira "sem eventos".
  */
-const AgendaPage = ({ eyebrow, onStartAnalysis }: { eyebrow?: ReactNode; onStartAnalysis: () => void }) => {
+const AgendaPage = ({ eyebrow, onStartAnalysis }: { eyebrow?: ReactNode; onStartAnalysis: (asset?: string) => void }) => {
   const { t, language } = useLanguage();
   const g = t.agenda;
   const locale = DATE_LOCALES[language] ?? 'en-US';
   const [params] = useSearchParams();
   const query = useAgendaWeek(true);
-  const week = query.data;
+  const [now, setNow] = useState(() => Date.now());
+  const inWindow = (query.data?.events ?? []).some((e) => monitorPhase(e, now) === 'live');
+  const live = useAgendaLive(Boolean(query.data), inWindow);
+  const week = useMemo(() => mergeLive(query.data, live.data), [query.data, live.data]);
   const hasAssets = (week?.myAssets.length ?? 0) > 0;
   const [mineChoice, setMineChoice] = useState<boolean | null>(null);
   const onlyMine = hasAssets && (mineChoice ?? true);
   const [impact, setImpact] = useState<Impact>('high');
   const [showEarlier, setShowEarlier] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -95,7 +97,7 @@ const AgendaPage = ({ eyebrow, onStartAnalysis }: { eyebrow?: ReactNode; onStart
       <section key={key} aria-label={dayLabel(key)} data-testid={`agenda-day-${key}`} className="flex flex-col gap-2">
         <h2 className="tk-eyebrow px-1 text-[13px] font-semibold text-[var(--text-secondary)]">{dayLabel(key)}</h2>
         <ul className="flex flex-col gap-2.5">
-          {list.map((e) => <EventCard key={e.id} event={e} week={week as AgendaWeek} onlyMine={onlyMine} now={now} locale={locale} />)}
+          {list.map((e) => <EventCard key={e.id} event={e} week={week as AgendaWeek} onlyMine={onlyMine} now={now} locale={locale} onAnalyze={onStartAnalysis} />)}
         </ul>
       </section>
     ));
@@ -142,7 +144,7 @@ const AgendaPage = ({ eyebrow, onStartAnalysis }: { eyebrow?: ReactNode; onStart
                 title={onlyMine ? g.emptyMine : g.emptyAll}
                 description={g.subtitle}
                 ctaLabel={onlyMine ? g.allAssets : t.nav.newAnalysis}
-                onCta={onlyMine ? () => changeMine(false) : onStartAnalysis}
+                onCta={onlyMine ? () => changeMine(false) : () => onStartAnalysis()}
               />
             </div>
           ) : null}
@@ -175,7 +177,7 @@ export default AgendaPage;
  * direcao pela posicao da moeda no par), historico de cripto/indice e o aviso
  * de risco. Sem familia: so a frase generica e o aviso.
  */
-function EventCard({ event, week, onlyMine, now, locale }: { event: AgendaEvent; week: AgendaWeek; onlyMine: boolean; now: number; locale: string }) {
+function EventCard({ event, week, onlyMine, now, locale, onAnalyze }: { event: AgendaEvent; week: AgendaWeek; onlyMine: boolean; now: number; locale: string; onAnalyze: (asset?: string) => void }) {
   const { t, language } = useLanguage();
   const g = t.agenda;
   const [open, setOpen] = useState(false);
@@ -336,7 +338,106 @@ function EventCard({ event, week, onlyMine, now, locale }: { event: AgendaEvent;
           </div>
         )}
       </div>
+      <MonitorPanel event={event} onAnalyze={onAnalyze} />
     </li>
+  );
+}
+
+const MONITOR_TONE: Record<'buy' | 'sell', string> = {
+  buy: 'border-[var(--signal-buy-border)] bg-[var(--signal-buy-bg)] text-[var(--signal-buy)]',
+  sell: 'border-[var(--signal-sell-border)] bg-[var(--signal-sell-bg)] text-[var(--signal-sell)]',
+};
+
+/** Depois de T+30 o que nao fechou na tela vira "Encerrado" (o worker grava o mesmo). */
+function shownStatus(item: AgendaMonitorItem | undefined, done: boolean): MonitorStatus {
+  const status = item?.status ?? 'monitoring';
+  if (done && (status === 'monitoring' || status === 'leaning_buy' || status === 'leaning_sell')) return 'expired';
+  return status;
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const clock = (ms: number) => {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return s >= 3600 ? `${Math.floor(s / 3600)}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}` : `${Math.floor(s / 60)}:${pad(s % 60)}`;
+};
+
+/**
+ * Monitor de noticia (15/12/2026): de T-10 a T+30 o selo "Monitorando" pulsa
+ * com a contagem; por ativo, BUY/SELL da reacao do preco (Tendencia ou
+ * Confirmado e o nivel), Sem direcao, Invalidado ou Encerrado. O icone de
+ * grafico so abre a nova analise com o ativo; nunca dispara analise.
+ */
+function MonitorPanel({ event, onAnalyze }: { event: AgendaEvent; onAnalyze: (asset?: string) => void }) {
+  const { t, language } = useLanguage();
+  const m = t.agenda.monitor;
+  const [now, setNow] = useState(() => Date.now());
+  const phase = monitorPhase(event, now);
+  const live = phase === 'live';
+  useEffect(() => {
+    if (!live) return;
+    const id = window.setInterval(() => setNow(Date.now()), 1_000);
+    return () => window.clearInterval(id);
+  }, [live]);
+  if (phase === 'idle' || (phase === 'done' && event.monitor.length === 0)) return null;
+  const at = Date.parse(event.eventAt);
+  const countdown = now < at ? fill(m.startsIn, { time: clock(at - now) }) : fill(m.endsIn, { time: clock(at + MONITOR_END_MS - now) });
+  const level = (v: number | null) => (v === null ? '' : formatNumber(v, language, { maximumFractionDigits: Math.abs(v) >= 100 ? 2 : 5 }));
+
+  return (
+    <div data-testid="agenda-monitor" className="flex flex-col gap-2.5 border-t border-[var(--border-subtle)] px-4 pb-4 pt-3">
+      {live ? (
+        <p key="live" className="flex flex-wrap items-center gap-2 text-xs tabular-nums">
+          <span data-testid="agenda-monitoring" className="inline-flex items-center gap-1.5 rounded-full bg-[var(--fill-2)] px-2 py-0.5 font-semibold text-[var(--text-primary)]">
+            <span aria-hidden="true" className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--signal-sell)] opacity-60" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-[var(--signal-sell)]" />
+            </span>
+            {m.monitoring}
+          </span>
+          <span data-testid="agenda-monitor-countdown" className="text-[var(--text-secondary)]">{countdown}</span>
+        </p>
+      ) : null}
+      <ul className="flex flex-col gap-2">
+        {event.monitorSymbols.map((symbol) => {
+          const item = event.monitor.find((i) => i.symbol === symbol);
+          const status = shownStatus(item, phase === 'done');
+          const side = status.endsWith('_buy') ? 'buy' : status.endsWith('_sell') ? 'sell' : null;
+          const confirmed = status.startsWith('confirmed');
+          const label = side
+            ? (confirmed ? m.confirmed : m.leaning)
+            : status === 'no_direction' ? m.noDirection : status === 'invalidated' ? m.invalidated : status === 'expired' ? m.expired : m.waiting;
+          const levelText = side && item?.level != null
+            ? fill(side === 'buy' ? (confirmed ? m.confirmedAbove : m.confirmAbove) : (confirmed ? m.confirmedBelow : m.confirmBelow), { level: level(item.level) })
+            : null;
+          return (
+            <li key={symbol} data-testid="agenda-monitor-item" data-status={status} className="flex items-center gap-2.5 rounded-[12px] bg-[var(--fill-1)] px-3 py-2">
+              <AssetMark symbol={symbol} size={18} />
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
+                  <span className="font-semibold text-[var(--text-primary)]">{displayAsset(symbol)}</span>
+                  {side ? (
+                    <span key={side} data-testid="agenda-monitor-side" className={`rounded-[7px] border px-1.5 py-px text-[11px] font-bold tracking-[0.02em] ${MONITOR_TONE[side]}`}>{side === 'buy' ? 'BUY' : 'SELL'}</span>
+                  ) : null}
+                  <span key={status} className="text-xs font-semibold text-[var(--text-secondary)]">{label}</span>
+                </p>
+                {levelText ? <p key="level" className="mt-0.5 text-xs tabular-nums text-[var(--text-secondary)]">{levelText}</p> : null}
+              </div>
+              <button
+                type="button"
+                data-testid="agenda-monitor-analyze"
+                aria-label={`${m.analyze} ${displayAsset(symbol)}`}
+                title={m.analyze}
+                onClick={() => onAnalyze(symbol)}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--fill-2)] hover:text-[var(--text-primary)]"
+              >
+                <LineChart className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="text-[11px] leading-relaxed text-[var(--text-faint)]">{m.note}</p>
+    </div>
   );
 }
 

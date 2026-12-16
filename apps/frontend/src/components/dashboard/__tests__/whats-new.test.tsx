@@ -81,7 +81,7 @@ describe('novidades do painel', () => {
 
   it('blocos do "The new Tickrify" e passos do guia nos 6 idiomas, sem travessao, com "a second opinion, not a signal"', () => {
     const item = WHATS_NEW.find((i) => i.id === 'newTickrify');
-    expect(item?.date).toBe(WHATS_NEW[0].date);
+    expect(item?.date).toBe('2026-12-10');
     expect(item?.blocks?.length).toBe(8);
     expect(GUIDE_STEPS.length).toBeGreaterThanOrEqual(8);
     expect(GUIDE_STEPS.length).toBeLessThanOrEqual(10);
@@ -101,9 +101,10 @@ describe('novidades do painel', () => {
   it('bloco abre a tela e registra o clique com o bloco', () => {
     renderPage();
     const list = screen.getByTestId('whats-new-list');
-    const first = within(list).getAllByRole('listitem')[0];
+    const index = WHATS_NEW.findIndex((item) => item.id === 'newTickrify');
+    const first = within(list).getAllByRole('listitem')[index];
     const links = within(first).getAllByRole('link', { name: 'Open' });
-    expect(links.map((a) => a.getAttribute('href'))).toEqual(WHATS_NEW[0].blocks!.map((b) => `/dashboard${b.to}`));
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(WHATS_NEW[index].blocks!.map((b) => `/dashboard${b.to}`));
     fireEvent.click(links[2]);
     expect(track).toHaveBeenCalledWith('whats_new_item_clicked', { id: 'newTickrify', block: 'calendar' });
   });
