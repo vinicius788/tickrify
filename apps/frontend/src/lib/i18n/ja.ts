@@ -677,7 +677,7 @@ export default {
           c7NoPrice: '最初の目標までの余地はわずかです。',
         },
       },
-      quick: { noTradeFallback: "今このチャートにきれいなセットアップはありません。", nextLevel: "価格が {price} に届いたらもう一度見てください。", nextBreakoutAbove: "ローソク足が {price} の上で確定したらもう一度見てください。", nextBreakoutBelow: "ローソク足が {price} の下で確定したらもう一度見てください。", nextBoth: "ローソク足が {buy} の上か {sell} の下で確定したらもう一度見てください。", nextAbove: "ローソク足が {price} の上で確定したらもう一度見てください。", nextBelow: "ローソク足が {price} の下で確定したらもう一度見てください。", viewFull: "分析をすべて見る", title: "要点" },
+      quick: { noTradeFallback: "今このチャートにきれいなセットアップはありません。", nextLevel: "価格がゾーンの入り口の {price} に届いたらもう一度見てください。", entry: "エントリーは {entry} です。", nextBreakoutAbove: "ローソク足が {price} の上で確定したらもう一度見てください。", nextBreakoutBelow: "ローソク足が {price} の下で確定したらもう一度見てください。", nextBoth: "ローソク足が {buy} の上か {sell} の下で確定したらもう一度見てください。", nextAbove: "ローソク足が {price} の上で確定したらもう一度見てください。", nextBelow: "ローソク足が {price} の下で確定したらもう一度見てください。", viewFull: "分析をすべて見る", title: "要点" },
       codeSummary: {
         label: { buy_now: '今すぐ買い', sell_now: '今すぐ売り', buy_pullback: '押し目で買い', sell_pullback: '戻りで売り', buy_breakout: 'ブレイクで買い', sell_breakout: 'ブレイクで売り', wait: '待機' },
         lead: { buy_now: '{entry}で今すぐ買い。', sell_now: '{entry}で今すぐ売り。', buy_pullback: '押し目で買い：価格が{level}に戻るのを待ち、{entry}でエントリー。', sell_pullback: '戻りで売り：価格が{level}に戻るのを待ち、{entry}でエントリー。', buy_breakout: 'ブレイクで買い：ローソク足が{level}を上回って確定してから{entry}でエントリー。', sell_breakout: 'ブレイクで売り：ローソク足が{level}を下回って確定してから{entry}でエントリー。', wait: '待機。' },

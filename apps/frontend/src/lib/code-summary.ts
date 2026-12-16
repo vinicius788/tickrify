@@ -98,6 +98,7 @@ export function biasArguments(bias: CandleBias | null | undefined): { buy: BiasL
 export interface QuickTopTexts {
   noTradeFallback: string;
   nextLevel: string;
+  entry: string;
   nextBreakoutAbove: string;
   nextBreakoutBelow: string;
   nextBoth: string;
@@ -134,6 +135,8 @@ export function buildQuickTop(
     state: 'NO_TRADE' | 'WATCH';
     codeSummary: CodeSummary | null;
     watchPlan: { direction: 'long' | 'short'; triggerType: string; zoneLow: number; zoneHigh: number } | null;
+    /** Entrada mostrada na faixa do grafico ("Level to wait for"): o topo repete o mesmo numero. */
+    watchEntry?: number | null;
     watchHeadline?: string | null;
     currentPrice?: number | null;
     fallbackReason?: string | null;
@@ -154,7 +157,9 @@ export function buildQuickTop(
     const template = plan.triggerType === 'breakout_close'
       ? plan.direction === 'long' ? texts.nextBreakoutAbove : texts.nextBreakoutBelow
       : texts.nextLevel;
-    return { reason, next: fill(template, { price: formatPrice(level) }), levels: [{ price: level, kind: 'watch' }] };
+    const entry = input.watchEntry;
+    const entryLine = positive(entry) && formatPrice(entry) !== formatPrice(level) ? ` ${fill(texts.entry, { entry: formatPrice(entry) })}` : '';
+    return { reason, next: fill(template, { price: formatPrice(level) }) + entryLine, levels: [{ price: level, kind: 'watch' }] };
   }
   const cs = input.codeSummary;
   const coded = cs?.waitReason ? reasons[cs.waitReason] : undefined;

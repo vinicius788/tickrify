@@ -42,7 +42,11 @@ const watch = (over: Partial<WatchSummary> = {}): WatchSummary => ({
 });
 const wrap = (node: React.ReactNode, language = 'en') => {
   window.localStorage.setItem('tickrify-language', language);
-  return render(<MemoryRouter><LanguageProvider>{node}</LanguageProvider></MemoryRouter>);
+  const out = render(<MemoryRouter><LanguageProvider>{node}</LanguageProvider></MemoryRouter>);
+  // Resultado com topo curto: o mapa dos niveis mora na analise completa (16/12/2026).
+  const toggle = screen.queryByTestId('full-analysis-toggle');
+  if (toggle) fireEvent.click(toggle);
+  return out;
 };
 const alert = (over: Partial<SetupAlert> = {}): SetupAlert => ({
   id: 'al1', setupId: 's1', analysisId: 'w1', symbol: 'BTCUSDT', timeframe: '15m', level: 77800, label: 'entry', side: 'above',

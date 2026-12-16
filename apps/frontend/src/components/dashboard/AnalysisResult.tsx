@@ -530,6 +530,8 @@ export function parseStructureChecklist(text: string): StructureChecklist {
   return { items, score: scoreMismatch ? null : score, scoreMismatch };
 }
 
+const PHONE_QUERY = '(max-width: 767px)';
+
 const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sample = false, alertsEnabled = false, base = '/dashboard', aside = null, leftFooter = null, favorite = null, closedTrade = null }: AnalysisResultProps) => {
   // Diz ao botão de reportar problema qual análise está na tela. Sem isto o
   // relato chega sem o id e vira caça ao tesouro no histórico do usuário.
@@ -554,6 +556,16 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
   // No trade e Watch abrem pelo topo curto; o resto da leitura fica fechado (16/12/2026).
   const [fullOpen, setFullOpen] = useState(false);
   useEffect(() => setFullOpen(false), [analysisData?.id]);
+  // Celular: o topo curto sobe para logo abaixo do veredito, antes do grafico (16/12/2026).
+  const [isPhone, setIsPhone] = useState(() => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches);
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const media = window.matchMedia(PHONE_QUERY);
+    const sync = () => setIsPhone(media.matches);
+    sync();
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  }, []);
   // Entrada registrada pelo trader neste WATCH; segue a analise aberta na tela.
   const [watchEntry, setWatchEntry] = useState<WatchEntry | null>(analysisData?.watchEntry ?? null);
   // "I entered" do Vigiando abre o resultado em #your-trade: rola ate o registro da entrada.
@@ -1283,6 +1295,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
         state: signalState === 'NO_TRADE' ? 'NO_TRADE' : 'WATCH',
         codeSummary,
         watchPlan: signalState === 'NO_TRADE' ? null : watchPlan,
+        watchEntry: stripWatch?.entry ?? null,
         watchHeadline: watchText?.headline ?? null,
         currentPrice,
         // So o motivo do contrato do motor; a prosa do modelo fica na analise completa.
@@ -1294,6 +1307,23 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
     )
     : null;
   const quickAlertsFor = alertsEnabled && !sample && !isDemo && analysisData.id && analysisData.status === 'completed' ? String(analysisData.id) : null;
+  const phoneTop = isPhone && quickTop !== null;
+  const quickTopSection = quickTop ? (
+            <section key="quick" data-testid="quick-top" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-[18px]">
+              <p data-testid={signalState === 'WATCH' ? 'watch-headline' : 'quick-reason'} className="text-base font-semibold leading-relaxed text-[var(--text-primary)]">{quickTop.reason}</p>
+              {quickTop.next ? <p key="next" data-testid="quick-next" className="mt-1 text-sm leading-relaxed tabular-nums text-[var(--text-secondary)]">{quickTop.next}</p> : null}
+              {quickAlertsFor && quickTop.levels.length > 0 ? (
+                <div key="alerts" data-testid="quick-alerts" className="mt-3 flex flex-wrap items-center gap-3">
+                  {/* Watch: o alerta automatico do plano (createWatchAlert), ligado ou com o botao; No trade: alerta de preco nos niveis. */}
+                  {quickTop.levels.map((level) => level.kind === 'watch' ? (
+                    <WatchPlanActions key={`watch-${level.price}`} analysisId={quickAlertsFor} level={level.price} price={formatPrice(level.price)} base={base} />
+                  ) : (
+                    <MapAlertButton key={`turn-${level.price}`} analysisId={quickAlertsFor} level={level.price} format={formatPrice} />
+                  ))}
+                </div>
+              ) : null}
+            </section>
+  ) : null;
   const wrapFull = (content: ReactNode) => quickTop ? (
     <section key="full" data-testid="full-analysis" className="flex flex-col gap-3.5">
       <button
@@ -1342,11 +1372,290 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
       </ul>
     </section>
   ) : null;
+  // Com o topo curto (16/12/2026), os cards que so detalham moram na analise completa:
+  // a coluna lateral nunca fica mais comprida que a principal.
+  const watchSizingCard = watchLayout && watchPlan && !watchClosed && isWatchLevels(watchLevels) ? (
+    <PositionSizingCalculator key="watch-sizing" entry={watchLevels.entry} stopLoss={watchLevels.stopLoss} variant="card" />
+  ) : null;
+  const watchChangesCard = watchLayout && watchText && !watchClosed ? (
+          <section key="watch-changes" data-testid="watch-changes" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
+                <p className="text-[11px] font-medium text-[var(--text-secondary)]">{r.sideChangeTitle}</p>
+                <dl className="mt-1.5 space-y-1.5 text-sm leading-relaxed">
+                  <div key="cancel">
+                    <dt className="inline font-semibold text-[var(--text-primary)]">{r.watch.cancelledIf}</dt>
+                    <dd className="ml-1 inline text-[var(--text-primary)]/85">{watchText.cancelled}</dd>
+                  </div>
+                  {watchText.oppositeLine ? (
+                    <div key="opposite">
+                      <dt className="inline font-semibold text-[var(--text-primary)]">{r.watch.opposite}</dt>
+                      <dd className="ml-1 inline text-[var(--text-primary)]/85">{watchText.oppositeLine}</dd>
+                    </div>
+                  ) : null}
+                </dl>
+              </section>
+  ) : null;
   const inputsCard = (
     <section data-testid="inputs-card" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-[18px]">
       <h3 className="text-sm font-semibold text-[var(--text-primary)]">{t.analysis.evidenceTitle}</h3>
       <div className="mt-2.5"><AnalysisEvidencePanel evidence={fullResponse.evidence} /></div>
     </section>
+  );
+
+  const sideChangeCard = isWaitVerdict && !watchClosed && !historicalPrint && sideChange ? (
+          <section key="side-change" data-testid="side-change" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
+            <p className="text-[11px] font-medium text-[var(--text-secondary)]">{r.sideChangeTitle}</p>
+            <p className="mt-1.5 text-sm font-semibold leading-relaxed text-[var(--text-primary)]">{sideChange}</p>
+            {signalState === 'NO_TRADE' ? <p key="note" className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">{r.sideNoTradeNote}</p> : null}
+            {followable ? (
+              <FollowSetupButton key="follow" analysisId={String(analysisData.id)} recommendation="WAIT" className="mt-3.5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--inverse-bg)] px-4 py-2.5 text-[13px] font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60" />
+            ) : null}
+          </section>
+        ) : null;
+  const levelMapCard = signalState === 'NO_TRADE' && (analysisData.fullResponse?.aiLevel || (analysisData.fullResponse?.dataMode === 'real_data' && analysisData.fullResponse.levelMap)) ? (
+        <LevelMapCard
+          levelMap={analysisData.fullResponse?.dataMode === 'real_data' ? analysisData.fullResponse.levelMap ?? null : null}
+          aiLevel={analysisData.fullResponse?.aiLevel ?? null}
+          analysisId={analysisData.id ?? null}
+          alerts={alertsEnabled && !sample}
+          formatPrice={formatPrice}
+        />
+      ) : null;
+  // Analise completa fechada (16/12/2026): sem coluna lateral. O que nao e detalhe (niveis do Watch,
+  // seu trade, alertas do setup) fica numa grade logo abaixo do topo curto; aberta, volta a lateral.
+  const sideInMain = quickTop !== null && !fullOpen;
+  const asideContent = (
+    <>
+        {/* Coluna direita do No trade e do Watch (Analysis.dc.html): o gatilho que mudaria a leitura e,
+            no lugar do "Send a new chart later" do modelo, o Follow setup que ja existe (09/12). */}
+        {quickTop ? null : sideChangeCard}
+        {/* Coluna direita do Watch (ResultWatch.dc.html, 11/12/2026), como no Enter now: Key levels
+            com copiar, Position size e Your trade ("I entered this plan"), depois o que mudaria
+            a leitura e o alerta do nivel. */}
+        {watchLayout && watchPlan && watchText && !watchClosed ? (
+          <WatchPlanCard
+            key="watch-plan"
+            plan={watchPlan}
+            levels={watchLevels}
+            currentPrice={currentPrice}
+            symbol={symbol}
+            formatPrice={formatPrice}
+            estimated={levelsEstimated}
+            pending={pendingEntry}
+            targetMoved={fullResponse.targetMoved === true && isWatchLevels(fullResponse.watchLevels)}
+            watch={analysisData.watch}
+            reach={analysisData.fullResponse?.watchReach ?? null}
+            quality={analysisData.fullResponse?.watchQuality ?? null}
+            condition={watchText.condition}
+            closed={false}
+            now={now}
+          />
+        ) : null}
+        {watchSizingCard && !quickTop ? watchSizingCard : null}
+        {watchLayout && watchPlan && !watchClosed && entryLogFor && isWatchLevels(watchLevels) ? (
+          <section key="watch-trade" id="your-trade" data-testid="watch-your-trade" className="scroll-mt-4 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
+            <p className="text-sm font-semibold text-[var(--text-primary)]">{t.trade.title}</p>
+            <WatchEntryLog analysisId={entryLogFor} plan="level" levels={watchLevels} entry={watchEntry} onChange={setWatchEntry} formatPrice={formatPrice} base={base} />
+          </section>
+        ) : null}
+        {/* Watch: "What changes the plan" vira o "What would change it" da coluna direita (Analysis.dc.html). */}
+        {watchChangesCard && !quickTop ? watchChangesCard : null}
+        {/* Alerta do nivel do Watch na coluna direita, como o "Alerts for this setup" do modelo (09/12). */}
+        {watchLayout && watchPlan && !watchClosed && watchActionsFor && !(quickAlertsFor && quickTop?.levels.length) ? (
+          <section key="watch-alerts" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
+            <p className="text-sm font-semibold text-[var(--text-primary)]">{t.alerts.setupTitle}</p>
+            <WatchPlanActions analysisId={watchActionsFor} level={watchPlanLevel(watchPlan)} price={formatPrice(watchPlanLevel(watchPlan))} base={base} />
+          </section>
+        ) : null}
+        {/* Card de niveis so em BUY/SELL. No WAIT ele contradizia o veredito
+            (entrada, stop e alvos de um trade que a IA manda nao fazer) e alguem
+            podia operar esses precos. O plano de gatilhos acima substitui. */}
+        {/* Key levels do Analysis.dc.html, so em BUY/SELL. No WAIT ele contradizia o veredito
+            (entrada, stop e alvos de um trade que a IA manda nao fazer) e alguem podia operar
+            esses precos. Linha sem dado some. */}
+        {!isWaitVerdict && (
+        <section data-testid="levels-card" className="h-fit w-full rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">{t.analysis.levels}</h3>
+            {entryType ? <span key="etype" className="text-[11px] text-[var(--text-faint)]">{`${t.analysis.entryType}: ${entryType}`}</span> : null}
+          </div>
+          {levelsEstimated && (
+            <p data-testid="levels-estimated" className="mt-1 text-xs text-[var(--text-secondary)]">{r.levelsEstimated}</p>
+          )}
+          {entryWarnings.length > 0 ? (
+            <ul key="entry-warnings" className="mt-1.5 space-y-1">
+              {entryWarnings.map((item) => (
+                <li key={item} data-testid={`entry-warning-${item}`} className="flex items-start gap-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  <Info className="mt-0.5 h-3.5 w-3.5 flex-none text-[var(--text-faint)]" aria-hidden="true" />
+                  <span>{item === 2 ? r.entryWarningLocation : item === 7 ? r.entryWarningRoom : item === 8 ? r.entryWarningLate : item === 9 ? r.entryWarningTrend : item === 10 ? r.entryWarningForex : r.entryWarningNextTarget}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {profilesAvailable ? (
+            <div key="profile-tabs" role="tablist" aria-label={t.analysis.levels} className="mt-2.5 flex rounded-[11px] bg-[var(--fill-1)] p-[3px]">
+              {ENGINE_PROFILES.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeProfile === key}
+                  onClick={() => setProfileTab(key)}
+                  className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${activeProfile === key ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-sm' : 'text-[var(--text-faint)] hover:text-[var(--text-primary)]'}`}
+                >
+                  {profileName(key)}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <div className="mt-1.5">
+          {profilesAvailable && activeProfile !== ownProfile ? (() => {
+            // Outro perfil: o que o motor decidiu para ele na mesma leitura (so leitura, a decisao da conta nao muda).
+            const other = asRecord(profileRecords[activeProfile]);
+            const state = canonicalState(other.state);
+            const side = sideOf(other.direction);
+            const rows: Array<[string, unknown]> = [[t.analysis.entry, other.entry], [t.analysis.stopLoss, other.stopLoss], ['TP1', other.takeProfit1], ['TP2', other.takeProfit2]];
+            return (
+              <div key="other-profile" data-testid="profile-levels" className="space-y-1.5 rounded-xl border border-[var(--border-subtle)] p-3">
+                <p className="flex items-center gap-2 text-[13px] font-semibold text-[var(--text-primary)]">
+                  <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: stateDotColor(state, side) }} />
+                  {state ? signalStateLabel(t.analysis, state, side) : null}
+                </p>
+                {rows.map(([label, value]) => {
+                  const price = positivePriceOrNull(toNumber(value));
+                  return price === null ? null : (
+                    <div key={label} className="flex items-center gap-2 border-t border-[var(--border-subtle)] px-1 pt-1.5">
+                      <span className="text-[var(--text-secondary)]">{label}</span>
+                      <span className="ml-auto tabular-nums font-semibold text-[var(--text-primary)]">{formatPrice(price)}</span>
+                      <CopyPrice variant="icon" value={price} text={formatPrice(price)} field={label === 'TP1' ? 'tp1' : label === 'TP2' ? 'tp2' : label === t.analysis.entry ? 'entry' : 'stop'} />
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })() : (
+            <>
+            {signalState === 'ARMED' && entry !== null && !invalidTradePlan && (
+              <div data-testid="pending-order" className="rounded-md border border-[var(--border-accent)] bg-[var(--bg-overlay)] p-3 text-xs">
+                <p className="tabular-nums text-xs font-medium text-[var(--text-secondary)]">
+                  {r.pending.title}
+                </p>
+                <p className="mt-1 tabular-nums text-sm font-semibold text-[var(--text-primary)]">
+                  {r.pending.limitAt.replace('{price}', formatPrice(entry))}
+                </p>
+                <p className="mt-2 text-[var(--text-secondary)]">{r.pending.cancelIf}</p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[var(--text-primary)]/85">
+                  {pendingInvalidation !== null && <li>{r.pending.cancelClose.replace('{price}', formatPrice(pendingInvalidation))}</li>}
+                  {pendingTarget !== null && <li>{r.pending.cancelTarget.replace('{price}', formatPrice(pendingTarget))}</li>}
+                  {watchPlan && <li>{r.pending.cancelExpiry.replace('{n}', String(watchPlan.validForCandles))}</li>}
+                </ul>
+              </div>
+            )}
+
+            <ul className="flex flex-col">
+              {([
+                ['current', t.analysis.currentPrice, currentPrice, null, 'text-[var(--text-secondary)]'],
+                ['entry', t.analysis.entry, entry, null, 'text-[var(--text-primary)]'],
+                ['stop', t.analysis.stopLoss, stopLoss, stopPercent === null ? null : `${formatSignedPercent(stopPercent)}${stopPips !== null ? ` · ${stopPips}p` : ''}`, 'text-[var(--signal-sell)]'],
+                ['tp1', 'TP1', takeProfit1, takeProfit1Percent === null ? null : `${formatPositivePercent(takeProfit1Percent)}${tp1Pips !== null ? ` · ${tp1Pips}p` : ''}`, 'text-[var(--signal-buy)]'],
+                ['tp2', 'TP2', takeProfit2, takeProfit2Percent === null ? null : `${formatPositivePercent(takeProfit2Percent)}${tp2Pips !== null ? ` · ${tp2Pips}p` : ''}`, 'text-[var(--signal-buy)]'],
+              ] as const).map(([field, label, value, note, tone]) => value === null ? null : (
+                <li key={field} className="flex items-center gap-2 border-b border-[var(--border-subtle)] py-2.5">
+                  <span className={`flex-1 text-[13px] ${tone}`}>{label}</span>
+                  <span className={`text-[15px] font-semibold tabular-nums ${tone}`}>{formatPrice(value)}</span>
+                  {note ? <span key="note" className="ml-1 text-[11px] tabular-nums text-[var(--text-faint)]">{note}</span> : null}
+                  <CopyPrice variant="icon" value={value} text={formatPrice(value)} field={field} className="ml-1" />
+                </li>
+              ))}
+            </ul>
+
+            {riskReward !== null ? (
+              <div key="rr-grid" className="mt-2.5 grid grid-cols-2 gap-1.5">
+                <div className="rounded-[10px] bg-[var(--bg-base)] px-3 py-2.5">
+                  <p className="text-[11px] text-[var(--text-secondary)]">{riskRewardLabel}</p>
+                  <p className={`text-base font-semibold tabular-nums ${riskRewardTone}`}>
+                    {`${formatNumber(riskReward, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })} : 1`}
+                  </p>
+                  {!invalidTradePlan && tradeTone !== 'hold' && (rrTp1 !== null || rrTp2 !== null) && (
+                    <p className="text-[10px] tabular-nums text-[var(--text-secondary)]">
+                      {[rrTp1 !== null ? `TP1 ${formatNumber(rrTp1, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })}` : null, rrTp2 !== null ? `TP2 ${formatNumber(rrTp2, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })}` : null]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  )}
+                  {riskRewardLow && (
+                    <p className="mt-0.5 text-[10px] font-semibold tabular-nums text-[var(--signal-sell)]">{r.rrBelowIdeal}</p>
+                  )}
+                </div>
+                {riskReward > 0 ? (
+                  <div key="be" className="rounded-[10px] bg-[var(--bg-base)] px-3 py-2.5">
+                    <p className="text-[11px] text-[var(--text-secondary)]">{r.breakEvenAt}</p>
+                    <p className="text-base font-semibold tabular-nums text-[var(--text-primary)]">{`${breakevenWinRate(riskReward)}%`}</p>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+            {/* Empate (02/12/2026): so conta, 1 / (1 + R). Ensina o que o R exige, sem prometer acerto. */}
+            {riskReward !== null && riskReward > 0 ? (
+              <p data-testid="breakeven-line" className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+                {r.breakeven
+                  .replace('{r}', formatNumber(riskReward, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }))
+                  .replace('{p}', String(breakevenWinRate(riskReward)))}
+              </p>
+            ) : null}
+
+            <div className="mt-2.5 flex flex-col gap-1.5 text-[13px] leading-relaxed text-[var(--text-secondary)] empty:hidden">
+              {/* Trava de coerencia: com R/R abaixo do ideal, nao exibir "entrar a mercado agora"
+                  (contradiz o aviso). Mostra orientacao de aguardar recuo. */}
+              {entryType && !invalidTradePlan && riskRewardLow && entryType.toLowerCase() === 'market' ? (
+                <p key="caution" className="text-[var(--signal-hold)]">{r.entryCautionRRLow}</p>
+              ) : entryCondition && !invalidTradePlan ? (
+                <p key="condition">{entryCondition}</p>
+              ) : null}
+              {invalidationLevel !== null && invalidationLevel > 0 ? (
+                <p key="inv">
+                  <b className="font-semibold text-[var(--signal-sell)]">{`${t.analysis.invalidation}: `}</b>
+                  <CopyPrice value={invalidationLevel} text={formatPrice(invalidationLevel)} field="invalidation" className="font-semibold tabular-nums text-[var(--signal-sell)]" />
+                  {invalidationNote ? <span key="note">{` ${invalidationNote}`}</span> : null}
+                </p>
+              ) : null}
+              {!proseHidden && (partialExitStrategy || hasStructuredExit) ? (
+                <p key="partial">
+                  <b className="font-semibold text-[var(--text-primary)]">{`${t.analysis.partialExit}: `}</b>
+                  {partialExitStrategy ?? [tp1ClosePercent !== null ? `TP1 ${Math.round(tp1ClosePercent)}%` : null, tp2ClosePercent !== null ? `TP2 ${Math.round(tp2ClosePercent)}%` : null, breakevenTrigger ? `${t.analysis.breakeven}: ${breakevenTrigger}` : null].filter(Boolean).join(' · ')}
+                </p>
+              ) : null}
+              {!proseHidden && alternativeScenario && !watchText?.planBRepeats ? (
+                <p key="planb">
+                  <b className="font-semibold text-[var(--text-primary)]">{`${t.analysis.planB}: `}</b>
+                  {alternativeScenario}
+                </p>
+              ) : null}
+              {sessionNote ? <p key="session" className="text-xs">{sessionNote}</p> : null}
+            </div>
+
+            {confluence ? (
+              <div key="confluence" className="mt-2.5">
+                <p className="text-[11px] font-semibold text-[var(--text-secondary)]">{t.analysis.confluence}</p>
+                <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-[var(--fill-2)] px-[9px] py-[5px] text-xs font-semibold tabular-nums text-[var(--text-primary)]">{confluence.display}</span>
+              </div>
+            ) : null}
+            </>
+          )}
+          </div>
+        </section>
+        )}
+          {!isWaitVerdict && !invalidTradePlan && tradeTone !== 'hold' ? (
+            <PositionSizingCalculator key="sizing" entry={entry} stopLoss={stopLoss} variant="card" />
+          ) : null}
+      {/* NO_TRADE com velas reais: os dois lados do preco, calculados pelo codigo. Analise antiga ou print: nada. */}
+      {quickTop ? null : levelMapCard}
+
+          {noTradeLayout && !quickTop ? readersCard : null}
+          {noTradeLayout && !quickTop ? inputsCard : null}
+          {/* Alertas do setup e o trade vindos do painel: com o topo curto fechado o alerta de um toque ja esta
+              no topo, entao so voltam com a analise completa aberta. */}
+          {sideInMain ? null : aside}
+    </>
   );
 
   return (
@@ -1399,8 +1708,9 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
       <section
         data-testid="result-hero"
         data-ask-slot=""
-        className="relative h-[540px] overflow-hidden rounded-[24px] bg-[var(--chart-bg)] text-[var(--panel-fg)] shadow-[0_30px_70px_rgba(10,10,15,0.22)] md:h-[620px]"
+        className={`relative overflow-hidden rounded-[24px] bg-[var(--chart-bg)] text-[var(--panel-fg)] shadow-[0_30px_70px_rgba(10,10,15,0.22)] ${phoneTop ? 'flex flex-col' : 'h-[540px] md:h-[620px]'}`}
       >
+        <div key="chart-box" className={phoneTop ? 'relative order-last mt-3.5 h-[380px] flex-none' : 'contents'}>
         {imageUrl ? (
           <img
             key={printTab === 'previous' && previousPrint ? 'img-prev' : 'img'}
@@ -1413,6 +1723,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
             {t.analysis.imageUnavailable}
           </div>
         )}
+        </div>
 
         {previousPrint && imageUrl ? (
           <div key="print-tabs" role="tablist" aria-label={t.analysis.chartAnalyzed} className="absolute right-3.5 top-3.5 z-[3] flex gap-1 rounded-[10px] bg-[var(--chart-chip)] p-[3px]">
@@ -1433,7 +1744,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
           </div>
         ) : null}
 
-        <div className={`absolute left-3.5 z-[3] max-w-[360px] rounded-[18px] border border-[var(--chart-glass-ring)] bg-[var(--chart-glass)] px-[18px] py-4 backdrop-blur-[14px] max-md:right-3.5 max-md:max-w-none ${previousPrint && imageUrl ? 'top-14 md:top-3.5' : 'top-3.5'}`}>
+        <div className={`z-[3] rounded-[18px] border border-[var(--chart-glass-ring)] bg-[var(--chart-glass)] px-[18px] py-4 backdrop-blur-[14px] ${phoneTop ? `relative mx-3.5 ${previousPrint && imageUrl ? 'mt-14' : 'mt-3.5'}` : `absolute left-3.5 max-w-[360px] max-md:right-3.5 max-md:max-w-none ${previousPrint && imageUrl ? 'top-14 md:top-3.5' : 'top-3.5'}`}`}>
           <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--panel-muted)]">
             <span key="sym" className="tabular-nums">{symbol} {timeframe}</span>
             {strongRead ? <span key="strong-dot" aria-hidden="true">·</span> : null}
@@ -1480,6 +1791,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
           </div>
         </div>
 
+        {phoneTop ? <div key="quick-phone" data-testid="quick-top-phone" className="relative z-[3] mx-3.5 mt-3.5">{quickTopSection}</div> : null}
         {/* Embaixo, dentro do grafico: a faixa do plano gravado. Sem plano, sem faixa. */}
         {stripEnter ? (
           <div key="strip-enter" data-testid="plan-strip" className="absolute inset-x-3 bottom-3 z-[3] grid grid-cols-[repeat(auto-fit,minmax(96px,1fr))] gap-2.5 rounded-2xl border border-[var(--chart-glass-ring)] bg-[var(--chart-glass)] px-3.5 py-3 tabular-nums backdrop-blur-[14px]">
@@ -1579,21 +1891,9 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
               ) : null}
             />
           ) : null}
-          {quickTop ? (
-            <section key="quick" data-testid="quick-top" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-[18px]">
-              <p data-testid={signalState === 'WATCH' ? 'watch-headline' : 'quick-reason'} className="text-base font-semibold leading-relaxed text-[var(--text-primary)]">{quickTop.reason}</p>
-              {quickTop.next ? <p key="next" data-testid="quick-next" className="mt-1 text-sm leading-relaxed tabular-nums text-[var(--text-secondary)]">{quickTop.next}</p> : null}
-              {quickAlertsFor && quickTop.levels.length > 0 ? (
-                <div key="alerts" data-testid="quick-alerts" className="mt-3 flex flex-wrap items-center gap-3">
-                  {/* Watch: o alerta automatico do plano (createWatchAlert), ligado ou com o botao; No trade: alerta de preco nos niveis. */}
-                  {quickTop.levels.map((level) => level.kind === 'watch' ? (
-                    <WatchPlanActions key={`watch-${level.price}`} analysisId={quickAlertsFor} level={level.price} price={formatPrice(level.price)} base={base} />
-                  ) : (
-                    <MapAlertButton key={`turn-${level.price}`} analysisId={quickAlertsFor} level={level.price} format={formatPrice} />
-                  ))}
-                </div>
-              ) : null}
-            </section>
+          {quickTop && !phoneTop ? quickTopSection : null}
+          {sideInMain ? (
+            <div key="quick-side" data-testid="quick-side" className="grid gap-3.5 empty:hidden lg:grid-cols-2 lg:items-start">{asideContent}</div>
           ) : null}
           {wrapFull(<>
           {/* Resumo executivo do Analysis.dc.html: a leitura, a linha do codigo e os chips do plano
@@ -1633,7 +1933,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
             ) : null}
           </section>
 
-          {noTradeLayout ? null : readersCard}
+          {noTradeLayout && !quickTop ? null : readersCard}
 
           {/* What would change my mind: entrada, onde a leitura morre, cenario alternativo e
               por que nao o outro lado, so com o que o motor gravou. Sem campo, sem cartao. */}
@@ -2112,275 +2412,17 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
         />
       )}
 
-      {noTradeLayout ? null : inputsCard}
+      {quickTop && sideChangeCard ? sideChangeCard : null}
+      {quickTop && levelMapCard ? levelMapCard : null}
+      {quickTop && watchSizingCard ? watchSizingCard : null}
+      {quickTop && watchChangesCard ? watchChangesCard : null}
+      {noTradeLayout && !quickTop ? null : inputsCard}
           </>)}
       {leftFooter}
         </div>
 
         <div data-testid="result-aside" className="flex w-full min-w-0 flex-col gap-3.5 empty:hidden lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:w-[360px] lg:flex-none lg:overflow-y-auto lg:overscroll-contain">
-        {/* Coluna direita do No trade e do Watch (Analysis.dc.html): o gatilho que mudaria a leitura e,
-            no lugar do "Send a new chart later" do modelo, o Follow setup que ja existe (09/12). */}
-        {isWaitVerdict && !watchClosed && !historicalPrint && sideChange ? (
-          <section key="side-change" data-testid="side-change" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
-            <p className="text-[11px] font-medium text-[var(--text-secondary)]">{r.sideChangeTitle}</p>
-            <p className="mt-1.5 text-sm font-semibold leading-relaxed text-[var(--text-primary)]">{sideChange}</p>
-            {signalState === 'NO_TRADE' ? <p key="note" className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">{r.sideNoTradeNote}</p> : null}
-            {followable ? (
-              <FollowSetupButton key="follow" analysisId={String(analysisData.id)} recommendation="WAIT" className="mt-3.5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--inverse-bg)] px-4 py-2.5 text-[13px] font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60" />
-            ) : null}
-          </section>
-        ) : null}
-        {/* Coluna direita do Watch (ResultWatch.dc.html, 11/12/2026), como no Enter now: Key levels
-            com copiar, Position size e Your trade ("I entered this plan"), depois o que mudaria
-            a leitura e o alerta do nivel. */}
-        {watchLayout && watchPlan && watchText && !watchClosed ? (
-          <WatchPlanCard
-            key="watch-plan"
-            plan={watchPlan}
-            levels={watchLevels}
-            currentPrice={currentPrice}
-            symbol={symbol}
-            formatPrice={formatPrice}
-            estimated={levelsEstimated}
-            pending={pendingEntry}
-            targetMoved={fullResponse.targetMoved === true && isWatchLevels(fullResponse.watchLevels)}
-            watch={analysisData.watch}
-            reach={analysisData.fullResponse?.watchReach ?? null}
-            quality={analysisData.fullResponse?.watchQuality ?? null}
-            condition={watchText.condition}
-            closed={false}
-            now={now}
-          />
-        ) : null}
-        {watchLayout && watchPlan && !watchClosed && isWatchLevels(watchLevels) ? (
-          <PositionSizingCalculator key="watch-sizing" entry={watchLevels.entry} stopLoss={watchLevels.stopLoss} variant="card" />
-        ) : null}
-        {watchLayout && watchPlan && !watchClosed && entryLogFor && isWatchLevels(watchLevels) ? (
-          <section key="watch-trade" id="your-trade" data-testid="watch-your-trade" className="scroll-mt-4 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
-            <p className="text-sm font-semibold text-[var(--text-primary)]">{t.trade.title}</p>
-            <WatchEntryLog analysisId={entryLogFor} plan="level" levels={watchLevels} entry={watchEntry} onChange={setWatchEntry} formatPrice={formatPrice} base={base} />
-          </section>
-        ) : null}
-        {/* Watch: "What changes the plan" vira o "What would change it" da coluna direita (Analysis.dc.html). */}
-        {watchLayout && watchText && !watchClosed ? (
-          <section key="watch-changes" data-testid="watch-changes" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
-                <p className="text-[11px] font-medium text-[var(--text-secondary)]">{r.sideChangeTitle}</p>
-                <dl className="mt-1.5 space-y-1.5 text-sm leading-relaxed">
-                  <div key="cancel">
-                    <dt className="inline font-semibold text-[var(--text-primary)]">{r.watch.cancelledIf}</dt>
-                    <dd className="ml-1 inline text-[var(--text-primary)]/85">{watchText.cancelled}</dd>
-                  </div>
-                  {watchText.oppositeLine ? (
-                    <div key="opposite">
-                      <dt className="inline font-semibold text-[var(--text-primary)]">{r.watch.opposite}</dt>
-                      <dd className="ml-1 inline text-[var(--text-primary)]/85">{watchText.oppositeLine}</dd>
-                    </div>
-                  ) : null}
-                </dl>
-              </section>
-        ) : null}
-        {/* Alerta do nivel do Watch na coluna direita, como o "Alerts for this setup" do modelo (09/12). */}
-        {watchLayout && watchPlan && !watchClosed && watchActionsFor && !(quickAlertsFor && quickTop?.levels.length) ? (
-          <section key="watch-alerts" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
-            <p className="text-sm font-semibold text-[var(--text-primary)]">{t.alerts.setupTitle}</p>
-            <WatchPlanActions analysisId={watchActionsFor} level={watchPlanLevel(watchPlan)} price={formatPrice(watchPlanLevel(watchPlan))} base={base} />
-          </section>
-        ) : null}
-        {/* Card de niveis so em BUY/SELL. No WAIT ele contradizia o veredito
-            (entrada, stop e alvos de um trade que a IA manda nao fazer) e alguem
-            podia operar esses precos. O plano de gatilhos acima substitui. */}
-        {/* Key levels do Analysis.dc.html, so em BUY/SELL. No WAIT ele contradizia o veredito
-            (entrada, stop e alvos de um trade que a IA manda nao fazer) e alguem podia operar
-            esses precos. Linha sem dado some. */}
-        {!isWaitVerdict && (
-        <section data-testid="levels-card" className="h-fit w-full rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 text-sm">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-[var(--text-primary)]">{t.analysis.levels}</h3>
-            {entryType ? <span key="etype" className="text-[11px] text-[var(--text-faint)]">{`${t.analysis.entryType}: ${entryType}`}</span> : null}
-          </div>
-          {levelsEstimated && (
-            <p data-testid="levels-estimated" className="mt-1 text-xs text-[var(--text-secondary)]">{r.levelsEstimated}</p>
-          )}
-          {entryWarnings.length > 0 ? (
-            <ul key="entry-warnings" className="mt-1.5 space-y-1">
-              {entryWarnings.map((item) => (
-                <li key={item} data-testid={`entry-warning-${item}`} className="flex items-start gap-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-                  <Info className="mt-0.5 h-3.5 w-3.5 flex-none text-[var(--text-faint)]" aria-hidden="true" />
-                  <span>{item === 2 ? r.entryWarningLocation : item === 7 ? r.entryWarningRoom : item === 8 ? r.entryWarningLate : item === 9 ? r.entryWarningTrend : item === 10 ? r.entryWarningForex : r.entryWarningNextTarget}</span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {profilesAvailable ? (
-            <div key="profile-tabs" role="tablist" aria-label={t.analysis.levels} className="mt-2.5 flex rounded-[11px] bg-[var(--fill-1)] p-[3px]">
-              {ENGINE_PROFILES.map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeProfile === key}
-                  onClick={() => setProfileTab(key)}
-                  className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${activeProfile === key ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-sm' : 'text-[var(--text-faint)] hover:text-[var(--text-primary)]'}`}
-                >
-                  {profileName(key)}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          <div className="mt-1.5">
-          {profilesAvailable && activeProfile !== ownProfile ? (() => {
-            // Outro perfil: o que o motor decidiu para ele na mesma leitura (so leitura, a decisao da conta nao muda).
-            const other = asRecord(profileRecords[activeProfile]);
-            const state = canonicalState(other.state);
-            const side = sideOf(other.direction);
-            const rows: Array<[string, unknown]> = [[t.analysis.entry, other.entry], [t.analysis.stopLoss, other.stopLoss], ['TP1', other.takeProfit1], ['TP2', other.takeProfit2]];
-            return (
-              <div key="other-profile" data-testid="profile-levels" className="space-y-1.5 rounded-xl border border-[var(--border-subtle)] p-3">
-                <p className="flex items-center gap-2 text-[13px] font-semibold text-[var(--text-primary)]">
-                  <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: stateDotColor(state, side) }} />
-                  {state ? signalStateLabel(t.analysis, state, side) : null}
-                </p>
-                {rows.map(([label, value]) => {
-                  const price = positivePriceOrNull(toNumber(value));
-                  return price === null ? null : (
-                    <div key={label} className="flex items-center gap-2 border-t border-[var(--border-subtle)] px-1 pt-1.5">
-                      <span className="text-[var(--text-secondary)]">{label}</span>
-                      <span className="ml-auto tabular-nums font-semibold text-[var(--text-primary)]">{formatPrice(price)}</span>
-                      <CopyPrice variant="icon" value={price} text={formatPrice(price)} field={label === 'TP1' ? 'tp1' : label === 'TP2' ? 'tp2' : label === t.analysis.entry ? 'entry' : 'stop'} />
-                    </div>
-                  );
-                })}
-              </div>
-            );
-          })() : (
-            <>
-            {signalState === 'ARMED' && entry !== null && !invalidTradePlan && (
-              <div data-testid="pending-order" className="rounded-md border border-[var(--border-accent)] bg-[var(--bg-overlay)] p-3 text-xs">
-                <p className="tabular-nums text-xs font-medium text-[var(--text-secondary)]">
-                  {r.pending.title}
-                </p>
-                <p className="mt-1 tabular-nums text-sm font-semibold text-[var(--text-primary)]">
-                  {r.pending.limitAt.replace('{price}', formatPrice(entry))}
-                </p>
-                <p className="mt-2 text-[var(--text-secondary)]">{r.pending.cancelIf}</p>
-                <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[var(--text-primary)]/85">
-                  {pendingInvalidation !== null && <li>{r.pending.cancelClose.replace('{price}', formatPrice(pendingInvalidation))}</li>}
-                  {pendingTarget !== null && <li>{r.pending.cancelTarget.replace('{price}', formatPrice(pendingTarget))}</li>}
-                  {watchPlan && <li>{r.pending.cancelExpiry.replace('{n}', String(watchPlan.validForCandles))}</li>}
-                </ul>
-              </div>
-            )}
-
-            <ul className="flex flex-col">
-              {([
-                ['current', t.analysis.currentPrice, currentPrice, null, 'text-[var(--text-secondary)]'],
-                ['entry', t.analysis.entry, entry, null, 'text-[var(--text-primary)]'],
-                ['stop', t.analysis.stopLoss, stopLoss, stopPercent === null ? null : `${formatSignedPercent(stopPercent)}${stopPips !== null ? ` · ${stopPips}p` : ''}`, 'text-[var(--signal-sell)]'],
-                ['tp1', 'TP1', takeProfit1, takeProfit1Percent === null ? null : `${formatPositivePercent(takeProfit1Percent)}${tp1Pips !== null ? ` · ${tp1Pips}p` : ''}`, 'text-[var(--signal-buy)]'],
-                ['tp2', 'TP2', takeProfit2, takeProfit2Percent === null ? null : `${formatPositivePercent(takeProfit2Percent)}${tp2Pips !== null ? ` · ${tp2Pips}p` : ''}`, 'text-[var(--signal-buy)]'],
-              ] as const).map(([field, label, value, note, tone]) => value === null ? null : (
-                <li key={field} className="flex items-center gap-2 border-b border-[var(--border-subtle)] py-2.5">
-                  <span className={`flex-1 text-[13px] ${tone}`}>{label}</span>
-                  <span className={`text-[15px] font-semibold tabular-nums ${tone}`}>{formatPrice(value)}</span>
-                  {note ? <span key="note" className="ml-1 text-[11px] tabular-nums text-[var(--text-faint)]">{note}</span> : null}
-                  <CopyPrice variant="icon" value={value} text={formatPrice(value)} field={field} className="ml-1" />
-                </li>
-              ))}
-            </ul>
-
-            {riskReward !== null ? (
-              <div key="rr-grid" className="mt-2.5 grid grid-cols-2 gap-1.5">
-                <div className="rounded-[10px] bg-[var(--bg-base)] px-3 py-2.5">
-                  <p className="text-[11px] text-[var(--text-secondary)]">{riskRewardLabel}</p>
-                  <p className={`text-base font-semibold tabular-nums ${riskRewardTone}`}>
-                    {`${formatNumber(riskReward, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })} : 1`}
-                  </p>
-                  {!invalidTradePlan && tradeTone !== 'hold' && (rrTp1 !== null || rrTp2 !== null) && (
-                    <p className="text-[10px] tabular-nums text-[var(--text-secondary)]">
-                      {[rrTp1 !== null ? `TP1 ${formatNumber(rrTp1, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })}` : null, rrTp2 !== null ? `TP2 ${formatNumber(rrTp2, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })}` : null]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </p>
-                  )}
-                  {riskRewardLow && (
-                    <p className="mt-0.5 text-[10px] font-semibold tabular-nums text-[var(--signal-sell)]">{r.rrBelowIdeal}</p>
-                  )}
-                </div>
-                {riskReward > 0 ? (
-                  <div key="be" className="rounded-[10px] bg-[var(--bg-base)] px-3 py-2.5">
-                    <p className="text-[11px] text-[var(--text-secondary)]">{r.breakEvenAt}</p>
-                    <p className="text-base font-semibold tabular-nums text-[var(--text-primary)]">{`${breakevenWinRate(riskReward)}%`}</p>
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-            {/* Empate (02/12/2026): so conta, 1 / (1 + R). Ensina o que o R exige, sem prometer acerto. */}
-            {riskReward !== null && riskReward > 0 ? (
-              <p data-testid="breakeven-line" className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
-                {r.breakeven
-                  .replace('{r}', formatNumber(riskReward, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }))
-                  .replace('{p}', String(breakevenWinRate(riskReward)))}
-              </p>
-            ) : null}
-
-            <div className="mt-2.5 flex flex-col gap-1.5 text-[13px] leading-relaxed text-[var(--text-secondary)] empty:hidden">
-              {/* Trava de coerencia: com R/R abaixo do ideal, nao exibir "entrar a mercado agora"
-                  (contradiz o aviso). Mostra orientacao de aguardar recuo. */}
-              {entryType && !invalidTradePlan && riskRewardLow && entryType.toLowerCase() === 'market' ? (
-                <p key="caution" className="text-[var(--signal-hold)]">{r.entryCautionRRLow}</p>
-              ) : entryCondition && !invalidTradePlan ? (
-                <p key="condition">{entryCondition}</p>
-              ) : null}
-              {invalidationLevel !== null && invalidationLevel > 0 ? (
-                <p key="inv">
-                  <b className="font-semibold text-[var(--signal-sell)]">{`${t.analysis.invalidation}: `}</b>
-                  <CopyPrice value={invalidationLevel} text={formatPrice(invalidationLevel)} field="invalidation" className="font-semibold tabular-nums text-[var(--signal-sell)]" />
-                  {invalidationNote ? <span key="note">{` ${invalidationNote}`}</span> : null}
-                </p>
-              ) : null}
-              {!proseHidden && (partialExitStrategy || hasStructuredExit) ? (
-                <p key="partial">
-                  <b className="font-semibold text-[var(--text-primary)]">{`${t.analysis.partialExit}: `}</b>
-                  {partialExitStrategy ?? [tp1ClosePercent !== null ? `TP1 ${Math.round(tp1ClosePercent)}%` : null, tp2ClosePercent !== null ? `TP2 ${Math.round(tp2ClosePercent)}%` : null, breakevenTrigger ? `${t.analysis.breakeven}: ${breakevenTrigger}` : null].filter(Boolean).join(' · ')}
-                </p>
-              ) : null}
-              {!proseHidden && alternativeScenario && !watchText?.planBRepeats ? (
-                <p key="planb">
-                  <b className="font-semibold text-[var(--text-primary)]">{`${t.analysis.planB}: `}</b>
-                  {alternativeScenario}
-                </p>
-              ) : null}
-              {sessionNote ? <p key="session" className="text-xs">{sessionNote}</p> : null}
-            </div>
-
-            {confluence ? (
-              <div key="confluence" className="mt-2.5">
-                <p className="text-[11px] font-semibold text-[var(--text-secondary)]">{t.analysis.confluence}</p>
-                <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-[var(--fill-2)] px-[9px] py-[5px] text-xs font-semibold tabular-nums text-[var(--text-primary)]">{confluence.display}</span>
-              </div>
-            ) : null}
-            </>
-          )}
-          </div>
-        </section>
-        )}
-          {!isWaitVerdict && !invalidTradePlan && tradeTone !== 'hold' ? (
-            <PositionSizingCalculator key="sizing" entry={entry} stopLoss={stopLoss} variant="card" />
-          ) : null}
-      {/* NO_TRADE com velas reais: os dois lados do preco, calculados pelo codigo. Analise antiga ou print: nada. */}
-      {signalState === 'NO_TRADE' && (analysisData.fullResponse?.aiLevel || (analysisData.fullResponse?.dataMode === 'real_data' && analysisData.fullResponse.levelMap)) ? (
-        <LevelMapCard
-          levelMap={analysisData.fullResponse?.dataMode === 'real_data' ? analysisData.fullResponse.levelMap ?? null : null}
-          aiLevel={analysisData.fullResponse?.aiLevel ?? null}
-          analysisId={analysisData.id ?? null}
-          alerts={alertsEnabled && !sample}
-          formatPrice={formatPrice}
-        />
-      ) : null}
-
-          {noTradeLayout ? readersCard : null}
-          {noTradeLayout ? inputsCard : null}
-          {aside}
+        {sideInMain ? null : asideContent}
         </div>
       </div>
     </div>

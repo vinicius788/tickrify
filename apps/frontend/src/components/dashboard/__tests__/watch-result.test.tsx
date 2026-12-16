@@ -103,7 +103,9 @@ describe('resultado do WATCH', () => {
     expect(text('watch-current')).toContain('27,832');
     const copies = [...screen.getByTestId('watch-plan').querySelectorAll('button')].map((b) => b.getAttribute('aria-label'));
     expect(copies).toEqual(['Copy price: 27,832', 'Copy price: 27,720', 'Copy price: 27,644', 'Copy price: 27,880', 'Copy price: 27,910']);
-    expect(screen.getByTestId('result-aside').textContent).toContain('Position calculator');
+    // Topo curto (16/12/2026): a calculadora detalha, entao mora na analise completa.
+    expect(screen.getByTestId('full-analysis').textContent).toContain('Position calculator');
+    expect(screen.getByTestId('result-aside').textContent).not.toContain('Position calculator');
   });
 
   it('venda: chip, linha e rotulos de venda', () => {
@@ -364,7 +366,9 @@ describe('topo curto do Watch e do No trade com alerta de um toque', () => {
     rtlRender(<LanguageProvider><MemoryRouter><AnalysisResult analysisData={result(long, { watchLevels: levels })} uploadedImage={null} alertsEnabled /></MemoryRouter></LanguageProvider>);
     const top = screen.getByTestId('quick-top');
     expect(text('watch-headline')).toBe('No entry at 27,832. Wait for a pullback to 27,710 to 27,730.');
-    expect(text('quick-next')).toBe('Look again when price reaches 27,730.');
+    expect(text('quick-next')).toBe('Look again when price reaches 27,730, the start of the zone. Entry 27,720.');
+    // Nenhum numero contradiz outro: a entrada do topo e a mesma da faixa do grafico.
+    expect(screen.getByTestId('plan-strip').textContent).toContain('27,720');
     expect(top.contains(screen.getByRole('button', { name: 'Alert me at 27,730' }))).toBe(true);
     expect(screen.queryByTestId('summary-card')).toBeNull();
   });
@@ -384,6 +388,54 @@ describe('topo curto do Watch e do No trade com alerta de um toque', () => {
     expect(text('quick-next')).toBe('Look again if a candle closes above 27,900 or below 27,700.');
     const buttons = screen.getByTestId('quick-alerts').querySelectorAll('button');
     expect([...buttons].map((b) => b.textContent)).toEqual(['Alert me at 27,900', 'Alert me at 27,700']);
+  });
+
+  it('analise completa fechada: sem coluna lateral; os niveis do Watch ficam logo abaixo do topo e o detalhe dentro da analise completa', () => {
+    rtlRender(<LanguageProvider><MemoryRouter><AnalysisResult analysisData={result(long, { watchLevels: levels })} uploadedImage={null} alertsEnabled /></MemoryRouter></LanguageProvider>);
+    expect(screen.getByTestId('result-aside').textContent).toBe('');
+    const side = screen.getByTestId('quick-side');
+    expect(side.contains(screen.getByTestId('watch-plan'))).toBe(true);
+    expect(screen.queryByTestId('watch-changes')).toBeNull();
+    expect(screen.queryByText('Position calculator')).toBeNull();
+    fireEvent.click(screen.getByTestId('full-analysis-toggle'));
+    expect(screen.queryByTestId('quick-side')).toBeNull();
+    expect(screen.getByTestId('result-aside').contains(screen.getByTestId('watch-plan'))).toBe(true);
+    const full = screen.getByTestId('full-analysis');
+    expect(full.contains(screen.getByTestId('watch-changes'))).toBe(true);
+    expect(full.textContent).toContain('Position calculator');
+  });
+
+  it('No trade: leitores, dados usados, o que mudaria e o mapa so na analise completa', () => {
+    const data = result(long, {
+      signalState: 'NO_TRADE',
+      codeSummary: { action: 'wait', waitReason: 'no_geometry', entry: null, stopLoss: null, takeProfit1: null, takeProfit2: null, level: null, turnsBuyAbove: 27900, turnsSellBelow: 27700, flippedFromPrior: false },
+    });
+    rtlRender(<LanguageProvider><MemoryRouter><AnalysisResult analysisData={data} uploadedImage={null} alertsEnabled aside={<div data-testid="panel-aside">Alerts for this setup</div>} /></MemoryRouter></LanguageProvider>);
+    expect(screen.getByTestId('result-aside').textContent).toBe('');
+    expect(screen.queryByTestId('side-change')).toBeNull();
+    // O alerta do painel volta so com a analise aberta: fechado, o alerta de um toque do topo basta.
+    expect(screen.queryByTestId('panel-aside')).toBeNull();
+    fireEvent.click(screen.getByTestId('full-analysis-toggle'));
+    expect(screen.getByTestId('result-aside').contains(screen.getByTestId('panel-aside'))).toBe(true);
+    const full = screen.getByTestId('full-analysis');
+    expect(full.contains(screen.getByTestId('side-change'))).toBe(true);
+    expect(screen.getByTestId('result-aside').querySelector('[data-testid=side-change]')).toBeNull();
+  });
+
+  it('celular: o topo curto fica logo abaixo do veredito, antes do grafico', () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: query === '(max-width: 767px)', media: query, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
+    try {
+      rtlRender(<LanguageProvider><MemoryRouter><AnalysisResult analysisData={result(long, { watchLevels: levels })} uploadedImage={null} alertsEnabled /></MemoryRouter></LanguageProvider>);
+      const hero = screen.getByTestId('result-hero');
+      const phone = screen.getByTestId('quick-top-phone');
+      expect(hero.contains(phone)).toBe(true);
+      expect(screen.getAllByTestId('quick-top')).toHaveLength(1);
+      const verdict = screen.getByTestId('signal-state');
+      expect(verdict.compareDocumentPosition(phone) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    } finally {
+      window.matchMedia = original;
+    }
   });
 
   it('No trade sem nivel: so o motivo, sem botao', () => {

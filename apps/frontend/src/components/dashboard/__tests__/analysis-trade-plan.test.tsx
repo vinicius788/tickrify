@@ -308,6 +308,7 @@ describe('C3 target labels and WAIT alias consistency', () => {
       Object.assign(data.fullResponse!.analysis!, { entryCondition: condition });
       const before = JSON.stringify(data);
       render(<LanguageProvider><AnalysisResult analysisData={data} uploadedImage={null} /></LanguageProvider>);
+      fireEvent.click(screen.getByTestId('full-analysis-toggle'));
       expect(screen.queryByTestId('levels-card')).toBeNull();
       expect(screen.getByText(condition)).toBeTruthy();
       expect(JSON.stringify(data)).toBe(before);

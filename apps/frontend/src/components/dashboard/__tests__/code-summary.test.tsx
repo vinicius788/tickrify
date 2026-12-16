@@ -232,10 +232,19 @@ describe('topo curto: buildQuickTop', () => {
     const plan = { direction: 'long' as const, triggerType: 'zone_reaction', zoneLow: 100, zoneHigh: 102 };
     const watch = (p: typeof plan, currentPrice: number) =>
       buildQuickTop({ state: 'WATCH', codeSummary: null, watchPlan: p, watchHeadline: 'No entry at 110. Wait for a pullback.', currentPrice }, reasons, r.quick, px);
-    expect(watch(plan, 110)).toEqual({ reason: 'No entry at 110. Wait for a pullback.', next: 'Look again when price reaches 102.00.', levels: [{ price: 102, kind: 'watch' }] });
+    expect(watch(plan, 110)).toEqual({ reason: 'No entry at 110. Wait for a pullback.', next: 'Look again when price reaches 102.00, the start of the zone.', levels: [{ price: 102, kind: 'watch' }] });
     expect(watch({ ...plan, direction: 'short', triggerType: 'breakout_close' } as never, 110).next).toBe('Look again after a candle closes below 100.00.');
     expect(watch({ ...plan, triggerType: 'breakout_close' }, 90).next).toBe('Look again after a candle closes above 102.00.');
     expect(watch(plan, 101)).toEqual({ reason: 'No entry at 110. Wait for a pullback.', next: null, levels: [] });
+  });
+
+  it('Watch: o topo repete a entrada da faixa do grafico e so a omite quando e o mesmo numero do alerta', () => {
+    const plan = { direction: 'long' as const, triggerType: 'zone_reaction', zoneLow: 100, zoneHigh: 102 };
+    const top = (watchEntry: number | null) =>
+      buildQuickTop({ state: 'WATCH', codeSummary: null, watchPlan: plan, watchEntry, watchHeadline: 'No entry at 110.', currentPrice: 110 }, reasons, r.quick, px);
+    expect(top(101).next).toBe('Look again when price reaches 102.00, the start of the zone. Entry 101.00.');
+    expect(top(102).next).toBe('Look again when price reaches 102.00, the start of the zone.');
+    expect(top(null).next).toBe('Look again when price reaches 102.00, the start of the zone.');
   });
 
   it('textos do topo curto nos 6 idiomas, sem travessao nem chave vazia', () => {

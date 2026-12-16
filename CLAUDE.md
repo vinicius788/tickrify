@@ -343,7 +343,10 @@ Detalhe de cada item: `_local/CLAUDE-historico-ate-2026-12-10.md` (grep pelo nom
   ativo pergunta se confere a operacao, atualiza ou faz nova (`POST /trades/match`).
 - **Topo curto do No trade e do Watch** (16/12, `buildQuickTop` em `lib/code-summary.ts`): 2 linhas (motivo do
   codigo ou linha do plano + onde olhar de novo pelos niveis gravados) e alerta de um toque; o resto fica em
-  "View full analysis" fechado. Sem nivel gravado, so o motivo. Enter now nao muda.
+  "View full analysis" fechado. Sem nivel gravado, so o motivo. Enter now nao muda. Fechado = sem coluna
+  lateral (niveis do Watch e alertas logo abaixo do topo; calculadora, leitores, dados e "What would change it"
+  so na analise completa). Watch cita a mesma entrada da faixa do grafico. Celular: topo dentro do grafico,
+  logo abaixo do veredito (`PHONE_QUERY`).
 - **Ask about this analysis** (`analysis-questions.service.ts`): explica a decisao
   gravada, sem imagem, teto 15 s; 3/analise e 10/dia gratis, 10 e 60 assinante.
 - **Por cima do resultado:** linha do empate (`breakevenWinRate`), Seu espelho
