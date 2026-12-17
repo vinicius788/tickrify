@@ -538,10 +538,20 @@ export interface AnalysisUsageResponse {
   billingManageable?: boolean;
   /** Trial de 3 dias (sem cartao). null/ausente = regra antiga ou assinante. */
   trial?: TrialUsage | null;
+  /** Plano Free (gratis esgotado): 1 analise de print a cada `everyDays` dias. */
+  freePlan?: FreePlanUsage | null;
   /** Trial recusado pelo anti-abuso (e-mail, rede); `message` vem do servidor. */
   trialBlocked?: { code: string; message: string } | null;
   /** Opiniao que vale analises: `available` = a conta ainda pode enviar (uma vez). */
   feedbackReward?: { available: boolean; analyses: number };
+}
+
+export interface FreePlanUsage {
+  /** A analise da semana esta livre agora. */
+  available: boolean;
+  /** Quando libera a proxima (null = livre ou presa por analise em andamento). */
+  nextAnalysisAt: string | null;
+  everyDays: number;
 }
 
 export type TrialPaywall = 'daily_limit' | 'day3_quota' | 'fourth_day' | 'expired';

@@ -37,16 +37,35 @@ export type MarketChatEvent =
   | { type: 'done'; ms_first_token: number | null; ms_total: number; tools_used: string[]; symbol: string | null; timeframe: string | null }
   | { type: 'error'; code: string }
   /** So na pergunta gratis: respondidas ate agora (a que falhou nao conta). */
-  | { type: 'free'; used: number; limit: number };
+  | ({ type: 'free' } & Partial<MarketChatFree>);
 
-export type MarketChatFree = { used: number; limit: number };
+/**
+ * Gratis de quem nao assina: `used`/`limit` = as 3 de boas-vindas da conta;
+ * depois delas, `dailyUsed`/`daily` = a pergunta do dia, que renova em `resetsAt`
+ * (meia-noite UTC).
+ */
+export type MarketChatFree = { used: number; limit: number; dailyUsed: number; daily: number; resetsAt: string | null };
 
-/** Contador das 3 perguntas gratis de quem nao assina (o servidor decide; a tela so mostra). */
+export function parseMarketChatFree(body: Partial<MarketChatFree>): MarketChatFree {
+  return {
+    used: Number(body.used) || 0,
+    limit: Number(body.limit) || 0,
+    dailyUsed: Number(body.dailyUsed) || 0,
+    daily: Number(body.daily) || 0,
+    resetsAt: typeof body.resetsAt === 'string' ? body.resetsAt : null,
+  };
+}
+
+/** Boas-vindas e a do dia usadas: so amanha (UTC) ou assinando. */
+export function marketChatFreeUsedUp(free: MarketChatFree | null): boolean {
+  return free !== null && free.limit > 0 && free.used >= free.limit && free.dailyUsed >= free.daily;
+}
+
+/** Contador das perguntas gratis de quem nao assina (o servidor decide; a tela so mostra). */
 export async function fetchMarketChatFree(token: string | null): Promise<MarketChatFree> {
   const response = await fetch(buildApiUrl('/api/market-chat/free'), { headers: token ? { Authorization: `Bearer ${token}` } : {} });
   if (!response.ok) throw new APIError(`market_chat_free_${response.status}`, response.status);
-  const body = (await response.json()) as Partial<MarketChatFree>;
-  return { used: Number(body.used) || 0, limit: Number(body.limit) || 0 };
+  return parseMarketChatFree((await response.json()) as Partial<MarketChatFree>);
 }
 
 export function loadMarketChat(): MarketTurn[] {

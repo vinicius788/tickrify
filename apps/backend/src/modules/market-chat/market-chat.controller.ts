@@ -9,7 +9,7 @@ import { MarketChatService, isDataFailure } from './market-chat.service';
 
 /**
  * POST /market-chat: assinante paga 1 Tick; quem nao assina usa uma das 3
- * perguntas gratis da conta. Resposta em text/event-stream (`delta`, `tool`,
+ * perguntas de boas-vindas da conta ou, depois delas, a gratis do dia (UTC). Resposta em text/event-stream (`delta`, `tool`,
  * `done`, `error` e, na gratis, `free` com o contador). Erro de acesso ou de
  * saldo sai ANTES do stream, como JSON normal (402 FREE_QUESTIONS_USED /
  * 400 INSUFFICIENT_TICKS).
@@ -33,7 +33,7 @@ export class MarketChatController {
     return { ok: true };
   }
 
-  /** Contador "X de 3 perguntas gratis" (so as respondidas). */
+  /** Contador das gratis: boas-vindas e a do dia (so as respondidas). */
   @Get('free')
   @UseGuards(AuthGuard)
   async free(@CurrentUser() user: { id?: string; clerkUserId: string }) {

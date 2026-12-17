@@ -15,6 +15,8 @@ import {
   historyForModel,
   isEvaluation,
   loadMarketChat,
+  marketChatFreeUsedUp,
+  parseMarketChatFree,
   saveMarketChat,
   streamMarketChat,
   warmMarketChat,
@@ -26,15 +28,18 @@ import {
 /**
  * Market chat (16/12/2026): cripto spot, numeros das velas da Binance, o modelo
  * so explica. Texto SEMPRE como texto (nunca HTML/markdown). Assinante paga 1
- * Tick por pergunta; quem nao assina tem 3 perguntas gratis na conta (17/12),
- * contadas no servidor. Usou as 3: campo bloqueado e o Paywall (vem pronto do
- * painel em `paywall`) embaixo da conversa.
+ * Tick por pergunta; quem nao assina tem 3 perguntas de boas-vindas na conta e,
+ * depois delas, 1 por dia UTC (plano Free, 17/12), contadas no servidor. Usou a
+ * do dia: campo bloqueado, "volte amanha" e o Paywall (vem pronto do painel em
+ * `paywall`) embaixo da conversa.
  */
 type Props = {
   eyebrow?: ReactNode;
   isSubscriber: boolean;
   planLoading: boolean;
   paywall: () => ReactNode;
+  /** Botao "See plans" ao lado do contador da pergunta do dia. */
+  onSeePlans?: () => void;
 };
 
 const newId = () => Math.random().toString(36).slice(2, 10);
@@ -76,7 +81,7 @@ function EvaluationCard({ data }: { data: MarketEvaluation }) {
   );
 }
 
-export default function MarketChatPage({ eyebrow, isSubscriber, planLoading, paywall }: Props) {
+export default function MarketChatPage({ eyebrow, isSubscriber, planLoading, paywall, onSeePlans }: Props) {
   const { t, language } = useLanguage();
   const m = t.marketChat;
   const { getToken } = useAuth();
@@ -116,10 +121,28 @@ export default function MarketChatPage({ eyebrow, isSubscriber, planLoading, pay
       alive = false;
     };
   }, [planLoading, isSubscriber]);
+  // Meia-noite UTC com a aba aberta: rele o contador (a pergunta do dia renovou).
+  const resetsAt = free?.resetsAt ?? null;
+  useEffect(() => {
+    if (!resetsAt || isSubscriber) return;
+    const delay = new Date(resetsAt).getTime() - Date.now();
+    if (!Number.isFinite(delay) || delay <= 0) return;
+    const timer = window.setTimeout(() => {
+      void tokenRef.current().then(fetchMarketChatFree).then(setFree).catch(() => undefined);
+    }, Math.min(delay + 1000, 2_147_483_647));
+    return () => window.clearTimeout(timer);
+  }, [resetsAt, isSubscriber]);
 
   if (planLoading) return <LoadingState label={m.title} />;
   const isFree = !isSubscriber;
-  const freeUsedUp = isFree && free !== null && free.limit > 0 && free.used >= free.limit;
+  const freeUsedUp = isFree && marketChatFreeUsedUp(free);
+  const freeLabel = !free
+    ? null
+    : free.used < free.limit
+      ? interpolate(m.freeCount, { used: Math.min(free.used, free.limit), limit: free.limit })
+      : free.dailyUsed < free.daily
+        ? t.freePlan.chatToday
+        : t.freePlan.chatTomorrow;
 
   const patch = (id: string, fn: (turn: MarketTurn) => MarketTurn) => setTurns((list) => list.map((x) => (x.id === id ? fn(x) : x)));
 
@@ -160,7 +183,7 @@ export default function MarketChatPage({ eyebrow, isSubscriber, planLoading, pay
           } else if (ev.type === 'error') {
             failed = ev.code;
           } else if (ev.type === 'free') {
-            setFree({ used: ev.used, limit: ev.limit });
+            setFree(parseMarketChatFree(ev));
           }
         },
       });
@@ -173,8 +196,10 @@ export default function MarketChatPage({ eyebrow, isSubscriber, planLoading, pay
         return;
       }
       if (code === 'FREE_QUESTIONS_USED') {
-        // O servidor recusou (outra aba ou contador velho): a pergunta some e o Paywall aparece.
-        setFree((value) => ({ used: value?.limit || 3, limit: value?.limit || 3 }));
+        // O servidor recusou (outra aba ou contador velho): a pergunta some, o
+        // contador e relido e o Paywall aparece.
+        setFree((value) => ({ used: value?.limit || 3, limit: value?.limit || 3, dailyUsed: value?.daily || 1, daily: value?.daily || 1, resetsAt: value?.resetsAt ?? null }));
+        void tokenRef.current().then(fetchMarketChatFree).then(setFree).catch(() => undefined);
         setTurns(turns);
         setBusy(false);
         return;
@@ -300,9 +325,16 @@ export default function MarketChatPage({ eyebrow, isSubscriber, planLoading, pay
             <span key={isFree ? 'note-free' : 'note'} className="text-[var(--text-ghost)]">
               {isFree ? m.footnoteFree : m.footnote}
             </span>
-            {isFree && free ? (
-              <span key="free-count" data-testid="market-free-count" className="shrink-0 font-medium tabular-nums text-[var(--text-secondary)]">
-                {interpolate(m.freeCount, { used: Math.min(free.used, free.limit), limit: free.limit })}
+            {isFree && freeLabel ? (
+              <span key="free-count" className="flex shrink-0 items-center gap-2">
+                <span data-testid="market-free-count" className="font-medium tabular-nums text-[var(--text-secondary)]">
+                  {freeLabel}
+                </span>
+                {free && free.used >= free.limit && onSeePlans ? (
+                  <button type="button" onClick={onSeePlans} className="font-semibold text-[var(--text-primary)] underline underline-offset-2">
+                    {t.freePlan.seePlans}
+                  </button>
+                ) : null}
               </span>
             ) : null}
           </div>

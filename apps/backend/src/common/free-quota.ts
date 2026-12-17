@@ -38,6 +38,14 @@
  * de um e-mail que ja usou o produto em outra conta tem cota ZERO (sem trial,
  * sem regra antiga, sem bonus). Vem antes de tudo; assinar continua liberado
  * porque todo chamador confere o acesso pago antes.
+ *
+ * PLANO FREE (17/12/2026): depois do gratis esgotado (`settledExhausted`: fim do
+ * trial, regra antiga usada ou ex-assinante), 1 analise por semana, para
+ * sempre: 7 dias corridos desde a ultima analise gratis CONCLUIDA. Falha nao
+ * conta; analise em andamento segura a vaga. `settledExhausted` continua true
+ * (historico, diario, alertas e o resto seguem so para quem assina); so
+ * `exhausted`/`remaining` passam a seguir a vaga da semana. Conta repetida do
+ * mesmo e-mail fica fora (cota zero, anti-abuso).
  */
 import { readFeedbackBonus } from './feedback-bonus';
 import { TRIAL_TOTAL_ANALYSES, computeTrialState, isRepeatEmailAccount, readTrial, type TrialState } from './trial';
@@ -50,6 +58,22 @@ export const FREE_TOTAL_LIMIT = 10;
  * historico, o diario e marcar resultado ficam para quem assina.
  */
 export const FREE_READABLE_ANALYSES = 3;
+
+export const FREE_PLAN_RULES = {
+  /** 1 analise de print a cada N dias corridos, contados da ultima gratis concluida. */
+  analysisEveryDays: 7,
+  /** Analise em andamento ha mais que isto e de processo morto: nao segura a vaga. */
+  inFlightMs: 15 * 60_000,
+} as const;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export type FreePlanState = {
+  /** A vaga da semana esta livre agora. */
+  available: boolean;
+  /** Quando a proxima libera (null = livre ou presa por analise em andamento). */
+  nextAnalysisAt: Date | null;
+};
 
 /** Recomendacoes que consomem um dos sinais gratis. O banco guarda o valor normalizado. */
 const SIGNAL_RECOMMENDATIONS = ['BUY', 'SELL'];
@@ -68,6 +92,12 @@ export type FreeQuotaCounter = {
       where: Record<string, unknown>;
       select: { createdAt: true; status: true };
     }) => Promise<Array<{ createdAt: Date; status: string }>>;
+    /** Para o plano Free. Sem ele (fakes antigos de teste) ninguem entra no Free. */
+    findFirst?: (args: {
+      where: Record<string, unknown>;
+      orderBy: { createdAt: 'desc' };
+      select: { createdAt: true };
+    }) => Promise<{ createdAt: Date } | null>;
   };
   $queryRawUnsafe?: <T = unknown>(query: string, ...values: unknown[]) => Promise<T>;
 };
@@ -99,14 +129,46 @@ export type FreeQuota = {
   formerSubscriber: boolean;
   /** Conta repetida do mesmo e-mail (normalizado): cota zero. */
   repeatEmail: boolean;
+  /** Plano Free (gratis esgotado): a vaga semanal. null = ainda no gratis inicial, assinante ou repetida. */
+  freePlan: FreePlanState | null;
 };
+
+type BaseFreeQuota = Omit<FreeQuota, 'freePlan'>;
 
 /**
  * Le a cota gratis. Consultas em sequencia (e nao Promise.all) de proposito:
  * tambem roda dentro da transacao serializavel do `enforceAccessAndCreate`,
  * que usa uma conexao so.
  */
-export async function getFreeQuota(prisma: FreeQuotaCounter, userId: string): Promise<FreeQuota> {
+export async function getFreeQuota(prisma: FreeQuotaCounter, userId: string, now: Date = new Date()): Promise<FreeQuota> {
+  const quota = await readBaseQuota(prisma, userId);
+  const findLast = prisma.analysis.findFirst?.bind(prisma.analysis);
+  if (quota.repeatEmail || !quota.settledExhausted || !findLast) return { ...quota, freePlan: null };
+  const freePlan = await readFreePlan(prisma, findLast, userId, now);
+  return { ...quota, freePlan, exhausted: !freePlan.available, remaining: freePlan.available ? 1 : 0 };
+}
+
+/** Vaga semanal do plano Free. Consultas em sequencia (roda dentro da transacao da reserva). */
+async function readFreePlan(
+  prisma: FreeQuotaCounter,
+  findLast: NonNullable<FreeQuotaCounter['analysis']['findFirst']>,
+  userId: string,
+  now: Date,
+): Promise<FreePlanState> {
+  const inFlight = await prisma.analysis.count({
+    where: { userId, isDemo: true, status: { notIn: ['failed', 'completed'] }, createdAt: { gt: new Date(now.getTime() - FREE_PLAN_RULES.inFlightMs) } },
+  });
+  const last = await findLast({
+    where: { userId, isDemo: true, status: 'completed' },
+    orderBy: { createdAt: 'desc' },
+    select: { createdAt: true },
+  });
+  const next = last?.createdAt ? new Date(new Date(last.createdAt).getTime() + FREE_PLAN_RULES.analysisEveryDays * DAY_MS) : null;
+  const waiting = next !== null && next.getTime() > now.getTime();
+  return { available: inFlight === 0 && !waiting, nextAnalysisAt: waiting ? next : null };
+}
+
+async function readBaseQuota(prisma: FreeQuotaCounter, userId: string): Promise<BaseFreeQuota> {
   if (prisma.$queryRawUnsafe && (await isRepeatEmailAccount({ $queryRawUnsafe: prisma.$queryRawUnsafe.bind(prisma) }, userId))) {
     return {
       signalsUsed: 0,
@@ -241,7 +303,7 @@ async function freeTradeChecks(prisma: FreeQuotaCounter, userId: string, since: 
 }
 
 /** Cota de quem esta em trial, no formato da cota gratis. null = sem trial. */
-async function getTrialQuota(prisma: FreeQuotaCounter, userId: string): Promise<FreeQuota | null> {
+async function getTrialQuota(prisma: FreeQuotaCounter, userId: string): Promise<BaseFreeQuota | null> {
   if (!prisma.$queryRawUnsafe || !prisma.analysis.findMany) return null;
   const row = await readTrial({ $queryRawUnsafe: prisma.$queryRawUnsafe.bind(prisma) }, userId);
   if (!row) return null;

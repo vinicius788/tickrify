@@ -10,20 +10,22 @@ import AnalysisCounter, { PLAN_LABELS, PLAN_TICKS } from '@/components/dashboard
  * (AnalysisCounter: renovacao, "Manage subscription", assinar).
  *
  * O numero e o que o servidor ja manda: assinante = saldo/ticks do plano;
- * trial = restantes hoje/limite de hoje; gratis = restantes/total.
+ * trial = restantes hoje/limite de hoje; gratis = restantes/total; plano Free =
+ * a analise da semana (0 ou 1 de 1).
  */
 type Meter = { label: string; value: number | null; max: number | null };
 
 function useMeter(): Meter | null {
   const { t } = useLanguage();
   const c = t.counter;
-  const { isUnlimited, plan, total, remaining, trial, isLoading, isUnavailable } = useAnalysisLimit();
+  const { isUnlimited, plan, total, remaining, trial, freePlan, isLoading, isUnavailable } = useAnalysisLimit();
   const { balance } = useTicks();
   if (isLoading || isUnavailable || !plan) return null;
   if (isUnlimited) {
     const max = PLAN_TICKS[plan] ?? 0;
     return { label: `${c.planPrefix} ${PLAN_LABELS[plan] ?? 'Pro'}`, value: Math.max(0, Math.floor(balance)), max: max > 0 ? max : null };
   }
+  if (freePlan) return { label: t.freePlan.name, value: freePlan.available ? 1 : 0, max: 1 };
   if (trial && trial.status !== 'ended') {
     return { label: c.trialTitle, value: Math.max(0, trial.remainingToday), max: Math.max(1, trial.limitToday) };
   }

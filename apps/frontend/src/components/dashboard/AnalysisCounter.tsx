@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useAuth } from "@clerk/clerk-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { useAnalysisLimit, type UserPlan } from "@/hooks/useAnalysisLimit";
+import { freePlanNoticeText, useAnalysisLimit, type UserPlan } from "@/hooks/useAnalysisLimit";
 import { useTicks } from "@/hooks/useTicks";
 import { Coins, Crown, Gift, TriangleAlert, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -30,7 +30,7 @@ export const PLAN_TICKS: Record<UserPlan, number> = {
 };
 
 const AnalysisCounter = () => {
-  const { isUnlimited, plan, total, used, remaining, totalUsed, totalLimit, trial, trialBlocked, formerSubscriber, billingManageable, isLoading, isUnavailable, retry } = useAnalysisLimit();
+  const { isUnlimited, plan, total, used, remaining, totalUsed, totalLimit, trial, freePlan, trialBlocked, formerSubscriber, billingManageable, isLoading, isUnavailable, retry } = useAnalysisLimit();
   const { balance } = useTicks();
   const { t } = useLanguage();
   const { getToken } = useAuth();
@@ -74,6 +74,28 @@ const AnalysisCounter = () => {
   // Trial de 3 dias: dia de uso e o que resta HOJE (o servidor decide tudo).
   if (!isUnlimited && trialBlocked) {
     return <Card className="surface-terminal-elevated border border-[var(--border-subtle)]"><CardContent className="p-4 text-xs text-[var(--text-secondary)]">{trialBlocked.message}</CardContent></Card>;
+  }
+  // Plano Free (gratis esgotado): a analise da semana, antes do trial encerrado e do ex-assinante.
+  if (!isUnlimited && freePlan) {
+    return (
+      <Card className="surface-terminal-elevated border border-[var(--border-subtle)]">
+        <CardContent className="space-y-3 p-4">
+          <div className="flex items-center gap-2">
+            <Gift className="h-4 w-4 text-[var(--accent-green)]" />
+            <span className="text-xs font-medium text-[var(--text-secondary)]">{t.freePlan.name}</span>
+          </div>
+          <p data-testid="counter-free-plan" className="text-xs leading-relaxed text-[var(--text-secondary)]">
+            <span key={freePlan.available ? 'open' : freePlan.nextAnalysisAt ?? 'running'}>{freePlanNoticeText(t.freePlan, freePlan)}</span>
+          </p>
+          <Link to="/dashboard/plans" onClick={() => track('upgrade_cta_clicked', { source: 'counter_free_plan', destination: 'plans' })}>
+            <Button size="sm" variant="outline" className="w-full">
+              <Crown className="mr-2 h-4 w-4" />
+              {c.viewPlans}
+            </Button>
+          </Link>
+        </CardContent>
+      </Card>
+    );
   }
   if (!isUnlimited && trial) {
     const ended = trial.status === 'ended';

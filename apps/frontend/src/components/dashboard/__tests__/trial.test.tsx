@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import AnalysisCounter from '@/components/dashboard/AnalysisCounter';
 import Paywall from '@/components/dashboard/Paywall';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
-import type { TrialUsage } from '@/lib/api';
+import type { FreePlanUsage, TrialUsage } from '@/lib/api';
 import { track } from '@/lib/analytics';
 
 vi.mock('@/lib/analytics', () => ({ track: vi.fn() }));
@@ -23,7 +23,9 @@ vi.mock('@/lib/ratings', () => ({ useTestimonials: () => [] }));
 vi.mock('@/components/dashboard/UpgradeVideo', () => ({ default: () => null }));
 
 let trial: TrialUsage | null = null;
-vi.mock('@/hooks/useAnalysisLimit', () => ({
+let freePlan: FreePlanUsage | null = null;
+vi.mock('@/hooks/useAnalysisLimit', async (importOriginal) => ({
+  freePlanNoticeText: (await importOriginal<typeof import('@/hooks/useAnalysisLimit')>()).freePlanNoticeText,
   useAnalysisLimit: () => ({
     isUnlimited: false,
     plan: 'free',
@@ -33,6 +35,7 @@ vi.mock('@/hooks/useAnalysisLimit', () => ({
     totalUsed: 0,
     totalLimit: 7,
     trial,
+    freePlan,
     isLoading: false,
   }),
 }));
@@ -112,8 +115,12 @@ describe('trial de 3 dias no painel', () => {
     expect(screen.getByText("You have used today's analyses")).toBeTruthy();
     expect(screen.getByText("Today's free analyses are used up. Your trial continues on your next day of use, within 7 days of starting, or subscribe to keep analyzing now.")).toBeTruthy();
     const cards = [...document.querySelectorAll('[data-plan]')];
-    expect(cards.map((card) => card.getAttribute('data-plan'))).toEqual(['weekly', 'monthly', 'yearly']);
-    const [weekly, monthly, yearly] = cards as HTMLElement[];
+    expect(cards.map((card) => card.getAttribute('data-plan'))).toEqual(['free', 'weekly', 'monthly', 'yearly']);
+    const [free, weekly, monthly, yearly] = cards as HTMLElement[];
+    expect(within(free).queryByText(/Recommended|Best value/)).toBeNull();
+    // "Start free" no Paywall: sem login, cadastro e volta no Market chat.
+    expect(within(free).getByRole('link', { name: 'Start free' }).getAttribute('href')).toBe('/sign-up?redirect_url=%2Fdashboard%2Fmarket');
+    expect(screen.getByTestId('plan-compare')).toBeTruthy();
     expect(within(monthly).getByText('Recommended')).toBeTruthy();
     expect(within(yearly).getByText('Best value')).toBeTruthy();
     expect(within(weekly).queryByText(/Recommended|Best value|Most popular/)).toBeNull();
@@ -133,7 +140,7 @@ describe('trial de 3 dias no painel', () => {
         </LanguageProvider>
       </MemoryRouter>,
     );
-    const [weekly, monthly, yearly] = [...document.querySelectorAll('[data-plan]')] as HTMLElement[];
+    const [, weekly, monthly, yearly] = [...document.querySelectorAll('[data-plan]')] as HTMLElement[];
     // 7,99 / 7 = 1,141; 29 / (365/12) = 0,953; 290 / 365 = 0,795.
     expect(within(weekly).getByText('$1.14/day')).toBeTruthy();
     expect(within(monthly).getByText('$0.95/day')).toBeTruthy();
@@ -155,7 +162,7 @@ describe('trial de 3 dias no painel', () => {
     render(
       <MemoryRouter>
         <LanguageProvider>
-          <Paywall surface="trades" onCheckout={onCheckout} plansHref="/dashboard/plans" />
+          <Paywall surface="journal" onCheckout={onCheckout} plansHref="/dashboard/plans" />
         </LanguageProvider>
       </MemoryRouter>,
     );
@@ -163,9 +170,9 @@ describe('trial de 3 dias no painel', () => {
     screen.getByRole('button', { name: 'Get yearly' }).click();
     screen.getByRole('button', { name: 'Start weekly' }).click();
     expect(onCheckout.mock.calls.map(([cycle]) => cycle)).toEqual(['monthly', 'yearly', 'weekly']);
-    expect(track).toHaveBeenCalledWith('pricing_plan_clicked', { plan: 'monthly', source: 'paywall', surface: 'trades' });
-    expect(track).toHaveBeenCalledWith('pricing_plan_clicked', { plan: 'annual', source: 'paywall', surface: 'trades' });
-    expect(track).toHaveBeenCalledWith('pricing_plan_clicked', { plan: 'weekly', source: 'paywall', surface: 'trades' });
+    expect(track).toHaveBeenCalledWith('pricing_plan_clicked', { plan: 'monthly', source: 'paywall', surface: 'journal' });
+    expect(track).toHaveBeenCalledWith('pricing_plan_clicked', { plan: 'annual', source: 'paywall', surface: 'journal' });
+    expect(track).toHaveBeenCalledWith('pricing_plan_clicked', { plan: 'weekly', source: 'paywall', surface: 'journal' });
   });
 
   it('paywall sem oferta de lancamento: nenhum preco riscado nem 1o mes (EARLY35 saiu em 23/11/2026)', () => {
@@ -179,5 +186,25 @@ describe('trial de 3 dias no painel', () => {
     expect(document.querySelector('s')).toBeNull();
     expect(document.body.textContent).not.toMatch(/EARLY\d|35\s?%/);
     expect(screen.getByRole('button', { name: 'Get monthly' })).toBeTruthy();
+  });
+});
+
+describe('contador da barra lateral no plano Free', () => {
+  afterEach(() => {
+    cleanup();
+    trial = null;
+    freePlan = null;
+  });
+
+  it('mostra a analise da semana (livre ou em quantos dias libera), nunca "0/3" nem "trial encerrado"', () => {
+    trial = day({ status: 'ended', paywall: 'expired', remainingToday: 0 });
+    freePlan = { available: false, nextAnalysisAt: new Date(Date.now() + 2 * 86_400_000 - 60_000).toISOString(), everyDays: 7 };
+    renderCounter();
+    expect(screen.getByTestId('counter-free-plan').textContent).toBe('1 free analysis per week. The next one unlocks in 2 days.');
+    expect(screen.queryByText(/\/3/)).toBeNull();
+    cleanup();
+    freePlan = { available: true, nextAnalysisAt: null, everyDays: 7 };
+    renderCounter();
+    expect(screen.getByTestId('counter-free-plan').textContent).toBe("1 free analysis per week. This week's is ready to use.");
   });
 });

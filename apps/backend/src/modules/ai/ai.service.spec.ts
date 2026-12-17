@@ -58,8 +58,16 @@ const VALID_PNG_DATA_URL = `data:image/png;base64,${Buffer.from([
  */
 function setFreeQuota(
   prisma: any,
-  q: { signals: number; total?: number; inFlight?: number; allTime?: number },
+  q: { signals: number; total?: number; inFlight?: number; allTime?: number; lastFreeAt?: Date | null },
 ) {
+  // Plano Free: ultima gratis concluida (padrao: ontem, vaga da semana usada).
+  const lastFreeAt = q.lastFreeAt === undefined ? new Date(Date.now() - 86_400_000) : q.lastFreeAt;
+  const findFirst = prisma.analysis.findFirst.getMockImplementation?.() ?? (async () => null);
+  prisma.analysis.findFirst.mockImplementation(async (args: any) =>
+    args?.orderBy?.createdAt === 'desc' && args?.where?.isDemo === true && args?.select?.createdAt
+      ? lastFreeAt ? { createdAt: lastFreeAt } : null
+      : findFirst(args),
+  );
   const inFlight = q.inFlight ?? 0;
   const total = q.total ?? q.signals + inFlight;
   prisma.analysis.count.mockImplementation(async ({ where }: { where: Record<string, any> }) => {
@@ -689,17 +697,14 @@ describe('AiService access enforcement', () => {
     expect(response.errorCode).toBeNull();
   });
 
-  it('bloqueia depois de 3 sinais (BUY/SELL) grátis → DEMO_LIMIT_REACHED', async () => {
-    setFreeQuota(prisma, { signals: 3 });
+  it('depois de 3 sinais (BUY/SELL) grátis com a análise da semana usada → FREE_PLAN_WEEKLY_USED (402)', async () => {
+    const last = new Date(Date.now() - 2 * 86_400_000);
+    setFreeQuota(prisma, { signals: 3, lastFreeAt: last });
 
-    try {
-      await service.createAnalysis('usr_1', undefined, VALID_PNG_DATA_URL);
-      throw new Error('Expected DEMO_LIMIT_REACHED exception');
-    } catch (error) {
-      expect(error).toBeInstanceOf(ForbiddenException);
-      const response = (error as ForbiddenException).getResponse() as { code?: string };
-      expect(response?.code).toBe('DEMO_LIMIT_REACHED');
-    }
+    await expect(service.createAnalysis('usr_1', undefined, VALID_PNG_DATA_URL)).rejects.toMatchObject({
+      status: 402,
+      response: { code: 'FREE_PLAN_WEEKLY_USED', everyDays: 7, nextAnalysisAt: new Date(last.getTime() + 7 * 86_400_000).toISOString() },
+    });
 
     // Gate atômico: contagem + criação dentro da MESMA transação.
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
@@ -707,13 +712,67 @@ describe('AiService access enforcement', () => {
     expect(prisma.analysis.create).not.toHaveBeenCalled();
   });
 
-  it('bloqueia com 10 análises grátis no total, mesmo sem nenhum sinal', async () => {
+  it('10 análises grátis no total, mesmo sem nenhum sinal, também caem no plano Free', async () => {
     setFreeQuota(prisma, { signals: 0, total: 10 });
 
-    await expect(service.createAnalysis('usr_1', undefined, VALID_PNG_DATA_URL)).rejects.toBeInstanceOf(
-      ForbiddenException,
-    );
+    await expect(service.createAnalysis('usr_1', undefined, VALID_PNG_DATA_URL)).rejects.toMatchObject({
+      status: 402,
+      response: { code: 'FREE_PLAN_WEEKLY_USED' },
+    });
     expect(prisma.analysis.create).not.toHaveBeenCalled();
+  });
+
+  describe('plano Free (gratis esgotado)', () => {
+    beforeEach(() => {
+      (getAiQueueReadiness as jest.Mock).mockResolvedValue(QUEUE_ONLINE);
+      (getAiQueue as jest.Mock).mockReturnValue({ add: jest.fn().mockResolvedValue(undefined) });
+      captureServer.mockClear();
+    });
+
+    it('1 análise liberada 7 dias depois da última grátis, sem Tick, e avisa free_plan_limit_reached', async () => {
+      setFreeQuota(prisma, { signals: 3, lastFreeAt: new Date(Date.now() - 8 * 86_400_000) });
+      prisma.user.findUnique.mockResolvedValue({ id: 'usr_1', email: 'trader@example.com', clerkUserId: 'clerk_1' });
+
+      await service.createAnalysis('usr_1', undefined, VALID_PNG_DATA_URL);
+
+      expect(prisma.analysis.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ isDemo: true }) }));
+      expect(ticksService.debitTicks).not.toHaveBeenCalled();
+      await new Promise((r) => setImmediate(r));
+      expect(captureServer).toHaveBeenCalledWith('clerk_1', 'free_plan_limit_reached', { feature: 'print_analysis' }, {});
+    });
+
+    it('a 2a da semana é recusada; análise que falhou não conta (a vaga continua livre)', async () => {
+      // A que falhou nao entra em "ultima concluida": a vaga segue livre.
+      setFreeQuota(prisma, { signals: 3, lastFreeAt: new Date(Date.now() - 9 * 86_400_000) });
+      await service.createAnalysis('usr_1', undefined, VALID_PNG_DATA_URL);
+      expect(prisma.analysis.create).toHaveBeenCalledTimes(1);
+
+      prisma.analysis.create.mockClear();
+      setFreeQuota(prisma, { signals: 3, lastFreeAt: new Date() });
+      await expect(service.createAnalysis('usr_1', undefined, VALID_PNG_DATA_URL)).rejects.toMatchObject({ status: 402 });
+      expect(prisma.analysis.create).not.toHaveBeenCalled();
+    });
+
+    it('/usage manda a vaga da semana; recursos pagos continuam travados', async () => {
+      const last = new Date(Date.now() - 3 * 86_400_000);
+      setFreeQuota(prisma, { signals: 3, lastFreeAt: last });
+      expect(await service.getUsage('usr_1')).toMatchObject({
+        freeLocked: true,
+        canAnalyze: false,
+        remaining: 0,
+        freePlan: { available: false, everyDays: 7, nextAnalysisAt: new Date(last.getTime() + 7 * 86_400_000).toISOString() },
+      });
+      setFreeQuota(prisma, { signals: 3, lastFreeAt: new Date(Date.now() - 8 * 86_400_000) });
+      expect(await service.getUsage('usr_1')).toMatchObject({ freeLocked: true, canAnalyze: true, remaining: 1, freePlan: { available: true, nextAnalysisAt: null } });
+      await expect(service.isFreeLocked('usr_1')).resolves.toBe(true);
+      await expect(service.listAnalysesInRange('usr_1', new Date('2026-09-01T00:00:00Z'), new Date('2026-10-01T00:00:00Z'))).rejects.toMatchObject({ status: 402 });
+      await expect(service.setTradeNote('usr_1', 'an_1', { note: 'x' })).rejects.toMatchObject({ status: 402 });
+    });
+
+    it('antes de esgotar o grátis não há plano Free no /usage', async () => {
+      setFreeQuota(prisma, { signals: 1 });
+      expect((await service.getUsage('usr_1')).freePlan).toBeNull();
+    });
   });
 
   it('análise em andamento conta: 2 sinais + 1 rodando bloqueiam a próxima', async () => {
@@ -961,11 +1020,12 @@ describe('AiService access enforcement', () => {
     };
     const range = [new Date('2026-09-01T00:00:00Z'), new Date('2026-10-01T00:00:00Z')] as const;
 
-    it('diario, resultado e favorito respondem 402 free_quota_exhausted', async () => {
+    it('diario responde 402 free_quota_exhausted; resultado e favorito (My Trades) ficam abertos', async () => {
       setFreeQuota(prisma, { signals: 3 });
       await expect402(service.listAnalysesInRange('usr_1', ...range));
-      await expect402(service.setOutcome('usr_1', 'an_1', { outcome: 'tp1' }));
-      await expect402(service.setFavorite('usr_1', 'an_1', true));
+      const codeOf = (e: any) => e?.response?.code ?? null;
+      expect(codeOf(await service.setOutcome('usr_1', 'an_1', { outcome: 'tp1' }).catch((e) => e))).not.toBe('free_quota_exhausted');
+      expect(codeOf(await service.setFavorite('usr_1', 'an_1', true).catch((e) => e))).not.toBe('free_quota_exhausted');
     });
 
     it('historico: so as 3 ultimas concluidas, sem paginacao', async () => {

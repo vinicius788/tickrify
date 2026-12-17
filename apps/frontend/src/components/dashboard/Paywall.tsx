@@ -16,7 +16,7 @@ import type { BillingCycle } from '@/lib/stripe';
  * `upgrade_cta_clicked`, `upgrade_clicked`, `checkout_started`) para o funil
  * separar "acabou a analise gratis" de "quis abrir o diario".
  */
-export type PaywallSurface = 'new_analysis' | 'trades' | 'journal' | 'history' | 'setups' | 'alerts' | 'watching' | 'market_chat';
+export type PaywallSurface = 'new_analysis' | 'journal' | 'history' | 'setups' | 'alerts' | 'watching' | 'market_chat';
 
 interface PaywallProps {
   surface: PaywallSurface;
@@ -46,9 +46,9 @@ interface PaywallProps {
 }
 
 /**
- * Paywall UNICO do painel (05/10/2026): nova analise, My Trades, diario e
- * historico usam este componente, cada um com a sua `surface`. Antes so a nova
- * analise tinha paywall, com texto fixo em ingles.
+ * Paywall UNICO do painel (05/10/2026): nova analise, diario e historico usam
+ * este componente, cada um com a sua `surface`. Antes so a nova analise tinha
+ * paywall, com texto fixo em ingles.
  *
  * O preview e ESTATICO e borrado: NAO roda a IA. Por isso o texto nunca pode
  * dizer que existe uma analise pronta deste grafico (dizia "Your read is ready"
@@ -88,7 +88,6 @@ const Paywall = ({ surface, onCheckout, unlockPending = false, plansHref, childr
             : p.titleArea;
   const areaDescription: Record<PaywallSurface, string> = {
     new_analysis: p.descNewAnalysis,
-    trades: p.descTrades,
     journal: p.descJournal,
     history: p.descHistory,
     setups: p.descSetups,
@@ -105,9 +104,7 @@ const Paywall = ({ surface, onCheckout, unlockPending = false, plansHref, childr
         ? dailyLimitDescription
         : variant === 'trial_ended' && surface === 'new_analysis'
           ? p.descTrialEnded
-          : variant === 'trial_ended' && surface === 'trades'
-            ? p.descTradesTrial
-            : areaDescription[surface];
+          : areaDescription[surface];
   // Sem numero de exemplo: os valores sao barras borradas (o formato, nunca um preco).
   const preview: Array<{ label: string; width: string; tone: string }> = [
     { label: p.previewScenario, width: '34px', tone: 'var(--fill-5)' },

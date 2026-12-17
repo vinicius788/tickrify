@@ -5,7 +5,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { BinanceSpot, parseKlines } from './binance-spot';
 import { MarketChatDto } from './market-chat.dto';
 import { MarketChatController } from './market-chat.controller';
-import { MarketChatService, runChat, type ChatEvent } from './market-chat.service';
+import { MarketChatService, canAskFree, freeStanding, runChat, type ChatEvent } from './market-chat.service';
 import { MarketTools, guessFromText } from './market-tools';
 
 const kline = (t: number) => [t, '1', '2', '0.5', '1.5', '10', t + 1, '0', 1, '0', '0', '0'];
@@ -158,16 +158,16 @@ describe('MarketChatDto', () => {
   });
 });
 
-/** Banco falso so com a tabela MarketChatFreeQuestion (as 4 consultas do servico). */
+/** Banco falso so com a tabela MarketChatFreeQuestion (as consultas do servico). */
 function fakeFreeDb() {
   const rows: Array<{ id: string; userId: string; answeredAt: Date | null; createdAt: Date }> = [];
   const sql = (strings: TemplateStringsArray) => strings.join('?');
   const db: Record<string, any> = {
     rows,
     $queryRaw: jest.fn(async (strings: TemplateStringsArray, ...v: any[]) => {
-      const text = sql(strings);
-      if (text.includes('"createdAt" >')) return [{ n: rows.filter((r) => r.userId === v[0] && (r.answeredAt || r.createdAt > v[1])).length }];
-      return [{ n: rows.filter((r) => r.userId === v[0] && r.answeredAt).length }];
+      // freeRead: v = [inicio do dia, inicio do dia, userId, corte das em voo].
+      const valid = rows.filter((r) => r.userId === v[2] && (r.answeredAt || r.createdAt > v[3]));
+      return [{ before: valid.filter((r) => r.createdAt < v[0]).length, today: valid.filter((r) => r.createdAt >= v[1]).length }];
     }),
     $executeRaw: jest.fn(async (strings: TemplateStringsArray, ...v: any[]) => {
       const text = sql(strings);
@@ -200,7 +200,7 @@ function chatSetup(paid: boolean) {
     for (const ev of replies.shift() ?? []) yield ev;
   });
   const ask = () => controller.ask({ id: 'u1', clerkUserId: 'clerk_1' }, { messages: [{ role: 'user', content: 'BTC?' }], lang: 'pt' }, res as any);
-  const events = () => res.chunks.map((c) => JSON.parse(c.slice(5)) as { type: string; used?: number; limit?: number });
+  const events = () => res.chunks.map((c) => JSON.parse(c.slice(5)) as { type: string; used?: number; limit?: number; dailyUsed?: number });
   return { db, ai, ticks, service, controller, res, replies, ask, events };
 }
 
@@ -231,13 +231,13 @@ describe('Market chat: assinante x perguntas gratis', () => {
     expect(mockCapture).not.toHaveBeenCalled();
     await s.ask();
     expect(s.ticks.debitTicks).not.toHaveBeenCalled();
-    expect(s.events().filter((e) => e.type === 'free')).toEqual([
-      { type: 'free', used: 1, limit: 3 },
-      { type: 'free', used: 2, limit: 3 },
-      { type: 'free', used: 3, limit: 3 },
+    expect(s.events().filter((e) => e.type === 'free').map((e) => [e.used, e.limit, e.dailyUsed])).toEqual([
+      [1, 3, 0],
+      [2, 3, 0],
+      [3, 3, 0],
     ]);
     expect(mockCapture).toHaveBeenCalledWith('clerk_1', 'market_chat_free_limit_reached', { limit: 3 });
-    await expect(s.service.freeQuota('u1')).resolves.toEqual({ used: 3, limit: 3 });
+    await expect(s.service.freeQuota('u1')).resolves.toMatchObject({ used: 3, limit: 3, dailyUsed: 0, daily: 1 });
   });
 
   it('falha do modelo ou da Binance nao gasta a cota gratis', async () => {
@@ -253,26 +253,61 @@ describe('Market chat: assinante x perguntas gratis', () => {
     await s.ask();
     expect(s.db.rows).toHaveLength(0);
     expect(s.events().filter((e) => e.type === 'free').map((e) => e.used)).toEqual([0, 0, 0]);
-    await expect(s.service.freeQuota('u1')).resolves.toEqual({ used: 0, limit: 3 });
+    await expect(s.service.freeQuota('u1')).resolves.toMatchObject({ used: 0, limit: 3, dailyUsed: 0 });
   });
 
-  it('4a pergunta e recusada pelo servidor (402) antes do modelo, mesmo se a tela mandar', async () => {
+  it('depois das 3 de boas-vindas: 1 por dia; a 2a do dia e recusada (402) antes do modelo', async () => {
     const s = chatSetup(false);
     await s.service.onModuleInit();
-    s.replies.push([DONE], [DONE], [DONE], [DONE]);
-    for (let i = 0; i < 3; i++) await s.ask();
+    s.replies.push([DONE], [DONE], [DONE], [DONE], [DONE]);
+    for (let i = 0; i < 4; i++) await s.ask();
+    expect(s.events().filter((e) => e.type === 'free').map((e) => [e.used, e.dailyUsed])).toEqual([[1, 0], [2, 0], [3, 0], [3, 1]]);
+    expect(mockCapture).toHaveBeenCalledWith('clerk_1', 'free_plan_limit_reached', { feature: 'market_chat' });
     const calls = (s.service.answer as jest.Mock).mock.calls.length;
-    await expect(s.ask()).rejects.toMatchObject({ status: 402, response: { code: 'FREE_QUESTIONS_USED', used: 3, limit: 3 } });
+    await expect(s.ask()).rejects.toMatchObject({ status: 402, response: { code: 'FREE_QUESTIONS_USED', used: 3, limit: 3, dailyUsed: 1, daily: 1 } });
     expect((s.service.answer as jest.Mock).mock.calls.length).toBe(calls);
-    expect(s.db.rows).toHaveLength(3);
+    expect(s.db.rows).toHaveLength(4);
     expect(s.ticks.debitTicks).not.toHaveBeenCalled();
   });
 
-  it('pergunta gratis em voo conta no limite (duas abas ao mesmo tempo nao passam de 3)', async () => {
+  it('a pergunta do dia renova a meia-noite UTC; falha nao gasta a do dia', async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-17T22:00:00Z'), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    try {
+      const s = chatSetup(false);
+      await s.service.onModuleInit();
+      s.replies.push([DONE], [DONE], [DONE], [{ type: 'error', code: 'model_timeout' }], [DONE]);
+      for (let i = 0; i < 5; i++) await s.ask();
+      // 3 de boas-vindas + a do dia (a que falhou nao contou).
+      expect(s.db.rows).toHaveLength(4);
+      await expect(s.ask()).rejects.toMatchObject({ status: 402 });
+      await expect(s.service.freeQuota('u1')).resolves.toMatchObject({ dailyUsed: 1, resetsAt: '2026-12-18T00:00:00.000Z' });
+
+      jest.setSystemTime(new Date('2026-12-18T00:00:01Z'));
+      await expect(s.service.freeQuota('u1')).resolves.toMatchObject({ used: 3, dailyUsed: 0 });
+      s.replies.push([DONE]);
+      await s.ask();
+      expect(s.db.rows).toHaveLength(5);
+      await expect(s.ask()).rejects.toMatchObject({ status: 402 });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('pergunta gratis em voo conta no limite (duas abas ao mesmo tempo nao passam de 3 + 1 do dia)', async () => {
     const s = chatSetup(false);
     await s.service.onModuleInit();
-    const charges = await Promise.all([1, 2, 3, 4].map(() => s.service.charge('u1').then((c) => c, (e) => e)));
-    expect(charges.filter((c) => c?.kind === 'free')).toHaveLength(3);
+    const charges = await Promise.all([1, 2, 3, 4, 5].map(() => s.service.charge('u1').then((c) => c, (e) => e)));
+    expect(charges.filter((c) => c?.kind === 'free')).toHaveLength(4);
     expect(charges.filter((c) => c?.status === 402)).toHaveLength(1);
+  });
+
+  it('freeStanding: boas-vindas de dias anteriores e a do dia', () => {
+    const now = new Date('2026-12-17T10:00:00Z');
+    expect(freeStanding(0, 2, now)).toMatchObject({ used: 2, dailyUsed: 0 });
+    expect(freeStanding(1, 3, now)).toMatchObject({ used: 3, dailyUsed: 1 });
+    expect(freeStanding(5, 0, now)).toMatchObject({ used: 3, dailyUsed: 0 });
+    expect(canAskFree(freeStanding(5, 0, now))).toBe(true);
+    expect(canAskFree(freeStanding(5, 1, now))).toBe(false);
+    expect(canAskFree(freeStanding(0, 4, now))).toBe(false);
   });
 });

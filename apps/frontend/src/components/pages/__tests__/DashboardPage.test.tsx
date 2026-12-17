@@ -49,7 +49,8 @@ vi.mock('@/lib/analytics', async (importOriginal) => ({
   track: (...args: unknown[]) => mockTrack(...args),
 }));
 
-vi.mock('@/hooks/useAnalysisLimit', () => ({
+vi.mock('@/hooks/useAnalysisLimit', async (importOriginal) => ({
+  freePlanNoticeText: (await importOriginal<typeof import('@/hooks/useAnalysisLimit')>()).freePlanNoticeText,
   useAnalysisLimit: () => mockUseAnalysisLimit(),
   useIncrementAnalysis: () => mockUseIncrementAnalysis(),
 }));
@@ -1253,16 +1254,33 @@ describe('DashboardPage', () => {
       { id: 'r-2', status: 'completed', symbol: 'XAUUSD', timeframe: '4H', recommendation: 'SELL', createdAt: new Date().toISOString() },
     ];
 
-    it('My Trades abre com o paywall e as ultimas analises so para leitura', async () => {
+    it('My Trades fica aberto no plano Free (sem paywall)', async () => {
       mockUseAnalysisLimit.mockReturnValue(locked);
       mockUseAPIClient.mockReturnValue(makeApiClient({ listAnalyses: vi.fn().mockResolvedValue(recent) }));
       renderDashboard('/dashboard/trades');
 
-      expect(await screen.findByText('Assine para continuar com acesso às suas análises e operações')).toBeTruthy();
-      expect(screen.queryByText('My trades')).toBeNull();
-      const row = await findInMain('link', /BTCUSD/);
-      expect(row.getAttribute('href')).toBe('/dashboard/analysis/r-1');
-      expect(mockTrack).toHaveBeenCalledWith('upgrade_cta_viewed', { source: 'paywall', surface: 'trades' });
+      expect(await screen.findByText('My trades')).toBeTruthy();
+      expect(mockTrack).not.toHaveBeenCalledWith('upgrade_cta_viewed', expect.anything());
+    });
+
+    it('plano Free com a analise da semana livre: aviso e area de envio aberta', async () => {
+      mockUseAnalysisLimit.mockReturnValue({ ...locked, remaining: 1, freePlan: { available: true, nextAnalysisAt: null, everyDays: 7 } });
+      mockUseAPIClient.mockReturnValue(makeApiClient({ listAnalyses: vi.fn().mockResolvedValue(recent) }));
+      renderDashboard('/dashboard/new');
+
+      expect(await screen.findByText('1 análise grátis por semana. A desta semana está liberada.')).toBeTruthy();
+      expect(screen.getByText('start-with-image')).toBeTruthy();
+    });
+
+    it('plano Free com a analise da semana usada: diz em quantos dias libera e mostra o paywall', async () => {
+      const next = new Date(Date.now() + 3 * 86_400_000 - 60_000).toISOString();
+      mockUseAnalysisLimit.mockReturnValue({ ...locked, freePlan: { available: false, nextAnalysisAt: next, everyDays: 7 } });
+      mockUseAPIClient.mockReturnValue(makeApiClient({ listAnalyses: vi.fn().mockResolvedValue(recent) }));
+      renderDashboard('/dashboard/new');
+
+      expect(await screen.findByText('1 análise grátis por semana. A próxima libera em 3 dias.')).toBeTruthy();
+      expect(screen.queryByText('start-with-image')).toBeNull();
+      expect(screen.getByText('Suas análises grátis acabaram')).toBeTruthy();
     });
 
     it('diario abre com o paywall, sem buscar os dados', async () => {

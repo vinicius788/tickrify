@@ -414,6 +414,8 @@ export type FunnelEvent =
   | 'report_send_failed'
   // Clique num plano { plan: weekly|monthly|annual, source: pricing_page|paywall|upgrade_modal|last_free_result, surface }.
   | 'pricing_plan_clicked'
+  // "Start free" no cartao Free { source: pricing_page|plans|paywall, surface }.
+  | 'free_plan_started'
   | 'upgrade_cta_clicked'
   | 'upgrade_clicked'
   // Disparado quando a Stripe DEVOLVEU a URL do checkout, nao no clique.

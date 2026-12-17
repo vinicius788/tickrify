@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth, useUser } from '@clerk/clerk-react';
-import { apiClient, type TrialUsage } from '@/lib/api';
+import { apiClient, type FreePlanUsage, type TrialUsage } from '@/lib/api';
 import { setPlanContext } from '@/lib/analytics';
+import { interpolate, type Translations } from '@/lib/i18n';
 
 export type UserPlan = 'free' | 'starter' | 'pro' | 'elite' | 'weekly';
 
@@ -30,6 +31,8 @@ interface AnalysisLimitData {
   billingManageable: boolean;
   /** Trial de 3 dias (sem cartao). null = regra antiga ou assinante. */
   trial: TrialUsage | null;
+  /** Plano Free (gratis esgotado): a analise da semana. null = fora do Free. */
+  freePlan: FreePlanUsage | null;
   /** Trial recusado pelo anti-abuso: mensagem do servidor para mostrar. */
   trialBlocked: { code: string; message: string } | null;
   /** Conta sem assinatura que ainda nao enviou a opiniao que vale analises. */
@@ -42,6 +45,14 @@ interface AnalysisLimitData {
 }
 
 const FREE_LIMIT = 3;
+
+/** Texto do plano Free: "1 analise gratis por semana" e em quantos dias libera a proxima. */
+export function freePlanNoticeText(copy: Translations['freePlan'], freePlan: FreePlanUsage, now = Date.now()): string {
+  if (freePlan.available) return copy.analysisAvailable;
+  if (!freePlan.nextAnalysisAt) return copy.analysisRunning;
+  const days = Math.max(1, Math.ceil((new Date(freePlan.nextAnalysisAt).getTime() - now) / 86_400_000));
+  return days === 1 ? copy.analysisNextOne : interpolate(copy.analysisNext, { days });
+}
 const ANALYSIS_REFRESH_EVENT = 'tickrify:analysis-created';
 const USAGE_REFRESH_EVENT = 'tickrify:usage-refresh';
 const retryUsage = () => window.dispatchEvent(new Event(USAGE_REFRESH_EVENT));
@@ -80,6 +91,7 @@ export function useAnalysisLimit(): AnalysisLimitData {
   const [formerSubscriber, setFormerSubscriber] = useState(false);
   const [billingManageable, setBillingManageable] = useState(false);
   const [trial, setTrial] = useState<TrialUsage | null>(null);
+  const [freePlan, setFreePlan] = useState<FreePlanUsage | null>(null);
   const [trialBlocked, setTrialBlocked] = useState<{ code: string; message: string } | null>(null);
   const [feedbackRewardAvailable, setFeedbackRewardAvailable] = useState(false);
   // Começa carregando: o backend (Render hiberna) pode levar segundos a confirmar
@@ -140,6 +152,7 @@ export function useAnalysisLimit(): AnalysisLimitData {
       setFormerSubscriber(usage.formerSubscriber === true);
       setBillingManageable(usage.billingManageable === true);
       setTrial(usage.trial ?? null);
+      setFreePlan(usage.freePlan ?? null);
       setTrialBlocked(usage.trialBlocked ?? null);
       setFeedbackRewardAvailable(usage.feedbackReward?.available === true);
       // Só marca resolvido em caso de sucesso — assim canAnalyze fica travado até
@@ -180,6 +193,14 @@ export function useAnalysisLimit(): AnalysisLimitData {
   }, [trial, refreshLimits]);
 
   useEffect(() => {
+    if (!freePlan?.nextAnalysisAt) return;
+    const delay = new Date(freePlan.nextAnalysisAt).getTime() - Date.now();
+    if (!Number.isFinite(delay) || delay <= 0) return;
+    const timer = window.setTimeout(() => void refreshLimits(), Math.min(delay + 1000, 2_147_483_647));
+    return () => window.clearTimeout(timer);
+  }, [freePlan, refreshLimits]);
+
+  useEffect(() => {
     if (!user) {
       setPlanContext(null);
       setAnalysisCount(0);
@@ -189,6 +210,7 @@ export function useAnalysisLimit(): AnalysisLimitData {
       setFormerSubscriber(false);
       setBillingManageable(false);
       setTrial(null);
+      setFreePlan(null);
       setTrialBlocked(null);
       setFeedbackRewardAvailable(false);
       setUserPlan('free');
@@ -215,6 +237,7 @@ export function useAnalysisLimit(): AnalysisLimitData {
       formerSubscriber: false,
       billingManageable: false,
       trial: null,
+      freePlan: null,
       trialBlocked: null,
       feedbackRewardAvailable: false,
       isLoading: false,
@@ -241,6 +264,7 @@ export function useAnalysisLimit(): AnalysisLimitData {
       formerSubscriber: false,
       billingManageable: false,
       trial: null,
+      freePlan: null,
       trialBlocked: null,
       feedbackRewardAvailable: false,
       isLoading: true,
@@ -256,9 +280,13 @@ export function useAnalysisLimit(): AnalysisLimitData {
   const totalCapHit = !isUnlimited && freeTotal !== null && freeTotal.used >= freeTotal.limit;
   // Trial: o servidor ja diz quanto resta HOJE (0 com o dia ou o trial esgotado).
   const activeTrial = isUnlimited ? null : trial;
+  // Plano Free: o servidor diz se a analise da semana esta livre (vale mais que o trial encerrado).
+  const activeFreePlan = isUnlimited ? null : freePlan;
   const remaining = isUnlimited
     ? Infinity
-    : activeTrial
+    : activeFreePlan
+      ? activeFreePlan.available ? 1 : 0
+      : activeTrial
       ? activeTrial.remainingToday
       : trialBlocked || formerSubscriber
         ? 0
@@ -281,6 +309,7 @@ export function useAnalysisLimit(): AnalysisLimitData {
     formerSubscriber: !isUnlimited && formerSubscriber,
     billingManageable: isUnlimited && billingManageable,
     trial: activeTrial,
+    freePlan: activeFreePlan,
     trialBlocked: isUnlimited ? null : trialBlocked,
     feedbackRewardAvailable: !isUnlimited && feedbackRewardAvailable,
     isLoading: false,

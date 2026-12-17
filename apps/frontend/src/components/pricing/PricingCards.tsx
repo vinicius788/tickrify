@@ -1,18 +1,20 @@
 import { errorText } from '@/lib/i18n/messages';
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@clerk/clerk-react";
 import { CheckoutError, createCheckoutSession, getCheckoutStatus, getSubscription, type BillingCycle, type Currency, type PlanType } from "../../lib/stripe";
-import { Link } from "react-router-dom";
-import { Check as CheckIcon, Loader2 } from "lucide-react";
+import { Link, useInRouterContext } from "react-router-dom";
+import { Check as CheckIcon, Loader2, Minus } from "lucide-react";
 import { buildApiUrl, warmupPaymentsApi } from "../../lib/api";
 import { getReferralCoupon, isAffiliateCode, saveReferralCoupon } from "../../lib/attribution";
 import { track } from "../../lib/analytics";
 import { useToast } from "../../hooks/use-toast";
-import { planFigures, useFounderOffer, useLocalPrices, type PlanFigures } from "@/hooks/useFoundingOffer";
+import { FREE_PLAN, formatPrice, planFigures, useFounderOffer, useLocalPrices, type PlanFigures } from "@/hooks/useFoundingOffer";
 import { interpolate, LOCALES, type Language, type Translations } from "@/lib/i18n";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import {
   FOUNDER_CODE_PATTERN,
+  MARKET_CHAT_PATH,
+  MARKET_CHAT_SIGNUP_URL,
   authUrlForCheckout,
   clearCheckoutIntent,
   loadCheckoutIntent,
@@ -491,10 +493,105 @@ const PLAN_EVENT_NAME: Record<BillingCycle, "weekly" | "monthly" | "annual"> = {
 export type PlanGridSource = "pricing_page" | "paywall";
 
 /**
- * Os tres cartoes de preco (17/12/2026): semanal de ancora, mensal no meio,
- * maior, "Recommended" e botao principal, anual com a economia contra 12
- * mensais. Numeros de `planFigures` (precos e Ticks do checkout). A mesma grade
- * serve a /pricing (`site`), os Planos do painel e o Paywall (`app`).
+ * "Start free" do cartao Free: sem login vai ao cadastro e volta no Market chat;
+ * logado vai direto. Dentro do roteador e um Link (sem recarregar a pagina);
+ * fora dele (testes da /pricing sem roteador), um link comum.
+ */
+function StartFreeLink({ className, label, onClick }: { className: string; label: string; onClick: () => void }) {
+  const { isSignedIn } = useAuth();
+  const to = isSignedIn ? MARKET_CHAT_PATH : MARKET_CHAT_SIGNUP_URL;
+  if (useInRouterContext()) {
+    return (
+      <Link to={to} onClick={onClick} className={className} data-testid="start-free">
+        {label}
+      </Link>
+    );
+  }
+  return (
+    <a href={to} onClick={onClick} className={className} data-testid="start-free">
+      {label}
+    </a>
+  );
+}
+
+/**
+ * Tabela embaixo dos cartoes: Free x semanal x mensal x anual. Numeros do Free
+ * de `FREE_PLAN` (os limites do backend); dos pagos, dos Ticks de `planFigures`.
+ * O que e so de quem paga fica "Not included" no Free.
+ */
+function PlanCompareTable({ fig, variant }: { fig: ReturnType<typeof planFigures>; variant: "site" | "app" }) {
+  const { t } = useLanguage();
+  const f = t.freePlan;
+  const chrome = t.pricingChrome;
+  const yes = <CheckIcon className="mx-auto h-4 w-4 text-[var(--signal-buy)]" aria-label={f.included} role="img" />;
+  const no = <Minus className={`mx-auto h-4 w-4 ${variant === "site" ? "text-[var(--s-mute)]" : "text-[var(--text-faint)]"}`} aria-label={f.notIncluded} role="img" />;
+  const paidOnly = (label: string) => ({ label, cells: [no, yes, yes, yes] as ReactNode[] });
+  const rows: Array<{ label: string; cells: ReactNode[] }> = [
+    {
+      label: f.rowQuestions,
+      cells: [
+        interpolate(f.freeQuestions, { welcome: FREE_PLAN.welcomeQuestions, daily: FREE_PLAN.dailyQuestions }),
+        interpolate(f.paidWeekly, { ticks: fig.weekly.questions }),
+        interpolate(f.paidMonthly, { ticks: fig.monthly.questions }),
+        interpolate(f.paidMonthly, { ticks: fig.yearly.questions }),
+      ],
+    },
+    {
+      label: f.rowAnalyses,
+      cells: [
+        interpolate(f.freeAnalyses, { weekly: FREE_PLAN.analysesPerWeek }),
+        interpolate(f.paidWeekly, { ticks: fig.weekly.analyses }),
+        interpolate(f.paidMonthly, { ticks: fig.monthly.analyses }),
+        interpolate(f.paidMonthly, { ticks: fig.yearly.analyses }),
+      ],
+    },
+    { label: f.rowTrades, cells: [yes, yes, yes, yes] },
+    paidOnly(f.rowAlerts),
+    paidOnly(f.rowHistory),
+    paidOnly(f.rowWatching),
+    paidOnly(f.rowDeep),
+    paidOnly(f.rowAsk),
+    paidOnly(f.rowStrategy),
+  ];
+  const site = variant === "site";
+  const border = site ? "border-[var(--s-hair)]" : "border-[var(--border-subtle)]";
+  const muted = site ? "text-[var(--s-body)]" : "text-[var(--text-secondary)]";
+  return (
+    <div className={site ? "mx-auto mt-10 w-full max-w-[1080px]" : "rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4"}>
+      <h3 className={site ? "text-center text-2xl font-semibold tracking-[-0.03em]" : "text-base font-bold text-[var(--text-primary)]"}>{f.compareTitle}</h3>
+      <div className="mt-4 overflow-x-auto">
+        <table data-testid="plan-compare" className="w-full min-w-[560px] border-collapse text-left text-sm">
+          <thead>
+            <tr className={`border-b ${border}`}>
+              <th scope="col" className={`py-2.5 pr-3 font-medium ${muted}`}>{f.feature}</th>
+              {[f.name, chrome.weekly, chrome.monthly, chrome.yearly].map((name) => (
+                <th key={name} scope="col" className="px-2 py-2.5 text-center font-semibold">{name}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.label} className={`border-b ${border} last:border-b-0`}>
+                <th scope="row" className={`py-2.5 pr-3 font-normal ${muted}`}>{row.label}</th>
+                {row.cells.map((cell, i) => (
+                  <td key={i} className="px-2 py-2.5 text-center tabular-nums">{cell}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className={`mt-3 text-xs leading-relaxed ${muted}`}>{f.sharedTicks}</p>
+    </div>
+  );
+}
+
+/**
+ * Os cartoes de preco (17/12/2026): Free a esquerda, sem destaque; semanal de
+ * ancora; mensal maior, "Recommended" e botao principal; anual com a economia
+ * contra 12 mensais. Numeros de `planFigures` (precos e Ticks do checkout) e de
+ * `FREE_PLAN`. Embaixo, a tabela que compara os quatro. A mesma grade serve a
+ * /pricing (`site`), os Planos do painel e o Paywall (`app`).
  */
 export function PlanCardGrid({
   variant,
@@ -542,11 +639,37 @@ export function PlanCardGrid({
     onSelect(cycle);
   };
   const usage = (f: PlanFigures) => interpolate(c.usage, { questions: f.questions, analyses: f.analyses });
+  const free = t.freePlan;
+  const freePrice = formatPrice(0, local.currency, language);
+  const freePoints = [
+    interpolate(free.questions, { welcome: FREE_PLAN.welcomeQuestions, daily: FREE_PLAN.dailyQuestions }),
+    interpolate(free.analyses, { weekly: FREE_PLAN.analysesPerWeek }),
+    free.trades,
+  ];
+  const startFree = () =>
+    track("free_plan_started", { source: surface === "plans" ? "plans" : source, surface });
 
   if (variant === "site") {
     return (
       <div>
         <div className="site-plans">
+          <div data-plan="free" className="site-plan-card">
+            <div className="site-plan-card-head">
+              <span>{free.name}</span>
+            </div>
+            <div className="site-price">
+              <b>{freePrice}</b>
+              <span>{free.per}</span>
+            </div>
+            <p className="site-plan-perday">{free.noCard}</p>
+            <ul>
+              {freePoints.map((point) => (
+                <li key={point}><Check />{point}</li>
+              ))}
+            </ul>
+            <StartFreeLink className="site-btn site-btn-block site-btn-glass" label={free.cta} onClick={startFree} />
+            <p className="site-plan-fine">{free.note}</p>
+          </div>
           {cards.map((card) => {
             const main = card.cycle === "monthly";
             const isBusy = busy === card.cycle;
@@ -585,13 +708,38 @@ export function PlanCardGrid({
             <div key={item}>{item}</div>
           ))}
         </div>
+        <PlanCompareTable fig={fig} variant="site" />
       </div>
     );
   }
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)_minmax(0,1fr)] lg:items-center">
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,0.92fr)_minmax(0,1fr)_minmax(0,1.12fr)_minmax(0,1fr)] xl:items-center">
+        <div data-plan="free" className="flex flex-col rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 text-[var(--text-primary)]">
+          <span className="text-base font-bold">{free.name}</span>
+          <div className="mt-3 flex items-baseline gap-1.5">
+            <b className="tk-display text-[34px] leading-none tabular-nums">{freePrice}</b>
+            <span className="text-sm text-[var(--text-secondary)]">{free.per}</span>
+          </div>
+          <p className="mt-1.5 text-[13px] text-[var(--text-secondary)]">{free.noCard}</p>
+          <ul className="mt-4 flex flex-1 flex-col gap-2 text-sm leading-snug">
+            {freePoints.map((point) => (
+              <li key={point} className="flex items-start gap-2">
+                <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--signal-buy)]" aria-hidden="true" />
+                <span>{point}</span>
+              </li>
+            ))}
+          </ul>
+          {manageHref ? null : (
+            <StartFreeLink
+              className="mt-5 inline-flex h-11 w-full items-center justify-center rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)]"
+              label={free.cta}
+              onClick={startFree}
+            />
+          )}
+          <p className="mt-2.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">{free.note}</p>
+        </div>
         {cards.map((card) => {
           const main = card.cycle === "monthly";
           const isBusy = busy === card.cycle;
@@ -675,6 +823,7 @@ export function PlanCardGrid({
       </div>
       <p className="px-1 text-xs leading-relaxed text-[var(--text-secondary)]">{c.tickExplainer}</p>
       <p className="px-1 text-xs font-medium text-[var(--text-primary)]">{c.trust.join(" · ")}</p>
+      <PlanCompareTable fig={fig} variant="app" />
     </div>
   );
 }

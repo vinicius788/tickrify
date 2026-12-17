@@ -173,6 +173,12 @@ export function localPricesFrom(data: PublicPrices | null, language: Language, t
  * em `stripe.config.ts`). O anual credita 200 por mes, como o mensal.
  */
 export const PLAN_TICKS: Record<PricedCycle, number> = { weekly: 25, monthly: 200, yearly: 200 };
+/**
+ * Plano Free (17/12/2026), contas sem assinatura depois do teste. Backend:
+ * `MARKET_CHAT_RULES.freeQuestions`/`freeDaily` (market-chat.service.ts) e
+ * `FREE_PLAN_RULES.analysisEveryDays` (common/free-quota.ts): 1 analise a cada 7 dias.
+ */
+export const FREE_PLAN = { welcomeQuestions: 3, dailyQuestions: 1, analysesPerWeek: 1 } as const;
 /** Custo em Ticks (backend: `tick-packages.ts` e `market-chat.service.ts`). */
 export const TICK_COST = { quickAnalysis: 1, deepAnalysis: 3, marketChatQuestion: 1 } as const;
 const CYCLE_DAYS: Record<PricedCycle, number> = { weekly: 7, monthly: 365 / 12, yearly: 365 };

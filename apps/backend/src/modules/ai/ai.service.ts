@@ -52,7 +52,7 @@ import {
   prepareIncomingImage,
 } from '../../common/utils/image-storage';
 import { isProductionRuntime } from '../../common/utils/runtime-env';
-import { FREE_READABLE_ANALYSES, getFreeQuota, hadEndedSubscription } from '../../common/free-quota';
+import { FREE_PLAN_RULES, FREE_READABLE_ANALYSES, getFreeQuota, hadEndedSubscription } from '../../common/free-quota';
 import { FEEDBACK_RULES, readFeedbackBonus } from '../../common/feedback-bonus';
 import { TrialService } from './trial.service';
 import { TradesService } from './trades.service';
@@ -949,9 +949,9 @@ export class AiService implements OnModuleInit {
   /**
    * Marca/desmarca uma análise como favorita (filtro Favoritas do My Trades). Owner-checked.
    * Mesmo padrão tolerante do setOutcome: SQL isolado, nunca derruba nada.
+   * Aberto no plano Free (My Trades sempre liberado, 17/12/2026).
    */
   async setFavorite(userId: string, id: string, isFavorite: boolean) {
-    if (await this.isFreeLocked(userId)) throw this.freeLockedError();
     const analysis = await this.prisma.analysis.findFirst({
       where: { id, userId },
       select: { id: true },
@@ -1072,13 +1072,13 @@ export class AiService implements OnModuleInit {
   /**
    * Registra o resultado de uma análise (TP1/TP2/Stop/BE/aberto + P&L manual).
    * Owner-checked. Usa SQL isolado e tolera a ausência das colunas (sem derrubar nada).
+   * Aberto no plano Free (My Trades sempre liberado, 17/12/2026).
    */
   async setOutcome(
     userId: string,
     id: string,
     input: { outcome: string | null; pnlPercent?: number | null; pnlAmount?: number | null },
   ) {
-    if (await this.isFreeLocked(userId)) throw this.freeLockedError();
     // Ownership check usando o modelo Prisma padrão (colunas garantidas).
     const analysis = await this.prisma.analysis.findFirst({
       where: { id, userId },
@@ -1279,6 +1279,14 @@ export class AiService implements OnModuleInit {
         freeLocked,
         // Ex-assinante com bonus da opiniao por usar ainda pode analisar.
         formerSubscriber: quota.formerSubscriber && quota.remaining <= 0,
+        // Plano Free (gratis esgotado): 1 analise de print a cada 7 dias.
+        freePlan: quota.freePlan
+          ? {
+              available: quota.freePlan.available,
+              nextAnalysisAt: quota.freePlan.nextAnalysisAt?.toISOString() ?? null,
+              everyDays: FREE_PLAN_RULES.analysisEveryDays,
+            }
+          : null,
         feedbackReward: { available: feedbackRewardAvailable, analyses: FEEDBACK_RULES.bonusAnalyses },
         trial: trialState
           ? {
@@ -1853,6 +1861,9 @@ export class AiService implements OnModuleInit {
         async (tx) => {
           const quota = await getFreeQuota(tx, userId);
 
+          if (quota.exhausted && quota.freePlan) {
+            throw this.freePlanError(quota.freePlan.nextAnalysisAt);
+          }
           if (quota.exhausted && quota.trial) {
             this.trial.paywallShown(userId, quota.trial);
             throw this.trial.blockedError(quota.trial);
@@ -1861,7 +1872,7 @@ export class AiService implements OnModuleInit {
             throw new ForbiddenException(this.DEMO_LIMIT_ERROR);
           }
 
-          return tx.analysis.create({
+          const created = await tx.analysis.create({
             data: {
               userId,
               imageUrl: rowData.imageUrl,
@@ -1871,11 +1882,14 @@ export class AiService implements OnModuleInit {
               isDemo: true,
             },
           });
+          return { created, freePlan: quota.freePlan !== null };
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
 
-      return { isDemo: true, analysis };
+      // Plano Free: esta e a analise da semana; a proxima so em 7 dias.
+      if (analysis.freePlan) void trackUserActivity(this.prisma, userId, 'free_plan_limit_reached', { feature: 'print_analysis' });
+      return { isDemo: true, analysis: analysis.created };
     } catch (error) {
       if (error instanceof ForbiddenException) {
         // Limite grátis atingido → e-mail de recuperação (1x por usuário, fire-and-forget).
@@ -1939,6 +1953,19 @@ export class AiService implements OnModuleInit {
   private async isAdmin(userId: string): Promise<boolean> {
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
     return String(user?.role || '').toLowerCase() === 'admin';
+  }
+
+  /** Plano Free: a analise da semana ja foi usada. A tela mostra quando libera a proxima. */
+  freePlanError(nextAnalysisAt: Date | null) {
+    return new HttpException(
+      {
+        code: 'FREE_PLAN_WEEKLY_USED',
+        nextAnalysisAt: nextAnalysisAt?.toISOString() ?? null,
+        everyDays: FREE_PLAN_RULES.analysisEveryDays,
+        message: 'Your free analysis for this week is used. Subscribe to keep analyzing.',
+      },
+      HttpStatus.PAYMENT_REQUIRED,
+    );
   }
 
   freeLockedError() {

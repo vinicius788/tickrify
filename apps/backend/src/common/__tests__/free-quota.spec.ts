@@ -166,3 +166,59 @@ describe('bonus da opiniao na regra antiga', () => {
     expect(await getFreeQuota(granted, 'u1')).toMatchObject({ formerSubscriber: true, remaining: 2, exhausted: false, settledExhausted: false });
   });
 });
+
+describe('plano Free: 1 analise de print por semana depois do gratis esgotado', () => {
+  const NOW = new Date('2026-12-17T12:00:00Z');
+  const daysAgo = (d: number) => new Date(NOW.getTime() - d * 24 * 60 * 60 * 1000);
+  /** Mesmo banco falso, com o findFirst (ultima gratis concluida) que o plano Free le. */
+  function freeDb(rows: Array<Partial<Row>>) {
+    const base = db(rows);
+    const full = rows.map((r) => ({ userId: 'u1', isDemo: true, status: 'completed', recommendation: 'WAIT', createdAt: new Date('2026-09-10T00:00:00Z'), ...r }));
+    return {
+      ...base,
+      analysis: {
+        ...base.analysis,
+        findFirst: jest.fn(async ({ where }: { where: Record<string, unknown> }) => {
+          const hit = full.filter((r) => matches(r, where)).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+          return hit ? { createdAt: hit.createdAt } : null;
+        }),
+      },
+    };
+  }
+  const usedUp = times(3, { recommendation: 'BUY', createdAt: daysAgo(30) });
+
+  it('antes de esgotar o gratis o plano Free nao entra', async () => {
+    const q = await getFreeQuota(freeDb([{ recommendation: 'BUY', createdAt: daysAgo(1) }]), 'u1', NOW);
+    expect(q).toMatchObject({ freePlan: null, exhausted: false });
+  });
+
+  it('gratis esgotado ha mais de 7 dias: 1 analise liberada, recursos pagos seguem travados', async () => {
+    const q = await getFreeQuota(freeDb(usedUp), 'u1', NOW);
+    expect(q).toMatchObject({ freePlan: { available: true, nextAnalysisAt: null }, exhausted: false, remaining: 1, settledExhausted: true });
+  });
+
+  it('a 2a na mesma semana e recusada e diz quando libera (7 dias corridos da ultima)', async () => {
+    const q = await getFreeQuota(freeDb([...usedUp, { recommendation: 'WAIT', createdAt: daysAgo(2) }]), 'u1', NOW);
+    expect(q).toMatchObject({ exhausted: true, remaining: 0, freePlan: { available: false, nextAnalysisAt: new Date(daysAgo(2).getTime() + 7 * 86_400_000) } });
+  });
+
+  it('libera de novo depois de 7 dias', async () => {
+    const q = await getFreeQuota(freeDb([...usedUp, { recommendation: 'BUY', createdAt: daysAgo(7) }]), 'u1', NOW);
+    expect(q).toMatchObject({ exhausted: false, freePlan: { available: true } });
+  });
+
+  it('falha nao conta: a vaga da semana continua livre', async () => {
+    const q = await getFreeQuota(freeDb([...usedUp, { status: 'failed', recommendation: null, createdAt: daysAgo(0) }]), 'u1', NOW);
+    expect(q).toMatchObject({ exhausted: false, freePlan: { available: true } });
+  });
+
+  it('analise em andamento segura a vaga (duas abas nao passam de 1)', async () => {
+    const q = await getFreeQuota(freeDb([...usedUp, { status: 'processing', recommendation: null, createdAt: new Date(NOW.getTime() - 60_000) }]), 'u1', NOW);
+    expect(q).toMatchObject({ exhausted: true, freePlan: { available: false, nextAnalysisAt: null } });
+  });
+
+  it('analise presa ha mais de 15 min (processo morto) nao segura a vaga', async () => {
+    const q = await getFreeQuota(freeDb([...usedUp, { status: 'processing', recommendation: null, createdAt: daysAgo(1) }]), 'u1', NOW);
+    expect(q).toMatchObject({ exhausted: false, freePlan: { available: true } });
+  });
+});

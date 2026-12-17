@@ -38,21 +38,20 @@ import { PlanMeter } from "@/components/dashboard/PlanMeter";
 import { PlanUnavailableNotice } from '@/components/dashboard/PlanUnavailableNotice';
 import RatingCard from '@/components/dashboard/RatingCard';
 import AnalysisQuestions from '@/components/dashboard/AnalysisQuestions';
-import { useAnalysisLimit, useIncrementAnalysis } from "@/hooks/useAnalysisLimit";
+import { freePlanNoticeText, useAnalysisLimit, useIncrementAnalysis } from "@/hooks/useAnalysisLimit";
 import { APIError, isFreeQuotaExhausted, useAPIClient, type AIAnalysisResponse } from "@/lib/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { loadOwnReferral } from "@/lib/referral";
 import { AnalysisProcessingError, analysisFailureTelemetry } from "@/lib/analysis-failure";
 import { DiscordIcon } from "@/components/ui/DiscordIcon";
 import { MobileNav } from "@/components/dashboard/MobileNav";
-import AssetMark from "@/components/dashboard/AssetMark";
 import WhatsNewPage, { useWhatsNewUnseen } from "@/components/dashboard/WhatsNew";
 import { SupportChatPage } from "@/components/SupportChat";
 import AffiliateDashboardPage from "@/components/pages/AffiliateDashboardPage";
 import { afterNextPaint, asRecord, isPageTranslated, scrollToTop } from "@/lib/utils";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
-import { entrySide, getRecommendationMeta, historicalPrintOf, resolveSignalState, signalStateLabel, signalStateTone } from "@/lib/trading-ui";
+import { entrySide, getRecommendationMeta, historicalPrintOf, resolveSignalState, signalStateLabel } from "@/lib/trading-ui";
 import { useAnalyses } from "@/hooks/useAnalyses";
 import { useTicks } from "@/hooks/useTicks";
 import { COMMUNITY_URL, track, trackCommunityClick } from "@/lib/analytics";
@@ -334,7 +333,7 @@ const DashboardPage = () => {
     });
   };
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
-  const { plan, total, isUnlimited, remaining, analysesAllTime, totalUsed, totalLimit, freeLocked, formerSubscriber, billingManageable, trial, trialBlocked, feedbackRewardAvailable, isLoading: isPlanLoading, isUnavailable: isUsageUnavailable, retry: retryUsage } = useAnalysisLimit();
+  const { plan, total, isUnlimited, remaining, analysesAllTime, totalUsed, totalLimit, freeLocked, formerSubscriber, billingManageable, trial, freePlan, trialBlocked, feedbackRewardAvailable, isLoading: isPlanLoading, isUnavailable: isUsageUnavailable, retry: retryUsage } = useAnalysisLimit();
   const [theme, setTheme] = useTheme();
   // Tema na lateral (visual novo): troca na hora e grava na conta, como em Configuracoes.
   const toggleTheme = async () => {
@@ -822,6 +821,14 @@ const DashboardPage = () => {
     }
   }, [unlockPending, getToken, goTo, toast, dc, t, language, local.currency]);
 
+  // Plano Free: "1 analise gratis por semana" e quando libera a proxima.
+  const freePlanNotice = () =>
+    freePlan ? (
+      <p data-testid="free-plan-notice" className="rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3 text-sm text-[var(--text-primary)]">
+        <span key={freePlan.available ? 'open' : freePlan.nextAnalysisAt ?? 'running'}>{freePlanNoticeText(t.freePlan, freePlan)}</span>
+      </p>
+    ) : null;
+
   // Todo paywall fecha no mesmo checkout (`locked_value` na Stripe); a area de
   // onde veio vai junto para o PostHog.
   const paywallFor = (surface: PaywallSurface, children?: ReactNode, symbol?: string) => (
@@ -1155,6 +1162,12 @@ const DashboardPage = () => {
         const apiCode = error.code || String(parsedBody?.code || '');
         // Trial de 3 dias: limite do dia e fim mostram o paywall certo (o /usage
         // relido decide a variante); fila e anti-abuso mostram a mensagem.
+        // Plano Free: a analise da semana ja foi usada (outra aba ou contador velho).
+        if (apiCode === 'FREE_PLAN_WEEKLY_USED') {
+          track('free_limit_reached', { reason: apiCode });
+          setFlow('locked');
+          return;
+        }
         if (apiCode === 'TRIAL_DAILY_LIMIT' || apiCode === 'TRIAL_ENDED') {
           track('free_limit_reached', { reason: apiCode });
           setFlow('locked');
@@ -1588,7 +1601,8 @@ const DashboardPage = () => {
             )}
             {/* Gratis esgotado: o envio vira o paywall direto, em vez de deixar
                 subir o print e so recusar depois. */}
-            {freeLocked || trialVariant ? (
+            {freePlan ? freePlanNotice() : null}
+            {(freeLocked || trialVariant) && !freePlan?.available ? (
               paywallFor('new_analysis')
             ) : trialBlocked ? (
               <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-5 py-4 text-sm text-[var(--text-secondary)]">
@@ -1666,52 +1680,7 @@ const DashboardPage = () => {
         );
       }
       case 'my-trades':
-        if (freeLocked) {
-          // O servidor ja devolve so as ultimas concluidas; aqui so leitura,
-          // sem marcar resultado nem favoritar.
-          // Trial encerrado: modo leitura com o historico inteiro.
-          const completedRows = rawAnalyses.filter((a) => a.status === 'completed');
-          const readable = trial ? completedRows : completedRows.slice(0, 3);
-          return (
-            <div className="flex flex-col gap-4">
-              <div>
-                {viewEyebrow()}
-                <h1 className="tk-display mt-0.5 text-2xl md:text-[30px]">{t.nav.myTrades}</h1>
-              </div>
-              {paywallFor(
-                'trades',
-                readable.length > 0 ? (
-                  <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-[18px] py-4">
-                    <p className="tk-stat-label mb-2">{trial ? t.paywall.recentTitleTrial : t.paywall.recentTitle}</p>
-                    {readable.map((a) => {
-                      const state = resolveSignalState(a.signalState ?? a.fullResponse?.signalState, a.recommendation);
-                      const actionLabel = signalStateLabel(t.analysis, state, entrySide(a.fullResponse?.watchPlan, a.recommendation));
-                      const tone = signalStateTone(state, a.recommendation);
-                      const dot = tone === 'buy' ? 'var(--signal-buy)' : tone === 'sell' ? 'var(--signal-sell)' : state === 'WATCH' ? 'var(--tone-warn-2)' : 'var(--fill-5)';
-                      return (
-                        <Link
-                          key={a.id}
-                          to={`${base}/analysis/${encodeURIComponent(a.id)}`}
-                          className="flex items-center gap-2.5 border-t border-[var(--border-subtle)] py-2.5 text-sm first:border-t-0 hover:text-[var(--text-primary)]"
-                        >
-                          <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: dot }} />
-                          <AssetMark symbol={String(a.symbol || '')} size={18} />
-                          <span className="min-w-0 truncate tabular-nums text-[var(--text-primary)]">
-                            <span className="font-semibold">{`${displayAsset(String(a.symbol || 'N/A'))} `}</span>
-                            <span className="text-xs text-[var(--text-secondary)]">{`${String(a.timeframe || '')}  ${actionLabel}`}</span>
-                          </span>
-                          <span className="ml-auto shrink-0 tabular-nums text-xs text-[var(--text-secondary)]">
-                            {a.createdAt ? new Date(a.createdAt).toLocaleDateString(DATE_LOCALES[language] ?? 'en-US', { month: 'short', day: 'numeric' }) : ''}
-                          </span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                ) : undefined,
-              )}
-            </div>
-          );
-        }
+        // My Trades e a calculadora ficam abertos no plano Free (17/12/2026).
         return <MyTrades onStartAnalysis={resetNewAnalysisView} initialFilter={myTradesFilter} />;
       case 'journal':
         if (freeLocked) {
@@ -1774,7 +1743,7 @@ const DashboardPage = () => {
       case 'chat':
         return <SupportChatPage />;
       case 'market':
-        return <MarketChatPage eyebrow={viewEyebrow()} isSubscriber={isUnlimited} planLoading={isPlanLoading} paywall={() => paywallFor('market_chat')} />;
+        return <MarketChatPage eyebrow={viewEyebrow()} isSubscriber={isUnlimited} planLoading={isPlanLoading} paywall={() => paywallFor('market_chat')} onSeePlans={() => goTo('plans')} />;
       case 'plans':
         return (
           <div className="flex flex-col gap-4">
@@ -1999,7 +1968,12 @@ const DashboardPage = () => {
         );
       }
       case 'locked':
-        return paywallFor('new_analysis');
+        return (
+          <div className="flex flex-col gap-4">
+            {freePlanNotice()}
+            {paywallFor('new_analysis')}
+          </div>
+        );
       case 'loading':
         return <AnalysisLoading chart={uploadedImage} app />;
       case 'error':

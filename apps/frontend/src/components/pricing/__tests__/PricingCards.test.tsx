@@ -190,11 +190,13 @@ describe('PricingCards: precos sem oferta de lancamento', () => {
 describe('PricingCards: tres cartoes com o mensal recomendado', () => {
   afterEach(() => cleanup());
 
-  it('ordem semanal, mensal, anual; so o mensal tem Recommended e o botao claro (principal); sem Most popular', () => {
+  it('ordem Free, semanal, mensal, anual; so o mensal tem Recommended e o botao claro (principal); sem Most popular', () => {
     const { container } = render(<PricingCards />);
     const cards = [...container.querySelectorAll('[data-plan]')] as HTMLElement[];
-    expect(cards.map((card) => card.getAttribute('data-plan'))).toEqual(['weekly', 'monthly', 'yearly']);
-    const [weekly, monthly, yearly] = cards;
+    expect(cards.map((card) => card.getAttribute('data-plan'))).toEqual(['free', 'weekly', 'monthly', 'yearly']);
+    const [free, weekly, monthly, yearly] = cards;
+    expect(free.className).not.toContain('is-main');
+    expect(within(free).queryByText(/Recommended|Best value/)).toBeNull();
     expect(monthly.className).toContain('is-main');
     expect(weekly.className).not.toContain('is-main');
     expect(within(monthly).getByText('Recommended')).toBeTruthy();
@@ -206,7 +208,7 @@ describe('PricingCards: tres cartoes com o mensal recomendado', () => {
 
   it('preco por dia e economia batem com os precos do codigo (7,99 / 29 / 290)', () => {
     const { container } = render(<PricingCards />);
-    const [weekly, monthly, yearly] = [...container.querySelectorAll('[data-plan]')] as HTMLElement[];
+    const [, weekly, monthly, yearly] = [...container.querySelectorAll('[data-plan]')] as HTMLElement[];
     expect(within(weekly).getByText('$1.14/day')).toBeTruthy();
     expect(within(monthly).getByText('$0.95/day')).toBeTruthy();
     expect(within(yearly).getByText('$0.79/day')).toBeTruthy();
@@ -226,6 +228,63 @@ describe('PricingCards: tres cartoes com o mensal recomendado', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Get yearly' }));
     expect(track).toHaveBeenCalledWith('pricing_plan_clicked', { plan: 'annual', source: 'pricing_page', surface: 'pricing' });
     vi.unstubAllGlobals();
+  });
+});
+
+describe('PricingCards: cartao Free e tabela de comparacao', () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('cartao Free: US$ 0, limites do plano Free e Meus trades', () => {
+    const { container } = render(<PricingCards />);
+    const free = container.querySelector('[data-plan="free"]') as HTMLElement;
+    expect(within(free).getByText('Free')).toBeTruthy();
+    expect(within(free).getByText('$0')).toBeTruthy();
+    expect(within(free).getByText('3 Market chat questions to start, then 1 free every day')).toBeTruthy();
+    expect(within(free).getByText('1 chart analysis every week')).toBeTruthy();
+    expect(within(free).getByText('My Trades and position calculator')).toBeTruthy();
+  });
+
+  it('"Start free" sem login leva ao cadastro com volta no Market chat e dispara free_plan_started', async () => {
+    auth.isSignedIn = false;
+    vi.mocked(track).mockClear();
+    render(<PricingCards />);
+    const link = screen.getByRole('link', { name: 'Start free' });
+    expect(link.getAttribute('href')).toBe('/sign-up?redirect_url=%2Fdashboard%2Fmarket');
+    link.addEventListener('click', (e) => e.preventDefault());
+    await userEvent.click(link);
+    expect(track).toHaveBeenCalledWith('free_plan_started', { source: 'pricing_page', surface: 'pricing' });
+  });
+
+  it('"Start free" logado (sem assinatura) vai direto ao Market chat; nos Planos do painel a fonte e plans', async () => {
+    auth.isSignedIn = true;
+    clearCheckoutIntent();
+    stubLocation('https://tickrify.com/dashboard/plans');
+    getSubscription.mockResolvedValue(null);
+    vi.mocked(track).mockClear();
+    render(<MemoryRouter><PricingCards layout="dash" /></MemoryRouter>);
+    const link = screen.getByRole('link', { name: 'Start free' });
+    expect(link.getAttribute('href')).toBe('/dashboard/market');
+    await userEvent.click(link);
+    expect(track).toHaveBeenCalledWith('free_plan_started', { source: 'plans', surface: 'plans' });
+    auth.isSignedIn = false;
+  });
+
+  it('tabela compara Free, semanal, mensal e anual com os limites e os Ticks do codigo', () => {
+    render(<PricingCards />);
+    const table = screen.getByTestId('plan-compare');
+    const header = within(table).getAllByRole('columnheader').map((th) => th.textContent);
+    expect(header).toEqual(['Feature', 'Free', 'Weekly', 'Monthly', 'Yearly']);
+    const row = (label: string) => within(table).getByRole('rowheader', { name: label }).closest('tr') as HTMLElement;
+    const cells = (label: string) => [...row(label).querySelectorAll('td')].map((td) => td.textContent || td.querySelector('[aria-label]')?.getAttribute('aria-label'));
+    expect(cells('Market chat questions')).toEqual(['3, then 1 a day', 'Up to 25 a week', 'Up to 200 a month', 'Up to 200 a month']);
+    expect(cells('Chart analyses')).toEqual(['1 a week', 'Up to 25 a week', 'Up to 200 a month', 'Up to 200 a month']);
+    expect(cells('My Trades and position calculator')).toEqual(['Included', 'Included', 'Included', 'Included']);
+    for (const paid of ['Setup alerts by Telegram, push and e-mail', 'Full history and trading journal', 'Watching and setup tracking', 'Deep analysis and extra timeframes', 'Questions about an analysis', 'Strategy profile']) {
+      expect(cells(paid)).toEqual(['Not included', 'Included', 'Included', 'Included']);
+    }
   });
 });
 

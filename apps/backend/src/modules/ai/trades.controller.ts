@@ -14,8 +14,9 @@ const IMAGE_UPLOAD = FileInterceptor('image', { limits: { fileSize: 10 * 1024 * 
 
 /**
  * Estado da operacao e modo gerenciamento (13/10/2026). So a operacao da
- * propria pessoa. Marcar e checar seguem a trava do gratis esgotado (402);
- * ver o estado continua aberto no modo leitura. Guarda na CLASSE.
+ * propria pessoa. Ver e marcar ficam abertos no plano Free (My Trades sempre
+ * liberado, 17/12/2026); checar (IA), espelho e recap seguem a trava do gratis
+ * esgotado (402). Guarda na CLASSE.
  */
 @Controller('trades')
 @UseGuards(AuthGuard)
@@ -82,9 +83,7 @@ export class TradesController {
     @Param('analysisId') analysisId: string,
     @Body() body: MarkTradeDto,
   ) {
-    const id = await this.userId(user);
-    if (await this.ai.isFreeLocked(id)) throw this.ai.freeLockedError();
-    return this.trades.mark(id, analysisId, body);
+    return this.trades.mark(await this.userId(user), analysisId, body);
   }
 
   @Post(':analysisId/check')
