@@ -27,9 +27,9 @@ const SITE_URL = 'https://tickrify.com';
 // Espelham o `index.html`. Servem de estado de repouso: como o React Router
 // não recarrega o documento, sem restaurar no unmount a meta de uma página
 // ficaria grudada na próxima rota que não usa este hook.
-const DEFAULT_TITLE = 'Tickrify: read the market in seconds, control your risk';
+const DEFAULT_TITLE = 'Tickrify: AI Chart Copilot for Gold, Forex and Crypto Traders';
 const DEFAULT_DESCRIPTION =
-  'Ask Market chat about BTC, ETH and major coins, answered from live Binance data in about 2 seconds. Chart levels and risk tools. Not financial advice.';
+  'Send a gold or forex chart screenshot for an AI second opinion: entry level, when to wait, and alerts. Plus Market chat for crypto. Not financial advice.';
 
 export interface SeoOptions {
   /** Aparece na aba e como link azul na SERP. Mire 50–60 caracteres. */

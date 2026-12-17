@@ -1,12 +1,24 @@
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-export default defineConfig({
-  plugins: [react()],
+// Meta do Google Search Console so quando VITE_GOOGLE_SITE_VERIFICATION tem
+// valor; vazia, a tag nao existe no HTML.
+function googleSiteVerification(code: string): Plugin {
+  return {
+    name: 'google-site-verification',
+    transformIndexHtml(html) {
+      if (!/^[A-Za-z0-9_-]+$/.test(code)) return html;
+      return html.replace('</head>', () => `    <meta name="google-site-verification" content="${code}" />\n  </head>`);
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), googleSiteVerification(loadEnv(mode, __dirname, 'VITE_').VITE_GOOGLE_SITE_VERIFICATION?.trim() ?? '')],
   
   resolve: {
     alias: {
@@ -25,4 +37,4 @@ export default defineConfig({
   optimizeDeps: {
     exclude: ['lucide-react'],
   },
-});
+}));

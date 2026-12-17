@@ -1,6 +1,11 @@
 # Tickrify
 
-> AI chart analysis for traders. You upload a screenshot of a chart; more than
+> Tickrify is an AI chart copilot for gold, forex and crypto traders: send a
+> screenshot of your chart and get a second opinion with the entry level, when to
+> wait instead, and alerts at the levels to watch, plus a Market chat for crypto
+> answered from live Binance data. It does not give investment advice.
+>
+> How it works: you upload a screenshot of a chart; more than
 > one independent AI read reads it and votes on the direction, with market
 > candles where they exist, and the result is Buy now or Sell now (a complete
 > plan with entry, stop and a first target), a Buy or Sell on pullback or on

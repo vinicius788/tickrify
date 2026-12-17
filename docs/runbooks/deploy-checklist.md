@@ -46,6 +46,7 @@ versionados, tickets ou documentacao.
 | `VITE_POSTHOG_KEY`, `VITE_POSTHOG_HOST` | Opcionais para analytics. |
 | `VITE_SENTRY_DSN`, `VITE_APP_ENV` | Opcionais para observabilidade e identificacao do ambiente. |
 | `VITE_GA_TRACKING_ID`, `VITE_GOOGLE_ADS_ID`, `VITE_META_PIXEL_ID` | Opcionais para atribuicao e campanhas. |
+| `VITE_GOOGLE_SITE_VERIFICATION` | Opcional. Codigo da meta `google-site-verification` do Search Console; vazio, a tag nao sai. |
 
 Toda variavel `VITE_*` e publica no bundle. Nunca use esse prefixo para um
 segredo.

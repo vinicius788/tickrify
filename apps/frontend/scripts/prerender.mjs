@@ -175,6 +175,30 @@ function injectBody(html, body) {
   return stripBody(html).replace(/<\/body>/i, () => `${body}\n  </body>`);
 }
 
+/**
+ * HTML que o servidor entrega numa rota, a partir do `index.html` do build.
+ * Exportada para o teste conferir exatamente o que o crawler recebe.
+ */
+export function renderRoute(base, path, meta, { copy = null, accuracy = null, offer = null, pricingFaq = null } = {}) {
+  const body = buildBody({ path, meta, copy, accuracy, pricingFaq });
+  const ld = jsonLdTag(buildJsonLd({ path, copy, accuracy, offer, pricingFaq }));
+  if (path === '/') return injectJsonLd(injectBody(base, body), ld);
+
+  const canonical = `${SITE}${meta.canonicalPath ?? path}`;
+  let html = base;
+  html = replaceTitle(html, meta.title);
+  html = replaceMetaContent(html, 'name', 'description', meta.description);
+  html = replaceMetaContent(html, 'property', 'og:title', meta.title);
+  html = replaceMetaContent(html, 'property', 'og:description', meta.description);
+  html = replaceMetaContent(html, 'property', 'og:url', canonical);
+  html = replaceMetaContent(html, 'name', 'twitter:title', meta.title);
+  html = replaceMetaContent(html, 'name', 'twitter:description', meta.description);
+  html = replaceCanonical(html, canonical);
+  if (meta.noindex) html = applyNoindex(html);
+  html = injectBody(html, body);
+  return injectJsonLd(html, ld);
+}
+
 async function main() {
   if (!existsSync(DIST)) bail('dist/ não existe — o vite build rodou?');
 
@@ -212,35 +236,17 @@ async function main() {
   if (!accuracy) console.warn('[prerender] AVISO: /api/ai/accuracy não respondeu; páginas saem sem a tabela de números.');
 
   for (const [path, meta] of Object.entries(routes)) {
+    const html = renderRoute(base, path, meta, { copy, accuracy, offer, pricingFaq });
     /* O '/' não precisa de <head> novo (o index.html já nasce correto), mas
      * precisa de corpo: ele era a única rota servindo zero palavra em HTML
      * cru justamente por ser pulada aqui. */
     if (path === '/') {
-      const homeBody = buildBody({ path, meta, copy, accuracy, pricingFaq });
-      const homeLd = jsonLdTag(buildJsonLd({ path, copy, accuracy, offer, pricingFaq }));
-      if (homeBody || homeLd) {
-        writeFileSync(indexPath, injectJsonLd(injectBody(base, homeBody), homeLd), 'utf8');
+      if (html !== base) {
+        writeFileSync(indexPath, html, 'utf8');
         written.push('/ (corpo)');
       }
       continue;
     }
-
-    const canonical = `${SITE}${meta.canonicalPath ?? path}`;
-    let html = base;
-
-    html = replaceTitle(html, meta.title);
-    html = replaceMetaContent(html, 'name', 'description', meta.description);
-    html = replaceMetaContent(html, 'property', 'og:title', meta.title);
-    html = replaceMetaContent(html, 'property', 'og:description', meta.description);
-    html = replaceMetaContent(html, 'property', 'og:url', canonical);
-    html = replaceMetaContent(html, 'name', 'twitter:title', meta.title);
-    html = replaceMetaContent(html, 'name', 'twitter:description', meta.description);
-    html = replaceCanonical(html, canonical);
-    if (meta.noindex) html = applyNoindex(html);
-
-    html = injectBody(html, buildBody({ path, meta, copy, accuracy, pricingFaq }));
-    html = injectJsonLd(html, jsonLdTag(buildJsonLd({ path, copy, accuracy, offer, pricingFaq })));
-
     const outDir = join(DIST, path.replace(/^\//, ''));
     mkdirSync(outDir, { recursive: true });
     writeFileSync(join(outDir, 'index.html'), html, 'utf8');
@@ -251,4 +257,6 @@ async function main() {
   console.log(`[prerender] corpo em <noscript>: ${copy ? 'completo (en.ts)' : 'reduzido'} · acurácia: ${accuracy ? 'com números do build' : 'sem números'}`);
 }
 
-main().catch((error) => bail(error?.stack ?? String(error)));
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((error) => bail(error?.stack ?? String(error)));
+}

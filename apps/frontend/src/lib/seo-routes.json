@@ -1,11 +1,11 @@
 {
   "/": {
-    "title": "Read the Market in Seconds, Control Your Risk | Tickrify",
-    "description": "Ask Market chat about BTC, ETH and major coins, answered from live Binance data in about 2 seconds. Chart levels and risk tools. Not financial advice."
+    "title": "Tickrify: AI Chart Copilot for Gold, Forex and Crypto Traders",
+    "description": "Send a gold or forex chart screenshot for an AI second opinion: entry level, when to wait, and alerts. Plus Market chat for crypto. Not financial advice."
   },
   "/pricing": {
-    "title": "Pricing: $29/mo for 200 AI Chart Analyses | Tickrify",
-    "description": "Weekly $7.99/25 Ticks, monthly $29/200 Ticks, yearly $290 with 200 Ticks per month. Quick uses 1 Tick; Deep uses 3. Renews until canceled."
+    "title": "Tickrify Pricing: Free Plan or $29/mo for 200 AI Chart Analyses",
+    "description": "Free plan: 1 chart analysis a week. Weekly $7.99 for 25 Ticks, monthly $29 for 200, yearly $290 with 200 a month. Quick uses 1 Tick, Deep 3."
   },
   "/about": {
     "title": "About Tickrify: Company, Founder & Product",
