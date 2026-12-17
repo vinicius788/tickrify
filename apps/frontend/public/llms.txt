@@ -153,8 +153,10 @@ how much external data supports the read, not whether the read happens.
 
 - [Pricing](https://tickrify.com/pricing): US$29/month or US$290/year for 200
   monthly credits, or US$7.99/week for 25 credits a week. A quick analysis
-  costs 1 credit, a deep analysis 3. Pricing
-  is USD for everyone. New accounts get a 3-day free trial, no card required:
+  costs 1 credit, a deep analysis 3. Prices are in US dollars, except in the
+  euro area, the United Kingdom, Japan, Canada and Australia, where the site
+  shows and charges euros, pounds, yen, Canadian dollars or Australian
+  dollars (picked from the browser time zone). New accounts get a 3-day free trial, no card required:
   3 analyses on the first day of use and 2 on each of the next two (7 in
   total), within 7 days of signup. Sharing feedback once in the dashboard
   adds 3 more analyses. After that, the free plan stays open: 3 Market chat
