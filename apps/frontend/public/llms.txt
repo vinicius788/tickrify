@@ -9,7 +9,7 @@
 > already have a thesis. Arrive with one and it is a second opinion. It is not a
 > signal service and not financial advice. The decision is always the trader's.
 
-Last updated: 2026-12-07. Canonical location: [https://tickrify.com/llms.txt](https://tickrify.com/llms.txt)
+Last updated: 2026-12-17. Canonical location: [https://tickrify.com/llms.txt](https://tickrify.com/llms.txt)
 
 ## What it actually does
 
@@ -157,13 +157,15 @@ how much external data supports the read, not whether the read happens.
   is USD for everyone. New accounts get a 3-day free trial, no card required:
   3 analyses on the first day of use and 2 on each of the next two (7 in
   total), within 7 days of signup. Sharing feedback once in the dashboard
-  adds 3 more analyses. After that, a subscription.
+  adds 3 more analyses. After that, the free plan stays open: 3 Market chat
+  questions to start, then 1 a day, and 1 chart analysis a week. Paid plans
+  from US$7.99/week unlock every feature.
 
 ## Pages
 
 - [Home](https://tickrify.com/): what the product does and who it is for.
 - [Accuracy](https://tickrify.com/accuracy): current and archived results, and how they are measured.
-- [Pricing](https://tickrify.com/pricing): plan, credits and what is included.
+- [Pricing](https://tickrify.com/pricing): free and paid plans, credits and what is included.
 - [Try it without signing up](https://tickrify.com/try): a demo read, no account.
 - [Privacy policy](https://tickrify.com/privacy): what is stored and for how long.
 
