@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '@clerk/clerk-react';
 import SiteLayout from '@/components/layout/SiteLayout';
 import ProductTour from '@/components/landing/ProductTour';
 import SiteFaq from '@/components/landing/SiteFaq';
@@ -8,9 +9,9 @@ import { useFounderOffer } from '@/hooks/useFoundingOffer';
 import { seoFor, useSeo } from '@/hooks/useSeo';
 import { interpolate, LOCALES } from '@/lib/i18n';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
-import { useTestimonials } from '@/lib/ratings';
 import { track } from '@/lib/analytics';
 import { warmupPaymentsApi } from '@/lib/api';
+import { MARKET_CHAT_PATH, MARKET_CHAT_SIGNUP_URL } from '@/lib/checkoutIntent';
 
 /** Código público da oferta de Natal (CLAUDE.md 6.2). */
 const FOUNDER_CODE = 'CHRISTMAS';
@@ -21,11 +22,32 @@ const ArrowIcon = () => (
   </svg>
 );
 
-const CheckIcon = ({ color }: { color: string }) => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M20 6 9 17l-5-5" />
-  </svg>
-);
+type LandingCta = 'market_chat' | 'print_analysis';
+const trackCta = (cta: LandingCta) => track('landing_cta_clicked', { cta });
+
+/** Os dois botoes da landing (topo e fim): Market chat (cadastro antes, para quem nao tem conta) e analise de print. */
+function LandingActions({ className, style }: { className: string; style?: CSSProperties }) {
+  const { t } = useLanguage();
+  const { isSignedIn } = useAuth();
+  const h = t.landing.hero;
+  return (
+    <div className={className} style={style}>
+      <Link
+        to={isSignedIn ? MARKET_CHAT_PATH : MARKET_CHAT_SIGNUP_URL}
+        className="site-btn site-btn-primary site-btn-arrow"
+        onClick={() => trackCta('market_chat')}
+      >
+        {h.cta}
+        <span>
+          <ArrowIcon />
+        </span>
+      </Link>
+      <Link to="/try" className="site-btn site-btn-glass" onClick={() => trackCta('print_analysis')}>
+        {h.secondary}
+      </Link>
+    </div>
+  );
+}
 
 /** Faixa do Founding Member: só existe enquanto o servidor diz que a oferta vale. */
 function FounderBanner() {
@@ -75,36 +97,15 @@ function Hero() {
           <span className="site-live" />
           {h.badge}
         </div>
-        <h1 className="site-reveal site-h1-xl" style={{ animationDelay: '.15s' }}>
-          <span className="site-words">
-            <span className="site-words-roll">
-              {h.words.map((word, index) => (
-                <span key={word} style={index === 1 ? { color: 'var(--s-blue)' } : undefined}>
-                  {word}
-                </span>
-              ))}
-            </span>
-          </span>
+        <h1 className="site-reveal site-h1" style={{ animationDelay: '.15s' }}>
+          {h.titleTop}
           <br />
-          {h.titleEnd}
+          <span style={{ color: 'var(--s-blue)' }}>{h.titleBottom}</span>
         </h1>
         <p className="sr-only">{h.seoLine}</p>
-        <p className="site-reveal" style={{ animationDelay: '.3s' }}>
-          {h.subPre}
-          <strong>{h.subStrong}</strong>
-          {h.subPost}
-        </p>
-        <div className="site-reveal site-actions site-hero-actions" style={{ animationDelay: '.45s' }}>
-          <Link to="/try" className="site-btn site-btn-primary site-btn-arrow">
-            {h.startFree}
-            <span>
-              <ArrowIcon />
-            </span>
-          </Link>
-          <a href="#tour" className="site-btn site-btn-glass">
-            {h.secondary}
-          </a>
-        </div>
+        <p className="site-reveal" style={{ animationDelay: '.3s' }}>{h.sub}</p>
+        <LandingActions className="site-reveal site-actions site-hero-actions" style={{ animationDelay: '.45s' }} />
+        <p className="site-reveal site-hero-note" data-disclaimer="" style={{ animationDelay: '.5s' }}>{h.disclaimer}</p>
         <div className="site-reveal site-stats" style={{ animationDelay: '.6s' }}>
           {h.stats.map(([value, label]) => (
             <div key={label}>
@@ -118,21 +119,11 @@ function Hero() {
       <div className="site-floats">
         <div className="site-glass site-float site-fcard site-fcard-1" style={{ ['--r' as string]: '-2deg', animationDuration: '11s' }}>
           <div className="flex items-center justify-between">
-            <span className="text-[13px]" style={{ color: 'var(--s-mute)' }}>XAUUSD · 15m</span>
+            <span className="text-[13px]" style={{ color: 'var(--s-mute)' }}>{h.chatTitle}</span>
             <span className="site-tag">{h.example}</span>
           </div>
-          <div className="mt-3.5">
-            <span className="site-verdict-pill">
-              <i className="site-dot" style={{ background: 'var(--s-green)' }} />
-              {h.exampleVerdict}
-            </span>
-          </div>
-          <div className="site-levels">
-            <div><small>{t.setups.entry}</small><b>2641.20</b></div>
-            <div><small>{t.setups.stop}</small><b>2635.40</b></div>
-            <div><small>{t.analysis.tp1}</small><b>2649.30</b></div>
-          </div>
-          <p className="mt-3.5 text-[13px]" style={{ color: 'var(--s-body)' }}>{h.exampleNote}</p>
+          <p className="mt-3.5 text-[15px] font-semibold leading-[1.35]">{h.chatQuestion}</p>
+          <p className="mt-2.5 text-[13px] leading-[1.5]" style={{ color: 'var(--s-body)' }}>{h.chatAnswer}</p>
         </div>
         <div className="site-glass site-float site-fcard site-fcard-2 site-hide-m" style={{ ['--r' as string]: '1.5deg', animationDelay: '-3s', animationDuration: '12s' }}>
           <b className="block text-[17px] font-semibold tracking-[-0.02em]">{h.habitTitle}</b>
@@ -210,108 +201,21 @@ function Band() {
   );
 }
 
-function Verdicts() {
-  const { t } = useLanguage();
-  const v = t.landing.verdicts;
-  // Nome dos vereditos como o resultado do app escreve.
-  const names = t.analysis.states;
-  const cards = [
-    { cls: 'is-dark', dot: 'var(--s-green)', color: 'var(--s-green)', name: names.ENTER_NOW, title: v.enterTitle, body: v.enterBody },
-    { cls: '', dot: 'var(--s-amber)', color: '#a35c00', name: names.WATCH, title: v.watchTitle, body: v.watchBody },
-    { cls: '', dot: 'var(--s-red)', color: '#c42b30', name: names.NO_TRADE, title: v.noTitle, body: v.noBody },
-  ];
+/** Os tres blocos do que a Tickrify entrega: Market chat, analise de print e controle de risco. */
+function Features() {
+  const f = useLanguage().t.landing.features;
   return (
-    <section className="site-sec site-sec-m">
-      <div className="site-eyebrow">{v.eyebrow}</div>
-      <h2 className="site-h2" style={{ marginTop: 12, maxWidth: 760 }}>{v.title}</h2>
+    <section id="features" className="site-sec site-sec-m">
+      <div className="site-eyebrow">{f.eyebrow}</div>
+      <h2 className="site-h2" style={{ marginTop: 12, maxWidth: 760 }}>{f.title}</h2>
       <div className="site-grid-3" style={{ marginTop: 52 }}>
-        {cards.map((card) => (
-          <div key={card.title} className={`site-verdict-card ${card.cls}`}>
-            <span style={{ color: card.color }}>
-              <i className="site-dot" style={{ background: card.dot }} />
-              {card.name}
-            </span>
-            <h3>{card.title}</h3>
-            <p>{card.body}</p>
+        {f.items.map(([title, body], index) => (
+          <div key={title} className="site-step">
+            <span>{String(index + 1).padStart(2, '0')}</span>
+            <h3>{title}</h3>
+            <p>{body}</p>
           </div>
         ))}
-      </div>
-    </section>
-  );
-}
-
-/**
- * Depoimentos reais, publicados pelo admin com autorização do assinante. Sem
- * pelo menos dois publicados a seção não existe (CLAUDE.md 4.4).
- */
-function Reviews() {
-  const r = useLanguage().t.landing.reviews;
-  const items = useTestimonials();
-  if (items.length === 0) return null;
-  return (
-    <section id="reviews" className="site-sec site-sec-m" style={{ paddingTop: 60 }}>
-      <div style={{ maxWidth: 640 }}>
-        <div className="site-eyebrow">{r.eyebrow}</div>
-        <h2 className="site-h2" style={{ marginTop: 12 }}>{r.title}</h2>
-        <p className="site-lead" style={{ marginTop: 14 }}>{r.sub}</p>
-      </div>
-      <div className="site-reviews">
-        {items.slice(0, 4).map((item, index) => (
-          <figure key={index} className="site-glass site-review">
-            <header>
-              <span className="site-avatar">{(item.displayName ?? 'T').trim().charAt(0).toUpperCase() || 'T'}</span>
-              <span className="min-w-0">
-                <b className="block text-sm font-semibold">{item.displayName ?? r.user}</b>
-                <span className="block text-xs" style={{ color: 'var(--s-mute)' }}>
-                  {item.country ? `${r.user} · ${item.country}` : r.user}
-                </span>
-              </span>
-            </header>
-            <blockquote>&ldquo;{item.comment}&rdquo;</blockquote>
-          </figure>
-        ))}
-      </div>
-      <p className="site-note">{r.note}</p>
-    </section>
-  );
-}
-
-function Versus() {
-  const v = useLanguage().t.landing.versus;
-  return (
-    <section className="site-sec site-sec-m" style={{ paddingTop: 90, paddingBottom: 90 }}>
-      <div className="site-vs site-box-m">
-        <h2 className="site-h2 site-h2-48">
-          <span className="site-faint">{v.titleMuted}</span> {v.title}
-        </h2>
-        <p className="site-lead" style={{ marginTop: 14 }}>{v.sub}</p>
-        <div className="site-vs-row">
-          <div className="site-vs-card">
-            <b className="block text-lg font-semibold">{v.themTitle}</b>
-            <span className="mt-1.5 block text-sm" style={{ color: 'var(--s-mute)' }}>{v.themSub}</span>
-            <div className="site-list">
-              {v.them.map((line) => (
-                <div key={line}>{line}</div>
-              ))}
-            </div>
-          </div>
-          <div className="site-vs-badge">vs</div>
-          <div className="site-vs-card is-us">
-            <div className="flex items-center gap-2.5">
-              <img src="/mark.png" alt="" width={22} height={26} style={{ objectFit: 'contain' }} />
-              <b className="text-lg font-semibold">Tickrify</b>
-            </div>
-            <span className="mt-1.5 block text-sm" style={{ color: 'var(--s-mute)' }}>{v.usSub}</span>
-            <div className="site-list site-list-check">
-              {v.us.map((line) => (
-                <div key={line}>
-                  <CheckIcon color="#0066ff" />
-                  {line}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
       </div>
     </section>
   );
@@ -332,25 +236,6 @@ function How() {
             <p>{body}</p>
           </div>
         ))}
-      </div>
-    </section>
-  );
-}
-
-function Receipts() {
-  const r = useLanguage().t.landing.receipts;
-  return (
-    <section id="accuracy" className="site-sec site-sec-m" style={{ paddingTop: 0, paddingBottom: 110 }}>
-      <div className="site-night site-receipts site-box-m">
-        <div className="site-receipts-glow" aria-hidden="true" />
-        <div className="relative" style={{ maxWidth: 560 }}>
-          <div className="site-eyebrow" style={{ color: 'var(--s-green)' }}>{r.eyebrow}</div>
-          <h2 className="site-h2 site-h2-50" style={{ marginTop: 12 }}>{r.title}</h2>
-          <p className="site-lead" style={{ marginTop: 18, color: 'var(--s-night-mute)' }}>{r.sub}</p>
-        </div>
-        <Link to="/accuracy" className="site-btn site-btn-light relative">
-          {r.cta}
-        </Link>
       </div>
     </section>
   );
@@ -408,21 +293,13 @@ function Faq() {
 }
 
 function Close() {
-  const { t } = useLanguage();
-  const c = t.landing.close;
+  const c = useLanguage().t.landing.close;
   return (
-    <section id="affiliates" className="site-close site-sec-m">
+    <section id="close" className="site-close site-sec-m">
       <div className="site-dots site-close-dots" aria-hidden="true" />
       <img className="site-float site-close-mark" src="/logo.png" alt="" aria-hidden="true" style={{ ['--r' as string]: '8deg' }} />
       <h2>{c.title}</h2>
-      <div className="site-actions site-hero-actions relative" style={{ marginTop: 34 }}>
-        <Link to="/try" className="site-btn site-btn-primary">
-          {t.landing.hero.startFree}
-        </Link>
-        <Link to="/affiliates" className="site-btn site-btn-glass">
-          {c.affiliate}
-        </Link>
-      </div>
+      <LandingActions className="site-actions site-hero-actions relative" style={{ marginTop: 34 }} />
       <p className="relative" style={{ marginTop: 18, fontSize: 14, color: 'var(--s-mute)' }}>{c.trial}</p>
     </section>
   );
@@ -435,14 +312,11 @@ const LandingPage = () => {
   return (
     <SiteLayout banner={<FounderBanner />} active={null}>
       <Hero />
+      <Features />
       <Platforms />
       <Band />
-      <Verdicts />
-      <Reviews />
-      <Versus />
       <ProductTour />
       <How />
-      <Receipts />
       <Pricing />
       <Faq />
       <Close />

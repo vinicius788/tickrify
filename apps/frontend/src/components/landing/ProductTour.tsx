@@ -85,9 +85,8 @@ function DashboardMock({ m }: { m: Mock }) {
   );
 }
 
-function AnalysisMock() {
+function AnalysisMock({ m }: { m: Mock }) {
   const { t } = useLanguage();
-  const hero = t.landing.hero;
   return (
     <div className="site-mock">
       <Sidebar />
@@ -113,13 +112,13 @@ function AnalysisMock() {
         </div>
         <section className="site-mock-card">
           <small>XAUUSD · 15m</small>
-          <span className="site-verdict-pill"><i className="site-dot" style={{ background: VERDICT_DOT.enter }} />{hero.exampleVerdict}</span>
+          <span className="site-verdict-pill"><i className="site-dot" style={{ background: VERDICT_DOT.watch }} />{m.scenario}</span>
           <div className="site-levels">
-            <div><small>{t.setups.entry}</small><b>2641.20</b></div>
-            <div><small>{t.setups.stop}</small><b>2635.40</b></div>
-            <div><small>{t.analysis.tp1}</small><b>2649.30</b></div>
+            <div><small>{m.support}</small><b>2635.40</b></div>
+            <div><small>{m.resistance}</small><b>2649.30</b></div>
+            <div><small>{t.setups.stop}</small><b>2633.80</b></div>
           </div>
-          <p className="site-mock-faint">{hero.exampleNote}</p>
+          <p className="site-mock-faint">{interpolate(m.scenarioNote, { up: '2649.30', down: '2635.40' })}</p>
         </section>
       </div>
     </div>
@@ -256,7 +255,7 @@ const ProductTour = () => {
             <div className="site-tour-screen" translate="no">
               <div key={tab} className="site-screen site-tour-mock">
                 {tab === 'dashboard' ? <DashboardMock m={tour.mock} /> : null}
-                {tab === 'analysis' ? <AnalysisMock /> : null}
+                {tab === 'analysis' ? <AnalysisMock m={tour.mock} /> : null}
                 {tab === 'watching' ? <WatchingMock m={tour.mock} /> : null}
                 {tab === 'journal' ? <JournalMock m={tour.mock} /> : null}
                 {tab === 'mobile' ? <MobileMock m={tour.mock} /> : null}

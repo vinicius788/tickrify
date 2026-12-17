@@ -119,6 +119,17 @@ export function affiliateTargetFromAuthSearch(search: string, origin: string, ha
   return authRedirectUrl(search, origin, hash)?.pathname === '/affiliate' ? '/affiliate' : null;
 }
 
+/**
+ * Botao principal da landing (17/12/2026): cadastro e depois direto no Market chat,
+ * inclusive pelo One Tap da tela de cadastro (que so aceita destino forcado).
+ */
+export const MARKET_CHAT_PATH = '/dashboard/market';
+export const MARKET_CHAT_SIGNUP_URL = `/sign-up?redirect_url=${encodeURIComponent(MARKET_CHAT_PATH)}`;
+
+export function marketChatTargetFromAuthSearch(search: string, origin: string, hash = ''): string | null {
+  return authRedirectUrl(search, origin, hash)?.pathname === MARKET_CHAT_PATH ? MARKET_CHAT_PATH : null;
+}
+
 export function saveCheckoutIntent(intent: CheckoutIntent, now = Date.now()): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...intent, savedAt: now }));

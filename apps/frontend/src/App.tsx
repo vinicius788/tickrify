@@ -17,7 +17,7 @@ import { warmupPaymentsApi } from "@/lib/api";
 import { scrollToTop } from "@/lib/utils";
 import { track } from "@/lib/analytics";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import { affiliateTargetFromAuthSearch, checkoutTargetFromAuthSearch } from "@/lib/checkoutIntent";
+import { affiliateTargetFromAuthSearch, checkoutTargetFromAuthSearch, marketChatTargetFromAuthSearch } from "@/lib/checkoutIntent";
 
 // ── Code splitting (21/09/2026) ─────────────────────────────────────────────
 // Antes TODAS as paginas iam num arquivo so (1,55 MB, 484 kB gzip): quem abria
@@ -181,6 +181,7 @@ function OneTapOutsideTry() {
   const target =
     checkoutTargetFromAuthSearch(search, window.location.origin, hash) ??
     affiliateTargetFromAuthSearch(search, window.location.origin, hash) ??
+    marketChatTargetFromAuthSearch(search, window.location.origin, hash) ??
     "/dashboard";
   return (
     <SignedOut>

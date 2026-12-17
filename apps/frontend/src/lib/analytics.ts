@@ -362,6 +362,8 @@ type AdEvent = 'ad_signup' | 'ad_purchase';
 // União fechada de eventos do funil: o TypeScript impede inventar nome errado.
 export type FunnelEvent =
   | 'landing_viewed'
+  // Botao da landing (17/12/2026): `cta` = market_chat (cadastro -> /dashboard/market) | print_analysis (/try).
+  | 'landing_cta_clicked'
   | 'demo_opened'
   | 'signup_started'
   | 'analysis_started'

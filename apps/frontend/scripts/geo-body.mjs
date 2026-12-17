@@ -574,12 +574,9 @@ function howBlock(l) {
   ].join('\n');
 }
 
-function verdictsBlock(l) {
-  const v = l.verdicts;
-  return [
-    `<h2>${esc(v.title)}</h2>`,
-    `<ul>${li(v.enterTitle, v.enterBody)}${li(v.watchTitle, v.watchBody)}${li(v.noTitle, v.noBody)}</ul>`,
-  ].join('\n');
+function featuresBlock(l) {
+  const f = l.features;
+  return [`<h2>${esc(f.title)}</h2>`, `<ul>${f.items.map(([term, detail]) => li(term, detail)).join('')}</ul>`].join('\n');
 }
 
 // Precos da vitrine em i18n trazem {weekly}/{monthly}/{yearly}/{perAnalysis}:
@@ -618,9 +615,10 @@ function headingFromTitle(title) {
  * chamador então publica a rota só com o <head>.
  */
 /**
- * Home e /pricing citam o METODO e apontam para a /accuracy, sem a taxa de
- * acerto (05/10/2026): numero de desempenho so na /accuracy, com n, intervalo
- * e metodologia, ate a amostra sustentar. Mesma regra da faixa da home.
+ * A /pricing cita o METODO e aponta para a /accuracy, sem a taxa de acerto
+ * (05/10/2026): numero de desempenho so na /accuracy, com n, intervalo e
+ * metodologia. A home deixou de citar (17/12/2026): a promessa dela e leitura
+ * rapida e controle de risco, nao placar de operacao.
  */
 const ACCURACY_POINTER =
   '<p>Trade plans and Watch levels are checked against real market candles once their window closes, when a price source is available; reads that cannot be checked are counted separately. Results are published in three separate records, the current engine and two archived earlier engines, with sample sizes, 95% confidence intervals, the average result per trade and the results that look bad, at <a href="https://tickrify.com/accuracy">tickrify.com/accuracy</a>.</p>';
@@ -633,12 +631,12 @@ export function buildBody({ path, meta, copy, accuracy, pricingFaq }) {
 
   if (path === '/' && l) {
     parts.push(
-      `<h1>${esc(`${l.hero.words[0]} ${l.hero.titleEnd}`)}</h1>`,
+      `<h1>${esc(`${l.hero.titleTop} ${l.hero.titleBottom}`)}</h1>`,
       `<p>${esc(l.hero.seoLine)}</p>`,
-      `<p>${esc(`${l.hero.subPre}${l.hero.subStrong}${l.hero.subPost}`)}</p>`,
-      verdictsBlock(l),
+      `<p>${esc(l.hero.sub)}</p>`,
+      `<p>${esc(l.hero.disclaimer)}</p>`,
+      featuresBlock(l),
       howBlock(l),
-      ACCURACY_POINTER,
       pricingBlock(l, copy),
       faqBlock(l)
     );
