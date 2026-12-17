@@ -3,13 +3,18 @@
  * ferramentas (`market-tools.ts`, velas da Binance); o modelo (Haiku 5.5, API da
  * Anthropic direto, como `market-archive.ts`) so escolhe a ferramenta e explica.
  * Fora do motor de analise: nada aqui le ou grava Analysis.
- * Cobranca: so assinante, 1 Tick por pergunta, debitado antes do modelo e
- * devolvido se a resposta falhar.
+ * Cobranca: assinante paga 1 Tick por pergunta, debitado antes do modelo e
+ * devolvido se a resposta falhar. Quem nao assina (teste e gratis) tem 3
+ * perguntas no total da conta (17/12/2026), sem Tick: so conta a que foi
+ * respondida (tabela `MarketChatFreeQuestion`, fora do schema.prisma).
  */
-import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { HttpException, HttpStatus, Injectable, Logger, ServiceUnavailableException, type OnModuleInit } from '@nestjs/common';
+import { captureServer } from '../../common/analytics/posthog';
 import { AiService } from '../ai/ai.service';
 import { computeCost, formatCostLog } from '../ai/model-cost';
 import { EconomicCalendarService } from '../calendar/calendar.service';
+import { PrismaService } from '../database/prisma.service';
 import { TicksService } from '../ticks/ticks.service';
 import { BinanceSpot } from './binance-spot';
 import { MarketTools, TOOL_DEFINITIONS, guessFromText, type AgendaSource } from './market-tools';
@@ -21,6 +26,10 @@ export const MARKET_CHAT_RULES = {
   maxHistory: 10,
   maxToolRounds: 3,
   tickCost: 1,
+  /** Perguntas gratis por conta, no total (nao por dia), para quem nao assina. */
+  freeQuestions: 3,
+  /** Pergunta gratis em voo conta no limite por ate isto; depois e de processo morto. */
+  freePendingMs: 2 * 60_000,
   modelTimeoutMs: 20_000,
 } as const;
 
@@ -52,14 +61,39 @@ export function buildSystemPrompt(lang: ChatLang, nowMs: number): string {
   ].join('\n');
 }
 
+const FREE_BOOT_SQL = [
+  `CREATE TABLE IF NOT EXISTS "tickrify"."MarketChatFreeQuestion" (
+    "id" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "answeredAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "MarketChatFreeQuestion_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "MarketChatFreeQuestion_userId_fkey" FOREIGN KEY ("userId") REFERENCES "tickrify"."User"("id") ON DELETE CASCADE ON UPDATE CASCADE
+  )`,
+  `CREATE INDEX IF NOT EXISTS "MarketChatFreeQuestion_userId_idx" ON "tickrify"."MarketChatFreeQuestion"("userId")`,
+];
+
+/** Como a pergunta foi paga: Tick (assinante) ou uma das gratis (`used` = respondidas antes desta). */
+export type ChatCharge = { kind: 'tick' } | { kind: 'free'; id: string; used: number };
+export type FreeQuota = { used: number; limit: number };
+/** `dataFailed`: alguma ferramenta voltou sem dados (Binance fora). */
+export type ChatOutcome = { answered: boolean; dataFailed: boolean };
+
+/** Resultado de ferramenta que nao trouxe dados (Binance ou agenda fora do ar). */
+export function isDataFailure(result: unknown): boolean {
+  return (result as { erro?: unknown } | null)?.erro === 'dados_indisponiveis';
+}
+
 type Block = { type: 'text'; text: string } | { type: 'tool_use'; id: string; name: string; input: Record<string, unknown>; json?: string };
 
 @Injectable()
-export class MarketChatService {
+export class MarketChatService implements OnModuleInit {
   private readonly logger = new Logger(MarketChatService.name);
   private readonly tools: MarketTools;
+  private freeReady = false;
 
   constructor(
+    private readonly prisma: PrismaService,
     private readonly ai: AiService,
     private readonly ticks: TicksService,
     private readonly calendar: EconomicCalendarService,
@@ -77,15 +111,90 @@ export class MarketChatService {
     };
   };
 
-  /** So assinante; 1 Tick antes do modelo. Erros saem no formato que a tela ja entende. */
-  async charge(userId: string): Promise<void> {
-    if (!(await this.ai.hasPaidAccess(userId))) {
-      throw new HttpException({ code: 'SUBSCRIPTION_REQUIRED', message: 'Market chat is for subscribers.' }, HttpStatus.PAYMENT_REQUIRED);
+  async onModuleInit(): Promise<void> {
+    try {
+      for (const sql of FREE_BOOT_SQL) await this.prisma.$executeRawUnsafe(sql);
+      this.freeReady = true;
+      this.logger.log('[market-chat] Tabela MarketChatFreeQuestion pronta.');
+    } catch (error) {
+      this.logger.error('[market-chat] Nao consegui garantir a tabela MarketChatFreeQuestion; perguntas gratis desligadas.', error);
     }
-    await this.ticks.debitTicks(userId, MARKET_CHAT_RULES.tickCost, 'Market chat', { kind: 'market_chat' });
   }
 
-  async refund(userId: string): Promise<void> {
+  /** Respondidas + em voo recentes. */
+  private async freeCount(db: Pick<PrismaService, '$queryRaw'>, userId: string, now: Date): Promise<number> {
+    const [row] = await db.$queryRaw<Array<{ n: number }>>`
+      SELECT COUNT(*)::int AS "n" FROM "tickrify"."MarketChatFreeQuestion"
+       WHERE "userId" = ${userId}
+         AND ("answeredAt" IS NOT NULL OR "createdAt" > ${new Date(now.getTime() - MARKET_CHAT_RULES.freePendingMs)})`;
+    return row?.n ?? 0;
+  }
+
+  /** Contador da tela: so as respondidas. */
+  async freeQuota(userId: string): Promise<FreeQuota> {
+    const [row] = await this.prisma.$queryRaw<Array<{ n: number }>>`
+      SELECT COUNT(*)::int AS "n" FROM "tickrify"."MarketChatFreeQuestion" WHERE "userId" = ${userId} AND "answeredAt" IS NOT NULL`;
+    return { used: Math.min(row?.n ?? 0, MARKET_CHAT_RULES.freeQuestions), limit: MARKET_CHAT_RULES.freeQuestions };
+  }
+
+  /**
+   * Antes do modelo. Assinante: 1 Tick. Sem assinatura: reserva uma das 3 gratis
+   * (atomica: duas abas ao mesmo tempo nao passam do teto). Erros saem no formato
+   * que a tela ja entende.
+   */
+  async charge(userId: string): Promise<ChatCharge> {
+    if (await this.ai.hasPaidAccess(userId)) {
+      await this.ticks.debitTicks(userId, MARKET_CHAT_RULES.tickCost, 'Market chat', { kind: 'market_chat' });
+      return { kind: 'tick' };
+    }
+    if (!this.freeReady) throw new ServiceUnavailableException({ code: 'market_chat_unavailable', message: 'Market chat is unavailable right now' });
+    const id = randomUUID();
+    const now = new Date();
+    const used = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`market-chat-free:${userId}`}))`;
+      const n = await this.freeCount(tx, userId, now);
+      if (n >= MARKET_CHAT_RULES.freeQuestions) return n;
+      await tx.$executeRaw`INSERT INTO "tickrify"."MarketChatFreeQuestion" ("id", "userId", "createdAt") VALUES (${id}, ${userId}, ${now})`;
+      return n;
+    });
+    if (used >= MARKET_CHAT_RULES.freeQuestions) {
+      throw new HttpException(
+        { code: 'FREE_QUESTIONS_USED', used: MARKET_CHAT_RULES.freeQuestions, limit: MARKET_CHAT_RULES.freeQuestions, message: 'Free Market chat questions used. Subscribe to keep asking.' },
+        HttpStatus.PAYMENT_REQUIRED,
+      );
+    }
+    return { kind: 'free', id, used };
+  }
+
+  /**
+   * Depois do stream. Tick: devolve se nao respondeu (como antes). Gratis: so
+   * conta a respondida com dados (a 3a manda `market_chat_free_limit_reached`);
+   * falha do modelo ou da Binance apaga a reserva.
+   */
+  async settle(user: { id: string; clerkUserId?: string }, charge: ChatCharge, outcome: ChatOutcome): Promise<FreeQuota | null> {
+    if (charge.kind === 'tick') {
+      if (!outcome.answered) await this.refund(user.id);
+      return null;
+    }
+    const limit = MARKET_CHAT_RULES.freeQuestions;
+    if (!outcome.answered || outcome.dataFailed) {
+      await this.prisma.$executeRaw`DELETE FROM "tickrify"."MarketChatFreeQuestion" WHERE "id" = ${charge.id}`.catch((err) =>
+        this.logger.error(`[market-chat] reserva gratis presa user=${user.id}: ${(err as Error)?.message}`),
+      );
+      return { used: charge.used, limit };
+    }
+    try {
+      await this.prisma.$executeRaw`UPDATE "tickrify"."MarketChatFreeQuestion" SET "answeredAt" = ${new Date()} WHERE "id" = ${charge.id}`;
+    } catch (err) {
+      this.logger.error(`[market-chat] pergunta gratis nao marcada user=${user.id}: ${(err as Error)?.message}`);
+      return { used: charge.used, limit };
+    }
+    const used = charge.used + 1;
+    if (used >= limit && user.clerkUserId) captureServer(user.clerkUserId, 'market_chat_free_limit_reached', { limit });
+    return { used, limit };
+  }
+
+  private async refund(userId: string): Promise<void> {
     await this.ticks.refundTicks(userId, MARKET_CHAT_RULES.tickCost, 'Market chat (resposta falhou)').catch((err) =>
       this.logger.error(`[market-chat] refund falhou user=${userId}: ${(err as Error)?.message}`),
     );

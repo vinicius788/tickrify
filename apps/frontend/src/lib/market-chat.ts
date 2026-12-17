@@ -35,7 +35,19 @@ export type MarketChatEvent =
   | { type: 'reset' }
   | { type: 'tool'; name: string; input: Record<string, unknown>; result: unknown }
   | { type: 'done'; ms_first_token: number | null; ms_total: number; tools_used: string[]; symbol: string | null; timeframe: string | null }
-  | { type: 'error'; code: string };
+  | { type: 'error'; code: string }
+  /** So na pergunta gratis: respondidas ate agora (a que falhou nao conta). */
+  | { type: 'free'; used: number; limit: number };
+
+export type MarketChatFree = { used: number; limit: number };
+
+/** Contador das 3 perguntas gratis de quem nao assina (o servidor decide; a tela so mostra). */
+export async function fetchMarketChatFree(token: string | null): Promise<MarketChatFree> {
+  const response = await fetch(buildApiUrl('/api/market-chat/free'), { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!response.ok) throw new APIError(`market_chat_free_${response.status}`, response.status);
+  const body = (await response.json()) as Partial<MarketChatFree>;
+  return { used: Number(body.used) || 0, limit: Number(body.limit) || 0 };
+}
 
 export function loadMarketChat(): MarketTurn[] {
   try {

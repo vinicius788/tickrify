@@ -74,10 +74,13 @@ const Paywall = ({ surface, onWeekly, onMonthly, unlockPending = false, plansHre
     track('upgrade_cta_viewed', { source: 'paywall', surface, ...(variant ? { trial: variant } : {}) });
   }, [surface, variant]);
 
+  // Market chat so mostra o Paywall depois das 3 perguntas gratis: texto proprio, nunca o do limite do trial.
   const title =
     surface === 'alerts'
       ? p.titleAlerts.replace('{symbol}', symbol || 'Tickrify')
-      : variant === 'daily_limit'
+      : surface === 'market_chat'
+        ? p.titleMarketChat
+        : variant === 'daily_limit'
         ? p.titleDailyLimit
         : variant === 'trial_ended' && surface === 'new_analysis'
           ? p.titleTrialEnded
@@ -97,8 +100,8 @@ const Paywall = ({ surface, onWeekly, onMonthly, unlockPending = false, plansHre
   const dailyLimitDescription =
     alertsOn === 'email' ? p.descDailyLimitAlertsEmail : alertsOn === 'screen' ? p.descDailyLimitAlerts : p.descDailyLimit;
   const description =
-    surface === 'alerts'
-      ? p.descAlerts
+    surface === 'alerts' || surface === 'market_chat'
+      ? areaDescription[surface]
       : variant === 'daily_limit'
         ? dailyLimitDescription
         : variant === 'trial_ended' && surface === 'new_analysis'

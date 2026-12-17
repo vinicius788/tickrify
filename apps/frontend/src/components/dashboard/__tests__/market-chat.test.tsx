@@ -37,12 +37,8 @@ describe('Market chat', () => {
     toast.mockClear();
   });
 
-  it('aba aberta por assinante aquece as velas uma vez, sem esperar; quem nao assina nao aquece', async () => {
+  it('aba aberta aquece as velas uma vez, sem esperar, para assinante e para quem nao assina', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
-    show(false);
-    await new Promise((r) => setTimeout(r, 0));
-    expect(fetchMock).not.toHaveBeenCalled();
-    cleanup();
     show(true);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/api\/market-chat\/warm$/);
@@ -51,12 +47,73 @@ describe('Market chat', () => {
     show(true);
     await new Promise((r) => setTimeout(r, 0));
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    cleanup();
+    resetMarketChatWarm();
+    show(false);
+    await waitFor(() => expect(fetchMock.mock.calls.some((c) => String(c[0]).endsWith('/api/market-chat/warm'))).toBe(true));
+    expect(fetchMock.mock.calls.some((c) => String(c[0]).endsWith('/api/market-chat/free'))).toBe(true);
   });
 
-  it('quem nao assina ve o Paywall', () => {
+  it('quem nao assina: chat aberto com "X de 3", sem Tick no rodape; depois da 3a resposta campo bloqueado e Paywall', async () => {
+    const answers: Response[] = [];
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.endsWith('/warm')) return new Response('{}', { status: 202 });
+      if (u.endsWith('/free')) return new Response(JSON.stringify({ used: 1, limit: 3 }), { status: 200 });
+      return answers.shift() as Response;
+    });
     show(false);
-    expect(screen.getByTestId('paywall')).toBeTruthy();
-    expect(screen.queryByRole('textbox')).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('market-free-count').textContent).toBe('1 of 3 free questions'));
+    expect(screen.queryByTestId('paywall')).toBeNull();
+    expect(screen.queryByText(/1 Tick per question/)).toBeNull();
+
+    answers.push(sseResponse([
+      { type: 'delta', text: 'BTC lateral.' },
+      { type: 'done', ms_first_token: 900, ms_total: 2000, tools_used: ['visao_geral'], symbol: 'BTCUSDT', timeframe: '1h' },
+      { type: 'free', used: 2, limit: 3 },
+    ]));
+    fireEvent.click(screen.getByRole('button', { name: 'How is BTC doing today?' }));
+    await waitFor(() => expect(screen.getByTestId('market-free-count').textContent).toBe('2 of 3 free questions'));
+    expect(track).toHaveBeenCalledWith('market_chat_message_sent', { history: 1, free: true });
+    expect(track).toHaveBeenCalledWith('market_chat_answer_received', expect.objectContaining({ free: true, symbol: 'BTCUSDT' }));
+
+    // Falha: o contador nao anda e o texto nao fala de Tick.
+    answers.push(sseResponse([{ type: 'error', code: 'model_timeout' }, { type: 'free', used: 2, limit: 3 }]));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'E o ETH?' } });
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+    await waitFor(() => expect(screen.getByText('Could not answer right now. This question did not count toward your free ones.')).toBeTruthy());
+    expect(screen.getByTestId('market-free-count').textContent).toBe('2 of 3 free questions');
+
+    answers.push(sseResponse([
+      { type: 'delta', text: 'ETH em alta.' },
+      { type: 'done', ms_first_token: 900, ms_total: 2000, tools_used: ['visao_geral'], symbol: 'ETHUSDT', timeframe: '1h' },
+      { type: 'free', used: 3, limit: 3 },
+    ]));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'E o ETH agora?' } });
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+    await waitFor(() => expect(screen.getByTestId('paywall')).toBeTruthy());
+    expect(screen.getByText('ETH em alta.')).toBeTruthy();
+    expect(screen.getByTestId('market-free-count').textContent).toBe('3 of 3 free questions');
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).disabled).toBe(true);
+    const asked = fetchMock.mock.calls.filter((c) => String(c[0]).endsWith('/api/market-chat')).length;
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'mais uma' } });
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+    expect(fetchMock.mock.calls.filter((c) => String(c[0]).endsWith('/api/market-chat')).length).toBe(asked);
+  });
+
+  it('quem nao assina e ja usou as 3: Paywall direto, e 402 do servidor tambem bloqueia', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.endsWith('/free')) return new Response(JSON.stringify({ used: 0, limit: 3 }), { status: 200 });
+      if (u.endsWith('/warm')) return new Response('{}', { status: 202 });
+      return new Response(JSON.stringify({ code: 'FREE_QUESTIONS_USED', used: 3, limit: 3 }), { status: 402 });
+    });
+    show(false);
+    await waitFor(() => expect(screen.getByTestId('market-free-count').textContent).toBe('0 of 3 free questions'));
+    fireEvent.click(screen.getByRole('button', { name: 'How is BTC doing today?' }));
+    await waitFor(() => expect(screen.getByTestId('paywall')).toBeTruthy());
+    expect(screen.queryByText('How is BTC doing today?', { selector: 'p' })).toBeNull();
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).disabled).toBe(true);
   });
 
   it('assinante: chip pergunta, texto chega por stream, card da avaliacao e eventos', async () => {
@@ -76,8 +133,8 @@ describe('Market chat', () => {
     expect(chatCall).toBeTruthy();
     const body = JSON.parse(String((chatCall?.[1] as RequestInit).body));
     expect(body).toEqual({ messages: [{ role: 'user', content: 'SOL on the 4h' }], lang: 'en' });
-    expect(track).toHaveBeenCalledWith('market_chat_message_sent', { history: 1 });
-    expect(track).toHaveBeenCalledWith('market_chat_answer_received', expect.objectContaining({ symbol: 'SOLUSDT', timeframe: '4h', tools_used: ['avaliacao'] }));
+    expect(track).toHaveBeenCalledWith('market_chat_message_sent', { history: 1, free: false });
+    expect(track).toHaveBeenCalledWith('market_chat_answer_received', expect.objectContaining({ symbol: 'SOLUSDT', timeframe: '4h', tools_used: ['avaliacao'], free: false }));
     expect(track.mock.calls.map((c) => c[0])).not.toContain('chat_message_sent');
     expect(JSON.parse(String(window.localStorage.getItem('tickrify-market-chat-v1'))).length).toBe(2);
   });

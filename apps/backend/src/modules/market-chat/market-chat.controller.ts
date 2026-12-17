@@ -1,16 +1,18 @@
-import { BadRequestException, Body, Controller, HttpCode, Logger, Post, Res, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, Logger, Post, Res, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { AuthGuard } from '../auth/auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { PrismaService } from '../database/prisma.service';
 import { MarketChatDto } from './market-chat.dto';
-import { MarketChatService } from './market-chat.service';
+import { MarketChatService, isDataFailure } from './market-chat.service';
 
 /**
- * POST /market-chat: cobra 1 Tick (so assinante) e devolve a resposta em
- * text/event-stream (`delta`, `tool`, `done`, `error`). Erro de acesso ou de
- * saldo sai ANTES do stream, como JSON normal (402 / 400 INSUFFICIENT_TICKS).
+ * POST /market-chat: assinante paga 1 Tick; quem nao assina usa uma das 3
+ * perguntas gratis da conta. Resposta em text/event-stream (`delta`, `tool`,
+ * `done`, `error` e, na gratis, `free` com o contador). Erro de acesso ou de
+ * saldo sai ANTES do stream, como JSON normal (402 FREE_QUESTIONS_USED /
+ * 400 INSUFFICIENT_TICKS).
  */
 @Controller('market-chat')
 export class MarketChatController {
@@ -31,15 +33,21 @@ export class MarketChatController {
     return { ok: true };
   }
 
+  /** Contador "X de 3 perguntas gratis" (so as respondidas). */
+  @Get('free')
+  @UseGuards(AuthGuard)
+  async free(@CurrentUser() user: { id?: string; clerkUserId: string }) {
+    return this.chat.freeQuota(await this.resolveUserId(user));
+  }
+
   @Post()
   @UseGuards(AuthGuard)
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   async ask(@CurrentUser() user: { id?: string; clerkUserId: string }, @Body() body: MarketChatDto, @Res() res: Response) {
-    const userId = user.id ?? (await this.prisma.user.findUnique({ where: { clerkUserId: user.clerkUserId }, select: { id: true } }))?.id;
-    if (!userId) throw new UnauthorizedException('Authenticated user not found');
+    const userId = await this.resolveUserId(user);
     if (body.messages[body.messages.length - 1].role !== 'user') throw new BadRequestException('last message must be from the user');
 
-    await this.chat.charge(userId);
+    const charge = await this.chat.charge(userId);
 
     res.status(200);
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
@@ -48,17 +56,26 @@ export class MarketChatController {
     res.flushHeaders();
 
     let answered = false;
+    let dataFailed = false;
     try {
       for await (const ev of this.chat.answer(body.messages, body.lang)) {
         if (ev.type === 'done') answered = true;
+        if (ev.type === 'tool' && isDataFailure(ev.result)) dataFailed = true;
         res.write(`data: ${JSON.stringify(ev)}\n\n`);
       }
     } catch (err) {
       this.logger.error(`[market-chat] erro=internal user=${userId} ${String((err as Error)?.message ?? err).slice(0, 200)}`);
       res.write(`data: ${JSON.stringify({ type: 'error', code: 'internal' })}\n\n`);
     } finally {
-      if (!answered) await this.chat.refund(userId);
+      const free = await this.chat.settle({ id: userId, clerkUserId: user.clerkUserId }, charge, { answered, dataFailed });
+      if (free) res.write(`data: ${JSON.stringify({ type: 'free', ...free })}\n\n`);
       res.end();
     }
+  }
+
+  private async resolveUserId(user: { id?: string; clerkUserId: string }): Promise<string> {
+    const userId = user.id ?? (await this.prisma.user.findUnique({ where: { clerkUserId: user.clerkUserId }, select: { id: true } }))?.id;
+    if (!userId) throw new UnauthorizedException('Authenticated user not found');
+    return userId;
   }
 }

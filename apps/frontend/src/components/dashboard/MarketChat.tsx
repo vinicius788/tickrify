@@ -7,23 +7,28 @@ import { useIncrementAnalysis } from '@/hooks/useAnalysisLimit';
 import { useToast } from '@/hooks/use-toast';
 import { track } from '@/lib/analytics';
 import { APIError } from '@/lib/api';
+import { interpolate } from '@/lib/i18n';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import {
   MARKET_CHAT_MAX_CHARS,
+  fetchMarketChatFree,
   historyForModel,
   isEvaluation,
   loadMarketChat,
   saveMarketChat,
   streamMarketChat,
   warmMarketChat,
+  type MarketChatFree,
   type MarketEvaluation,
   type MarketTurn,
 } from '@/lib/market-chat';
 
 /**
- * Market chat (16/12/2026), so assinante: cripto spot, numeros das velas da
- * Binance, o modelo so explica. Texto SEMPRE como texto (nunca HTML/markdown).
- * Quem nao assina ve o Paywall (vem pronto do painel em `paywall`).
+ * Market chat (16/12/2026): cripto spot, numeros das velas da Binance, o modelo
+ * so explica. Texto SEMPRE como texto (nunca HTML/markdown). Assinante paga 1
+ * Tick por pergunta; quem nao assina tem 3 perguntas gratis na conta (17/12),
+ * contadas no servidor. Usou as 3: campo bloqueado e o Paywall (vem pronto do
+ * painel em `paywall`) embaixo da conversa.
  */
 type Props = {
   eyebrow?: ReactNode;
@@ -80,6 +85,7 @@ export default function MarketChatPage({ eyebrow, isSubscriber, planLoading, pay
   const [turns, setTurns] = useState<MarketTurn[]>(() => loadMarketChat());
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
+  const [free, setFree] = useState<MarketChatFree | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -89,26 +95,44 @@ export default function MarketChatPage({ eyebrow, isSubscriber, planLoading, pay
     if (list) list.scrollTop = list.scrollHeight;
   }, [turns]);
   useEffect(() => () => abortRef.current?.abort(), []);
-  // Aba aberta por assinante: velas no cache antes da 1a pergunta (sem Tick, em segundo plano).
+  // Aba aberta: velas no cache antes da 1a pergunta (sem Tick, em segundo plano).
   useEffect(() => {
-    if (isSubscriber && !planLoading) warmMarketChat(getToken);
-  }, [isSubscriber, planLoading, getToken]);
+    if (!planLoading) warmMarketChat(getToken);
+  }, [planLoading, getToken]);
+  // Quem nao assina: quantas das gratis ja foram, uma leitura por abertura (depois o stream atualiza).
+  // Falhou a leitura: o chat segue aberto e o servidor decide.
+  const tokenRef = useRef(getToken);
+  tokenRef.current = getToken;
+  useEffect(() => {
+    if (planLoading || isSubscriber) return;
+    let alive = true;
+    void tokenRef.current()
+      .then(fetchMarketChatFree)
+      .then((value) => {
+        if (alive) setFree((current) => current ?? value);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [planLoading, isSubscriber]);
 
   if (planLoading) return <LoadingState label={m.title} />;
-  if (!isSubscriber) return <>{paywall()}</>;
+  const isFree = !isSubscriber;
+  const freeUsedUp = isFree && free !== null && free.limit > 0 && free.used >= free.limit;
 
   const patch = (id: string, fn: (turn: MarketTurn) => MarketTurn) => setTurns((list) => list.map((x) => (x.id === id ? fn(x) : x)));
 
   const send = async (text: string) => {
     const question = text.trim().slice(0, MARKET_CHAT_MAX_CHARS);
-    if (!question || busy) return;
+    if (!question || busy || freeUsedUp) return;
     const userTurn: MarketTurn = { id: newId(), role: 'user', content: question };
     const answerId = newId();
     const next = [...turns, userTurn];
     setTurns([...next, { id: answerId, role: 'assistant', content: '' }]);
     setDraft('');
     setBusy(true);
-    track('market_chat_message_sent', { history: historyForModel(next).length });
+    track('market_chat_message_sent', { history: historyForModel(next).length, free: isFree });
     const controller = new AbortController();
     abortRef.current = controller;
     const started = performance.now();
@@ -135,6 +159,8 @@ export default function MarketChatPage({ eyebrow, isSubscriber, planLoading, pay
             done = ev;
           } else if (ev.type === 'error') {
             failed = ev.code;
+          } else if (ev.type === 'free') {
+            setFree({ used: ev.used, limit: ev.limit });
           }
         },
       });
@@ -146,13 +172,20 @@ export default function MarketChatPage({ eyebrow, isSubscriber, planLoading, pay
         setBusy(false);
         return;
       }
+      if (code === 'FREE_QUESTIONS_USED') {
+        // O servidor recusou (outra aba ou contador velho): a pergunta some e o Paywall aparece.
+        setFree((value) => ({ used: value?.limit || 3, limit: value?.limit || 3 }));
+        setTurns(turns);
+        setBusy(false);
+        return;
+      }
       failed = code || (error instanceof APIError && error.status === 429 ? 'rate_limited' : 'network');
     }
     // Mesmo aviso da analise por print: o contador do menu rele o saldo. O servidor
     // ja debitou (resposta) ou devolveu o Tick (erro) antes de fechar o stream.
     refreshBalance();
     if (failed || !done) {
-      patch(answerId, (x) => ({ ...x, content: failed === 'rate_limited' ? m.rateLimited : m.failed, card: null, failed: true }));
+      patch(answerId, (x) => ({ ...x, content: failed === 'rate_limited' ? m.rateLimited : isFree ? m.failedFree : m.failed, card: null, failed: true }));
     } else {
       const d = done as { tools_used: string[]; symbol: string | null; timeframe: string | null };
       track('market_chat_answer_received', {
@@ -161,6 +194,7 @@ export default function MarketChatPage({ eyebrow, isSubscriber, planLoading, pay
         tools_used: d.tools_used,
         ms_first_token: firstAt === null ? null : Math.round(firstAt),
         ms_total: Math.round(performance.now() - started),
+        free: isFree,
       });
     }
     setBusy(false);
@@ -198,7 +232,7 @@ export default function MarketChatPage({ eyebrow, isSubscriber, planLoading, pay
 
       <div className="flex h-[calc(100dvh-260px)] min-h-[380px] flex-col overflow-hidden rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] md:h-[min(680px,calc(100dvh-220px))]">
         <div ref={listRef} data-sentry-mask className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-[var(--fill-1)] px-3.5 py-4 sm:px-5">
-          {turns.length === 0 ? (
+          {turns.length === 0 && !freeUsedUp ? (
             <div key="empty" className="m-auto flex w-full max-w-[460px] flex-col items-center gap-3 text-center">
               <p className="text-sm text-[var(--text-secondary)]">{m.empty}</p>
               <div className="flex flex-wrap justify-center gap-2">
@@ -243,27 +277,38 @@ export default function MarketChatPage({ eyebrow, isSubscriber, planLoading, pay
           <div className="flex items-end gap-2">
             <textarea
               value={draft}
+              disabled={freeUsedUp}
               onChange={(e) => setDraft(e.target.value.slice(0, MARKET_CHAT_MAX_CHARS))}
               onKeyDown={onKey}
               rows={1}
               placeholder={m.placeholder}
               aria-label={m.placeholder}
               data-sentry-mask
-              className="max-h-32 min-h-[48px] w-full flex-1 resize-none rounded-[14px] border border-[var(--border-default)] bg-[var(--bg-card)] px-4 py-3 text-base text-[var(--text-primary)] placeholder:text-[var(--text-ghost)] focus:border-[var(--border-heavy)] focus:outline-none"
+              className="max-h-32 min-h-[48px] w-full flex-1 resize-none rounded-[14px] border border-[var(--border-default)] bg-[var(--bg-card)] px-4 py-3 text-base text-[var(--text-primary)] placeholder:text-[var(--text-ghost)] focus:border-[var(--border-heavy)] focus:outline-none disabled:opacity-50"
             />
             <button
               type="button"
               onClick={() => void send(draft)}
-              disabled={busy || !draft.trim()}
+              disabled={busy || freeUsedUp || !draft.trim()}
               aria-label={m.send}
               className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-[var(--inverse-bg)] text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-50"
             >
               <Send className="h-4 w-4" />
             </button>
           </div>
-          <p className="mt-1.5 text-[11px] text-[var(--text-ghost)]">{m.footnote}</p>
+          <div className="mt-1.5 flex items-center justify-between gap-3 text-[11px]">
+            <span key={isFree ? 'note-free' : 'note'} className="text-[var(--text-ghost)]">
+              {isFree ? m.footnoteFree : m.footnote}
+            </span>
+            {isFree && free ? (
+              <span key="free-count" data-testid="market-free-count" className="shrink-0 font-medium tabular-nums text-[var(--text-secondary)]">
+                {interpolate(m.freeCount, { used: Math.min(free.used, free.limit), limit: free.limit })}
+              </span>
+            ) : null}
+          </div>
         </div>
       </div>
+      {freeUsedUp ? <div key="paywall">{paywall()}</div> : null}
     </div>
   );
 }

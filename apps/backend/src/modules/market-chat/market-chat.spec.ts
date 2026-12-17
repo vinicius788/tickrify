@@ -1,7 +1,11 @@
+const mockCapture = jest.fn();
+jest.mock('../../common/analytics/posthog', () => ({ captureServer: (...args: unknown[]) => mockCapture(...args) }));
+
 import { ValidationPipe } from '@nestjs/common';
 import { BinanceSpot, parseKlines } from './binance-spot';
 import { MarketChatDto } from './market-chat.dto';
-import { runChat, type ChatEvent } from './market-chat.service';
+import { MarketChatController } from './market-chat.controller';
+import { MarketChatService, runChat, type ChatEvent } from './market-chat.service';
 import { MarketTools, guessFromText } from './market-tools';
 
 const kline = (t: number) => [t, '1', '2', '0.5', '1.5', '10', t + 1, '0', 1, '0', '0', '0'];
@@ -151,5 +155,124 @@ describe('MarketChatDto', () => {
     await expect(check({ messages: [{ role: 'system', content: 'x' }], lang: 'en' })).rejects.toThrow();
     await expect(check({ messages: [{ role: 'user', content: 'x', extra: 1 }], lang: 'en' })).rejects.toThrow();
     await expect(check({ messages: [{ role: 'user', content: 'x'.repeat(2001) }], lang: 'en' })).rejects.toThrow();
+  });
+});
+
+/** Banco falso so com a tabela MarketChatFreeQuestion (as 4 consultas do servico). */
+function fakeFreeDb() {
+  const rows: Array<{ id: string; userId: string; answeredAt: Date | null; createdAt: Date }> = [];
+  const sql = (strings: TemplateStringsArray) => strings.join('?');
+  const db: Record<string, any> = {
+    rows,
+    $queryRaw: jest.fn(async (strings: TemplateStringsArray, ...v: any[]) => {
+      const text = sql(strings);
+      if (text.includes('"createdAt" >')) return [{ n: rows.filter((r) => r.userId === v[0] && (r.answeredAt || r.createdAt > v[1])).length }];
+      return [{ n: rows.filter((r) => r.userId === v[0] && r.answeredAt).length }];
+    }),
+    $executeRaw: jest.fn(async (strings: TemplateStringsArray, ...v: any[]) => {
+      const text = sql(strings);
+      if (text.startsWith('INSERT')) rows.push({ id: v[0], userId: v[1], answeredAt: null, createdAt: v[2] });
+      else if (text.startsWith('UPDATE')) rows.filter((r) => r.id === v[1]).forEach((r) => (r.answeredAt = v[0]));
+      else if (text.startsWith('DELETE')) rows.splice(rows.findIndex((r) => r.id === v[0]), 1);
+      return 1;
+    }),
+    $executeRawUnsafe: jest.fn(async () => 0),
+    // Como o pg_advisory_xact_lock: uma transacao por vez para a mesma pessoa.
+    $transaction: jest.fn((fn: (tx: unknown) => unknown): Promise<unknown> => {
+      const run = queue.then(() => fn(db));
+      queue = run.catch(() => undefined);
+      return run;
+    }),
+  };
+  let queue: Promise<unknown> = Promise.resolve();
+  return db;
+}
+
+function chatSetup(paid: boolean) {
+  const db = fakeFreeDb();
+  const ai = { hasPaidAccess: jest.fn(async () => paid) };
+  const ticks = { debitTicks: jest.fn(async () => undefined), refundTicks: jest.fn(async () => undefined) };
+  const service = new MarketChatService(db as any, ai as any, ticks as any, {} as any);
+  const controller = new MarketChatController(service, db as any);
+  const res = { chunks: [] as string[], status: jest.fn(), setHeader: jest.fn(), flushHeaders: jest.fn(), write: jest.fn(function (this: any, c: string) { res.chunks.push(c); }), end: jest.fn() };
+  const replies: ChatEvent[][] = [];
+  jest.spyOn(service, 'answer').mockImplementation(async function* () {
+    for (const ev of replies.shift() ?? []) yield ev;
+  });
+  const ask = () => controller.ask({ id: 'u1', clerkUserId: 'clerk_1' }, { messages: [{ role: 'user', content: 'BTC?' }], lang: 'pt' }, res as any);
+  const events = () => res.chunks.map((c) => JSON.parse(c.slice(5)) as { type: string; used?: number; limit?: number });
+  return { db, ai, ticks, service, controller, res, replies, ask, events };
+}
+
+const DONE: ChatEvent = { type: 'done', ms_first_token: 10, ms_total: 20, tools_used: [], symbol: null, timeframe: null };
+
+describe('Market chat: assinante x perguntas gratis', () => {
+  beforeEach(() => mockCapture.mockClear());
+
+  it('assinante continua pagando 1 Tick por pergunta e recebe o Tick de volta se falhar', async () => {
+    const s = chatSetup(true);
+    await s.service.onModuleInit();
+    s.replies.push([DONE], [{ type: 'error', code: 'model_http_529' }]);
+    await s.ask();
+    await s.ask();
+    expect(s.ticks.debitTicks).toHaveBeenCalledTimes(2);
+    expect(s.ticks.debitTicks).toHaveBeenCalledWith('u1', 1, 'Market chat', { kind: 'market_chat' });
+    expect(s.ticks.refundTicks).toHaveBeenCalledTimes(1);
+    expect(s.db.rows).toHaveLength(0);
+    expect(s.events().some((e) => e.type === 'free')).toBe(false);
+  });
+
+  it('quem nao assina usa 3 gratis sem debitar Tick; a 3a manda market_chat_free_limit_reached', async () => {
+    const s = chatSetup(false);
+    await s.service.onModuleInit();
+    s.replies.push([DONE], [DONE], [DONE]);
+    await s.ask();
+    await s.ask();
+    expect(mockCapture).not.toHaveBeenCalled();
+    await s.ask();
+    expect(s.ticks.debitTicks).not.toHaveBeenCalled();
+    expect(s.events().filter((e) => e.type === 'free')).toEqual([
+      { type: 'free', used: 1, limit: 3 },
+      { type: 'free', used: 2, limit: 3 },
+      { type: 'free', used: 3, limit: 3 },
+    ]);
+    expect(mockCapture).toHaveBeenCalledWith('clerk_1', 'market_chat_free_limit_reached', { limit: 3 });
+    await expect(s.service.freeQuota('u1')).resolves.toEqual({ used: 3, limit: 3 });
+  });
+
+  it('falha do modelo ou da Binance nao gasta a cota gratis', async () => {
+    const s = chatSetup(false);
+    await s.service.onModuleInit();
+    s.replies.push(
+      [{ type: 'error', code: 'model_timeout' }],
+      [{ type: 'tool', name: 'avaliacao', input: {}, result: { erro: 'dados_indisponiveis', detalhe: 'binance_timeout' } }, DONE],
+      [],
+    );
+    await s.ask();
+    await s.ask();
+    await s.ask();
+    expect(s.db.rows).toHaveLength(0);
+    expect(s.events().filter((e) => e.type === 'free').map((e) => e.used)).toEqual([0, 0, 0]);
+    await expect(s.service.freeQuota('u1')).resolves.toEqual({ used: 0, limit: 3 });
+  });
+
+  it('4a pergunta e recusada pelo servidor (402) antes do modelo, mesmo se a tela mandar', async () => {
+    const s = chatSetup(false);
+    await s.service.onModuleInit();
+    s.replies.push([DONE], [DONE], [DONE], [DONE]);
+    for (let i = 0; i < 3; i++) await s.ask();
+    const calls = (s.service.answer as jest.Mock).mock.calls.length;
+    await expect(s.ask()).rejects.toMatchObject({ status: 402, response: { code: 'FREE_QUESTIONS_USED', used: 3, limit: 3 } });
+    expect((s.service.answer as jest.Mock).mock.calls.length).toBe(calls);
+    expect(s.db.rows).toHaveLength(3);
+    expect(s.ticks.debitTicks).not.toHaveBeenCalled();
+  });
+
+  it('pergunta gratis em voo conta no limite (duas abas ao mesmo tempo nao passam de 3)', async () => {
+    const s = chatSetup(false);
+    await s.service.onModuleInit();
+    const charges = await Promise.all([1, 2, 3, 4].map(() => s.service.charge('u1').then((c) => c, (e) => e)));
+    expect(charges.filter((c) => c?.kind === 'free')).toHaveLength(3);
+    expect(charges.filter((c) => c?.status === 402)).toHaveLength(1);
   });
 });
