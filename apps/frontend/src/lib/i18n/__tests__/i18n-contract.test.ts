@@ -9,7 +9,7 @@ function leaves(value: unknown, path = ''): Record<string, string> {
   if (typeof value === 'string') return { [path]: value };
   return Object.assign({}, ...Object.entries(value as object).map(([key, child]) => leaves(child, `${path}.${key}`)));
 }
-const sections = ['pricingPage', 'pricingPlan', 'pricingWeekly', 'pricingChrome', 'dashboardCopy', 'demoUi', 'interfaceExtras', 'sampleUi', 'backendMessages', 'scenarioLabels', 'monitoring', 'alerts'] as const;
+const sections = ['pricingPage', 'planCards', 'pricingWeekly', 'pricingChrome', 'dashboardCopy', 'demoUi', 'interfaceExtras', 'sampleUi', 'backendMessages', 'scenarioLabels', 'monitoring', 'alerts'] as const;
 
 describe('six-language presentation contract', () => {
   it('vitrine sem a oferta de lancamento (EARLY35 saiu em 23/11/2026) nos 6 idiomas', () => {

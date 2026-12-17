@@ -68,7 +68,7 @@ describe('cartao de preco sem oferta de lancamento (EARLY35 saiu em 23/11/2026)'
   it('$29 sem risco, sem preco de 1o mes', () => {
     const { container } = renderSite(<PricingCards />);
     expect(container.querySelector('s')).toBeNull();
-    expect(container.querySelector('.site-price b')?.textContent).toBe('$29');
+    expect(container.querySelector('[data-plan="monthly"] .site-price b')?.textContent).toBe('$29');
     expect(container.textContent).not.toMatch(/EARLY\d|35\s?%/);
   });
 });

@@ -57,11 +57,11 @@ import { useAnalyses } from "@/hooks/useAnalyses";
 import { useTicks } from "@/hooks/useTicks";
 import { COMMUNITY_URL, track, trackCommunityClick } from "@/lib/analytics";
 import { notifyWhenReady } from '@/lib/push';
-import { CheckoutError, createCheckoutSession, openBillingPortal } from "@/lib/stripe";
+import { CheckoutError, createCheckoutSession, openBillingPortal, type BillingCycle } from "@/lib/stripe";
 import { clerkDarkAppearance, clerkLightAppearance, saveThemeToServer, useTheme } from "@/lib/theme";
 import SettingsPage from "../dashboard/SettingsPage";
 import { checkoutReturnPath, loadCheckoutIntent } from "@/lib/checkoutIntent";
-import { useLocalPrices } from "@/hooks/useFoundingOffer";
+import { planFigures, useLocalPrices } from "@/hooks/useFoundingOffer";
 import UpgradeVideo from "../dashboard/UpgradeVideo";
 import { SampleAnalysisView, SamplePicker, type SampleAllowance } from "../dashboard/SampleAnalyses";
 import { SAMPLE_ANALYSES, type SampleKind } from "@/lib/sample-analyses";
@@ -291,6 +291,7 @@ const DashboardPage = () => {
   const dc = t.dashboardCopy;
   // Moeda da pessoa (13/11/2026): o modal mostra e o checkout cobra nela.
   const local = useLocalPrices(language);
+  const modalFigures = planFigures(local, language);
   const location = useLocation();
   const route = parseDashboardPath(location.pathname);
   const { base } = route;
@@ -767,11 +768,11 @@ const DashboardPage = () => {
   // (`locked_value`) ou o CTA no resultado da ultima gratis (`last_free_result`).
   // Os dois abrem o MESMO checkout: foi o paywall que converteu 12 de 12 em
   // setembro, e 15 de 27 pessoas que usaram a 3a gratis nunca chegaram a ve-lo.
-  // `cycle`: semanal (US$ 7,99, 25 ticks) ou mensal. Desconto so de afiliado,
-  // decidido no servidor.
+  // `cycle`: semanal (US$ 7,99, 25 ticks), mensal ou anual (o anual so pelos
+  // cartoes do Paywall). Desconto so de afiliado, decidido no servidor.
   const startCheckout = useCallback(async (
     source: 'locked_value' | 'last_free_result' | 'upgrade_modal',
-    cycle: 'monthly' | 'weekly' = 'monthly',
+    cycle: BillingCycle = 'monthly',
     surface: PaywallSurface | null = null,
   ) => {
     if (unlockPending) return;
@@ -831,8 +832,7 @@ const DashboardPage = () => {
       surface={surface}
       symbol={symbol}
       alertsOn={alertsOn}
-      onWeekly={() => void startCheckout('locked_value', 'weekly', surface)}
-      onMonthly={() => void startCheckout('locked_value', 'monthly', surface)}
+      onCheckout={(cycle) => void startCheckout('locked_value', cycle, surface)}
       unlockPending={unlockPending}
       plansHref={`${base}${SECTION_PATH.plans}`}
       variant={trialVariant}
@@ -843,8 +843,15 @@ const DashboardPage = () => {
   );
   // Janela de upgrade: checkout direto, como no paywall. Antes o unico botao
   // levava para a /pricing (um passo a mais) e so mostrava o mensal de US$ 29.
-  const handleModalMonthly = useCallback(() => void startCheckout('upgrade_modal'), [startCheckout]);
-  const handleModalWeekly = useCallback(() => void startCheckout('upgrade_modal', 'weekly'), [startCheckout]);
+  // Mensal primeiro e recomendado (17/12/2026), como os cartoes de preco.
+  const handleModalMonthly = useCallback(() => {
+    track('pricing_plan_clicked', { plan: 'monthly', source: 'upgrade_modal' });
+    void startCheckout('upgrade_modal');
+  }, [startCheckout]);
+  const handleModalWeekly = useCallback(() => {
+    track('pricing_plan_clicked', { plan: 'weekly', source: 'upgrade_modal' });
+    void startCheckout('upgrade_modal', 'weekly');
+  }, [startCheckout]);
 
   // A pessoa VIU a oferta depois da ultima gratis? Uma vez por analise. Sem
   // isto so dava para medir o clique, nunca quem viu e ignorou. Enquanto o plano
@@ -874,10 +881,11 @@ const DashboardPage = () => {
     track('wait_nudge_viewed', { freeRemaining: remaining });
   }, [activeView, isDemo, isUnlimited, isWaitResult, remaining, lastAnalysisId]);
 
-  const handleLastFreeCheckout = useCallback(() => {
+  // Mensal no botao principal (17/12/2026), semanal atras, como os cartoes de preco.
+  const handleLastFreeCheckout = useCallback((cycle: 'monthly' | 'weekly') => {
     track('upgrade_cta_clicked', { source: 'last_free_result', destination: 'checkout' });
-    // Semanal primeiro (05/10/2026), como o paywall: a entrada mais barata.
-    void startCheckout('last_free_result', 'weekly');
+    track('pricing_plan_clicked', { plan: cycle, source: 'last_free_result' });
+    void startCheckout('last_free_result', cycle);
   }, [startCheckout]);
 
   const resetNewAnalysisView = useCallback(() => {
@@ -1942,12 +1950,19 @@ const DashboardPage = () => {
                 <div className="flex min-w-0 flex-wrap items-center gap-3 sm:shrink-0">
                   {exhausted ? (
                     <>
-                      {/* Mesmo checkout do paywall (semanal, a entrada mais barata).
-                          Antes ia para /pricing e exigia mais um clique. */}
-                      <Button size="sm" className="h-auto max-w-full whitespace-normal py-2" onClick={handleLastFreeCheckout} disabled={unlockPending}>
+                      {/* Mesmo checkout do paywall: mensal principal, semanal atras. */}
+                      <Button size="sm" className="h-auto max-w-full whitespace-normal py-2" onClick={() => handleLastFreeCheckout('monthly')} disabled={unlockPending}>
                         <Crown className="mr-2 h-4 w-4" />
-                        {interpolate(t.paywall.ctaWeekly, local.params)}
+                        {interpolate(t.planCards.resultMonthly, local.params)}
                       </Button>
+                      <button
+                        type="button"
+                        onClick={() => handleLastFreeCheckout('weekly')}
+                        disabled={unlockPending}
+                        className="rounded-xl border border-[var(--border-default)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-60"
+                      >
+                        {interpolate(t.planCards.resultWeekly, local.params)}
+                      </button>
                       <Link
                         to={`${base}${SECTION_PATH.plans}`}
                         onClick={() => track('upgrade_cta_clicked', { source: 'last_free_result', destination: 'plans' })}
@@ -2454,35 +2469,43 @@ const DashboardPage = () => {
 
           <div className="space-y-2 py-2">
             <p className="text-xs text-[var(--text-secondary)]">{t.commercial.tickCosts}</p>
-            {/* Semanal primeiro e em destaque (05/10/2026): 13 abriram o
-                checkout em 14 dias e 1 pagou, quase todos de paises onde
-                US$ 29 de uma vez pesa. O mensal continua logo abaixo. */}
-            <button
-              type="button"
-              onClick={handleModalWeekly}
-              disabled={unlockPending}
-              className="flex w-full items-center justify-between rounded-lg border border-primary bg-primary/10 px-4 py-3 text-left transition-opacity hover:opacity-90 disabled:opacity-60"
-            >
-              <span className="flex items-center gap-3">
-                <Crown className="h-4 w-4 flex-shrink-0 text-primary" />
-                <span className="text-sm font-semibold">{dc.modalWeekly}</span>
-              </span>
-              <span className="text-right text-xs font-semibold">{dc.weeklyPrice.replace('{price}', local.price('weekly'))}</span>
-            </button>
+            {/* Mensal primeiro e recomendado (17/12/2026), semanal atras. */}
             <button
               type="button"
               onClick={handleModalMonthly}
               disabled={unlockPending}
-              className="flex w-full items-center justify-between rounded-lg border border-border bg-muted/30 px-4 py-3 text-left transition-colors hover:bg-muted/50 disabled:opacity-60"
+              className="flex w-full items-center justify-between gap-3 rounded-lg border-2 border-[var(--signal-buy)] bg-primary/10 px-4 py-3 text-left transition-opacity hover:opacity-90 disabled:opacity-60"
             >
-              <span className="text-sm font-semibold">{dc.modalMonthly}</span>
-              <span className="text-right text-xs font-semibold">
-                {`${local.price('monthly')}${dc.perMonth}`}
+              <span className="flex min-w-0 flex-col gap-1">
+                <span className="flex flex-wrap items-center gap-2">
+                  <Crown className="h-4 w-4 flex-shrink-0 text-primary" />
+                  <span className="text-sm font-semibold">{dc.modalMonthly}</span>
+                  <span className="rounded-full bg-[var(--fill-2)] px-2 py-0.5 text-[11px] font-semibold text-[var(--signal-buy)]">{t.planCards.recommended}</span>
+                </span>
+                {modalFigures.monthlySavesVsWeekly !== null ? (
+                  <span className="text-xs text-[var(--signal-buy)]">{interpolate(t.planCards.saveVsWeekly, { pct: modalFigures.monthlySavesVsWeekly })}</span>
+                ) : null}
+              </span>
+              <span className="flex flex-col items-end text-right">
+                <span className="text-sm font-semibold">{`${local.price('monthly')}${dc.perMonth}`}</span>
+                <span className="text-[11px] text-[var(--text-secondary)]">{interpolate(t.planCards.perDay, { price: modalFigures.monthly.perDay })}</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={handleModalWeekly}
+              disabled={unlockPending}
+              className="flex w-full items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 px-4 py-3 text-left transition-colors hover:bg-muted/50 disabled:opacity-60"
+            >
+              <span className="text-sm font-semibold">{dc.modalWeekly}</span>
+              <span className="flex flex-col items-end text-right">
+                <span className="text-xs font-semibold">{dc.weeklyPrice.replace('{price}', local.price('weekly'))}</span>
+                <span className="text-[11px] text-[var(--text-secondary)]">{interpolate(t.planCards.perDay, { price: modalFigures.weekly.perDay })}</span>
               </span>
             </button>
           </div>
 
-          <p className="text-xs text-[var(--text-secondary)]">{interpolate(t.commercial.weeklyRenewal, local.params)}</p>
+          <p className="text-xs text-[var(--text-secondary)]">{interpolate(t.commercial.monthlyRenewal, local.params)}</p>
           <UpgradeVideo surface="upgrade_modal" caption={dc.modalVideoCaption} />
 
           <DialogFooter className="sm:flex-col gap-2">

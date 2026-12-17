@@ -157,11 +157,6 @@ export default {
     eyebrow: "Pricing",
     title: "One plan. Choose your billing cycle.",
     subtitle: "No tiers to compare and nothing held back for a higher price. Every subscriber runs the same engine, on the same queue, with the same models.",
-    trust: [
-      "Payments secured by Stripe",
-      "Cancel anytime in Settings",
-      "No broker connection required"
-    ],
     faqTitle: "Before you pay",
     faq: [
       {
@@ -190,36 +185,31 @@ export default {
       }
     ]
   },
-  pricingPlan: {
-    badge: "Everything included",
-    ticks: "200 ticks/mo",
-    analyses: "quick 1 tick · deep 3 ticks",
-    features: [
-      "200 monthly Ticks (~200 quick or 66 deep)",
-      "Quick + deep analysis",
-      "Market candles + economic calendar",
-      "{perAnalysis} per quick analysis ({monthly} / 200 Ticks)"
-    ],
-    cta: "Get started"
+  planCards: {
+    recommended: "Recommended",
+    bestValue: "Best value",
+    perDay: "{price}/day",
+    ticksWeekly: "{ticks} Ticks every week",
+    ticksMonthly: "{ticks} Ticks every month",
+    usage: "{questions} Market chat questions or {analyses} quick chart analyses",
+    saveVsWeekly: "Save {pct}% vs 4 weekly payments",
+    saveVsMonthly: "Save {pct}% vs paying monthly",
+    ctaWeekly: "Start weekly",
+    ctaMonthly: "Get monthly",
+    ctaYearly: "Get yearly",
+    everyPlan: "Every plan includes",
+    tickExplainer: "What is a Tick? 1 Tick pays for 1 Market chat question or 1 quick chart analysis. A deep analysis uses 3 Ticks. Unused Ticks do not carry over.",
+    trust: ["Cancel anytime", "Secure payment by Stripe"],
+    resultMonthly: "Get monthly: {monthly}/mo for 200 Ticks",
+    resultWeekly: "Or weekly: {weekly}/wk",
   },
   pricingWeekly: {
-    badge: "Start small",
-    ticks: "25 ticks/wk",
-    analyses: "quick 1 tick · deep 3 ticks",
-    features: [
-      "25 Ticks every week (~25 quick or 8 deep)",
-      "Quick + deep analysis",
-      "Market candles + economic calendar",
-      "Renews weekly, cancel anytime"
-    ],
-    cta: "Start weekly",
     note: "Billed {weekly} now and every 7 days until canceled. Your balance resets to 25 Ticks each week."
   },
   pricingChrome: {
     weekly: "Weekly",
     monthly: "Monthly",
     yearly: "Yearly",
-    yearlyBadge: "pay 10 months, get 12",
     perWeek: "/wk",
     perMonth: "/mo",
     perYear: "/yr",
@@ -247,7 +237,6 @@ export default {
     founderPoint: 'Your price never goes up while you stay subscribed',
     founderUntil: "The offer ends on {date}",
     founderNote: "Christmas offer. Billed now and every month, cancel anytime from your dashboard. If you cancel, you come back at the regular price.",
-    billingCycle: "Billing cycle",
     yearlyRenewal: "{yearly} billed now and every year until canceled. Your balance resets to 200 Ticks each month; unused Ticks do not carry over.",
     monthlyRenewal: "{monthly} billed now and monthly until canceled. Your balance resets to 200 Ticks per month; unused Ticks do not carry over."
   },
@@ -276,7 +265,7 @@ export default {
     demoMode: "Demo mode: exploring the interface without login",
     demoLogin: "Log in for real analyses",
     choosePlan: "Choose your plan",
-    planSub: "Start with one week or go monthly. Cancel anytime.",
+    planSub: "Monthly is recommended; weekly is there for a short start. Cancel anytime.",
     later: "Maybe later",
     perMonth: "/mo",
     modalMonthly: "Monthly, 200 Ticks",
@@ -324,7 +313,6 @@ export default {
     paymentRetry: "Check again",
     paymentSettings: "View subscription",
     tickCosts: "Quick = 1 Tick · Deep = 3 Ticks",
-    weeklyRenewal: "Billed {weekly} now and every 7 days until canceled.",
     monthlyRenewal: "Billed {monthly} now and monthly until canceled.",
     freeEligibility: "One free demo per device, no account. New accounts get a 3-day free trial with 7 analyses, no card.",
   },
@@ -1501,8 +1489,6 @@ export default {
     aiLevelNote: "The AI marked this price, but its plan did not pass the risk check. It is a price to look at, not a trade.",
   },
   paywall: {
-    ctaWeekly: "Start with one week: {weekly} for 25 quick analyses",
-    orMonthly: "Or monthly: {monthly}/month for 200 quick analyses",
     titleNewAnalysis: "Your free analyses are used up",
     titleArea: 'Subscribe to keep access to your analyses and trades',
     descNewAnalysis: "Subscribe to analyze this chart and the next ones: a buy or sell plan, an entry to wait for or a Wait, with the levels and the reasoning, plus price alerts on crypto, forex and metals.",
@@ -1513,8 +1499,6 @@ export default {
     descWatching: "Your watched levels and what price did at them open again the moment you subscribe.",
     descMarketChat: "Market chat answers about BTC, ETH, SOL, BNB, XRP and DOGE in seconds, with trend, levels and the day's range taken from Binance candles. With a subscription, each question uses 1 Tick.",
     titleMarketChat: "You used your 3 free questions. Subscribe to keep asking.",
-    allPlans: 'All plans, including yearly at {yearly}/year',
-    opening: 'Opening secure checkout…',
     yourChart: 'Your chart',
     unlocks: 'Unlocks when you subscribe',
     includesTitle: "What a trade plan includes",
@@ -1524,10 +1508,8 @@ export default {
     previewTp1: 'Target 1',
     previewTp2: 'Target 2',
     previewRr: 'R/R to TP1',
-    benefit1: "200 quick analyses a month on the monthly plan, 25 a week on the weekly",
     benefit2: 'Deep analysis and up to two higher timeframes in one read',
     benefit3: 'Full history, journal and trade results',
-    benefit4: 'Cancel anytime',
     videoCaption: 'Subscribers can also send the entry chart plus up to two higher timeframes and get one combined read. 20 seconds.',
     recentTitle: 'Your last 3 analyses',
     titleDailyLimit: 'You have used today\'s analyses',

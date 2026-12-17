@@ -300,7 +300,6 @@
 }
 .site-seg button[aria-selected='true'], .site-seg button[aria-pressed='true'] { background: var(--s-ink); color: #fff; box-shadow: 0 6px 16px rgba(10, 10, 15, 0.25); }
 .site-seg-white { background: #fff; border: 1px solid var(--s-hair); box-shadow: 0 10px 30px rgba(10, 10, 15, 0.06); }
-.site-seg-soft button[aria-pressed='true'] { background: #fff; color: var(--s-ink); box-shadow: 0 4px 12px rgba(10, 10, 15, 0.1); }
 
 /* ---- tipografia ---- */
 .site-eyebrow { font-size: 14px; font-weight: 600; color: var(--s-blue); }
@@ -437,19 +436,32 @@
 .site-step p { margin-top: 10px; font-size: 15px; line-height: 1.55; color: var(--s-body); }
 
 /* ---- preço ---- */
-.site-plan { flex: 0 1 420px; padding: 34px; border-radius: 32px; background: var(--s-ink); color: #fff; box-shadow: 0 40px 80px rgba(10, 10, 15, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.12); text-align: left; }
-.site-plan-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.site-plan-head > span:first-child { font-size: 18px; font-weight: 600; }
+.site-plans { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 1080px; margin: 0 auto; align-items: center; }
+@media (min-width: 900px) { .site-plans { grid-template-columns: minmax(0, 1fr) minmax(0, 1.14fr) minmax(0, 1fr); gap: 20px; } }
+.site-plan-card { display: flex; flex-direction: column; padding: 28px; border-radius: 28px; border: 1px solid var(--s-hair-2); background: #fff; color: var(--s-ink); text-align: left; }
+.site-plan-card.is-main { padding: 38px 32px; border: 2px solid var(--s-green); background: var(--s-ink); color: #fff; box-shadow: 0 40px 80px rgba(10, 10, 15, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
+.site-plan-card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 18px; font-weight: 600; }
 .site-badge-green { font-size: 12px; font-weight: 600; padding: 5px 11px; border-radius: 999px; background: rgba(46, 230, 107, 0.15); color: var(--s-green); }
-.site-price { margin-top: 26px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
-.site-price b { font-size: clamp(52px, 6vw, 68px); font-weight: 700; letter-spacing: -0.05em; line-height: 1; }
-.site-price span { font-size: 17px; color: var(--s-night-mute); }
-.site-plan-note { font-size: 14px; color: var(--s-night-mute); margin-top: 4px; }
-.site-plan ul { list-style: none; margin: 26px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; font-size: 15px; }
-.site-plan li { display: flex; gap: 10px; }
-.site-plan li svg { flex: none; margin-top: 2px; }
-.site-plan-fine { margin-top: 12px; text-align: center; font-size: 13px; color: var(--s-night-mute); }
-.site-side { flex: 0 1 340px; display: flex; flex-direction: column; gap: 16px; text-align: left; }
+.site-badge-blue { font-size: 12px; font-weight: 600; padding: 5px 11px; border-radius: 999px; background: rgba(0, 102, 255, 0.1); color: var(--s-blue); }
+.site-price { margin-top: 22px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.site-price b { font-size: clamp(40px, 4.4vw, 50px); font-weight: 700; letter-spacing: -0.05em; line-height: 1; }
+.site-price span { font-size: 16px; color: var(--s-mute); }
+.is-main .site-price b { font-size: clamp(52px, 5.6vw, 64px); }
+.is-main .site-price span { color: var(--s-night-mute); }
+.site-plan-perday { margin-top: 8px; font-size: 14px; color: var(--s-mute); }
+.site-plan-save { margin-top: 6px; font-size: 14px; font-weight: 600; color: var(--s-blue); }
+.is-main .site-plan-perday { color: var(--s-night-mute); }
+.is-main .site-plan-save { color: var(--s-green); }
+.site-plan-card ul { flex: 1; list-style: none; margin: 22px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 15px; }
+.site-plan-card li { display: flex; gap: 10px; }
+.site-plan-card li svg { flex: none; margin-top: 2px; }
+.site-plan-card .site-btn { margin-top: 24px; }
+.site-plan-fine { margin-top: 12px; text-align: center; font-size: 12px; line-height: 1.5; color: var(--s-mute); }
+.is-main .site-plan-fine { color: var(--s-night-mute); }
+.site-plans-foot { max-width: 680px; margin: 26px auto 0; text-align: center; font-size: 14px; line-height: 1.55; color: var(--s-body); }
+.site-plans-trust { margin-top: 12px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; font-size: 14px; font-weight: 500; color: #3f3f46; }
+.site-plans-trust > div { display: flex; gap: 10px; align-items: center; }
+.site-plans-trust > div::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--s-ink); flex: none; }
 .site-offer { padding: 28px; border-radius: 28px; border: 1.5px solid var(--s-blue); background: #f5f8ff; }
 .site-offer small { display: block; font-size: 13px; font-weight: 600; color: var(--s-blue); }
 .site-offer-price { margin-top: 10px; display: flex; align-items: baseline; gap: 6px; }
@@ -459,9 +471,6 @@
 .site-offer code { font-family: var(--font-mono); font-weight: 700; color: var(--s-ink); }
 .site-box { padding: 28px; border-radius: 28px; border: 1px solid var(--s-hair); }
 .site-box small { display: block; font-size: 13px; font-weight: 600; color: var(--s-mute); }
-.site-trust { display: flex; flex-direction: column; gap: 10px; font-size: 14px; color: #3f3f46; }
-.site-trust > div { display: flex; gap: 10px; align-items: center; }
-.site-trust > div::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--s-ink); flex: none; }
 
 /* ---- FAQ ---- */
 .site-faq > div { border-top: 1px solid var(--s-hair-2); }
@@ -836,17 +845,17 @@
   .site-fcard-1 { width: 100%; }
   .site-h2, .site-h2-52, .site-h2-48, .site-h2-60, .site-h2-44, .site-h2-tour, .site-close h2 { font-size: 34px; line-height: 1.05; }
   .site-band h2 { font-size: 52px; }
-  .site-tour-tabs, .site-seg-soft { display: flex; flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; max-width: 100%; scrollbar-width: none; }
-  .site-tour-tabs::-webkit-scrollbar, .site-seg-soft::-webkit-scrollbar { display: none; }
-  .site-tour-tabs button, .site-seg-soft button { flex: none; }
+  .site-tour-tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; max-width: 100%; scrollbar-width: none; }
+  .site-tour-tabs::-webkit-scrollbar { display: none; }
+  .site-tour-tabs button { flex: none; }
   .site-tour-bar { display: none; }
   .site-tour-frame { padding-top: 12px; }
   .site-tour-screen { height: 560px; }
   .site-tour-caption { width: auto; margin: -60px 0 0; padding: 18px; }
   .site-footer-cols { gap: 28px 40px; }
   .site-box-m { padding: 22px !important; border-radius: 28px !important; }
-  .site-plan, .site-side { flex: 1 1 100%; }
-  .site-plan, .site-offer, .site-box { padding: 22px; }
+  .site-plan-card, .site-offer, .site-box { padding: 22px; }
+  .site-plan-card.is-main { padding: 28px 22px; }
   /* tour: a tela é a versão de celular do app, na largura toda. */
   .site-mock-side { display: none; }
   .site-mock-main { padding: 18px 14px; }

@@ -157,11 +157,6 @@ export default {
     eyebrow: "Preise",
     title: "Ein Tarif. Wähle deinen Abrechnungszyklus.",
     subtitle: "Keine Tarifstufen zum Vergleichen und keine Funktionen hinter einem höheren Preis. Alle Abonnenten nutzen dieselbe Engine, dieselbe Warteschlange und dieselben Modelle.",
-    trust: [
-      "Sichere Zahlungen mit Stripe",
-      "Jederzeit in den Einstellungen kündigen",
-      "Keine Verbindung zu einem Broker erforderlich"
-    ],
     faqTitle: "Bevor du bezahlst",
     faq: [
       {
@@ -190,36 +185,31 @@ export default {
       }
     ]
   },
-  pricingPlan: {
-    badge: "Alles inklusive",
-    ticks: "200 Ticks/Monat",
-    analyses: "schnell 1 Tick · ausführlich 3 Ticks",
-    features: [
-      "200 Ticks monatlich (~200 schnelle oder 66 ausführliche Analysen)",
-      "Schnelle + ausführliche Analyse",
-      "Marktkerzen + Wirtschaftskalender",
-      "{perAnalysis} pro schneller Analyse ({monthly} / 200 Ticks)"
-    ],
-    cta: "Loslegen"
+  planCards: {
+    recommended: "Empfohlen",
+    bestValue: "Bester Preis",
+    perDay: "{price}/Tag",
+    ticksWeekly: "{ticks} Ticks pro Woche",
+    ticksMonthly: "{ticks} Ticks pro Monat",
+    usage: "{questions} Fragen im Market chat oder {analyses} schnelle Chartanalysen",
+    saveVsWeekly: "{pct} % günstiger als 4 Wochenzahlungen",
+    saveVsMonthly: "{pct} % günstiger als monatlich zu zahlen",
+    ctaWeekly: "Wöchentlich starten",
+    ctaMonthly: "Monatlich wählen",
+    ctaYearly: "Jährlich wählen",
+    everyPlan: "Jeder Plan enthält",
+    tickExplainer: "Was ist ein Tick? 1 Tick bezahlt 1 Frage im Market chat oder 1 schnelle Chartanalyse. Eine ausführliche Analyse kostet 3 Ticks. Nicht genutzte Ticks verfallen.",
+    trust: ["Jederzeit kündbar", "Sichere Zahlung über Stripe"],
+    resultMonthly: "Monatlich wählen: {monthly}/Monat für 200 Ticks",
+    resultWeekly: "Oder wöchentlich: {weekly}/Woche",
   },
   pricingWeekly: {
-    badge: "Klein anfangen",
-    ticks: "25 Ticks/Woche",
-    analyses: "schnell 1 Tick · ausführlich 3 Ticks",
-    features: [
-      "25 Ticks pro Woche (~25 schnelle oder 8 ausführliche Analysen)",
-      "Schnelle + ausführliche Analyse",
-      "Marktkerzen + Wirtschaftskalender",
-      "Wöchentliche Verlängerung, jederzeit kündbar"
-    ],
-    cta: "Wöchentlich starten",
     note: "{weekly} werden jetzt und alle 7 Tage bis zur Kündigung berechnet. Dein Guthaben wird jede Woche auf 25 Ticks zurückgesetzt."
   },
   pricingChrome: {
     weekly: "Wöchentlich",
     monthly: "Monatlich",
     yearly: "Jährlich",
-    yearlyBadge: "10 Monate bezahlen, 12 erhalten",
     perWeek: "/Woche",
     perMonth: "/Monat",
     perYear: "/Jahr",
@@ -247,7 +237,6 @@ export default {
     founderPoint: 'Dein Preis steigt nicht, solange du abonniert bleibst',
     founderUntil: "Das Angebot endet am {date}",
     founderNote: "Weihnachtsangebot. Abbuchung jetzt und jeden Monat, jederzeit im Dashboard kündbar. Wenn du kündigst, gilt bei Rückkehr der normale Preis.",
-    billingCycle: "Abrechnungszyklus",
     yearlyRenewal: "{yearly} werden jetzt und jedes Jahr bis zur Kündigung berechnet. Dein Guthaben wird jeden Monat auf 200 Ticks zurückgesetzt; ungenutzte Ticks werden nicht übertragen.",
     monthlyRenewal: "{monthly} werden jetzt und monatlich bis zur Kündigung berechnet. Dein Guthaben wird pro Monat auf 200 Ticks zurückgesetzt; ungenutzte Ticks werden nicht übertragen."
   },
@@ -276,7 +265,7 @@ export default {
     demoMode: "Demomodus: Oberfläche ohne Anmeldung erkunden",
     demoLogin: "Für echte Analysen anmelden",
     choosePlan: "Wähle deinen Tarif",
-    planSub: "Starte mit einer Woche oder wähle monatlich. Jederzeit kündbar.",
+    planSub: "Monatlich ist die Empfehlung; wöchentlich eignet sich für einen kurzen Start. Jederzeit kündbar.",
     later: "Vielleicht später",
     perMonth: "/Monat",
     modalMonthly: "Monatlich, 200 Ticks",
@@ -324,7 +313,6 @@ export default {
     paymentRetry: "Erneut prüfen",
     paymentSettings: "Abo ansehen",
     tickCosts: "Quick = 1 Tick · Deep = 3 Ticks",
-    weeklyRenewal: "{weekly} jetzt und alle 7 Tage bis zur Kündigung.",
     monthlyRenewal: "{monthly} jetzt und monatlich bis zur Kündigung.",
     freeEligibility: "Eine Gratis-Demo pro Gerät, ohne Konto. Neue Konten bekommen einen 3-tägigen Gratistest mit 7 Analysen, ohne Karte.",
   },
@@ -1501,8 +1489,6 @@ export default {
     aiLevelNote: "Die KI hat diesen Preis markiert, aber ihr Plan hat die Risikoprüfung nicht bestanden. Es ist ein Preis zum Beobachten, kein Trade.",
   },
   paywall: {
-    ctaWeekly: "Starte mit einer Woche: {weekly} für 25 Schnellanalysen",
-    orMonthly: "Oder monatlich: {monthly}/Monat für 200 Schnellanalysen",
     titleNewAnalysis: "Deine kostenlosen Analysen sind aufgebraucht",
     titleArea: 'Abonniere, um weiter Zugriff auf deine Analysen und Trades zu haben',
     descNewAnalysis: "Abonniere, um diesen Chart und die nächsten zu analysieren: ein Kauf- oder Verkaufsplan, ein Einstieg, auf den du wartest, oder ein Abwarten, mit den Levels und der Begründung, dazu Preisalarme für Krypto, Forex und Metalle.",
@@ -1513,8 +1499,6 @@ export default {
     descWatching: "Deine beobachteten Levels und was der Kurs dort gemacht hat, sind sofort nach dem Abo wieder offen.",
     descMarketChat: "Market chat antwortet in Sekunden zu BTC, ETH, SOL, BNB, XRP und DOGE, mit Trend, Levels und Tagesspanne aus den Kerzen von Binance. Im Abo kostet jede Frage 1 Tick.",
     titleMarketChat: "Du hast deine 3 kostenlosen Fragen genutzt. Abonniere, um weiter zu fragen.",
-    allPlans: 'Alle Pläne, auch jährlich für {yearly}/Jahr',
-    opening: 'Sicherer Checkout wird geöffnet…',
     yourChart: 'Dein Chart',
     unlocks: 'Wird mit dem Abo freigeschaltet',
     includesTitle: "Was ein Tradeplan enthält",
@@ -1524,10 +1508,8 @@ export default {
     previewTp1: 'Ziel 1',
     previewTp2: 'Ziel 2',
     previewRr: 'CRV bis TP1',
-    benefit1: "200 Schnellanalysen pro Monat im Monatsplan, 25 pro Woche im Wochenplan",
     benefit2: 'Deep-Analyse und bis zu zwei höhere Zeitebenen in einer Analyse',
     benefit3: 'Kompletter Verlauf, Journal und Trade-Ergebnisse',
-    benefit4: 'Jederzeit kündbar',
     videoCaption: 'Abonnenten können auch den Einstiegschart plus bis zu zwei höhere Zeitebenen senden und erhalten eine kombinierte Analyse. 20 Sekunden.',
     recentTitle: 'Deine letzten 3 Analysen',
     titleDailyLimit: 'Du hast die Analysen von heute genutzt',

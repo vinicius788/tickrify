@@ -157,11 +157,6 @@ export default {
     eyebrow: "料金",
     title: "プランは1つ。請求サイクルを選択できます。",
     subtitle: "比較するプラン階層も、高額プラン限定の機能もありません。すべての契約者が同じエンジン、同じキュー、同じモデルを利用します。",
-    trust: [
-      "Stripeによる安全な決済",
-      "設定からいつでも解約可能",
-      "ブローカーへの接続は不要"
-    ],
     faqTitle: "お支払いの前に",
     faq: [
       {
@@ -190,36 +185,31 @@ export default {
       }
     ]
   },
-  pricingPlan: {
-    badge: "すべての機能を含む",
-    ticks: "200 ticks/月",
-    analyses: "クイック 1 tick · 詳細 3 ticks",
-    features: [
-      "毎月200 Ticks（クイック約200回または詳細66回）",
-      "クイック分析 + 詳細分析",
-      "市場のローソク足 + 経済カレンダー",
-      "クイック分析1回あたり{perAnalysis}（{monthly} / 200 Ticks）"
-    ],
-    cta: "始める"
+  planCards: {
+    recommended: "おすすめ",
+    bestValue: "最もお得",
+    perDay: "1日あたり{price}",
+    ticksWeekly: "毎週{ticks} Ticks",
+    ticksMonthly: "毎月{ticks} Ticks",
+    usage: "Market chatの質問{questions}回、またはチャートのクイック分析{analyses}回",
+    saveVsWeekly: "週額4回分より{pct}%お得",
+    saveVsMonthly: "月額で払うより{pct}%お得",
+    ctaWeekly: "週額で始める",
+    ctaMonthly: "月額を選ぶ",
+    ctaYearly: "年額を選ぶ",
+    everyPlan: "すべてのプランに含まれるもの",
+    tickExplainer: "Tickとは？ 1 TickでMarket chatの質問1回、またはチャートのクイック分析1回。詳細分析は3 Ticksです。使わなかったTicksは繰り越されません。",
+    trust: ["いつでも解約可能", "Stripeによる安全な決済"],
+    resultMonthly: "月額を選ぶ：200 Ticksで月額 {monthly}",
+    resultWeekly: "または週額：{weekly}/週",
   },
   pricingWeekly: {
-    badge: "少額から始める",
-    ticks: "25 ticks/週",
-    analyses: "クイック 1 tick · 詳細 3 ticks",
-    features: [
-      "毎週25 Ticks（クイック約25回または詳細8回）",
-      "クイック分析 + 詳細分析",
-      "市場のローソク足 + 経済カレンダー",
-      "毎週更新、いつでも解約可能"
-    ],
-    cta: "週額で始める",
     note: "今すぐ{weekly}、その後解約まで7日ごとに請求されます。残高は毎週25 Ticksにリセットされます。"
   },
   pricingChrome: {
     weekly: "週額",
     monthly: "月額",
     yearly: "年額",
-    yearlyBadge: "10か月分の料金で12か月利用",
     perWeek: "/週",
     perMonth: "/月",
     perYear: "/年",
@@ -247,7 +237,6 @@ export default {
     founderPoint: '契約を継続する限り料金は上がりません',
     founderUntil: "オファーは{date}に終了します",
     founderNote: "クリスマス特典。今すぐ、その後毎月請求され、ダッシュボードからいつでも解約できます。解約後に戻る場合は通常価格です。",
-    billingCycle: "請求サイクル",
     yearlyRenewal: "今すぐ{yearly}、その後解約まで毎年請求されます。残高は毎月200 Ticksにリセットされ、未使用のTicksは繰り越されません。",
     monthlyRenewal: "今すぐ{monthly}、その後解約まで毎月請求されます。残高は毎月200 Ticksにリセットされ、未使用のTicksは繰り越されません。"
   },
@@ -276,7 +265,7 @@ export default {
     demoMode: "デモモード：ログインせずに画面を体験",
     demoLogin: "実際の分析を利用するにはログイン",
     choosePlan: "プランを選択",
-    planSub: "1週間から始めるか、月額を選べます。いつでも解約可能です。",
+    planSub: "おすすめは月額プランです。短く始めたい場合は週額もあります。いつでも解約可能。",
     later: "後で",
     perMonth: "/月",
     modalMonthly: "月額、200 Ticks",
@@ -324,7 +313,6 @@ export default {
     paymentRetry: "再確認",
     paymentSettings: "サブスクリプションを見る",
     tickCosts: "Quick = 1 Tick · Deep = 3 Ticks",
-    weeklyRenewal: "現在および解約まで7日ごとに{weekly}を請求。",
     monthlyRenewal: "現在および解約まで毎月{monthly}を請求。",
     freeEligibility: "アカウントなしの無料デモは1デバイスにつき1回。新規アカウントには分析7回の3日間無料トライアル（カード不要）。",
   },
@@ -1501,8 +1489,6 @@ export default {
     aiLevelNote: "AIはこの価格を示しましたが、そのプランはリスクチェックを通過しませんでした。確認するための価格であり、トレードではありません。",
   },
   paywall: {
-    ctaWeekly: "まずは1週間から：クイック分析25回で {weekly}",
-    orMonthly: "または月額：クイック分析200回で月額 {monthly}",
     titleNewAnalysis: "無料分析を使い切りました",
     titleArea: '分析とトレードへのアクセスを続けるには登録してください',
     descNewAnalysis: "このチャートと次のチャートを分析するには登録してください：買いまたは売りのプラン、待つエントリー、または待機を、価格水準と根拠つきで返し、暗号資産、FX、貴金属では価格アラートも使えます。",
@@ -1513,8 +1499,6 @@ export default {
     descWatching: "監視中の価格帯とそこでの値動きは、登録するとすぐに再び見られます。",
     descMarketChat: "Market chatはBTC、ETH、SOL、BNB、XRP、DOGEについて、Binanceのローソク足から出したトレンド、価格帯、当日のレンジを数秒で答えます。登録すると、1回の質問で1 Tickを使います。",
     titleMarketChat: "無料の質問3回を使い切りました。続けて質問するには登録してください。",
-    allPlans: '年額 {yearly} を含むすべてのプラン',
-    opening: '安全な決済ページを開いています…',
     yourChart: 'あなたのチャート',
     unlocks: '登録すると表示されます',
     includesTitle: "トレードプランに含まれるもの",
@@ -1524,10 +1508,8 @@ export default {
     previewTp1: 'ターゲット1',
     previewTp2: 'ターゲット2',
     previewRr: 'TP1までのR/R',
-    benefit1: "月額プランは月200回、週額プランは週25回のクイック分析",
     benefit2: 'ディープ分析と、最大2つの上位時間足をまとめた1回の分析',
     benefit3: '全履歴、ジャーナル、トレード結果',
-    benefit4: 'いつでも解約可能',
     videoCaption: '登録者はエントリーチャートに最大2つの上位時間足を加えて送信し、まとめた分析を受け取れます。20秒。',
     recentTitle: '直近3件の分析',
     titleDailyLimit: '本日の分析を使い切りました',

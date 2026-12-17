@@ -88,8 +88,8 @@ export interface LocalPrices {
   amounts: Record<PricedCycle, number>;
   /** Preco do ciclo ja formatado. */
   price: (cycle: PricedCycle) => string;
-  /** Valores para os textos com {weekly}, {monthly}, {yearly} e {perAnalysis}. */
-  params: { weekly: string; monthly: string; yearly: string; perAnalysis: string };
+  /** Valores para os textos com {weekly}, {monthly} e {yearly}. */
+  params: { weekly: string; monthly: string; yearly: string };
 }
 
 /**
@@ -164,7 +164,52 @@ export function localPricesFrom(data: PublicPrices | null, language: Language, t
       weekly: price('weekly'),
       monthly: price('monthly'),
       yearly: price('yearly'),
-      perAnalysis: formatPrice(amounts.monthly / 200, currency, language, currency === 'jpy' ? 1 : 3),
     },
+  };
+}
+
+/**
+ * Ticks de cada ciclo (backend: `PLAN_TICKS_PER_MONTH.starter` e `WEEKLY_TICKS`
+ * em `stripe.config.ts`). O anual credita 200 por mes, como o mensal.
+ */
+export const PLAN_TICKS: Record<PricedCycle, number> = { weekly: 25, monthly: 200, yearly: 200 };
+/** Custo em Ticks (backend: `tick-packages.ts` e `market-chat.service.ts`). */
+export const TICK_COST = { quickAnalysis: 1, deepAnalysis: 3, marketChatQuestion: 1 } as const;
+const CYCLE_DAYS: Record<PricedCycle, number> = { weekly: 7, monthly: 365 / 12, yearly: 365 };
+
+export interface PlanFigures {
+  price: string;
+  perDay: string;
+  ticks: number;
+  questions: number;
+  analyses: number;
+}
+
+/** Desconto inteiro, arredondado para baixo; abaixo de 1% nao existe (a tela nao mostra). */
+function savingsPct(paid: number, insteadOf: number): number | null {
+  const pct = Math.floor((1 - paid / insteadOf) * 100);
+  return pct >= 1 ? pct : null;
+}
+
+/**
+ * Numeros dos tres cartoes de preco, todos dos valores que o checkout cobra:
+ * preco por dia (semana = 7 dias, mes = 365/12, ano = 365), Ticks por ciclo,
+ * quantas perguntas do Market chat ou analises rapidas eles pagam, economia do
+ * mensal contra 4 semanas do semanal e do anual contra 12 mensais.
+ */
+export function planFigures(local: LocalPrices, language: Language) {
+  const card = (cycle: PricedCycle): PlanFigures => ({
+    price: local.price(cycle),
+    perDay: formatPrice(local.amounts[cycle] / CYCLE_DAYS[cycle], local.currency, language),
+    ticks: PLAN_TICKS[cycle],
+    questions: Math.floor(PLAN_TICKS[cycle] / TICK_COST.marketChatQuestion),
+    analyses: Math.floor(PLAN_TICKS[cycle] / TICK_COST.quickAnalysis),
+  });
+  return {
+    weekly: card('weekly'),
+    monthly: card('monthly'),
+    yearly: card('yearly'),
+    monthlySavesVsWeekly: savingsPct(local.amounts.monthly, local.amounts.weekly * 4),
+    yearlySavesVsMonthly: savingsPct(local.amounts.yearly, local.amounts.monthly * 12),
   };
 }

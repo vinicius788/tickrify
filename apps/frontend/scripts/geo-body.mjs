@@ -579,16 +579,16 @@ function featuresBlock(l) {
   return [`<h2>${esc(f.title)}</h2>`, `<ul>${f.items.map(([term, detail]) => li(term, detail)).join('')}</ul>`].join('\n');
 }
 
-// Precos da vitrine em i18n trazem {weekly}/{monthly}/{yearly}/{perAnalysis}:
+// Precos da vitrine em i18n trazem {weekly}/{monthly}/{yearly}:
 // no navegador vira a moeda local; no HTML cru (indexavel, ingles) vale o USD.
-const USD_PRICE_PARAMS = { weekly: '$7.99', monthly: '$29', yearly: '$290', perAnalysis: '$0.145' };
+const USD_PRICE_PARAMS = { weekly: '$7.99', monthly: '$29', yearly: '$290' };
 function usd(text) {
-  return String(text ?? '').replace(/\{(weekly|monthly|yearly|perAnalysis)\}/g, (_, k) => USD_PRICE_PARAMS[k]);
+  return String(text ?? '').replace(/\{(weekly|monthly|yearly)\}/g, (_, k) => USD_PRICE_PARAMS[k]);
 }
 
-/** Os MESMOS itens dos cards de preco (PricingCards): mensal e semanal. */
+/** As MESMAS linhas de cobranca dos tres cartoes (PricingCards) e o que e um Tick. */
 function planList(copy) {
-  const items = [...(copy?.pricingPlan?.features ?? []), copy?.pricingWeekly?.note]
+  const items = [copy?.pricingWeekly?.note, copy?.pricingChrome?.monthlyRenewal, copy?.pricingChrome?.yearlyRenewal, copy?.planCards?.tickExplainer]
     .filter(Boolean)
     .map((item) => `<li>${esc(usd(item))}</li>`)
     .join('');

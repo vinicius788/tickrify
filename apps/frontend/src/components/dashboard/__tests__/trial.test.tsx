@@ -1,10 +1,11 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AnalysisCounter from '@/components/dashboard/AnalysisCounter';
 import Paywall from '@/components/dashboard/Paywall';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import type { TrialUsage } from '@/lib/api';
+import { track } from '@/lib/analytics';
 
 vi.mock('@/lib/analytics', () => ({ track: vi.fn() }));
 vi.mock('@clerk/clerk-react', () => ({ useAuth: () => ({ getToken: async () => null }) }));
@@ -100,33 +101,83 @@ describe('trial de 3 dias no painel', () => {
     expect(screen.queryByText(/Come back tomorrow/)).toBeNull();
   });
 
-  it('paywall: botao principal e o semanal, com o mensal ao lado', () => {
-    const onWeekly = vi.fn();
+  it('paywall: tres cartoes na ordem semanal, mensal, anual; mensal com Recommended e o botao principal', () => {
     render(
       <MemoryRouter>
         <LanguageProvider>
-          <Paywall surface="new_analysis" variant="daily_limit" onWeekly={onWeekly} onMonthly={vi.fn()} plansHref="/dashboard/plans" />
+          <Paywall surface="new_analysis" variant="daily_limit" onCheckout={vi.fn()} plansHref="/dashboard/plans" />
         </LanguageProvider>
       </MemoryRouter>,
     );
     expect(screen.getByText("You have used today's analyses")).toBeTruthy();
     expect(screen.getByText("Today's free analyses are used up. Your trial continues on your next day of use, within 7 days of starting, or subscribe to keep analyzing now.")).toBeTruthy();
-    screen.getByRole('button', { name: 'Start with one week: $7.99 for 25 quick analyses' }).click();
-    expect(onWeekly).toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Or monthly: $29/month for 200 quick analyses' })).toBeTruthy();
+    const cards = [...document.querySelectorAll('[data-plan]')];
+    expect(cards.map((card) => card.getAttribute('data-plan'))).toEqual(['weekly', 'monthly', 'yearly']);
+    const [weekly, monthly, yearly] = cards as HTMLElement[];
+    expect(within(monthly).getByText('Recommended')).toBeTruthy();
+    expect(within(yearly).getByText('Best value')).toBeTruthy();
+    expect(within(weekly).queryByText(/Recommended|Best value|Most popular/)).toBeNull();
+    // Botao principal = o preenchido (panel-fg), so no mensal.
+    expect(within(monthly).getByRole('button', { name: 'Get monthly' }).className).toContain('bg-[var(--panel-fg)]');
+    expect(within(weekly).getByRole('button', { name: 'Start weekly' }).className).not.toContain('bg-[var(--panel-fg)]');
+    expect(within(yearly).getByRole('button', { name: 'Get yearly' }).className).not.toContain('bg-[var(--panel-fg)]');
+    expect(document.body.textContent).not.toMatch(/most popular/i);
     expect(document.querySelector('s')).toBeNull();
+  });
+
+  it('paywall: preco por dia, Ticks e economia saem dos precos do codigo', () => {
+    render(
+      <MemoryRouter>
+        <LanguageProvider>
+          <Paywall surface="new_analysis" onCheckout={vi.fn()} plansHref="/dashboard/plans" />
+        </LanguageProvider>
+      </MemoryRouter>,
+    );
+    const [weekly, monthly, yearly] = [...document.querySelectorAll('[data-plan]')] as HTMLElement[];
+    // 7,99 / 7 = 1,141; 29 / (365/12) = 0,953; 290 / 365 = 0,795.
+    expect(within(weekly).getByText('$1.14/day')).toBeTruthy();
+    expect(within(monthly).getByText('$0.95/day')).toBeTruthy();
+    expect(within(yearly).getByText('$0.79/day')).toBeTruthy();
+    // 1 - 29 / (4 x 7,99) = 9,3%; 1 - 290 / (12 x 29) = 16,7% (sempre para baixo).
+    expect(within(monthly).getByText('Save 9% vs 4 weekly payments')).toBeTruthy();
+    expect(within(yearly).getByText('Save 16% vs paying monthly')).toBeTruthy();
+    expect(within(weekly).getByText('25 Ticks every week')).toBeTruthy();
+    expect(within(weekly).getByText('25 Market chat questions or 25 quick chart analyses')).toBeTruthy();
+    expect(within(monthly).getByText('200 Ticks every month')).toBeTruthy();
+    expect(within(monthly).getByText('200 Market chat questions or 200 quick chart analyses')).toBeTruthy();
+    expect(screen.getByText(/^What is a Tick\?/)).toBeTruthy();
+    expect(screen.getByText('Cancel anytime · Secure payment by Stripe')).toBeTruthy();
+  });
+
+  it('paywall: clique no cartao manda o ciclo ao checkout e o evento pricing_plan_clicked com plan e source', async () => {
+    const onCheckout = vi.fn();
+    vi.mocked(track).mockClear();
+    render(
+      <MemoryRouter>
+        <LanguageProvider>
+          <Paywall surface="trades" onCheckout={onCheckout} plansHref="/dashboard/plans" />
+        </LanguageProvider>
+      </MemoryRouter>,
+    );
+    screen.getByRole('button', { name: 'Get monthly' }).click();
+    screen.getByRole('button', { name: 'Get yearly' }).click();
+    screen.getByRole('button', { name: 'Start weekly' }).click();
+    expect(onCheckout.mock.calls.map(([cycle]) => cycle)).toEqual(['monthly', 'yearly', 'weekly']);
+    expect(track).toHaveBeenCalledWith('pricing_plan_clicked', { plan: 'monthly', source: 'paywall', surface: 'trades' });
+    expect(track).toHaveBeenCalledWith('pricing_plan_clicked', { plan: 'annual', source: 'paywall', surface: 'trades' });
+    expect(track).toHaveBeenCalledWith('pricing_plan_clicked', { plan: 'weekly', source: 'paywall', surface: 'trades' });
   });
 
   it('paywall sem oferta de lancamento: nenhum preco riscado nem 1o mes (EARLY35 saiu em 23/11/2026)', () => {
     render(
       <MemoryRouter>
         <LanguageProvider>
-          <Paywall surface="new_analysis" onWeekly={vi.fn()} onMonthly={vi.fn()} plansHref="/dashboard/plans" />
+          <Paywall surface="new_analysis" onCheckout={vi.fn()} plansHref="/dashboard/plans" />
         </LanguageProvider>
       </MemoryRouter>,
     );
     expect(document.querySelector('s')).toBeNull();
     expect(document.body.textContent).not.toMatch(/EARLY\d|35\s?%/);
-    expect(screen.getByRole('button', { name: 'Or monthly: $29/month for 200 quick analyses' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Get monthly' })).toBeTruthy();
   });
 });

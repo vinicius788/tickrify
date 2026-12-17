@@ -157,11 +157,6 @@ export default {
     eyebrow: "Precios",
     title: "Un solo plan. Elige tu ciclo de facturación.",
     subtitle: "Sin niveles que comparar ni funciones reservadas para un precio mayor. Todos los suscriptores usan el mismo motor, en la misma cola, con los mismos modelos.",
-    trust: [
-      "Pagos protegidos por Stripe",
-      "Cancela cuando quieras en Configuración",
-      "No requiere conexión con un bróker"
-    ],
     faqTitle: "Antes de pagar",
     faq: [
       {
@@ -190,36 +185,31 @@ export default {
       }
     ]
   },
-  pricingPlan: {
-    badge: "Todo incluido",
-    ticks: "200 ticks/mes",
-    analyses: "rápido 1 tick · profundo 3 ticks",
-    features: [
-      "200 Ticks mensuales (~200 rápidos o 66 profundos)",
-      "Análisis rápido + profundo",
-      "Velas de mercado + calendario económico",
-      "{perAnalysis} por análisis rápido ({monthly} / 200 Ticks)"
-    ],
-    cta: "Comenzar"
+  planCards: {
+    recommended: "Recomendado",
+    bestValue: "Mejor precio",
+    perDay: "{price}/día",
+    ticksWeekly: "{ticks} Ticks cada semana",
+    ticksMonthly: "{ticks} Ticks cada mes",
+    usage: "{questions} preguntas en Market chat o {analyses} análisis rápidos de gráfico",
+    saveVsWeekly: "Ahorra {pct}% frente a 4 pagos semanales",
+    saveVsMonthly: "Ahorra {pct}% frente a pagar mensual",
+    ctaWeekly: "Empezar semanal",
+    ctaMonthly: "Elegir mensual",
+    ctaYearly: "Elegir anual",
+    everyPlan: "Todos los planes incluyen",
+    tickExplainer: "¿Qué es un Tick? 1 Tick paga 1 pregunta en Market chat o 1 análisis rápido de gráfico. Un análisis profundo usa 3 Ticks. Los Ticks que no uses no se acumulan.",
+    trust: ["Cancela cuando quieras", "Pago seguro con Stripe"],
+    resultMonthly: "Elegir mensual: {monthly}/mes por 200 Ticks",
+    resultWeekly: "O semanal: {weekly}/semana",
   },
   pricingWeekly: {
-    badge: "Empieza con poco",
-    ticks: "25 ticks/sem",
-    analyses: "rápido 1 tick · profundo 3 ticks",
-    features: [
-      "25 Ticks cada semana (~25 rápidos u 8 profundos)",
-      "Análisis rápido + profundo",
-      "Velas de mercado + calendario económico",
-      "Renovación semanal, cancela cuando quieras"
-    ],
-    cta: "Empezar semanal",
     note: "Se cobran {weekly} ahora y cada 7 días hasta cancelar. Tu saldo se restablece a 25 Ticks cada semana."
   },
   pricingChrome: {
     weekly: "Semanal",
     monthly: "Mensual",
     yearly: "Anual",
-    yearlyBadge: "paga 10 meses, recibe 12",
     perWeek: "/sem",
     perMonth: "/mes",
     perYear: "/año",
@@ -247,7 +237,6 @@ export default {
     founderPoint: 'Tu precio no sube mientras sigas suscrito',
     founderUntil: "La oferta termina el {date}",
     founderNote: "Oferta de Navidad. Se cobra ahora y cada mes, cancela cuando quieras desde el panel. Si cancelas, vuelves al precio normal.",
-    billingCycle: "Ciclo de facturación",
     yearlyRenewal: "Se cobran {yearly} ahora y cada año hasta cancelar. Tu saldo se restablece a 200 Ticks cada mes; los Ticks no usados no se acumulan.",
     monthlyRenewal: "Se cobran {monthly} ahora y mensualmente hasta cancelar. Tu saldo se restablece a 200 Ticks por mes; los Ticks no usados no se acumulan."
   },
@@ -276,7 +265,7 @@ export default {
     demoMode: "Modo demo: explora la interfaz sin iniciar sesión",
     demoLogin: "Inicia sesión para obtener análisis reales",
     choosePlan: "Elige tu plan",
-    planSub: "Empieza con una semana o elige el mensual. Cancela cuando quieras.",
+    planSub: "El mensual es el recomendado; el semanal sirve para empezar corto. Cancela cuando quieras.",
     later: "Quizás más tarde",
     perMonth: "/mes",
     modalMonthly: "Mensual, 200 Ticks",
@@ -324,7 +313,6 @@ export default {
     paymentRetry: "Comprobar de nuevo",
     paymentSettings: "Ver suscripción",
     tickCosts: "Quick = 1 Tick · Deep = 3 Ticks",
-    weeklyRenewal: "Se cobran {weekly} ahora y cada 7 días hasta cancelar.",
     monthlyRenewal: "Se cobran {monthly} ahora y cada mes hasta cancelar.",
     freeEligibility: "Una demo gratis por dispositivo, sin cuenta. Las cuentas nuevas reciben una prueba gratis de 3 días con 7 análisis, sin tarjeta.",
   },
@@ -1501,8 +1489,6 @@ export default {
     aiLevelNote: "La IA marcó este precio, pero su plan no pasó el control de riesgo. Es un precio para observar, no una operación.",
   },
   paywall: {
-    ctaWeekly: "Empieza con una semana: {weekly} por 25 análisis rápidos",
-    orMonthly: "O mensual: {monthly}/mes por 200 análisis rápidos",
     titleNewAnalysis: "Se acabaron tus análisis gratis",
     titleArea: 'Suscríbete para seguir accediendo a tus análisis y operaciones',
     descNewAnalysis: "Suscríbete para analizar este gráfico y los siguientes: un plan de compra o venta, una entrada a esperar o un Esperar, con los niveles y el razonamiento, y alertas de precio en cripto, forex y metales.",
@@ -1513,8 +1499,6 @@ export default {
     descWatching: "Tus niveles vigilados y lo que hizo el precio en ellos vuelven en cuanto te suscribes.",
     descMarketChat: "Market chat responde sobre BTC, ETH, SOL, BNB, XRP y DOGE en segundos, con tendencia, niveles y rango del día sacados de las velas de Binance. Con la suscripción, cada pregunta usa 1 Tick.",
     titleMarketChat: "Usaste tus 3 preguntas gratis. Suscríbete para seguir preguntando.",
-    allPlans: 'Todos los planes, incluido el anual de {yearly}/año',
-    opening: 'Abriendo el pago seguro…',
     yourChart: 'Tu gráfico',
     unlocks: 'Se desbloquea al suscribirte',
     includesTitle: "Lo que incluye un plan de trade",
@@ -1524,10 +1508,8 @@ export default {
     previewTp1: 'Objetivo 1',
     previewTp2: 'Objetivo 2',
     previewRr: 'R/R al TP1',
-    benefit1: "200 análisis rápidos al mes en el plan mensual, 25 por semana en el semanal",
     benefit2: 'Análisis deep y hasta dos temporalidades mayores en una sola lectura',
     benefit3: 'Historial completo, diario y resultados de las operaciones',
-    benefit4: 'Cancela cuando quieras',
     videoCaption: 'Los suscriptores también pueden enviar el gráfico de entrada con hasta dos temporalidades mayores y recibir una lectura combinada. 20 segundos.',
     recentTitle: 'Tus 3 últimos análisis',
     titleDailyLimit: 'Ya usaste los análisis de hoy',

@@ -157,11 +157,6 @@ export default {
     eyebrow: "Preço",
     title: "Um plano só. Escolha seu ciclo de cobrança.",
     subtitle: "Sem tiers para comparar e sem recurso escondido atrás de um preço maior. Todo assinante roda o mesmo motor, na mesma fila, com os mesmos modelos.",
-    trust: [
-      "Pagamento protegido pela Stripe",
-      "Cancele quando quiser em Configurações",
-      "Não precisa conectar corretora"
-    ],
     faqTitle: "Antes de pagar",
     faq: [
       {
@@ -190,36 +185,31 @@ export default {
       }
     ]
   },
-  pricingPlan: {
-    badge: "Tudo incluído",
-    ticks: "200 ticks/mês",
-    analyses: "rápida 1 tick · deep 3 ticks",
-    features: [
-      "200 Ticks mensais (~200 rápidas ou 66 deep)",
-      "Análise rápida + deep",
-      "Candles de mercado + calendário econômico",
-      "{perAnalysis} por análise rápida ({monthly} / 200 Ticks)"
-    ],
-    cta: "Começar"
+  planCards: {
+    recommended: "Recomendado",
+    bestValue: "Melhor custo",
+    perDay: "{price}/dia",
+    ticksWeekly: "{ticks} Ticks por semana",
+    ticksMonthly: "{ticks} Ticks por mês",
+    usage: "{questions} perguntas no Market chat ou {analyses} análises rápidas de gráfico",
+    saveVsWeekly: "Economize {pct}% contra 4 pagamentos do semanal",
+    saveVsMonthly: "Economize {pct}% contra pagar o mensal",
+    ctaWeekly: "Assinar semanal",
+    ctaMonthly: "Assinar mensal",
+    ctaYearly: "Assinar anual",
+    everyPlan: "Todo plano inclui",
+    tickExplainer: "O que é um Tick? 1 Tick paga 1 pergunta no Market chat ou 1 análise rápida de gráfico. A análise deep usa 3 Ticks. Ticks que sobram não acumulam.",
+    trust: ["Cancele quando quiser", "Pagamento seguro pela Stripe"],
+    resultMonthly: "Assinar mensal: {monthly}/mês por 200 Ticks",
+    resultWeekly: "Ou semanal: {weekly}/semana",
   },
   pricingWeekly: {
-    badge: "Comece pequeno",
-    ticks: "25 ticks/sem",
-    analyses: "rápida 1 tick · deep 3 ticks",
-    features: [
-      "25 Ticks por semana (~25 rápidas ou 8 deep)",
-      "Análise rápida + deep",
-      "Candles de mercado + calendário econômico",
-      "Renova toda semana, cancele quando quiser"
-    ],
-    cta: "Assinar semanal",
     note: "Cobrado {weekly} agora e a cada 7 dias até cancelar. O saldo volta para 25 Ticks toda semana."
   },
   pricingChrome: {
     weekly: "Semanal",
     monthly: "Mensal",
     yearly: "Anual",
-    yearlyBadge: "pague 10 meses, leve 12",
     perWeek: "/sem",
     perMonth: "/mês",
     perYear: "/ano",
@@ -247,7 +237,6 @@ export default {
     founderPoint: 'Seu preço não sobe enquanto você continuar assinando',
     founderUntil: "A oferta termina em {date}",
     founderNote: "Oferta de Natal. Cobrança agora e mensalmente, cancele quando quiser pelo painel. Se cancelar, volta ao preço normal.",
-    billingCycle: "Ciclo de cobrança",
     yearlyRenewal: "{yearly} cobrados agora e a cada ano até cancelar. O saldo volta a 200 Ticks a cada mês; Ticks não utilizados não acumulam.",
     monthlyRenewal: "{monthly} cobrados agora e mensalmente até cancelar. O saldo volta a 200 Ticks por mês; Ticks não utilizados não acumulam."
   },
@@ -276,7 +265,7 @@ export default {
     demoMode: "Modo Demonstração: explorando a interface sem login",
     demoLogin: "Fazer Login para Análises Reais",
     choosePlan: "Escolha seu plano",
-    planSub: "Comece com uma semana ou vá de mensal. Cancele quando quiser.",
+    planSub: "O mensal é o recomendado; o semanal serve para começar curto. Cancele quando quiser.",
     later: "Continuar depois",
     perMonth: "/mês",
     modalMonthly: "Mensal, 200 Ticks",
@@ -324,7 +313,6 @@ export default {
     paymentRetry: "Verificar novamente",
     paymentSettings: "Ver assinatura",
     tickCosts: "Quick = 1 Tick · Deep = 3 Ticks",
-    weeklyRenewal: "Cobrança de {weekly} agora e a cada 7 dias até cancelar.",
     monthlyRenewal: "Cobrança de {monthly} agora e mensalmente até cancelar.",
     freeEligibility: "Uma demo grátis por dispositivo, sem conta. Conta nova ganha teste grátis de 3 dias com 7 análises, sem cartão.",
   },
@@ -1512,8 +1500,6 @@ export default {
     aiLevelNote: "A IA marcou este preço, mas o plano dela não passou na checagem de risco. É um preço para observar, não uma operação.",
   },
   paywall: {
-    ctaWeekly: "Comece com uma semana: {weekly} por 25 análises rápidas",
-    orMonthly: "Ou mensal: {monthly}/mês por 200 análises rápidas",
     titleNewAnalysis: "Suas análises grátis acabaram",
     titleArea: 'Assine para continuar com acesso às suas análises e operações',
     descNewAnalysis: "Assine para analisar este gráfico e os próximos: um plano de compra ou venda, uma entrada para esperar ou um Aguardar, com os níveis e o raciocínio, e alertas de preço em cripto, forex e metais.",
@@ -1524,8 +1510,6 @@ export default {
     descWatching: "Seus níveis vigiados e o que o preço fez neles voltam assim que você assinar.",
     descMarketChat: "O Market chat responde sobre BTC, ETH, SOL, BNB, XRP e DOGE em segundos, com tendência, níveis e faixa do dia tirados das velas da Binance. Na assinatura, cada pergunta usa 1 Tick.",
     titleMarketChat: "Você usou suas 3 perguntas grátis. Assine para continuar perguntando.",
-    allPlans: 'Todos os planos, incluindo o anual de {yearly}/ano',
-    opening: 'Abrindo o checkout seguro…',
     yourChart: 'Seu gráfico',
     unlocks: 'Libera quando você assina',
     includesTitle: "O que um plano de trade traz",
@@ -1535,10 +1519,8 @@ export default {
     previewTp1: 'Alvo 1',
     previewTp2: 'Alvo 2',
     previewRr: 'R/R até o TP1',
-    benefit1: "200 análises rápidas por mês no mensal, 25 por semana no semanal",
     benefit2: 'Análise deep e até dois tempos gráficos maiores numa leitura só',
     benefit3: 'Histórico completo, diário e resultados das operações',
-    benefit4: 'Cancele quando quiser',
     videoCaption: 'O assinante também pode enviar o gráfico de entrada mais até dois tempos maiores e receber uma leitura combinada. 20 segundos.',
     recentTitle: 'Suas 3 últimas análises',
     titleDailyLimit: 'Você usou as análises de hoje',

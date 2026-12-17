@@ -412,6 +412,8 @@ export type FunnelEvent =
   | 'feedback_prompt_shown'
   // Envio de relato/opiniao recusado ou sem rede { status, kind }.
   | 'report_send_failed'
+  // Clique num plano { plan: weekly|monthly|annual, source: pricing_page|paywall|upgrade_modal|last_free_result, surface }.
+  | 'pricing_plan_clicked'
   | 'upgrade_cta_clicked'
   | 'upgrade_clicked'
   // Disparado quando a Stripe DEVOLVEU a URL do checkout, nao no clique.

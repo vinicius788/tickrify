@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -39,6 +39,7 @@ vi.mock('@/hooks/useFoundingOffer', async (importOriginal) => {
 import { PricingCards } from '@/components/pricing/PricingCards';
 import { clearCheckoutIntent, loadCheckoutIntent } from '@/lib/checkoutIntent';
 import { CheckoutError } from '@/lib/stripe';
+import { track } from '../../../lib/analytics';
 
 /** Troca `window.location` por um objeto que registra o destino do redirect. */
 function stubLocation(url: string) {
@@ -76,8 +77,7 @@ describe('PricingCards: Upgrade -> login -> checkout', () => {
     const location = stubLocation('https://tickrify.com/pricing');
 
     render(<PricingCards />);
-    await userEvent.click(screen.getByRole('button', { name: /yearly/i }));
-    await userEvent.click(screen.getByRole('button', { name: /get started/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'Get yearly' }));
 
     expect(location.assigned).toBe(
       '/sign-in?redirect_url=%2Fdashboard%2Fplans%3Fcheckout%3Dstarter%26cycle%3Dyearly%26source%3Dpricing',
@@ -139,14 +139,13 @@ describe('PricingCards: Upgrade -> login -> checkout', () => {
     expect(loadCheckoutIntent()).not.toBeNull();
   });
 
-  it.each(['weekly', 'monthly', 'yearly'] as const)('logado, clique no ciclo %s: checkout sem cupom (desconto so de afiliado, no servidor)', async (cycle) => {
+  it.each([['weekly', 'Start weekly'], ['monthly', 'Get monthly'], ['yearly', 'Get yearly']] as const)('logado, cartao %s: checkout sem cupom (desconto so de afiliado, no servidor)', async (cycle, cta) => {
     auth.isSignedIn = true;
     createCheckoutSession.mockResolvedValue({ sessionId: 'cs_c', url: 'https://checkout.stripe.com/c/pay/cs_c' });
     stubLocation('https://tickrify.com/dashboard/plans');
 
     render(<PricingCards />);
-    await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${cycle}`, 'i') }));
-    await userEvent.click(screen.getByRole('button', { name: /get started|start weekly/i }));
+    await userEvent.click(screen.getByRole('button', { name: cta }));
 
     await waitFor(() => expect(createCheckoutSession).toHaveBeenCalledTimes(1));
     expect(createCheckoutSession).toHaveBeenCalledWith('starter', 'tok', cycle, 'usd', 'pricing', undefined, 'usd');
@@ -159,8 +158,7 @@ describe('PricingCards: Upgrade -> login -> checkout', () => {
     const location = stubLocation('https://tickrify.com/dashboard/plans');
 
     render(<PricingCards />);
-    await userEvent.click(screen.getByRole('button', { name: /^monthly/i }));
-    await userEvent.click(screen.getByRole('button', { name: /get started/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'Get monthly' }));
 
     await waitFor(() => expect(location.assigned).toBe('/dashboard/settings'));
     const flash = JSON.parse(sessionStorage.getItem('tickrify_flash') ?? '{}');
@@ -171,22 +169,63 @@ describe('PricingCards: Upgrade -> login -> checkout', () => {
 describe('PricingCards: precos sem oferta de lancamento', () => {
   afterEach(() => cleanup());
 
-  it('anual informa cobranca anual e franquia mensal sem custo unitario do mensal', async () => {
-    render(<PricingCards />);
-    await userEvent.click(screen.getByRole('button', { name: /yearly/i }));
-    expect(screen.getByText(/\$290 billed now and every year until canceled/)).toBeTruthy();
-    expect(screen.getByText(/200 ticks\/mo/i)).toBeTruthy();
-    expect(screen.queryByText(/0\.145/)).toBeNull();
-    expect(screen.getByRole('button', { name: /get started.*\$290\/yr/i })).toBeTruthy();
+  it('anual informa cobranca anual e franquia mensal', () => {
+    const { container } = render(<PricingCards />);
+    const yearly = container.querySelector('[data-plan="yearly"]') as HTMLElement;
+    expect(within(yearly).getByText(/\$290 billed now and every year until canceled/)).toBeTruthy();
+    expect(within(yearly).getByText('200 Ticks every month')).toBeTruthy();
+    expect(within(yearly).getByRole('button', { name: 'Get yearly' })).toBeTruthy();
   });
 
   it('$29 sem risco e nenhuma promessa de desconto (EARLY35 saiu em 23/11/2026)', () => {
     const { container } = render(<PricingCards />);
     expect(container.querySelector('s')).toBeNull();
     expect(container.textContent).not.toMatch(/EARLY\d|35\s?%/);
-    expect(container.querySelector('.site-price b')?.textContent).toBe('$29');
+    expect(container.querySelector('[data-plan="monthly"] .site-price b')?.textContent).toBe('$29');
     expect(screen.queryByText(/Billed .*now for the first month/)).toBeNull();
-    expect(screen.getByRole('button', { name: /get started.*\$29\/mo/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Get monthly' })).toBeTruthy();
+  });
+});
+
+describe('PricingCards: tres cartoes com o mensal recomendado', () => {
+  afterEach(() => cleanup());
+
+  it('ordem semanal, mensal, anual; so o mensal tem Recommended e o botao claro (principal); sem Most popular', () => {
+    const { container } = render(<PricingCards />);
+    const cards = [...container.querySelectorAll('[data-plan]')] as HTMLElement[];
+    expect(cards.map((card) => card.getAttribute('data-plan'))).toEqual(['weekly', 'monthly', 'yearly']);
+    const [weekly, monthly, yearly] = cards;
+    expect(monthly.className).toContain('is-main');
+    expect(weekly.className).not.toContain('is-main');
+    expect(within(monthly).getByText('Recommended')).toBeTruthy();
+    expect(within(yearly).getByText('Best value')).toBeTruthy();
+    expect(within(monthly).getByRole('button', { name: 'Get monthly' }).className).toContain('site-btn-light');
+    expect(within(weekly).getByRole('button', { name: 'Start weekly' }).className).not.toContain('site-btn-light');
+    expect(container.textContent).not.toMatch(/most popular/i);
+  });
+
+  it('preco por dia e economia batem com os precos do codigo (7,99 / 29 / 290)', () => {
+    const { container } = render(<PricingCards />);
+    const [weekly, monthly, yearly] = [...container.querySelectorAll('[data-plan]')] as HTMLElement[];
+    expect(within(weekly).getByText('$1.14/day')).toBeTruthy();
+    expect(within(monthly).getByText('$0.95/day')).toBeTruthy();
+    expect(within(yearly).getByText('$0.79/day')).toBeTruthy();
+    expect(within(monthly).getByText('Save 9% vs 4 weekly payments')).toBeTruthy();
+    expect(within(yearly).getByText('Save 16% vs paying monthly')).toBeTruthy();
+    expect(within(weekly).queryByText(/^Save/)).toBeNull();
+    expect(screen.getByText(/^What is a Tick\?/)).toBeTruthy();
+    expect(screen.getByText('Cancel anytime')).toBeTruthy();
+    expect(screen.getByText('Secure payment by Stripe')).toBeTruthy();
+  });
+
+  it('clique dispara pricing_plan_clicked com plan e source pricing_page', async () => {
+    auth.isSignedIn = false;
+    stubLocation('https://tickrify.com/pricing');
+    vi.mocked(track).mockClear();
+    render(<PricingCards />);
+    await userEvent.click(screen.getByRole('button', { name: 'Get yearly' }));
+    expect(track).toHaveBeenCalledWith('pricing_plan_clicked', { plan: 'annual', source: 'pricing_page', surface: 'pricing' });
+    vi.unstubAllGlobals();
   });
 });
 
@@ -239,7 +278,7 @@ describe('PricingCards: oferta Founding Member de Natal (codigo CHRISTMAS)', () 
     expect(screen.queryByText(/spots left/)).toBeNull();
     expect(screen.getByText(/The offer ends on November 4/)).toBeTruthy();
     expect(screen.getByRole('button', { name: /claim my christmas price/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /get started/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Get monthly' })).toBeTruthy();
   });
 
   it('logado: o clique abre o checkout mensal com o codigo', async () => {
@@ -310,12 +349,14 @@ describe('PricingCards no painel (layout dash, Plans.dc.html)', () => {
     getSubscription.mockReset().mockResolvedValue(null);
   });
 
-  it('quem nao assina: Subscribe, codigo de parceiro aberto e cartao de Natal so com a oferta valendo', async () => {
+  it('quem nao assina: tres cartoes, codigo de parceiro aberto e cartao de Natal so com a oferta valendo', async () => {
     auth.isSignedIn = true;
     auth.getToken.mockReset().mockResolvedValue('tok');
     founder.current = { active: true, priceUsd: 14.99, seatsLeft: null, expiresAt: null };
     render(<MemoryRouter><PricingCards layout="dash" /></MemoryRouter>);
-    expect(screen.getByRole('button', { name: 'Subscribe' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Start weekly' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Get monthly' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Get yearly' })).toBeTruthy();
     expect(screen.getByRole('textbox', { name: /partner code/i })).toBeTruthy();
     expect(screen.getByRole('button', { name: /claim my christmas price/i })).toBeTruthy();
     expect(screen.queryByText('Current plan')).toBeNull();
@@ -326,12 +367,13 @@ describe('PricingCards no painel (layout dash, Plans.dc.html)', () => {
     auth.getToken.mockReset().mockResolvedValue('tok');
     founder.current = { active: true, priceUsd: 14.99, seatsLeft: null, expiresAt: null };
     getSubscription.mockResolvedValue({ id: 'sub_1', status: 'active', plan: 'starter', billingCycle: 'yearly', currentPeriodEnd: null, cancelAtPeriodEnd: false, accessEndsAt: null, nextChargeAt: null, amount: 290, currency: 'usd', manageable: true, canReactivate: false });
-    render(<MemoryRouter><PricingCards layout="dash" /></MemoryRouter>);
-    const manage = await screen.findByRole('link', { name: 'Manage subscription' });
-    expect(manage.getAttribute('href')).toBe('/dashboard/settings');
-    expect(screen.queryByText('Current plan')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Yearly' }));
-    expect(screen.getByText('Current plan')).toBeTruthy();
+    const { container } = render(<MemoryRouter><PricingCards layout="dash" /></MemoryRouter>);
+    const manage = await screen.findAllByRole('link', { name: 'Manage subscription' });
+    expect(manage).toHaveLength(3);
+    expect(manage[0].getAttribute('href')).toBe('/dashboard/settings');
+    const yearly = container.querySelector('[data-plan="yearly"]') as HTMLElement;
+    expect(within(yearly).getByText('Current plan')).toBeTruthy();
+    expect(screen.getAllByText('Current plan')).toHaveLength(1);
     expect(screen.queryByRole('button', { name: /claim my christmas price/i })).toBeNull();
     expect(createCheckoutSession).not.toHaveBeenCalled();
   });

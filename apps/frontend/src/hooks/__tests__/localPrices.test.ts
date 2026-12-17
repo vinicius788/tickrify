@@ -39,7 +39,7 @@ describe('moeda local da vitrine', () => {
   it('moeda sem valor na Stripe (ou API fora) cai inteira para USD, nunca mistura', () => {
     const gbp = localPricesFrom(prices, 'en', 'Europe/London');
     expect(gbp.currency).toBe('usd');
-    expect(gbp.params).toEqual({ weekly: '$7.99', monthly: '$29', yearly: '$290', perAnalysis: '$0.145' });
+    expect(gbp.params).toEqual({ weekly: '$7.99', monthly: '$29', yearly: '$290' });
     expect(localPricesFrom(null, 'en', 'Europe/Paris').currency).toBe('usd');
   });
 });

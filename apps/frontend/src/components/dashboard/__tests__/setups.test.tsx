@@ -351,19 +351,19 @@ describe('Today no inicio do painel', () => {
 
 describe('Paywall dos alertas e limite diario do trial', () => {
   it('surface alerts cita o ativo real', () => {
-    wrap(<Paywall surface="alerts" symbol="XAUUSD" onWeekly={vi.fn()} onMonthly={vi.fn()} plansHref="/dashboard/plans" />);
+    wrap(<Paywall surface="alerts" symbol="XAUUSD" onCheckout={vi.fn()} plansHref="/dashboard/plans" />);
     expect(screen.getByText('Your XAUUSD alert is paused')).toBeTruthy();
     expect(track).toHaveBeenCalledWith('upgrade_cta_viewed', { source: 'paywall', surface: 'alerts' });
   });
 
   it('limite diario: fala do e-mail so com ele ligado; sem alerta, o texto de sempre', () => {
-    const view = wrap(<Paywall surface="new_analysis" variant="daily_limit" alertsOn="email" onWeekly={vi.fn()} onMonthly={vi.fn()} plansHref="/p" />);
+    const view = wrap(<Paywall surface="new_analysis" variant="daily_limit" alertsOn="email" onCheckout={vi.fn()} plansHref="/p" />);
     expect(screen.getByText("Your alerts stay on. We'll email you when price reaches your levels. Your trial continues on your next day of use, within 7 days of starting.")).toBeTruthy();
     view.unmount();
-    const screenOnly = wrap(<Paywall surface="new_analysis" variant="daily_limit" alertsOn="screen" onWeekly={vi.fn()} onMonthly={vi.fn()} plansHref="/p" />);
+    const screenOnly = wrap(<Paywall surface="new_analysis" variant="daily_limit" alertsOn="screen" onCheckout={vi.fn()} plansHref="/p" />);
     expect(screen.getByText('Your alerts stay on. Your trial continues on your next day of use, within 7 days of starting.')).toBeTruthy();
     screenOnly.unmount();
-    wrap(<Paywall surface="new_analysis" variant="daily_limit" onWeekly={vi.fn()} onMonthly={vi.fn()} plansHref="/p" />);
+    wrap(<Paywall surface="new_analysis" variant="daily_limit" onCheckout={vi.fn()} plansHref="/p" />);
     expect(screen.getByText("Today's free analyses are used up. Your trial continues on your next day of use, within 7 days of starting, or subscribe to keep analyzing now.")).toBeTruthy();
   });
 });

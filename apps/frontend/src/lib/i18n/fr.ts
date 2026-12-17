@@ -157,11 +157,6 @@ export default {
     eyebrow: "Tarifs",
     title: "Un seul forfait. Choisissez votre cycle de facturation.",
     subtitle: "Aucun niveau à comparer et aucune fonction réservée à un tarif supérieur. Tous les abonnés utilisent le même moteur, la même file et les mêmes modèles.",
-    trust: [
-      "Paiements sécurisés par Stripe",
-      "Annulez à tout moment dans les Paramètres",
-      "Aucune connexion à un courtier requise"
-    ],
     faqTitle: "Avant de payer",
     faq: [
       {
@@ -190,36 +185,31 @@ export default {
       }
     ]
   },
-  pricingPlan: {
-    badge: "Tout est inclus",
-    ticks: "200 ticks/mois",
-    analyses: "rapide 1 tick · approfondie 3 ticks",
-    features: [
-      "200 Ticks mensuels (~200 analyses rapides ou 66 approfondies)",
-      "Analyse rapide + approfondie",
-      "Bougies de marché + calendrier économique",
-      "{perAnalysis} par analyse rapide ({monthly} / 200 Ticks)"
-    ],
-    cta: "Commencer"
+  planCards: {
+    recommended: "Recommandé",
+    bestValue: "Meilleur prix",
+    perDay: "{price}/jour",
+    ticksWeekly: "{ticks} Ticks par semaine",
+    ticksMonthly: "{ticks} Ticks par mois",
+    usage: "{questions} questions au Market chat ou {analyses} analyses rapides de graphique",
+    saveVsWeekly: "Économisez {pct} % par rapport à 4 paiements hebdomadaires",
+    saveVsMonthly: "Économisez {pct} % par rapport au mensuel",
+    ctaWeekly: "Commencer en hebdo",
+    ctaMonthly: "Choisir le mensuel",
+    ctaYearly: "Choisir l’annuel",
+    everyPlan: "Toutes les formules incluent",
+    tickExplainer: "Qu’est-ce qu’un Tick ? 1 Tick paie 1 question au Market chat ou 1 analyse rapide de graphique. Une analyse approfondie utilise 3 Ticks. Les Ticks non utilisés ne sont pas reportés.",
+    trust: ["Annulez à tout moment", "Paiement sécurisé par Stripe"],
+    resultMonthly: "Choisir le mensuel : {monthly}/mois pour 200 Ticks",
+    resultWeekly: "Ou hebdo : {weekly}/semaine",
   },
   pricingWeekly: {
-    badge: "Commencez petit",
-    ticks: "25 ticks/sem",
-    analyses: "rapide 1 tick · approfondie 3 ticks",
-    features: [
-      "25 Ticks chaque semaine (~25 analyses rapides ou 8 approfondies)",
-      "Analyse rapide + approfondie",
-      "Bougies de marché + calendrier économique",
-      "Renouvellement hebdomadaire, annulation à tout moment"
-    ],
-    cta: "Commencer à la semaine",
     note: "{weekly} facturés maintenant et tous les 7 jours jusqu’à annulation. Votre solde revient à 25 Ticks chaque semaine."
   },
   pricingChrome: {
     weekly: "Hebdomadaire",
     monthly: "Mensuel",
     yearly: "Annuel",
-    yearlyBadge: "payez 10 mois, profitez de 12",
     perWeek: "/sem",
     perMonth: "/mois",
     perYear: "/an",
@@ -247,7 +237,6 @@ export default {
     founderPoint: 'Votre prix n’augmente pas tant que vous restez abonné',
     founderUntil: "L'offre se termine le {date}",
     founderNote: "Offre de Noël. Prélevé maintenant puis chaque mois, résiliable à tout moment depuis votre tableau de bord. Si vous résiliez, vous revenez au prix normal.",
-    billingCycle: "Cycle de facturation",
     yearlyRenewal: "{yearly} facturés maintenant et chaque année jusqu’à annulation. Votre solde revient à 200 Ticks chaque mois ; les Ticks inutilisés ne sont pas reportés.",
     monthlyRenewal: "{monthly} facturés maintenant et chaque mois jusqu’à annulation. Votre solde revient à 200 Ticks par mois ; les Ticks inutilisés ne sont pas reportés."
   },
@@ -276,7 +265,7 @@ export default {
     demoMode: "Mode démo : explorez l’interface sans connexion",
     demoLogin: "Connectez-vous pour de vraies analyses",
     choosePlan: "Choisissez votre forfait",
-    planSub: "Commencez par une semaine ou passez au mensuel. Annulez à tout moment.",
+    planSub: "Le mensuel est recommandé ; l’hebdomadaire permet de commencer court. Annulez à tout moment.",
     later: "Peut-être plus tard",
     perMonth: "/mois",
     modalMonthly: "Mensuel, 200 Ticks",
@@ -324,7 +313,6 @@ export default {
     paymentRetry: "Vérifier à nouveau",
     paymentSettings: "Voir l’abonnement",
     tickCosts: "Quick = 1 Tick · Deep = 3 Ticks",
-    weeklyRenewal: "{weekly} facturés maintenant puis tous les 7 jours jusqu’à résiliation.",
     monthlyRenewal: "{monthly} facturés maintenant puis chaque mois jusqu’à résiliation.",
     freeEligibility: "Une démo gratuite par appareil, sans compte. Les nouveaux comptes reçoivent un essai gratuit de 3 jours avec 7 analyses, sans carte.",
   },
@@ -1501,8 +1489,6 @@ export default {
     aiLevelNote: "L'IA a marqué ce prix, mais son plan n'a pas passé le contrôle du risque. C'est un prix à surveiller, pas un trade.",
   },
   paywall: {
-    ctaWeekly: "Commencez par une semaine : {weekly} pour 25 analyses rapides",
-    orMonthly: "Ou mensuel : {monthly}/mois pour 200 analyses rapides",
     titleNewAnalysis: "Vos analyses gratuites sont épuisées",
     titleArea: 'Abonnez-vous pour garder l\'accès à vos analyses et à vos trades',
     descNewAnalysis: "Abonnez-vous pour analyser ce graphique et les suivants : un plan d'achat ou de vente, une entrée à attendre ou un Attendre, avec les niveaux et le raisonnement, et des alertes de prix sur la crypto, le forex et les métaux.",
@@ -1513,8 +1499,6 @@ export default {
     descWatching: "Vos niveaux surveillés et ce que le prix y a fait reviennent dès votre abonnement.",
     descMarketChat: "Market chat répond sur BTC, ETH, SOL, BNB, XRP et DOGE en quelques secondes, avec tendance, niveaux et fourchette du jour tirés des bougies de Binance. Avec l'abonnement, chaque question utilise 1 Tick.",
     titleMarketChat: "Vous avez utilisé vos 3 questions gratuites. Abonnez-vous pour continuer à poser des questions.",
-    allPlans: 'Toutes les formules, y compris l\'annuelle à {yearly}/an',
-    opening: 'Ouverture du paiement sécurisé…',
     yourChart: 'Votre graphique',
     unlocks: 'Débloqué dès l’abonnement',
     includesTitle: "Ce que contient un plan de trade",
@@ -1524,10 +1508,8 @@ export default {
     previewTp1: 'Objectif 1',
     previewTp2: 'Objectif 2',
     previewRr: 'R/R jusqu\'au TP1',
-    benefit1: "200 analyses rapides par mois en mensuel, 25 par semaine en hebdomadaire",
     benefit2: 'Analyse deep et jusqu\'à deux unités de temps supérieures en une seule lecture',
     benefit3: 'Historique complet, journal et résultats des trades',
-    benefit4: 'Résiliable à tout moment',
     videoCaption: 'Les abonnés peuvent aussi envoyer le graphique d\'entrée avec jusqu\'à deux unités de temps supérieures et recevoir une lecture combinée. 20 secondes.',
     recentTitle: 'Vos 3 dernières analyses',
     titleDailyLimit: 'Vous avez utilisé les analyses du jour',

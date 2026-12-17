@@ -125,7 +125,8 @@ vi.mock('@/components/dashboard/AnalysisCounter', async (importOriginal) => ({
   default: () => <div>Analysis counter</div>,
 }));
 
-vi.mock('@/components/pricing/PricingCards', () => ({
+vi.mock('@/components/pricing/PricingCards', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/components/pricing/PricingCards')>()),
   PricingCards: () => <div>Pricing cards</div>,
 }));
 
@@ -704,7 +705,14 @@ describe('DashboardPage', () => {
       expect(await screen.findByText('Analysis result')).toBeTruthy();
       expect(createAnalysis).toHaveBeenCalledTimes(1);
       expect(screen.getByText('Suas análises grátis foram utilizadas.')).toBeTruthy();
-      expect(mainNow().getByRole('button', { name: /Comece com uma semana/ })).toBeTruthy();
+      // Mensal e o botao principal; o semanal vem atras, como nos cartoes de preco.
+      const nomes = mainNow().getAllByRole('button').map((b) => b.textContent ?? '');
+      const mensal = nomes.indexOf('Assinar mensal: $29/mês por 200 Ticks');
+      const semanal = nomes.indexOf('Ou semanal: $7,99/semana');
+      expect(mensal).toBeGreaterThanOrEqual(0);
+      expect(semanal).toBeGreaterThan(mensal);
+      await user.click(mainNow().getByRole('button', { name: 'Ou semanal: $7,99/semana' }));
+      expect(mockTrack).toHaveBeenCalledWith('pricing_plan_clicked', { plan: 'weekly', source: 'last_free_result' });
       expect(screen.queryByText(/Suas análises grátis acabaram/)).toBeNull();
     });
 
@@ -774,7 +782,7 @@ describe('DashboardPage', () => {
       expect(await screen.findByText(/Suas análises grátis acabaram/)).toBeTruthy();
       expect(screen.queryByText(/is ready/i)).toBeNull();
       expect(screen.queryByText(/calculated for this chart/i)).toBeNull();
-      expect(mainNow().getByRole('button', { name: /uma semana: \$7,99/ })).toBeTruthy();
+      expect(mainNow().getByRole('button', { name: 'Assinar mensal' })).toBeTruthy();
     });
 
     it('se o contador do navegador estiver defasado, o 403 do backend tambem leva ao paywall', async () => {
@@ -1296,10 +1304,11 @@ describe('DashboardPage', () => {
       Object.defineProperty(window, 'location', { value: { ...window.location, href: '' }, writable: true, configurable: true });
       renderDashboard('/dashboard/journal');
 
-      await user.click(await findInMain('button', /uma semana: \$7,99/));
+      await user.click(await findInMain('button', /^Assinar mensal$/));
       await waitFor(() =>
-        expect(mockTrack).toHaveBeenCalledWith('checkout_started', expect.objectContaining({ source: 'locked_value', surface: 'journal', billingCycle: 'weekly' })),
+        expect(mockTrack).toHaveBeenCalledWith('checkout_started', expect.objectContaining({ source: 'locked_value', surface: 'journal', billingCycle: 'monthly' })),
       );
+      expect(mockTrack).toHaveBeenCalledWith('pricing_plan_clicked', { plan: 'monthly', source: 'paywall', surface: 'journal' });
     });
 
     it('antes de esgotar, My Trades funciona normal', async () => {
@@ -1373,17 +1382,28 @@ describe('DashboardPage', () => {
     expect(screen.queryByRole('textbox', { name: 'O que você está achando da Tickrify?' })).toBeNull();
   });
 
-  it('paywall: semanal e o botao principal, o mensal vem em seguida', async () => {
+  it('paywall: tres cartoes, semanal, mensal (Recomendado, no meio) e anual, que abre o checkout anual', async () => {
+    const user = setupUser();
+    const { createCheckoutSession } = await import('@/lib/stripe');
+    (createCheckoutSession as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ url: 'https://checkout.stripe.com/y', sessionId: 'cs_y' });
     mockUseAnalysisLimit.mockReturnValue({ plan: 'free', total: 3, used: 3, remaining: 0, isUnlimited: false, freeLocked: true, isLoading: false });
     mockUseAPIClient.mockReturnValue(makeApiClient());
+    Object.defineProperty(window, 'location', { value: { ...window.location, href: '' }, writable: true, configurable: true });
     renderDashboard('/dashboard/new');
 
-    await findInMain('button', /Comece com uma semana/);
+    await findInMain('button', /^Assinar mensal$/);
     const botoes = screen.getAllByRole('button').map((b) => b.textContent ?? '');
-    const semanal = botoes.findIndex((b) => b.includes('Comece com uma semana: $7,99 por 25 análises rápidas'));
-    const mensal = botoes.findIndex((b) => b.startsWith('Ou mensal:'));
+    const semanal = botoes.indexOf('Assinar semanal');
+    const mensal = botoes.indexOf('Assinar mensal');
+    const anual = botoes.indexOf('Assinar anual');
     expect(semanal).toBeGreaterThanOrEqual(0);
     expect(mensal).toBeGreaterThan(semanal);
+    expect(anual).toBeGreaterThan(mensal);
+    const cartaoMensal = document.querySelector('[data-plan="monthly"]') as HTMLElement;
+    expect(within(cartaoMensal).getByText('Recomendado')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Assinar anual' }));
+    await waitFor(() => expect(createCheckoutSession).toHaveBeenCalledWith('starter', expect.any(String), 'yearly', 'usd', 'locked_value', undefined, 'usd'));
   });
 
   it('assinante: o cartao do plano (Manage subscription) abre pelo saldo ou pelo plano no topo, nao fica fixo', async () => {
@@ -1513,7 +1533,7 @@ describe('DashboardPage', () => {
       mockUseAnalysisLimit.mockReturnValue({ plan: 'free', total: 3, used: 3, remaining: 0, isUnlimited: false, freeLocked: true, isLoading: false });
       renderDashboard('/dashboard/new');
 
-      await user.click(await findInMain('button', /Comece com uma semana/));
+      await user.click(await findInMain('button', /^Assinar mensal$/));
       await waitFor(() => expect(currentPath()).toBe('/dashboard/settings'));
       expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({ description: 'Esta conta já tem uma assinatura. Veja o status ou atualize o cartão em Configurações.' }),

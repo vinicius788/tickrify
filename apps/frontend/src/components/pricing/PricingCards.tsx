@@ -3,12 +3,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@clerk/clerk-react";
 import { CheckoutError, createCheckoutSession, getCheckoutStatus, getSubscription, type BillingCycle, type Currency, type PlanType } from "../../lib/stripe";
 import { Link } from "react-router-dom";
-import { Check as CheckIcon } from "lucide-react";
+import { Check as CheckIcon, Loader2 } from "lucide-react";
 import { buildApiUrl, warmupPaymentsApi } from "../../lib/api";
 import { getReferralCoupon, isAffiliateCode, saveReferralCoupon } from "../../lib/attribution";
 import { track } from "../../lib/analytics";
 import { useToast } from "../../hooks/use-toast";
-import { useFounderOffer, useLocalPrices } from "@/hooks/useFoundingOffer";
+import { planFigures, useFounderOffer, useLocalPrices, type PlanFigures } from "@/hooks/useFoundingOffer";
 import { interpolate, LOCALES, type Language, type Translations } from "@/lib/i18n";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import {
@@ -133,15 +133,10 @@ function PartnerCode({ copy, dash = false }: { copy: Translations["pricingChrome
   );
 }
 
-type Plan = {
-  id: "starter";
-};
-
-// PLANO ÚNICO. Os tiers Pro e Elite saíram da vitrine em 27/07/2026 — eles
-// diferiam so em volume e o Starter era mais caro por analise que o pacote
-// avulso. Os price IDs antigos continuam no backend para assinaturas legadas.
-// O preco mostrado vem de `useLocalPrices` (moeda da pessoa, 13/11/2026).
-const PLANS: Plan[] = [{ id: "starter" }];
+// PLANO ÚNICO (`starter`) em tres ciclos. Os tiers Pro e Elite saíram da
+// vitrine em 27/07/2026; os price IDs antigos continuam no backend para
+// assinaturas legadas. O preco mostrado vem de `useLocalPrices` (13/11/2026).
+const PLAN: PlanType = "starter";
 
 const CYCLES_FROM_URL: readonly BillingCycle[] = ["weekly", "monthly", "yearly"];
 
@@ -174,8 +169,6 @@ export function PricingCards({ layout = "site" }: { layout?: "site" | "dash" } =
   const { toast } = useToast();
   const { language, t } = useLanguage();
   const copy = t.pricingChrome;
-  const planCopy = t.pricingPlan;
-  const weeklyCopy = t.pricingWeekly;
   const local = useLocalPrices(language);
   // Oferta Founding Member de Natal: so existe com o codigo valido no link. Sem
   // codigo, ou com codigo vencido, a pagina fica exatamente como sempre foi.
@@ -185,17 +178,16 @@ export function PricingCards({ layout = "site" }: { layout?: "site" | "dash" } =
   useEffect(() => {
     if (founderActive) track("founder_offer_viewed");
   }, [founderActive]);
-  const [loadingPlan, setLoadingPlan] = useState<PlanType | null>(null);
+  // Botao que abriu o checkout (um dos tres cartoes ou a oferta de Natal).
+  const [loadingKey, setLoadingKey] = useState<BillingCycle | "founder" | null>(null);
   const [processingUpgrade, setProcessingUpgrade] = useState(false);
-  // `?cycle=weekly` (link do e-mail do plano semanal) abre a pagina ja no
-  // ciclo pedido e rola ate os cards: sem isso a pessoa caia no mensal e o
-  // semanal ficava escondido abaixo da dobra.
-  const [billingCycle, setBillingCycle] = useState<BillingCycle>(() => cycleFromUrl() ?? "monthly");
+  // `?cycle=weekly` (link do e-mail do plano semanal) rola ate os cartoes: o
+  // semanal fica a vista, sem escolher por ela.
   const cycleRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (cycleFromUrl()) cycleRef.current?.scrollIntoView?.({ block: "start" });
   }, []);
-  // Trava sincrona: o `loadingPlan` e estado e so vale no proximo render, entao
+  // Trava sincrona: o `loadingKey` e estado e so vale no proximo render, entao
   // clique duplo ou o useEffect de retomada chegavam juntos e abriam duas
   // sessoes (visto na Stripe: pares no mesmo segundo).
   const checkoutInFlight = useRef(false);
@@ -226,7 +218,7 @@ export function PricingCards({ layout = "site" }: { layout?: "site" | "dash" } =
     const onPageShow = (event: PageTransitionEvent) => {
       if (!event.persisted) return;
       checkoutInFlight.current = false;
-      setLoadingPlan(null);
+      setLoadingKey(null);
       setProcessingUpgrade(false);
     };
     window.addEventListener("pageshow", onPageShow);
@@ -269,7 +261,7 @@ export function PricingCards({ layout = "site" }: { layout?: "site" | "dash" } =
     ) => {
       const offer = options.offer;
       // A oferta fundador e so do mensal.
-      const cycle = offer ? "monthly" : options.cycle ?? billingCycle;
+      const cycle = offer ? "monthly" : options.cycle ?? "monthly";
       const source = options.source ?? "pricing";
       // INTENÇÃO de compra. `resumed` = voltou do login e seguiu sozinho; nao e
       // um segundo clique, entao nao conta outro upgrade_clicked.
@@ -293,7 +285,7 @@ export function PricingCards({ layout = "site" }: { layout?: "site" | "dash" } =
       let redirecting = false;
 
       try {
-        setLoadingPlan(planType);
+        setLoadingKey(offer ? "founder" : cycle);
         const token = await getToken({ skipCache: true });
         if (!token) {
           track('checkout_failed', { source, plan: planType, code: 'no_token' });
@@ -358,12 +350,12 @@ export function PricingCards({ layout = "site" }: { layout?: "site" | "dash" } =
       } finally {
         if (!redirecting) {
           checkoutInFlight.current = false;
-          setLoadingPlan(null);
+          setLoadingKey(null);
           setProcessingUpgrade(false);
         }
       }
     },
-    [getToken, isSignedIn, toast, billingCycle, currency, local.currency, copy, t, language],
+    [getToken, isSignedIn, toast, currency, local.currency, copy, t, language],
   );
 
   // Retomada depois do login/cadastro: a URL traz a intencao (caminho normal) e
@@ -382,7 +374,6 @@ export function PricingCards({ layout = "site" }: { layout?: "site" | "dash" } =
     ["checkout", "cycle", "source"].forEach((key) => url.searchParams.delete(key));
     window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
 
-    setBillingCycle(intent.cycle);
     setProcessingUpgrade(true);
     void handleUpgrade(intent.plan, { cycle: intent.cycle, source: intent.source, resumed: true, offer: intent.offer });
   }, [handleUpgrade, isLoaded, isSignedIn]);
@@ -397,97 +388,27 @@ export function PricingCards({ layout = "site" }: { layout?: "site" | "dash" } =
     );
   }
 
-  const plan = PLANS[0];
-  const cardCopy = billingCycle === "weekly" ? weeklyCopy : billingCycle === "yearly"
-    ? { ...planCopy, features: planCopy.features.slice(0, 3) }
-    : planCopy;
-  const renewalNote = interpolate(billingCycle === "yearly" ? copy.yearlyRenewal
-    : billingCycle === "monthly" ? copy.monthlyRenewal : weeklyCopy.note, local.params);
-  const perCycle = billingCycle === "weekly" ? copy.perWeek : billingCycle === "monthly" ? copy.perMonth : copy.perYear;
-  const price = local.price(billingCycle);
-  const cycles: { id: BillingCycle; label: string }[] = [
-    { id: "weekly", label: copy.weekly },
-    { id: "monthly", label: copy.monthly },
-    { id: "yearly", label: `${copy.yearly} · ${copy.yearlyBadge}` },
-  ];
+  const founderBusy = loadingKey === "founder";
 
   if (layout === "dash") {
-    const isCurrent = currentCycle === billingCycle;
     const subscribed = currentCycle !== null;
-    const tabs: { id: BillingCycle; label: string }[] = [
-      { id: "weekly", label: copy.weekly },
-      { id: "monthly", label: copy.monthly },
-      { id: "yearly", label: copy.yearly },
-    ];
     return (
       <div className="flex flex-col gap-4">
-        <div ref={cycleRef} className="flex flex-wrap items-center gap-3" style={{ scrollMarginTop: 84 }}>
-          <div className="inline-flex rounded-[14px] bg-[var(--fill-2)] p-1" role="group" aria-label={copy.billingCycle}>
-            {tabs.map((cycle) => (
-              <button
-                key={cycle.id}
-                type="button"
-                aria-pressed={billingCycle === cycle.id}
-                onClick={() => setBillingCycle(cycle.id)}
-                className={
-                  billingCycle === cycle.id
-                    ? "rounded-[10px] bg-[var(--bg-card)] px-4 py-2 text-sm font-semibold text-[var(--text-primary)] shadow-sm"
-                    : "rounded-[10px] px-4 py-2 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                }
-              >
-                {cycle.label}
-              </button>
-            ))}
-          </div>
-          {billingCycle === "yearly" ? (
-            <span key="yearly-badge" className="rounded-full bg-[var(--fill-2)] px-3 py-1 text-xs font-semibold text-[var(--text-secondary)]">{copy.yearlyBadge}</span>
-          ) : null}
+        <div ref={cycleRef} style={{ scrollMarginTop: 84 }}>
+          <PlanCardGrid
+            variant="app"
+            source="pricing_page"
+            surface="plans"
+            onSelect={(cycle) => void handleUpgrade(PLAN, { cycle })}
+            busy={loadingKey === "founder" ? null : loadingKey}
+            disabled={loadingKey !== null}
+            currentCycle={currentCycle}
+            manageHref={subscribed ? "/dashboard/settings" : undefined}
+          />
         </div>
-
-        <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,548px)_minmax(0,440px)]">
-          <div className="rounded-[22px] bg-[var(--panel-bg)] p-6 text-[var(--panel-fg)] shadow-[inset_0_0_0_1px_var(--panel-ring)]">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-base font-bold">Tickrify</span>
-              <span className="rounded-full bg-[var(--panel-chip)] px-2.5 py-1 text-xs font-semibold">
-                <span key={isCurrent ? "current" : "badge"}>{isCurrent ? copy.currentPlan : cardCopy.badge}</span>
-              </span>
-            </div>
-            <div className="mt-4 flex items-baseline gap-2">
-              <b className="tk-display text-[52px] leading-none tabular-nums">{price}</b>
-              <span className="text-base text-[var(--panel-muted)]">{perCycle}</span>
-            </div>
-            <ul className="mt-5 flex flex-col gap-2.5">
-              {cardCopy.features.map((feature) => (
-                <li key={feature} className="flex items-start gap-2.5 text-sm">
-                  <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--on-panel-buy)]" aria-hidden="true" />
-                  <span>{interpolate(feature, local.params)}</span>
-                </li>
-              ))}
-            </ul>
-            {subscribed ? (
-              <Link
-                key="manage"
-                to="/dashboard/settings"
-                className="mt-6 flex h-12 w-full items-center justify-center rounded-[14px] bg-[var(--panel-fg)] text-sm font-semibold text-[var(--panel-bg)] transition-opacity hover:opacity-90"
-              >
-                {copy.manageCta}
-              </Link>
-            ) : (
-              <button
-                key="subscribe"
-                type="button"
-                onClick={() => handleUpgrade(plan.id)}
-                disabled={loadingPlan !== null}
-                className="mt-6 h-12 w-full rounded-[14px] bg-[var(--panel-fg)] text-sm font-semibold text-[var(--panel-bg)] transition-opacity hover:opacity-90 disabled:opacity-60"
-              >
-                <span key={loadingPlan === plan.id ? "busy" : "idle"}>{loadingPlan === plan.id ? copy.processing : copy.subscribe}</span>
-              </button>
-            )}
-            <p className="mt-3 text-[11px] leading-relaxed text-[var(--panel-muted)]">{renewalNote}</p>
-          </div>
-
-          <div className="flex flex-col gap-3">
-            {founder && !subscribed ? (
+        {subscribed ? null : (
+          <div className="grid items-start gap-3 lg:grid-cols-2">
+            {founder ? (
               <div className="rounded-[18px] border-[1.5px] border-[var(--text-primary)] bg-[var(--bg-card)] p-5">
                 <div className="text-xs font-semibold text-[var(--text-secondary)]">{copy.founderEyebrow}</div>
                 <div className="mt-2 flex items-baseline gap-1.5">
@@ -501,11 +422,11 @@ export function PricingCards({ layout = "site" }: { layout?: "site" | "dash" } =
                 </p>
                 <button
                   type="button"
-                  onClick={() => handleUpgrade(plan.id, { offer: offerCode })}
-                  disabled={loadingPlan !== null}
+                  onClick={() => handleUpgrade(PLAN, { offer: offerCode })}
+                  disabled={loadingKey !== null}
                   className="mt-4 h-11 w-full rounded-[12px] bg-[var(--inverse-bg)] text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60"
                 >
-                  <span key={loadingPlan === plan.id ? "busy" : "idle"}>{loadingPlan === plan.id ? copy.processing : copy.founderCta}</span>
+                  <span key={founderBusy ? "busy" : "idle"}>{founderBusy ? copy.processing : copy.founderCta}</span>
                 </button>
                 {founder.expiresAt ? (
                   <p className="mt-2 text-xs text-[var(--text-secondary)]">{interpolate(copy.founderUntil, { date: formatOfferDate(founder.expiresAt, language) })}</p>
@@ -513,90 +434,247 @@ export function PricingCards({ layout = "site" }: { layout?: "site" | "dash" } =
                 <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-faint)]">{copy.founderNote}</p>
               </div>
             ) : null}
-            {subscribed ? null : <PartnerCode copy={copy} dash />}
+            <PartnerCode copy={copy} dash />
           </div>
-        </div>
-        {/* Plans.dc.html: a nota de seguranca fica abaixo dos cards, nunca sozinha na coluna da direita. */}
-        <p className="px-1 text-xs text-[var(--text-secondary)]">{t.pricingPage.trust.join(" · ")}</p>
+        )}
       </div>
     );
   }
 
   return (
     <div>
-      <div ref={cycleRef} className="flex justify-center" style={{ scrollMarginTop: 84 }}>
-        <div className="site-seg site-seg-soft" role="group" aria-label={copy.billingCycle}>
-          {cycles.map((cycle) => (
-            <button key={cycle.id} type="button" aria-pressed={billingCycle === cycle.id} onClick={() => setBillingCycle(cycle.id)}>
-              {cycle.label}
+      <div ref={cycleRef} style={{ scrollMarginTop: 84 }}>
+        <PlanCardGrid
+          variant="site"
+          source="pricing_page"
+          surface="pricing"
+          onSelect={(cycle) => void handleUpgrade(PLAN, { cycle })}
+          busy={loadingKey === "founder" ? null : loadingKey}
+          disabled={loadingKey !== null}
+        />
+      </div>
+
+      <div className="mt-10 flex flex-col items-center gap-5">
+        {founder ? (
+          <div className="site-offer w-full max-w-[420px]">
+            <small>{copy.founderEyebrow}</small>
+            <div className="site-offer-price">
+              <b>{`$${founder.priceUsd}`}</b>
+              <span>{copy.perMonth}</span>
+            </div>
+            <p>{copy.founderSub}</p>
+            <button
+              type="button"
+              onClick={() => handleUpgrade(PLAN, { offer: offerCode })}
+              disabled={loadingKey !== null}
+              className="site-btn site-btn-primary site-btn-block mt-4"
+            >
+              <span key={founderBusy ? "busy" : "idle"}>{founderBusy ? copy.processing : copy.founderCta}</span>
             </button>
+            {founder.expiresAt ? (
+              <p className="site-note">{interpolate(copy.founderUntil, { date: formatOfferDate(founder.expiresAt, language) })}</p>
+            ) : null}
+            <p className="site-note">{copy.founderNote}</p>
+          </div>
+        ) : null}
+        <div className="text-center">
+          <PartnerCode copy={copy} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Plano no evento `pricing_plan_clicked` (o ciclo `yearly` se chama annual no funil). */
+const PLAN_EVENT_NAME: Record<BillingCycle, "weekly" | "monthly" | "annual"> = { weekly: "weekly", monthly: "monthly", yearly: "annual" };
+
+export type PlanGridSource = "pricing_page" | "paywall";
+
+/**
+ * Os tres cartoes de preco (17/12/2026): semanal de ancora, mensal no meio,
+ * maior, "Recommended" e botao principal, anual com a economia contra 12
+ * mensais. Numeros de `planFigures` (precos e Ticks do checkout). A mesma grade
+ * serve a /pricing (`site`), os Planos do painel e o Paywall (`app`).
+ */
+export function PlanCardGrid({
+  variant,
+  source,
+  surface,
+  onSelect,
+  busy = null,
+  disabled = false,
+  currentCycle = null,
+  manageHref,
+}: {
+  variant: "site" | "app";
+  source: PlanGridSource;
+  /** Onde a grade apareceu (pricing, plans ou a area do Paywall). */
+  surface: string;
+  onSelect: (cycle: BillingCycle) => void;
+  /** Ciclo cujo checkout esta abrindo. */
+  busy?: BillingCycle | null;
+  disabled?: boolean;
+  /** Assinatura viva: selo "Current plan" no ciclo dela. */
+  currentCycle?: BillingCycle | null;
+  /** Com assinatura viva os botoes viram o link de gerenciar. */
+  manageHref?: string;
+}) {
+  const { language, t } = useLanguage();
+  const local = useLocalPrices(language);
+  const c = t.planCards;
+  const chrome = t.pricingChrome;
+  const fig = planFigures(local, language);
+  const cards = [
+    { cycle: "weekly" as const, name: chrome.weekly, per: chrome.perWeek, f: fig.weekly, ticks: c.ticksWeekly, badge: null, saving: null, cta: c.ctaWeekly, note: t.pricingWeekly.note },
+    {
+      cycle: "monthly" as const, name: chrome.monthly, per: chrome.perMonth, f: fig.monthly, ticks: c.ticksMonthly, badge: c.recommended,
+      saving: fig.monthlySavesVsWeekly === null ? null : interpolate(c.saveVsWeekly, { pct: fig.monthlySavesVsWeekly }),
+      cta: c.ctaMonthly, note: chrome.monthlyRenewal,
+    },
+    {
+      cycle: "yearly" as const, name: chrome.yearly, per: chrome.perYear, f: fig.yearly, ticks: c.ticksMonthly, badge: c.bestValue,
+      saving: fig.yearlySavesVsMonthly === null ? null : interpolate(c.saveVsMonthly, { pct: fig.yearlySavesVsMonthly }),
+      cta: c.ctaYearly, note: chrome.yearlyRenewal,
+    },
+  ];
+  const choose = (cycle: BillingCycle) => {
+    track("pricing_plan_clicked", { plan: PLAN_EVENT_NAME[cycle], source, surface });
+    onSelect(cycle);
+  };
+  const usage = (f: PlanFigures) => interpolate(c.usage, { questions: f.questions, analyses: f.analyses });
+
+  if (variant === "site") {
+    return (
+      <div>
+        <div className="site-plans">
+          {cards.map((card) => {
+            const main = card.cycle === "monthly";
+            const isBusy = busy === card.cycle;
+            return (
+              <div key={card.cycle} data-plan={card.cycle} className={main ? "site-plan-card is-main" : "site-plan-card"}>
+                <div className="site-plan-card-head">
+                  <span>{card.name}</span>
+                  {card.badge ? <span className={main ? "site-badge-green" : "site-badge-blue"}>{card.badge}</span> : null}
+                </div>
+                <div className="site-price">
+                  <b>{card.f.price}</b>
+                  <span>{card.per}</span>
+                </div>
+                <p className="site-plan-perday">{interpolate(c.perDay, { price: card.f.perDay })}</p>
+                {card.saving ? <p className="site-plan-save">{card.saving}</p> : null}
+                <ul>
+                  <li><Check />{interpolate(card.ticks, { ticks: card.f.ticks })}</li>
+                  <li><Check />{usage(card.f)}</li>
+                </ul>
+                <button
+                  type="button"
+                  onClick={() => choose(card.cycle)}
+                  disabled={disabled}
+                  className={`site-btn site-btn-block ${main ? "site-btn-light" : "site-btn-glass"}`}
+                >
+                  <span key={isBusy ? "busy" : "idle"}>{isBusy ? chrome.processing : card.cta}</span>
+                </button>
+                <p className="site-plan-fine">{interpolate(card.note, local.params)}</p>
+              </div>
+            );
+          })}
+        </div>
+        <p className="site-plans-foot">{c.tickExplainer}</p>
+        <div className="site-plans-trust">
+          {c.trust.map((item) => (
+            <div key={item}>{item}</div>
           ))}
         </div>
       </div>
+    );
+  }
 
-      <div className="mt-10 flex flex-wrap justify-center gap-5">
-        <div className="site-plan">
-          <div className="site-plan-head">
-            <span>Tickrify</span>
-            <span className="site-badge-green">{cardCopy.badge}</span>
-          </div>
-          <div className="site-price">
-            <b>{price}</b>
-            <span>{perCycle}</span>
-          </div>
-          <p className="site-plan-note">{cardCopy.ticks} · {cardCopy.analyses}</p>
-          <ul>
-            {cardCopy.features.map((feature) => (
-              <li key={feature}>
-                <Check />
-                {interpolate(feature, local.params)}
-              </li>
-            ))}
-          </ul>
-          <button
-            type="button"
-            onClick={() => handleUpgrade(plan.id)}
-            disabled={loadingPlan !== null}
-            className="site-btn site-btn-light site-btn-block mt-7"
-          >
-            {loadingPlan === plan.id ? copy.processing : `${cardCopy.cta} · ${price}${perCycle}`}
-          </button>
-          <p className="site-plan-fine">{renewalNote}</p>
-        </div>
-
-        <div className="site-side">
-          {founder ? (
-            <div className="site-offer">
-              <small>{copy.founderEyebrow}</small>
-              <div className="site-offer-price">
-                <b>{`$${founder.priceUsd}`}</b>
-                <span>{copy.perMonth}</span>
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)_minmax(0,1fr)] lg:items-center">
+        {cards.map((card) => {
+          const main = card.cycle === "monthly";
+          const isBusy = busy === card.cycle;
+          const current = currentCycle === card.cycle;
+          const muted = main ? "text-[var(--panel-muted)]" : "text-[var(--text-secondary)]";
+          const badge = current ? chrome.currentPlan : card.badge;
+          return (
+            <div
+              key={card.cycle}
+              data-plan={card.cycle}
+              className={
+                main
+                  ? "flex flex-col rounded-[22px] bg-[var(--panel-bg)] p-6 text-[var(--panel-fg)] shadow-[0_0_0_2px_var(--signal-buy)] lg:py-8"
+                  : "flex flex-col rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 text-[var(--text-primary)]"
+              }
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-base font-bold">{card.name}</span>
+                {badge ? (
+                  <span
+                    className={
+                      main && !current
+                        ? "rounded-full bg-[var(--panel-chip)] px-2.5 py-1 text-[11px] font-semibold text-[var(--on-panel-buy)]"
+                        : main
+                          ? "rounded-full bg-[var(--panel-chip)] px-2.5 py-1 text-[11px] font-semibold"
+                          : "rounded-full bg-[var(--fill-2)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-primary)]"
+                    }
+                  >
+                    <span key={current ? "current" : "badge"}>{badge}</span>
+                  </span>
+                ) : null}
               </div>
-              <p>{copy.founderSub}</p>
-              <button
-                type="button"
-                onClick={() => handleUpgrade(plan.id, { offer: offerCode })}
-                disabled={loadingPlan !== null}
-                className="site-btn site-btn-primary site-btn-block mt-4"
-              >
-                {loadingPlan === plan.id ? copy.processing : copy.founderCta}
-              </button>
-              {founder.expiresAt ? (
-                <p className="site-note">{interpolate(copy.founderUntil, { date: formatOfferDate(founder.expiresAt, language) })}</p>
+              <div className="mt-3 flex items-baseline gap-1.5">
+                <b className={`tk-display leading-none tabular-nums ${main ? "text-[44px]" : "text-[34px]"}`}>{card.f.price}</b>
+                <span className={`text-sm ${muted}`}>{card.per}</span>
+              </div>
+              <p className={`mt-1.5 text-[13px] ${muted}`}>{interpolate(c.perDay, { price: card.f.perDay })}</p>
+              {card.saving ? (
+                <p className={`mt-1 text-[13px] font-semibold ${main ? "text-[var(--on-panel-buy)]" : "text-[var(--signal-buy)]"}`}>{card.saving}</p>
               ) : null}
-              <p className="site-note">{copy.founderNote}</p>
+              <ul className="mt-4 flex flex-1 flex-col gap-2 text-sm leading-snug">
+                <li className="flex items-start gap-2">
+                  <CheckIcon className={`mt-0.5 h-4 w-4 shrink-0 ${main ? "text-[var(--on-panel-buy)]" : "text-[var(--signal-buy)]"}`} aria-hidden="true" />
+                  <span>{interpolate(card.ticks, { ticks: card.f.ticks })}</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckIcon className={`mt-0.5 h-4 w-4 shrink-0 ${main ? "text-[var(--on-panel-buy)]" : "text-[var(--signal-buy)]"}`} aria-hidden="true" />
+                  <span>{usage(card.f)}</span>
+                </li>
+              </ul>
+              {manageHref ? (
+                <Link
+                  to={manageHref}
+                  className={
+                    main
+                      ? "mt-5 flex h-12 w-full items-center justify-center rounded-[14px] bg-[var(--panel-fg)] text-sm font-semibold text-[var(--panel-bg)] transition-opacity hover:opacity-90"
+                      : "mt-5 flex h-11 w-full items-center justify-center rounded-[12px] border border-[var(--border-default)] text-sm font-semibold transition-colors hover:bg-[var(--fill-2)]"
+                  }
+                >
+                  {chrome.manageCta}
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => choose(card.cycle)}
+                  disabled={disabled}
+                  className={
+                    main
+                      ? "mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-[var(--panel-fg)] text-[15px] font-semibold text-[var(--panel-bg)] transition-opacity hover:opacity-90 disabled:opacity-60"
+                      : "mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-60"
+                  }
+                >
+                  {isBusy ? <Loader2 key="spin" className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+                  <span key={isBusy ? "busy" : "idle"}>{isBusy ? chrome.processing : card.cta}</span>
+                </button>
+              )}
+              <p className={`mt-2.5 text-[11px] leading-relaxed ${muted}`}>{interpolate(card.note, local.params)}</p>
             </div>
-          ) : null}
-          <div className="site-box site-trust">
-            {t.pricingPage.trust.map((item) => (
-              <div key={item}>{item}</div>
-            ))}
-          </div>
-          <div className="text-center">
-            <PartnerCode copy={copy} />
-          </div>
-        </div>
+          );
+        })}
       </div>
+      <p className="px-1 text-xs leading-relaxed text-[var(--text-secondary)]">{c.tickExplainer}</p>
+      <p className="px-1 text-xs font-medium text-[var(--text-primary)]">{c.trust.join(" · ")}</p>
     </div>
   );
 }
