@@ -155,8 +155,8 @@ export default {
   },
   pricingPage: {
     eyebrow: "Precios",
-    title: "Un solo plan. Elige tu ciclo de facturación.",
-    subtitle: "Sin niveles que comparar ni funciones reservadas para un precio mayor. Todos los suscriptores usan el mismo motor, en la misma cola, con los mismos modelos.",
+    title: "Empieza gratis. Mejora tu plan cuando necesites más.",
+    subtitle: "Gratis para siempre, con límites diarios. Los planes de pago desbloquean todas las funciones.",
     faqTitle: "Antes de pagar",
     faq: [
       {
@@ -197,7 +197,7 @@ export default {
     ctaWeekly: "Empezar semanal",
     ctaMonthly: "Elegir mensual",
     ctaYearly: "Elegir anual",
-    everyPlan: "Todos los planes incluyen",
+    everyPlan: "Todos los planes de pago incluyen",
     tickExplainer: "¿Qué es un Tick? 1 Tick paga 1 pregunta en Market chat o 1 análisis rápido de gráfico. Un análisis profundo usa 3 Ticks. Los Ticks que no uses no se acumulan.",
     trust: ["Cancela cuando quieras", "Pago seguro con Stripe"],
     resultMonthly: "Elegir mensual: {monthly}/mes por 200 Ticks",
@@ -2105,7 +2105,7 @@ export default {
         ['Planifica el riesgo', 'Coloca el stop, calcula el tamaño de la posición y registra la operación. La decisión siempre es tuya.'],
       ],
     },
-    pricing: { title: 'Un plan.', titleMuted: 'Todo incluido.', sub: 'El mismo motor, los mismos modelos y la misma cola para cada suscriptor.' },
+    pricing: { title: 'Empieza gratis.', titleMuted: 'Mejora tu plan cuando necesites más.', sub: 'Gratis para siempre, con límites diarios. Los planes de pago desbloquean todas las funciones.' },
     faq: {
       title: 'Preguntas que hacen los traders',
       items: [

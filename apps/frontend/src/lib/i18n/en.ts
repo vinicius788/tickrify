@@ -155,8 +155,8 @@ export default {
   },
   pricingPage: {
     eyebrow: "Pricing",
-    title: "One plan. Choose your billing cycle.",
-    subtitle: "No tiers to compare and nothing held back for a higher price. Every subscriber runs the same engine, on the same queue, with the same models.",
+    title: "Start free. Upgrade when you need more.",
+    subtitle: "Free forever with daily limits. Paid plans unlock every feature.",
     faqTitle: "Before you pay",
     faq: [
       {
@@ -197,7 +197,7 @@ export default {
     ctaWeekly: "Start weekly",
     ctaMonthly: "Get monthly",
     ctaYearly: "Get yearly",
-    everyPlan: "Every plan includes",
+    everyPlan: "Every paid plan includes",
     tickExplainer: "What is a Tick? 1 Tick pays for 1 Market chat question or 1 quick chart analysis. A deep analysis uses 3 Ticks. Unused Ticks do not carry over.",
     trust: ["Cancel anytime", "Secure payment by Stripe"],
     resultMonthly: "Get monthly: {monthly}/mo for 200 Ticks",
@@ -2105,7 +2105,7 @@ export default {
         ['Plan your risk', 'Set the stop, size the position and log the trade. The decision is always yours.'],
       ],
     },
-    pricing: { title: 'One plan.', titleMuted: 'Everything in it.', sub: 'Same engine, same models, same queue for every subscriber.' },
+    pricing: { title: 'Start free.', titleMuted: 'Upgrade when you need more.', sub: 'Free forever with daily limits. Paid plans unlock every feature.' },
     faq: {
       title: 'Questions traders ask',
       items: [

@@ -155,8 +155,8 @@ export default {
   },
   pricingPage: {
     eyebrow: "Tarifs",
-    title: "Un seul forfait. Choisissez votre cycle de facturation.",
-    subtitle: "Aucun niveau à comparer et aucune fonction réservée à un tarif supérieur. Tous les abonnés utilisent le même moteur, la même file et les mêmes modèles.",
+    title: "Commencez gratuitement. Passez à une formule payante quand il vous en faut plus.",
+    subtitle: "Gratuit pour toujours, avec des limites quotidiennes. Les formules payantes débloquent toutes les fonctions.",
     faqTitle: "Avant de payer",
     faq: [
       {
@@ -197,7 +197,7 @@ export default {
     ctaWeekly: "Commencer en hebdo",
     ctaMonthly: "Choisir le mensuel",
     ctaYearly: "Choisir l’annuel",
-    everyPlan: "Toutes les formules incluent",
+    everyPlan: "Toutes les formules payantes incluent",
     tickExplainer: "Qu’est-ce qu’un Tick ? 1 Tick paie 1 question au Market chat ou 1 analyse rapide de graphique. Une analyse approfondie utilise 3 Ticks. Les Ticks non utilisés ne sont pas reportés.",
     trust: ["Annulez à tout moment", "Paiement sécurisé par Stripe"],
     resultMonthly: "Choisir le mensuel : {monthly}/mois pour 200 Ticks",
@@ -2105,7 +2105,7 @@ export default {
         ['Planifiez le risque', 'Placez le stop, calculez la taille de position et notez le trade. La décision vous appartient toujours.'],
       ],
     },
-    pricing: { title: 'Un seul plan.', titleMuted: 'Tout est inclus.', sub: 'Le même moteur, les mêmes modèles et la même file pour chaque abonné.' },
+    pricing: { title: 'Commencez gratuitement.', titleMuted: 'Passez à une formule payante quand il vous en faut plus.', sub: 'Gratuit pour toujours, avec des limites quotidiennes. Les formules payantes débloquent toutes les fonctions.' },
     faq: {
       title: 'Les questions des traders',
       items: [

@@ -155,8 +155,8 @@ export default {
   },
   pricingPage: {
     eyebrow: "料金",
-    title: "プランは1つ。請求サイクルを選択できます。",
-    subtitle: "比較するプラン階層も、高額プラン限定の機能もありません。すべての契約者が同じエンジン、同じキュー、同じモデルを利用します。",
+    title: "無料で始めて、必要になったらアップグレード。",
+    subtitle: "無料プランはずっと無料で、1日の上限があります。有料プランではすべての機能を利用できます。",
     faqTitle: "お支払いの前に",
     faq: [
       {
@@ -197,7 +197,7 @@ export default {
     ctaWeekly: "週額で始める",
     ctaMonthly: "月額を選ぶ",
     ctaYearly: "年額を選ぶ",
-    everyPlan: "すべてのプランに含まれるもの",
+    everyPlan: "すべての有料プランに含まれるもの",
     tickExplainer: "Tickとは？ 1 TickでMarket chatの質問1回、またはチャートのクイック分析1回。詳細分析は3 Ticksです。使わなかったTicksは繰り越されません。",
     trust: ["いつでも解約可能", "Stripeによる安全な決済"],
     resultMonthly: "月額を選ぶ：200 Ticksで月額 {monthly}",
@@ -2105,7 +2105,7 @@ export default {
         ['リスクを計画する', 'ストップを置き、ポジションサイズを計算し、トレードを記録。判断はいつもあなたです。'],
       ],
     },
-    pricing: { title: 'プランはひとつ。', titleMuted: 'すべて込み。', sub: 'すべての購読者に同じエンジン、同じモデル、同じキュー。' },
+    pricing: { title: '無料で始める。', titleMuted: '必要になったらアップグレード。', sub: '無料プランはずっと無料で、1日の上限があります。有料プランではすべての機能を利用できます。' },
     faq: {
       title: 'トレーダーからの質問',
       items: [

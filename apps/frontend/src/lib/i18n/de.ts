@@ -155,8 +155,8 @@ export default {
   },
   pricingPage: {
     eyebrow: "Preise",
-    title: "Ein Tarif. Wähle deinen Abrechnungszyklus.",
-    subtitle: "Keine Tarifstufen zum Vergleichen und keine Funktionen hinter einem höheren Preis. Alle Abonnenten nutzen dieselbe Engine, dieselbe Warteschlange und dieselben Modelle.",
+    title: "Kostenlos starten. Upgraden, wenn du mehr brauchst.",
+    subtitle: "Für immer kostenlos, mit täglichen Limits. Bezahlte Pläne schalten alle Funktionen frei.",
     faqTitle: "Bevor du bezahlst",
     faq: [
       {
@@ -197,7 +197,7 @@ export default {
     ctaWeekly: "Wöchentlich starten",
     ctaMonthly: "Monatlich wählen",
     ctaYearly: "Jährlich wählen",
-    everyPlan: "Jeder Plan enthält",
+    everyPlan: "Jeder bezahlte Plan enthält",
     tickExplainer: "Was ist ein Tick? 1 Tick bezahlt 1 Frage im Market chat oder 1 schnelle Chartanalyse. Eine ausführliche Analyse kostet 3 Ticks. Nicht genutzte Ticks verfallen.",
     trust: ["Jederzeit kündbar", "Sichere Zahlung über Stripe"],
     resultMonthly: "Monatlich wählen: {monthly}/Monat für 200 Ticks",
@@ -2105,7 +2105,7 @@ export default {
         ['Risiko planen', 'Setz den Stop, berechne die Positionsgröße und halte den Trade fest. Die Entscheidung liegt immer bei dir.'],
       ],
     },
-    pricing: { title: 'Ein Plan.', titleMuted: 'Alles drin.', sub: 'Dieselbe Engine, dieselben Modelle, dieselbe Warteschlange für jeden Abonnenten.' },
+    pricing: { title: 'Kostenlos starten.', titleMuted: 'Upgraden, wenn du mehr brauchst.', sub: 'Für immer kostenlos, mit täglichen Limits. Bezahlte Pläne schalten alle Funktionen frei.' },
     faq: {
       title: 'Fragen von Tradern',
       items: [

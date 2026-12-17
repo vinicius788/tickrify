@@ -155,8 +155,8 @@ export default {
   },
   pricingPage: {
     eyebrow: "Preço",
-    title: "Um plano só. Escolha seu ciclo de cobrança.",
-    subtitle: "Sem tiers para comparar e sem recurso escondido atrás de um preço maior. Todo assinante roda o mesmo motor, na mesma fila, com os mesmos modelos.",
+    title: "Comece grátis. Assine quando precisar de mais.",
+    subtitle: "Grátis para sempre, com limites diários. Os planos pagos liberam todos os recursos.",
     faqTitle: "Antes de pagar",
     faq: [
       {
@@ -197,7 +197,7 @@ export default {
     ctaWeekly: "Assinar semanal",
     ctaMonthly: "Assinar mensal",
     ctaYearly: "Assinar anual",
-    everyPlan: "Todo plano inclui",
+    everyPlan: "Todo plano pago inclui",
     tickExplainer: "O que é um Tick? 1 Tick paga 1 pergunta no Market chat ou 1 análise rápida de gráfico. A análise deep usa 3 Ticks. Ticks que sobram não acumulam.",
     trust: ["Cancele quando quiser", "Pagamento seguro pela Stripe"],
     resultMonthly: "Assinar mensal: {monthly}/mês por 200 Ticks",
@@ -2119,7 +2119,7 @@ export default {
         ['Planeje o risco', 'Defina o stop, calcule o tamanho da posição e registre a operação. A decisão é sempre sua.'],
       ],
     },
-    pricing: { title: 'Um plano.', titleMuted: 'Tudo dentro dele.', sub: 'O mesmo motor, os mesmos modelos e a mesma fila para todo assinante.' },
+    pricing: { title: 'Comece grátis.', titleMuted: 'Assine quando precisar de mais.', sub: 'Grátis para sempre, com limites diários. Os planos pagos liberam todos os recursos.' },
     faq: {
       title: 'Perguntas que traders fazem',
       items: [
