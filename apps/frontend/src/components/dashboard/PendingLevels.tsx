@@ -14,9 +14,13 @@ import {
   useExpiryClock,
   useAlertOptions,
   isWatchOpen,
-  watchTone,
+  watchPlanStatus,
+  watchStatusTone,
+  watchSummaryLabel,
+  WATCH_LABEL_COLOR,
+  type WatchPlanLabel,
   WATCH_TONE_CLASSES,
-  type WatchTone,
+  type WatchPlanStatus,
   useAlertActions,
   useSetupAlerts,
   type AlertLabel,
@@ -142,25 +146,72 @@ function useConditionalPlan() {
       : null;
 }
 
-/** O desfecho do WATCH: verde no alvo, vermelho no stop, cinza no resto. Sempre "o que o mercado fez". */
-export function WatchVerdict({ watch, tone, caption = true, alignEnd = false }: { watch: WatchSummary; tone: WatchTone; caption?: boolean; alignEnd?: boolean }) {
+/**
+ * A direcao do plano condicional ("Compra no recuo"), na cor do lado mais clara,
+ * com a zona de entrada embaixo e, enquanto espera, o que fazer. Sem niveis: so "Aguardar".
+ */
+export function WatchPlanHeadline({
+  label,
+  zone,
+  waiting,
+  price,
+  className = 'text-sm',
+}: {
+  label: WatchPlanLabel;
+  zone?: { low: number; high: number } | null;
+  waiting: boolean;
+  price: (v: number) => string;
+  className?: string;
+}) {
+  const { t } = useLanguage();
+  const p = t.pending;
+  const zoneText = !zone ? null : zone.low === zone.high ? price(zone.low) : t.analysis.result.watch.zoneRange.replace('{low}', price(zone.low)).replace('{high}', price(zone.high));
+  return (
+    <span data-testid="watch-plan-label" data-label={label} className="flex flex-col gap-0.5">
+      <span key={label} className={`font-semibold ${className}`} style={{ color: WATCH_LABEL_COLOR[label] }}>{p.planLabel[label]}</span>
+      {label !== 'wait' && zoneText ? <span key="zone" data-testid="watch-plan-zone" className="tabular-nums text-xs text-[var(--text-secondary)]">{p.planZone.replace('{zone}', zoneText)}</span> : null}
+      {label !== 'wait' && waiting ? <span key="wait" data-testid="watch-plan-wait" className="text-xs text-[var(--text-secondary)]">{p.planWaitZone}</span> : null}
+    </span>
+  );
+}
+
+/**
+ * Plano aberto no topo do resultado: "Espere o preco chegar na zona" enquanto
+ * espera e o status. null = sem resumo do servidor: so a frase de esperar.
+ */
+export function WatchOpenStatus({ status }: { status: WatchPlanStatus | null }) {
+  const { t } = useLanguage();
+  const p = t.pending;
+  return (
+    <>
+      {status === null || status === 'waiting' ? <span key="wait" data-testid="watch-plan-wait" className="text-[var(--panel-muted)]">{p.planWaitZone}</span> : null}
+      {status ? (
+        <span key={status} data-testid="watch-plan-status" data-status={status} className={`mt-1 w-fit rounded-lg border px-2 py-0.5 text-[11px] ${WATCH_TONE_CLASSES[watchStatusTone(status)]}`}>{p.planStatus[status]}</span>
+      ) : null}
+    </>
+  );
+}
+
+/** Na conta logada: "Plano ativo" quando o alerta do nivel deste WATCH ja disparou. */
+export function WatchOpenStatusLive({ analysisId, watch, now }: { analysisId: string; watch: WatchSummary; now: number }) {
+  const alerts = useSetupAlerts(isWatchOpen(watch, now));
+  const active = (alerts.data?.items ?? []).some((a) => a.analysisId === analysisId && a.status === 'triggered');
+  return <WatchOpenStatus status={watchPlanStatus(watch, now, active)} />;
+}
+
+/** Status do plano: aberto (esperando o preco ou ativo) ou o que o rastreador gravou no fim. */
+export function WatchVerdict({ watch, status, caption = true, alignEnd = false }: { watch: WatchSummary; status: WatchPlanStatus; caption?: boolean; alignEnd?: boolean }) {
   const { t, language } = useLanguage();
   const p = t.pending;
-  const label =
-    tone === 'target'
-      ? watch.targetR
-        ? p.targetHitR.replace('{r}', `+${formatNumber(watch.targetR, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })}`)
-        : p.targetHit
-      : tone === 'stopped' ? p.stopped
-        : tone === 'checking' ? p.checking
-          : watch.outcome === 'reached' ? (watch.afterReach === 'neither' ? p.reachedNeither : p.reached)
-            : watch.outcome === 'invalidated' ? p.invalidated
-              : watch.outcome === 'expired' ? p.expired
-                : p.unavailable;
+  const label = status === 'target' && watch.targetR
+    ? p.planStatus.targetR.replace('{r}', `+${formatNumber(watch.targetR, language, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })}`)
+    : p.planStatus[status];
+  const tone = watchStatusTone(status);
+  const open = status === 'waiting' || status === 'active';
   return (
-    <div data-testid="watch-outcome" data-tone={tone} data-outcome={watch.outcome} className={`flex flex-col gap-1 ${alignEnd ? 'sm:items-end' : 'items-start'}`}>
-      {caption ? <span key="caption" className="tabular-nums text-xs text-[var(--text-tertiary)]">{p.marketDid}</span> : null}
-      <span className={`w-fit rounded-lg border px-2.5 py-1 tabular-nums text-[11px] ${WATCH_TONE_CLASSES[tone]}`}>{label}</span>
+    <div data-testid="watch-outcome" data-tone={tone} data-status={status} data-outcome={watch.outcome} className={`flex flex-col gap-1 ${alignEnd ? 'sm:items-end' : 'items-start'}`}>
+      {caption && !open ? <span key="caption" className="tabular-nums text-xs text-[var(--text-tertiary)]">{p.marketDid}</span> : null}
+      <span key={status} className={`w-fit rounded-lg border px-2.5 py-1 tabular-nums text-[11px] ${WATCH_TONE_CLASSES[tone]}`}>{label}</span>
     </div>
   );
 }
@@ -207,23 +258,27 @@ export function WatchPending({
     : watch.outcome === 'pending' && watch.expiresAt === null
       ? p.validFor.replace('{n}', String(watch.validForCandles))
       : null;
-  const tone = watchTone(watch, now);
-  // Janela fechada: so o nivel e a direcao, sem mandar esperar algo que ja passou.
-  const closed = tone !== 'watching';
-  const levelLine = closed
-    ? (watch.direction === 'long' ? p.buyLevel : p.sellLevel)
-    : (watch.direction === 'long' ? p.watchBuy : p.watchSell);
+  const status = watchPlanStatus(watch, now);
+  // Janela fechada: so a direcao e o desfecho, sem mandar esperar algo que ja passou.
+  const closed = status !== 'waiting';
+  const label = watchSummaryLabel(watch);
+
+  // Sem niveis gravados: so "Aguardar" (e o alerta de preco no nivel, enquanto vale).
+  if (label === 'wait') {
+    return (
+      <div data-testid="watch-pending" data-outcome={watch.outcome} className={`flex flex-col gap-1.5 ${alignEnd ? 'sm:items-end sm:text-right' : ''}`}>
+        <WatchPlanHeadline label="wait" waiting={false} price={price} />
+        {alerts && open && watch.alertAvailable ? (
+          <AlertLevelButton analysisId={analysisId} setupId={watch.setupId} level={watch.level} label="entry" surface={surface} kind="watch" />
+        ) : null}
+      </div>
+    );
+  }
 
   return (
     <div data-testid="watch-pending" data-outcome={watch.outcome} className={`flex flex-col gap-1.5 ${alignEnd ? 'sm:items-end sm:text-right' : ''}`}>
-      {closed ? (
-        <WatchVerdict key="verdict" watch={watch} tone={tone} caption={caption} alignEnd={alignEnd} />
-      ) : (
-        <span key="status" className={`w-fit rounded-lg border px-2.5 py-1 tabular-nums text-[11px] ${WATCH_TONE_CLASSES.watching}`}>{p.statusPending}</span>
-      )}
-      <p className="tabular-nums text-xs text-[var(--text-primary)]">
-        <PriceTemplate template={levelLine} prices={{ price: { value: watch.level, text: price(watch.level) } }} />
-      </p>
+      <WatchPlanHeadline label={label} zone={watch.zone ?? { low: watch.level, high: watch.level }} waiting={!closed} price={price} />
+      <WatchVerdict key="verdict" watch={watch} status={status} caption={caption} alignEnd={alignEnd} />
       {!closed && conditionalPlan && <p data-testid="conditional-plan" className="tabular-nums text-[11px] text-[var(--text-primary)]">{conditionalPlan}</p>}
       {!closed && waitingFor && <p className="text-xs text-[var(--text-secondary)]">{waitingFor}</p>}
       {!closed && <p className="tabular-nums text-[11px] text-[var(--text-secondary)]">

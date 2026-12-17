@@ -2,7 +2,7 @@ import { act, cleanup, render as rtlRender, screen, fireEvent } from '@testing-l
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AnalysisResult from '@/components/dashboard/AnalysisResult';
-import { composerView } from '@/lib/share-card';
+import { composerView, type ReadShareData } from '@/lib/share-card';
 import { formatAssetDistance, formatAssetPrice } from '@/lib/trading-ui';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import type { AIAnalysisResponse, WatchPlan, WatchSummary } from '@/lib/api';
@@ -30,11 +30,12 @@ vi.mock('@/lib/push', () => ({
 vi.mock('@/hooks/useMarketContext', () => ({ useMarketContext: () => ({ data: undefined, isLoading: false }) }));
 
 let options: Record<string, unknown>;
+let alertItems: Array<Record<string, unknown>> = [];
 vi.mock('@/lib/setups', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/setups')>()),
   useAlertOptions: () => ({ isLoading: false, isError: false, data: options }),
   useSetupForAnalysis: () => ({ data: { setup: null } }),
-  useSetupAlerts: () => ({ data: { items: [] } }),
+  useSetupAlerts: () => ({ data: { items: alertItems } }),
   useSetupActions: () => ({ follow: { mutate: vi.fn(), isPending: false }, setStatus: { mutate: vi.fn(), isPending: false } }),
   useAlertActions: () => ({ create: { mutate: vi.fn(), isPending: false }, cancel: { mutate: vi.fn(), isPending: false }, seen: { mutate: vi.fn() } }),
 }));
@@ -80,11 +81,51 @@ describe('resultado do WATCH', () => {
     calEvents = [];
     options = { available: true, suggestions: [{ label: 'entry', level: 27730 }], alerts: [], watchAlert: null, setupId: null, emailEnabled: true, limits: { maxSetups: 10, perSetup: 3 } };
   });
-  afterEach(() => { cleanup(); vi.useRealTimers(); });
+  afterEach(() => { cleanup(); vi.useRealTimers(); alertItems = []; });
+
+  it('etiqueta em portugues: direcao, zona, o que fazer e o status', () => {
+    window.localStorage.setItem('tickrify-language', 'pt');
+    try {
+      show(result(short, { watchLevels: { ...levels, entry: 27940, stopLoss: 28016, takeProfit1: 27780, takeProfit2: null }, dataMode: 'real_data' }, { ...summary, direction: 'short', level: 27930 }));
+      expect(text('signal-state')).toBe('Venda no recuo');
+      expect(text('watch-plan-sub')).toBe('Zona de entrada 27.930 a 27.950Espere o preço chegar na zonaEsperando o preço');
+    } finally { window.localStorage.removeItem('tickrify-language'); }
+  });
+
+  it('alerta do nivel disparou com a janela aberta: Plano ativo, sem mandar esperar', () => {
+    alertItems = [{ id: 'al', analysisId: 'a1', setupId: 's1', status: 'triggered', level: 27730 }];
+    show(result(long, { watchLevels: levels, dataMode: 'real_data' }));
+    expect(text('signal-state')).toBe('Buy on pullback');
+    expect(text('watch-plan-status')).toBe('Plan active');
+    expect(screen.queryByTestId('watch-plan-wait')).toBeNull();
+    cleanup();
+    // Sem conta com alertas (exemplo, /try): nao consulta alertas, fica esperando.
+    show(result(long, { watchLevels: levels, dataMode: 'real_data' }), false);
+    expect(text('watch-plan-status')).toBe('Waiting for price');
+  });
+
+  it('motor recusou os niveis (watchLevels null): so Wait, aberto ou encerrado', () => {
+    show(result(long, { watchLevels: null, dataMode: 'real_data' }));
+    expect(text('signal-state')).toBe('Wait');
+    expect(screen.queryByTestId('watch-plan-sub')).toBeNull();
+    cleanup();
+    vi.setSystemTime(Date.parse('2026-11-09T20:00:00Z'));
+    show(result(long, { watchLevels: null, dataMode: 'real_data' }, { ...summary, outcome: 'expired', trackOutcome: 'NO_LEVELS' }));
+    expect(text('signal-state')).toBe('Wait');
+    expect(screen.queryByTestId('watch-plan-sub')).toBeNull();
+  });
+
+  it('rompimento: Buy on breakout', () => {
+    show(result({ ...long, triggerType: 'breakout_close' }, { watchLevels: levels, dataMode: 'real_data' }));
+    expect(text('signal-state')).toBe('Buy on breakout');
+  });
 
   it('compra com watchLevels: chip, linha, quatro numeros, condicao, distancia e validade', () => {
     show(result(long, { watchLevels: levels, dataMode: 'real_data' }));
-    expect(text('signal-state')).toBe('Watch for a buy');
+    expect(text('signal-state')).toBe('Buy on pullback');
+    expect(screen.getByTestId('watch-headline-label').style.color).toBe('var(--on-panel-buy-soft)');
+    expect(text('watch-plan-sub')).toBe('Entry zone 27,710 to 27,730Wait for price to reach the zoneWaiting for price');
+    expect(screen.getByTestId('watch-plan-status').dataset.status).toBe('waiting');
     expect(document.body.textContent).not.toContain('Scenario:');
     expect(text('watch-headline')).toBe('No entry at 27,832. Wait for a pullback to 27,710 to 27,730.');
     const card = text('watch-plan');
@@ -110,7 +151,9 @@ describe('resultado do WATCH', () => {
 
   it('venda: chip, linha e rotulos de venda', () => {
     show(result(short, { watchLevels: { ...levels, entry: 27940, stopLoss: 28016, takeProfit1: 27780, takeProfit2: null }, dataMode: 'real_data' }, { ...summary, direction: 'short', level: 27930 }));
-    expect(text('signal-state')).toBe('Watch for a sell');
+    expect(text('signal-state')).toBe('Sell on pullback');
+    expect(screen.getByTestId('watch-headline-label').style.color).toBe('var(--on-panel-sell-soft)');
+    expect(text('watch-plan-zone')).toBe('Entry zone 27,930 to 27,950');
     expect(text('watch-headline')).toBe('No entry at 27,832. Wait for a rally to 27,930 to 27,950.');
     expect(text('watch-numbers')).toContain('Sell at27,940');
     expect(text('watch-timing')).toContain('Price is 98 points below the zone');
@@ -174,7 +217,7 @@ describe('resultado do WATCH', () => {
     it('analise anterior ao tratamento de historico: tela como antes', () => {
       show(result(long, { dataMode: 'print', evidence: stale }));
       expect(screen.queryByTestId('historical-print')).toBeNull();
-      expect(text('signal-state')).toBe('Watch for a buy');
+      expect(text('signal-state')).toBe('Buy on pullback');
       expect(screen.getByRole('button', { name: 'Alert me at 27,730' })).toBeTruthy();
     });
 
@@ -204,7 +247,9 @@ describe('resultado do WATCH', () => {
       expect(card).toContain('Buy level 27,730');
       expect(card).toContain('What the market did');
       expect(card).toContain('Checking the result');
-      expect(text('closed-verdict')).toBe('Checking the result');
+      expect(text('watch-plan-dir')).toBe('Buy on pullback');
+      expect(screen.queryByTestId('watch-plan-wait')).toBeNull();
+      expect(screen.queryByTestId('watch-plan-status')).toBeNull();
       expect(screen.getByTestId('signal-state').className).not.toContain('--signal-hold');
       expect(screen.getByTestId('signal-state').getAttribute('data-closed')).toBe('true');
       expect(card).not.toContain('Plan if price reaches');
@@ -219,22 +264,26 @@ describe('resultado do WATCH', () => {
       // Seguir fica na fileira de acoes tambem com a janela encerrada (Analysis.dc.html), uma vez so.
       expect(screen.getAllByRole('button', { name: 'Follow setup' })).toHaveLength(1);
       expect(document.body.textContent).not.toMatch(/Plan if price reaches|Wait for a pullback|Not a signal/);
-      expect(text('signal-state')).toBe('Watch closed');
+      expect(text('signal-state')).toBe('Checking the result');
     });
 
     it.each([
-      ['reached', 'target', 2.1, 'Level reached, target hit (+2.1 R)', '--signal-buy'],
-      ['reached', 'invalidation', null, 'Level reached, stopped (-1 R)', '--signal-sell'],
-      ['reached', 'neither', null, 'Level reached, no target or stop in 48 hours', '--border-subtle'],
-      ['invalidated', null, null, 'Invalidated before reaching it', '--border-subtle'],
-      ['expired', null, null, 'Expired without reaching it', '--border-subtle'],
-    ] as const)('desfecho %s/%s: selo cinza "Watch closed" e o desfecho com cor ao lado', (outcome, afterReach, targetR, label, token) => {
+      ['reached', 'target', 2.1, 'WIN', 'Triggered and hit the target', 'Triggered and hit the target (+2.1 R)', '--signal-buy'],
+      ['reached', 'invalidation', null, 'LOSS', 'Triggered and hit the stop', 'Triggered and hit the stop', '--signal-sell'],
+      ['reached', 'neither', null, 'TIMEOUT', 'Closed on time', 'Closed on time', '--border-subtle'],
+      ['invalidated', null, null, 'INVALIDATED', 'Plan cancelled', 'Plan cancelled', '--border-subtle'],
+      ['expired', null, null, 'MISSED', 'Price did not reach the zone', 'Price did not reach the zone', '--border-subtle'],
+      ['reached', null, null, 'MISSED', 'Price touched the zone but not the entry', 'Price touched the zone but not the entry', '--border-subtle'],
+      ['expired', null, null, 'EXPIRED', 'Expired', 'Expired', '--border-subtle'],
+    ] as const)('desfecho %s/%s (%s): o resultado do rastreador no lugar de "Watch closed"', (outcome, afterReach, targetR, trackOutcome, label, cardLabel, token) => {
       closedAt();
-      show(result(long, plan, { ...summary, outcome, afterReach, targetR }));
-      expect(text('closed-verdict')).toBe(label);
-      expect(screen.getByTestId('closed-verdict').querySelector('[data-testid="watch-outcome"]')!.lastElementChild!.className).toContain(token);
-      expect(text('watch-plan-closed')).toContain(`What the market did${label}`);
-      expect(text('signal-state')).toBe('Watch closed');
+      show(result(long, plan, { ...summary, outcome, afterReach, targetR, trackOutcome }));
+      expect(text('signal-state')).toBe(label);
+      expect(text('watch-plan-dir')).toBe('Buy on pullback');
+      expect(text('watch-plan-zone')).toBe('Entry zone 27,710 to 27,730');
+      expect(screen.getByTestId('watch-plan-closed').querySelector('[data-testid="watch-outcome"]')!.lastElementChild!.className).toContain(token);
+      expect(text('watch-plan-closed')).toContain(`What the market did${cardLabel}`);
+      expect(document.body.textContent).not.toContain('Watch closed');
       // Selo cinza: ponto neutro no cartao escuro, nunca a cor de espera.
       const dot = screen.getByTestId('signal-state').querySelector('span[aria-hidden="true"]') as HTMLElement;
       expect(screen.getByTestId('signal-state').getAttribute('data-closed')).toBe('true');
@@ -250,7 +299,7 @@ describe('resultado do WATCH', () => {
       closedAt();
       options = { ...options, alerts: [{ id: 'a', status: 'triggered', level: 27730, triggeredAt: '2026-11-09T18:40:00Z' }] };
       show(result(long, plan));
-      expect(text('closed-verdict')).toBe('Checking the result');
+      expect(text('signal-state')).toBe('Checking the result');
     });
 
     it('ativo sem fonte de preco e alerta ligado: nenhum botao; venda usa o nivel de venda', () => {
@@ -268,8 +317,8 @@ describe('resultado do WATCH', () => {
 
     it('sem conta com alertas o desfecho aparece igual', () => {
       closedAt();
-      show(result(long, plan, { ...summary, outcome: 'expired' }), false);
-      expect(text('closed-verdict')).toBe('Expired without reaching it');
+      show(result(long, plan, { ...summary, outcome: 'expired', trackOutcome: 'EXPIRED' }), false);
+      expect(text('signal-state')).toBe('Expired');
       expect(screen.queryByTestId('watch-actions')).toBeNull();
     });
 
@@ -343,12 +392,34 @@ describe('unidade do ativo', () => {
 describe('card de compartilhar do WATCH', () => {
   const base = { symbol: 'NAS100', timeframe: 'M5', scenario: 'BULLISH', action: 'WAIT', state: 'WATCH' as const, read: '', readIsEnglish: true, trendStrength: 'moderate' as const, date: new Date(created) };
 
-  it.each([['buy', 'Watch for a buy'], ['sell', 'Watch for a sell']] as const)('%s: rotulo e leitura, sem nenhum preco', (watchSide, status) => {
-    const read = 'Buyers keep control of the session. Entry near 27,720 with a stop at 27,644.';
-    const view = composerView({ mode: 'read', trades: [], headline: 'My chart read', showHeadline: true, showCode: false, hideAmount: false, referralCode: null, background: 'mist', dim: 0, read: { ...base, read, watchSide } });
-    expect(view.chips[0].label).toBe(status);
-    expect(view.sentence).toBe('Buyers keep control of the session.');
-    expect(JSON.stringify(view)).not.toMatch(/27,?\d{3}|\bstop\b|\btarget\b/i);
+  const read = 'Buyers keep control of the session. Entry near 27,720 with a stop at 27,644.';
+  const view = (watchPlan: ReadShareData['watchPlan']) => composerView({ mode: 'read', trades: [], headline: 'My chart read', showHeadline: true, showCode: false, hideAmount: false, referralCode: null, background: 'mist', dim: 0, read: { ...base, read, watchPlan } });
+
+  it.each([['buy_pullback', 'Buy on pullback'], ['sell_pullback', 'Sell on pullback']] as const)('%s aberto: direcao e status, sem nenhum preco', (label, text) => {
+    const v = view({ label, status: 'waiting' });
+    expect(v.chips.map((c) => c.label).slice(0, 2)).toEqual([text, 'Waiting for price']);
+    expect(v.sentence).toBe('Buyers keep control of the session.');
+    expect(JSON.stringify(v)).not.toMatch(/27,?\d{3}|\bstop\b|\btarget\b/i);
+  });
+
+  it('plano encerrado: o resultado do rastreador; sem niveis, so Wait', () => {
+    expect(view({ label: 'sell_pullback', status: 'target' }).chips.map((c) => c.label).slice(0, 2)).toEqual(['Sell on pullback', 'Triggered and hit the target']);
+    expect(view({ label: 'buy_pullback', status: 'missed' }).chips[1].label).toBe('Price did not reach the zone');
+    // Frase montada pelos dados: "Price is not at the level yet." so enquanto espera.
+    const data = { ...base, read: '', readIsEnglish: false };
+    const closedView = composerView({ mode: 'read', trades: [], headline: '', showHeadline: false, showCode: false, hideAmount: false, referralCode: null, background: 'mist', dim: 0, read: { ...data, watchPlan: { label: 'sell_pullback', status: 'target' } } });
+    expect(closedView.sentence).toBe('Moderate trend.');
+    const openView = composerView({ mode: 'read', trades: [], headline: '', showHeadline: false, showCode: false, hideAmount: false, referralCode: null, background: 'mist', dim: 0, read: { ...data, watchPlan: { label: 'sell_pullback', status: 'waiting' } } });
+    expect(openView.sentence).toBe('Moderate trend. Price is not at the level yet.');
+    const wait = view({ label: 'wait', status: 'expired' });
+    expect(wait.chips[0].label).toBe('Wait');
+    expect(wait.chips.map((c) => c.label)).not.toContain('Expired');
+    expect(JSON.stringify(wait)).not.toMatch(/27,?\d{3}/);
+  });
+
+  it('sem plano: o status da leitura de antes', () => {
+    const v = view(null);
+    expect(v.chips[0].label).toBe('Area marked to watch');
   });
 });
 

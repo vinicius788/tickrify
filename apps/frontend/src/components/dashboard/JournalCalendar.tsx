@@ -22,6 +22,7 @@ import { useAPIClient, type AIAnalysisResponse } from '@/lib/api';
 import { LOCALES } from '@/lib/i18n';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { entrySide, getRecommendationMeta, resolveSignalState, signalStateLabel, signalStateTone } from '@/lib/trading-ui';
+import { watchLineText } from '@/lib/setups';
 import { VERDICT_CFG, asLoggedTrade, closedTradeOf, isTradeCall, verdictFromOutcome, type Verdict } from '@/lib/verdict';
 import type { ClosedTrade } from '@/lib/share-card';
 import { buildMonthGrid, computeAiComparison, computeMonthStats, computeOutcomeStats, plannedRr, type AiComparison, type OutcomeStats, dayKey, monthRange, summarizeByDay, weekStartFor, type GroupRow, type MonthStats } from '@/lib/journal';
@@ -708,7 +709,7 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
                                       </span>
                                     )}
                                     <Badge variant="outline" className={`border text-xs font-medium ${signalClass}`}>
-                                      {signalStateLabel(t.analysis, state, entrySide(a.fullResponse?.watchPlan, a.recommendation))}
+                                      {state === 'WATCH' && a.watch ? watchLineText(a.watch, t.pending) : signalStateLabel(t.analysis, state, entrySide(a.fullResponse?.watchPlan, a.recommendation))}
                                     </Badge>
                                   </div>
                                   <span className="tabular-nums text-[10px] text-[var(--text-secondary)]">
@@ -780,7 +781,7 @@ const JournalCalendar = ({ onStartAnalysis }: JournalCalendarProps) => {
                                   </span>
                                   <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--fill-2)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)]">
                                     <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--signal-hold)]" />
-                                    {signalStateLabel(t.analysis, state, entrySide(a.fullResponse?.watchPlan, a.recommendation))}
+                                    <span key="label" data-testid="journal-state-label">{state === 'WATCH' && a.watch ? watchLineText(a.watch, t.pending) : signalStateLabel(t.analysis, state, entrySide(a.fullResponse?.watchPlan, a.recommendation))}</span>
                                   </span>
                                   <span className="tabular-nums text-[11px] text-[var(--text-secondary)]">
                                     {new Date(a.createdAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}

@@ -446,6 +446,12 @@ export interface WatchSummary {
   setupId?: string | null;
   /** Geometria valida no nivel; null ou ausente = so nivel e invalidacao. */
   plan?: { entry: number; stopLoss: number; takeProfit1: number; tp1R: number } | null;
+  /** Area de entrada do plano; ausente em resposta antiga. */
+  zone?: { low: number; high: number };
+  /** Entrada no fechamento alem do nivel; senao, no recuo a area. */
+  breakout?: boolean;
+  /** Desfecho cru do rastreador (WIN, LOSS, MISSED, EXPIRED, INVALIDATED, TIMEOUT...); null sem medicao. */
+  trackOutcome?: string | null;
 }
 
 /** Preco do plano recusado por risco. Analise antiga traz so `price`. */

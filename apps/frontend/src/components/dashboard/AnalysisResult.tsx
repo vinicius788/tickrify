@@ -25,7 +25,7 @@ import { CopyPrice } from './CopyPrice';
 import { ASK_ANALYSIS_EVENT } from './AnalysisQuestions';
 import { breakevenWinRate } from '@/lib/trading-ui';
 import { WherePriceIs, type ReadModeData } from './ReadModePanel';
-import { LevelMapCard, MapAlertButton, WatchVerdict } from './PendingLevels';
+import { LevelMapCard, MapAlertButton, WatchOpenStatus, WatchOpenStatusLive } from './PendingLevels';
 import { ShareComposerButton } from './ShareCard';
 import type { ClosedTrade, ReadShareData } from '@/lib/share-card';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -53,7 +53,7 @@ import {
 import { asRecord } from '@/lib/utils';
 import { FollowSetupButton } from '@/components/dashboard/SetupAlertBar';
 import { computeDirectionalRiskReward } from '@/lib/trade-plan';
-import { useExpiryClock, watchTone } from '@/lib/setups';
+import { useExpiryClock, watchPlanLabel, watchPlanStatus } from '@/lib/setups';
 
 type EngineProfileName = 'conservative' | 'balanced' | 'aggressive';
 const ENGINE_PROFILES: EngineProfileName[] = ['conservative', 'balanced', 'aggressive'];
@@ -860,6 +860,13 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
   const breakoutPlan = codeSummary
     ? codeSummary.action.endsWith('_breakout')
     : watchPlan?.triggerType === 'breakout_close' && isWatchLevels(fullResponse.watchLevels);
+  // Etiqueta do WATCH (17/12/2026): a direcao do plano condicional; "Aguardar" so quando o motor
+  // recusou os niveis (watchLevels null). Analise antiga sem o campo segue com a direcao.
+  const watchLabel = watchLayout ? watchPlanLabel(watchPlan?.direction, breakoutPlan, watchLevels !== null) : null;
+  const watchStatus = watchLayout && analysisData.watch ? watchPlanStatus(analysisData.watch, now) : null;
+  const watchZone = watchPlan
+    ? (watchPlan.zoneLow === watchPlan.zoneHigh ? formatPrice(watchPlan.zoneLow) : r.watch.zoneRange.replace('{low}', formatPrice(watchPlan.zoneLow)).replace('{high}', formatPrice(watchPlan.zoneHigh)))
+    : null;
   const whyNotOpposite = cleanModelText(analysis.whyNotOpposite);
   // Checklist e paragrafo de reserva sem o estado ou a direcao que o modelo
   // escreveu ("6/7 WATCH", "MTF 2/3 → SELL"): a tela so mostra a decisao do codigo.
@@ -1047,7 +1054,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
     readIsEnglish: language === 'en',
     trendStrength: trendStrength === 'strong' || trendStrength === 'moderate' || trendStrength === 'weak' ? trendStrength : null,
     date: timestamp,
-    watchSide: watchLayout && !watchClosed && watchPlan ? (watchPlan.direction === 'long' ? 'buy' : 'sell') : null,
+    watchPlan: watchLabel ? { label: watchLabel, status: watchStatus } : null,
   };
 
   // Perfil de risco da conta nesta analise (so quando o motor gravou e nao e o padrao).
@@ -1756,8 +1763,30 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
             className="mt-2 flex items-center gap-2.5"
           >
             <span aria-hidden="true" className="h-3 w-3 flex-none rounded-full" style={{ background: verdictDot }} />
-            <span className="text-[26px] font-bold leading-none tracking-[-0.05em] md:text-[32px]">{historicalPrint ? t.analysis.historicalPrintChip : watchClosed ? r.watch.chipClosed : codeSummary ? r.codeSummary.label[codeSummary.action] : watchLayout && breakoutPlan ? (watchPlan?.direction === 'long' ? r.codeSummary.breakoutBuy : r.codeSummary.breakoutSell) : watchLayout ? (watchPlan?.direction === 'long' ? (pendingEntry ? r.watch.pendingBuy : r.watch.chipBuy) : (pendingEntry ? r.watch.pendingSell : r.watch.chipSell)) : signalStateLabel(t.analysis, signalState, entrySide(watchPlan, analysisData.recommendation))}</span>
+            <span
+              key={watchLayout && !historicalPrint ? `watch-${watchClosed ? watchStatus : watchLabel}` : 'state'}
+              data-testid={watchLayout && !historicalPrint ? 'watch-headline-label' : undefined}
+              className="text-[26px] font-bold leading-none tracking-[-0.05em] md:text-[32px]"
+              style={watchLayout && !historicalPrint && !watchClosed && watchLabel && watchLabel !== 'wait' ? { color: watchLabel.startsWith('buy') ? 'var(--on-panel-buy-soft)' : 'var(--on-panel-sell-soft)' } : undefined}
+            >
+              {historicalPrint
+                ? t.analysis.historicalPrintChip
+                : watchLayout && watchLabel
+                  ? (watchLabel === 'wait' ? t.pending.planLabel.wait : watchClosed ? t.pending.planStatus[watchStatus ?? 'unavailable'] : t.pending.planLabel[watchLabel])
+                  : codeSummary ? r.codeSummary.label[codeSummary.action] : signalStateLabel(t.analysis, signalState, entrySide(watchPlan, analysisData.recommendation))}
+            </span>
           </div>
+          {watchLayout && !historicalPrint && watchLabel && watchLabel !== 'wait' ? (
+            <div key="watch-plan-sub" data-testid="watch-plan-sub" className="mt-1.5 flex flex-col gap-0.5 text-[13px] leading-snug text-[var(--panel-fg)]">
+              {watchClosed ? <span key="dir" data-testid="watch-plan-dir" className="font-semibold">{t.pending.planLabel[watchLabel]}</span> : null}
+              {watchZone ? <span key="zone" data-testid="watch-plan-zone" className="tabular-nums">{t.pending.planZone.replace('{zone}', watchZone)}</span> : null}
+              {!watchClosed ? (
+                alertsEnabled && !sample && !isDemo && analysisData.id && analysisData.watch
+                  ? <WatchOpenStatusLive key="live" analysisId={String(analysisData.id)} watch={analysisData.watch} now={now} />
+                  : <WatchOpenStatus key="static" status={watchStatus} />
+              ) : null}
+            </div>
+          ) : null}
           {watchText && !watchClosed && !quickTop ? <p key="watch" data-testid="watch-headline" className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-[var(--panel-fg)]">{watchText.headline}</p> : null}
           {isWaitVerdict && !watchLayout && !quickTop ? (
             // Explica o WAIT onde ele aparece: sem isto a pessoa le so a palavra e entende que a ferramenta nao respondeu.
@@ -1782,12 +1811,6 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
             {riskProfileLabel ? <span key="profile" data-testid="risk-profile-label" className="rounded-full bg-[var(--chart-chip)] px-2 py-[3px]">{riskProfileLabel}</span> : null}
             {breakEvenText ? <span key="be" data-testid="risk-breakeven" className="rounded-full bg-[var(--chart-chip)] px-2 py-[3px] tabular-nums">{breakEvenText}</span> : null}
             {detectedSession ? <span key="session" className="rounded-full bg-[var(--chart-chip)] px-2 py-[3px] tabular-nums">{detectedSession.replace('_', ' ')}</span> : null}
-            {/* Janela encerrada: o desfecho (o que o mercado fez) vem ao lado, pela regra unica. */}
-            {watchClosed && analysisData.watch ? (
-              <span key="closed-verdict" data-testid="closed-verdict" className="contents">
-                <WatchVerdict watch={analysisData.watch} tone={watchTone(analysisData.watch, now)} caption={false} />
-              </span>
-            ) : null}
           </div>
         </div>
 

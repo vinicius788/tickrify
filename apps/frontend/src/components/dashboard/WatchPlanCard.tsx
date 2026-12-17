@@ -16,7 +16,7 @@ import {
   useAlertActions,
   useAlertOptions,
   useSetupForAnalysis,
-  watchTone,
+  watchPlanStatus,
 } from '@/lib/setups';
 import { AlertLevelButton, WatchVerdict } from './PendingLevels';
 import { CopyPrice } from './CopyPrice';
@@ -229,7 +229,7 @@ export function WatchPlanCard({
           <p data-testid="watch-closed-level" className="mt-1 tabular-nums text-xs text-[var(--text-secondary)]">
             {(long ? t.pending.buyLevel : t.pending.sellLevel).replace('{price}', money(alertLevel))}
           </p>
-          {watch ? <div key="verdict" className="mt-3"><WatchVerdict watch={watch} tone={watchTone(watch, now)} /></div> : null}
+          {watch ? <div key="verdict" className="mt-3"><WatchVerdict watch={watch} status={watchPlanStatus(watch, now)} /></div> : null}
           {footer}
         </CardContent>
       </Card>

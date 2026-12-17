@@ -88,6 +88,11 @@
   --on-panel-buy: #4ade80;
   --on-panel-sell: #f87171;
   --on-panel-warn: #fbbf24;
+  /* Plano condicional (Watch com direcao): a cor do lado, mais clara que a da entrada agora. */
+  --on-panel-buy-soft: #86efac;
+  --on-panel-sell-soft: #fca5a5;
+  --signal-buy-soft: #86efac;
+  --signal-sell-soft: #fca5a5;
   --badge-bg: #ef4444;
   --badge-fg: #ffffff;
   --verdict-tp1: #4ade80;
@@ -162,6 +167,8 @@
   --accent-green: #15803d;
   --accent-green-dim: #ecfdf3;
   --accent-red: #b91c1c;
+  --signal-buy-soft: #16a34a;
+  --signal-sell-soft: #dc2626;
   --accent-yellow: #b45309;
   --bg-overlay: #efeff1;
   --border-subtle: rgba(10, 10, 15, 0.07);

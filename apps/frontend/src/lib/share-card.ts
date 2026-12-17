@@ -1,5 +1,7 @@
 import type { SignalStateCanonical } from '@/lib/trading-ui';
 import { assetMark } from '@/lib/asset-symbol';
+import type { WatchPlanLabel, WatchPlanStatus } from '@/lib/setups';
+import en from '@/lib/i18n/en';
 
 /**
  * Renderer unico dos cards de compartilhar: a leitura da analise, o kit do
@@ -193,8 +195,8 @@ export interface ReadShareData {
   /** Forca da tendencia lida pela IA; null sem o campo. */
   trendStrength: 'strong' | 'moderate' | 'weak' | null;
   date: Date;
-  /** WATCH com plano: o lado do chip. Nunca preco (regra 1). */
-  watchSide?: 'buy' | 'sell' | null;
+  /** WATCH: a direcao do plano e o status (aberto ou o desfecho gravado). Nunca preco (regra 1). */
+  watchPlan?: { label: WatchPlanLabel; status: WatchPlanStatus | null } | null;
 }
 
 export function publicScenario(scenario: string): 'BULLISH' | 'BEARISH' | 'NEUTRAL' {
@@ -240,7 +242,9 @@ export function readDataLine(data: ReadShareData): string {
       : data.trendStrength
         ? `${data.trendStrength[0].toUpperCase()}${data.trendStrength.slice(1)} trend.`
         : '';
-  return [trend, STATE_LINE[data.state] ?? STATE_LINE.NO_TRADE].filter(Boolean).join(' ');
+  // Plano do Watch ativo ou encerrado: "ainda nao chegou no nivel" seria falso; o chip ja diz o status.
+  const stale = data.state === 'WATCH' && data.watchPlan?.status && data.watchPlan.status !== 'waiting';
+  return [trend, stale ? '' : STATE_LINE[data.state] ?? STATE_LINE.NO_TRADE].filter(Boolean).join(' ');
 }
 
 /**
@@ -1244,7 +1248,11 @@ function readComposerView(model: ComposerModel, data: ReadShareData): ComposerVi
   const code = cardText(model.referralCode ?? '').toUpperCase();
   const validCode = /^[A-Z0-9]{4,20}$/.test(code) ? code : null;
   const headline = cardText(model.headline).slice(0, HEADLINE_MAX);
-  const status = data.watchSide ? `Watch for a ${data.watchSide}` : READ_STATUS[data.state] ?? READ_STATUS.NO_TRADE;
+  // O card e sempre em ingles: os mesmos textos da tela em ingles.
+  const plan = data.watchPlan;
+  const statusChips = plan
+    ? [en.pending.planLabel[plan.label], ...(plan.label !== 'wait' && plan.status ? [en.pending.planStatus[plan.status]] : [])]
+    : [READ_STATUS[data.state] ?? READ_STATUS.NO_TRADE];
   return {
     headline: model.showHeadline && headline ? headline : null,
     subline: label,
@@ -1253,7 +1261,7 @@ function readComposerView(model: ComposerModel, data: ReadShareData): ComposerVi
     big,
     count: null,
     positive: big !== 'BEARISH',
-    chips: [{ label: status, tone: 'plain' }, ...(formatCardDate(data.date) ? [{ label: formatCardDate(data.date) as string, tone: 'plain' as const }] : [])],
+    chips: [...statusChips.map((label) => ({ label, tone: 'plain' as const })), ...(formatCardDate(data.date) ? [{ label: formatCardDate(data.date) as string, tone: 'plain' as const }] : [])],
     code: model.showCode ? { code: validCode, url: validCode ? `tickrify.com/?ref=${validCode.toLowerCase()}` : 'tickrify.com' } : null,
     sentence: readCardSentence(data),
     footerUrl: 'tickrify.com/accuracy',

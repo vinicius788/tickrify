@@ -61,13 +61,14 @@ describe('WATCH pendente', () => {
   beforeEach(() => { alertItems = []; });
   afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
-  it('plano condicional com geometria valida; sem ela so nivel e invalidacao', () => {
+  it('plano condicional com geometria valida; sem niveis gravados so "Wait" e o alerta de preco', () => {
     wrap(<WatchPending analysisId="w1" watch={watch({ plan: { entry: 77800, stopLoss: 78500, takeProfit1: 76000, tp1R: 2.57 } })} surface="today" now={NOW} />);
     expect(screen.getByTestId('conditional-plan').textContent).toBe('Plan if price reaches 77,800: sell at 77,800, stop 78,500, target 76,000 (2.6R).');
     cleanup();
     wrap(<WatchPending analysisId="w1" watch={watch({ plan: null })} surface="today" now={NOW} />);
     expect(screen.queryByTestId('conditional-plan')).toBeNull();
-    expect(screen.getByTestId('watch-pending').textContent).toContain('Invalidation');
+    expect(screen.getByTestId('watch-plan-label').dataset.label).toBe('wait');
+    expect(screen.getByTestId('watch-pending').textContent).toBe('WaitAlert me at 77,800');
     cleanup();
     wrap(<WatchPending analysisId="w1" watch={watch({ plan: { entry: 77800, stopLoss: 78500, takeProfit1: 76000, tp1R: 2.57 } })} surface="today" now={Date.parse('2026-11-03T15:00:00Z')} />);
     expect(screen.queryByTestId('conditional-plan')).toBeNull();
@@ -101,8 +102,8 @@ describe('WATCH pendente', () => {
   it('pendente: direcao e nivel, invalidacao, validade com o tempo que falta e o botao de alerta', () => {
     wrap(<WatchPending analysisId="w1" watch={watch()} surface="today" now={NOW} />);
     const card = screen.getByTestId('watch-pending');
-    expect(card.textContent).toContain('Pending');
-    expect(card.textContent).toContain('Watch for a sell at 77,800');
+    expect(screen.getByTestId('watch-plan-label').textContent).toBe('Sell on pullbackEntry zone 77,800Wait for price to reach the zone');
+    expect(screen.getByTestId('watch-outcome').textContent).toBe('Waiting for price');
     expect(card.textContent).toContain('Invalidation 78,400 · Valid for 12 candles, 2h left');
     expect(card.textContent).not.toMatch(/win|P&L|%/i);
     fireEvent.click(screen.getByRole('button', { name: 'Alert me at 77,800' }));
@@ -123,45 +124,53 @@ describe('WATCH pendente', () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it('compra usa "Buy if"; tempo grafico desconhecido mostra so as velas', () => {
-    wrap(<WatchPending analysisId="w1" watch={watch({ direction: 'long', level: 2345, expiresAt: null })} surface="result" now={NOW} />);
-    expect(screen.getByTestId('watch-pending').textContent).toContain('Watch for a buy at 2,345');
+  it('compra no recuo com a zona do servidor; tempo grafico desconhecido mostra so as velas', () => {
+    wrap(<WatchPending analysisId="w1" watch={watch({ direction: 'long', level: 2345, zone: { low: 2340, high: 2345 }, expiresAt: null })} surface="result" now={NOW} />);
+    expect(screen.getByTestId('watch-plan-label').textContent).toContain('Buy on pullbackEntry zone 2,340 to 2,345');
     expect(screen.getByTestId('watch-pending').textContent).toContain('Valid for 12 candles');
     expect(alertButtons().length).toBe(0);
   });
 
   it.each([
-    ['reached', 'Price reached the level'],
-    ['expired', 'Expired without reaching it'],
-    ['invalidated', 'Invalidated before reaching it'],
-    ['unavailable', 'Outcome not tracked for this asset'],
-  ] as const)('desfecho %s: so o nivel e a direcao, sem instrucao, sem botao, sem acerto', (outcome, text) => {
-    wrap(<WatchPending analysisId="w1" watch={watch({ outcome, expiresAt: '2026-11-01T00:00:00.000Z' })} surface="today" now={NOW} />);
+    ['WIN', 'reached', 'Triggered and hit the target', 'target'],
+    ['LOSS', 'reached', 'Triggered and hit the stop', 'stopped'],
+    ['MISSED', 'expired', 'Price did not reach the zone', 'neutral'],
+    ['MISSED', 'reached', 'Price touched the zone but not the entry', 'neutral'],
+    ['INVALIDATED', 'invalidated', 'Plan cancelled', 'neutral'],
+    ['EXPIRED', 'expired', 'Expired', 'neutral'],
+    ['TIMEOUT', 'reached', 'Closed on time', 'neutral'],
+    ['NO_CANDLES', 'unavailable', 'Outcome not tracked', 'neutral'],
+  ] as const)('fim do plano %s (%s): a direcao e o que o rastreador gravou, sem instrucao nem botao', (trackOutcome, outcome, text, tone) => {
+    wrap(<WatchPending analysisId="w1" watch={watch({ outcome, trackOutcome, expiresAt: '2026-11-01T00:00:00.000Z' })} surface="today" now={NOW} />);
     const card = screen.getByTestId('watch-pending');
     expect(card.dataset.outcome).toBe(outcome);
-    expect(card.textContent).toContain(text);
-    expect(card.textContent).toContain('Sell level 77,800');
+    expect(screen.getByTestId('watch-plan-label').textContent).toBe('Sell on pullbackEntry zone 77,800');
+    expect(screen.getByTestId('watch-outcome').dataset.tone).toBe(tone);
+    expect(screen.getByTestId('watch-outcome').textContent).toBe(`What the market did${text}`);
     expect(card.textContent).not.toContain('Invalidation');
-    expect(card.textContent).not.toContain('Watch for a');
-    expect(card.textContent).not.toContain('Re-check the chart');
+    expect(card.textContent).not.toContain('Wait for price');
     expect(card.textContent).not.toMatch(/\bwin\b|P&L/i);
     expect(alertButtons().length).toBe(0);
   });
 
-  it('desfecho de compra: "Buy level"', () => {
-    wrap(<WatchPending analysisId="w1" watch={watch({ direction: 'long', level: 3982.5, outcome: 'reached', expiresAt: '2026-11-01T00:00:00.000Z' })} surface="today" now={NOW} />);
-    const text = screen.getByTestId('watch-pending').textContent ?? '';
-    expect(text).toContain('Buy level 3,982.5');
-    expect(text).not.toContain('Re-check the chart');
+  it('alvo com o R medido pelo rastreador', () => {
+    wrap(<WatchPending analysisId="w1" watch={watch({ outcome: 'reached', afterReach: 'target', targetR: 1.5, trackOutcome: 'WIN', expiresAt: '2026-11-01T00:00:00.000Z' })} surface="today" now={NOW} />);
+    expect(screen.getByTestId('watch-outcome').textContent).toBe('What the market didTriggered and hit the target (+1.5 R)');
   });
 
-  it('janela fechada sem linha no rastreador: continua Pending, so o nivel, sem botao', () => {
+  it('resposta antiga sem trackOutcome: o que o resumo distingue', () => {
+    wrap(<WatchPending analysisId="w1" watch={watch({ direction: 'long', level: 3982.5, outcome: 'reached', afterReach: 'invalidation', expiresAt: '2026-11-01T00:00:00.000Z' })} surface="today" now={NOW} />);
+    expect(screen.getByTestId('watch-plan-label').textContent).toBe('Buy on pullbackEntry zone 3,982.5');
+    expect(screen.getByTestId('watch-outcome').textContent).toContain('Triggered and hit the stop');
+  });
+
+  it('janela fechada sem linha no rastreador: conferindo, so a direcao, sem botao', () => {
     wrap(<WatchPending analysisId="w1" watch={watch({ expiresAt: '2026-11-03T11:00:00.000Z' })} surface="today" now={NOW} />);
     const text = screen.getByTestId('watch-pending').textContent ?? '';
     expect(text).not.toContain('Invalidation');
     expect(text).toContain('Checking the result');
-    expect(text).toContain('Sell level 77,800');
-    expect(text).not.toContain('Re-check the chart');
+    expect(text).toContain('Sell on pullback');
+    expect(text).not.toContain('Wait for price');
     expect(alertButtons().length).toBe(0);
   });
 

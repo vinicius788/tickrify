@@ -629,6 +629,76 @@ export const WATCH_TONE_CLASSES: Record<WatchTone, string> = {
   checking: GRAY_CHIP,
 };
 
+/**
+ * Etiqueta do WATCH (17/12/2026): o plano condicional aparece com a direcao
+ * ("Compra no recuo"), nunca so "Aguardar". Sem niveis gravados, so "Aguardar".
+ * Regra unica para resultado, historico, Watching e card.
+ */
+export type WatchPlanLabel = 'buy_pullback' | 'sell_pullback' | 'buy_breakout' | 'sell_breakout' | 'wait';
+
+export function watchPlanLabel(direction: 'long' | 'short' | null | undefined, breakout: boolean, hasLevels: boolean): WatchPlanLabel {
+  if (!hasLevels || (direction !== 'long' && direction !== 'short')) return 'wait';
+  return `${direction === 'long' ? 'buy' : 'sell'}_${breakout ? 'breakout' : 'pullback'}`;
+}
+
+export function watchSummaryLabel(watch: WatchSummary): WatchPlanLabel {
+  // plan null = o motor nao gravou niveis; ausente = resposta antiga, que nao diz.
+  return watchPlanLabel(watch.direction, watch.breakout === true, watch.plan !== null);
+}
+
+/** Aberto: esperando o preco ou plano ativo (alerta do nivel disparou). Fechado: o que o rastreador gravou. */
+export type WatchPlanStatus = 'waiting' | 'active' | 'checking' | 'target' | 'stop' | 'missed' | 'missedTouched' | 'invalidated' | 'expired' | 'timeout' | 'unavailable';
+
+export function watchPlanStatus(watch: WatchSummary, now = Date.now(), active = false): WatchPlanStatus {
+  const tone = watchTone(watch, now);
+  if (tone === 'watching') return active ? 'active' : 'waiting';
+  if (tone === 'checking') return 'checking';
+  switch (watch.trackOutcome) {
+    case 'WIN': return 'target';
+    case 'LOSS': return 'stop';
+    case 'TIMEOUT': return 'timeout';
+    case 'MISSED': return watch.outcome === 'reached' ? 'missedTouched' : 'missed';
+    case 'INVALIDATED': return 'invalidated';
+    case 'EXPIRED': return 'expired';
+  }
+  // Resposta sem trackOutcome (backend anterior): o que o resumo antigo distingue.
+  if (watch.trackOutcome === undefined) {
+    if (tone === 'target') return 'target';
+    if (tone === 'stopped') return 'stop';
+    if (watch.outcome === 'reached' && watch.afterReach === 'neither') return 'timeout';
+    if (watch.outcome === 'invalidated') return 'invalidated';
+    if (watch.outcome === 'expired') return 'expired';
+  }
+  return 'unavailable';
+}
+
+/** Uma linha so: "Venda no recuo · Ativou e bateu o alvo"; sem niveis, so "Aguardar". */
+export function watchLineText(
+  watch: WatchSummary,
+  texts: { planLabel: Record<WatchPlanLabel, string>; planStatus: Record<WatchPlanStatus, string> },
+  now = Date.now(),
+): string {
+  const label = watchSummaryLabel(watch);
+  return label === 'wait' ? texts.planLabel.wait : `${texts.planLabel[label]} · ${texts.planStatus[watchPlanStatus(watch, now)]}`;
+}
+
+/** Cor do status: alvo no verde, stop no vermelho, aberto no amarelo, o resto cinza. */
+export function watchStatusTone(status: WatchPlanStatus): WatchTone {
+  if (status === 'target') return 'target';
+  if (status === 'stop') return 'stopped';
+  if (status === 'waiting' || status === 'active') return 'watching';
+  return status === 'checking' ? 'checking' : 'neutral';
+}
+
+/** Cor da etiqueta com direcao: a do lado, mais clara. */
+export const WATCH_LABEL_COLOR: Record<WatchPlanLabel, string> = {
+  buy_pullback: 'var(--signal-buy-soft)',
+  buy_breakout: 'var(--signal-buy-soft)',
+  sell_pullback: 'var(--signal-sell-soft)',
+  sell_breakout: 'var(--signal-sell-soft)',
+  wait: 'var(--text-secondary)',
+};
+
 
 
 /** Acorda na proxima validade. Janelas semanais podem exceder o limite de setTimeout. */

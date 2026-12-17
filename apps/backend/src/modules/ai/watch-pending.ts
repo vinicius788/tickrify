@@ -51,6 +51,12 @@ export interface WatchSummary {
   setupId: string | null;
   /** null: geometria rejeitada no nivel ou analise sem o campo; so nivel e invalidacao. */
   plan: ConditionalPlan | null;
+  /** A area de entrada do plano gravado (a tela mostra embaixo da direcao). */
+  zone: { low: number; high: number };
+  /** Entrada so depois do fechamento alem do nivel (rompimento); senao e no recuo a area. */
+  breakout: boolean;
+  /** Desfecho cru do rastreador (WIN, LOSS, MISSED...); null sem medicao. So leitura, para o texto da tela. */
+  trackOutcome: string | null;
 }
 
 export interface WatchTrack {
@@ -169,6 +175,9 @@ export function watchSummaryOf(
     setupId: context?.setupId ?? null,
     alertAvailable: alertPriceOf(symbol, context?.priceOffset) !== null,
     plan: conditionalPlanOf(root),
+    zone: { low: plan.zoneLow, high: plan.zoneHigh },
+    breakout: plan.triggerType === 'breakout_close',
+    trackOutcome: context?.track?.status === 'tracked' ? context.track.outcome : null,
   };
 }
 

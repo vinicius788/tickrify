@@ -147,7 +147,7 @@ describe('product clarity without changing the stored decision', () => {
     };
     show(data);
     expect(screen.getByTestId('watch-changes').textContent).toContain('94.0000');
-    expect(screen.getByTestId('signal-state').textContent).toContain('Watch');
+    expect(screen.getByTestId('signal-state').textContent).toBe('Buy on pullback');
   });
 
   it('preserves the existing guard for a contradictory legacy plan', () => {

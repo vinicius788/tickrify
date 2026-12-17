@@ -6,7 +6,7 @@ import type { AIAnalysisResponse } from '@/lib/api';
 import { computeOutcomeStats, plannedRr, weekStartFor } from '@/lib/journal';
 import { isTradeCall, resolveVerdict, type Verdict } from '@/lib/verdict';
 import { entrySide, resolveSignalState, signalStateLabel, type SignalStateCanonical } from '@/lib/trading-ui';
-import { formatSetupRelative } from '@/lib/setups';
+import { formatSetupRelative, watchPlanStatus, watchSummaryLabel, WATCH_LABEL_COLOR } from '@/lib/setups';
 import AssetMark from '@/components/dashboard/AssetMark';
 
 /**
@@ -296,7 +296,9 @@ export function HomeRecent({ stats, base, verdicts, seeAllTo }: { stats: HomeSta
         const raw = a as unknown as Record<string, unknown>;
         const state = stateOf(a);
         const side = entrySide(raw.watchPlan, a.recommendation);
-        const outcome = outcomeLabel(resolveVerdict(a, verdicts));
+        // WATCH: a direcao do plano e o que o rastreador gravou (17/12/2026).
+        const watchLabel = state === 'WATCH' && a.watch ? watchSummaryLabel(a.watch) : null;
+        const outcome = a.watch && watchLabel && watchLabel !== 'wait' ? t.pending.planStatus[watchPlanStatus(a.watch)] : outcomeLabel(resolveVerdict(a, verdicts));
         return (
           <Link
             key={a.id}
@@ -311,8 +313,8 @@ export function HomeRecent({ stats, base, verdicts, seeAllTo }: { stats: HomeSta
               {outcome ? <span key="outcome" className="mt-0.5 block text-xs text-[var(--text-faint)]">{outcome}</span> : null}
             </span>
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--fill-2)] px-2.5 py-[5px] text-xs font-semibold">
-              <span className="h-[7px] w-[7px] shrink-0 rounded-full" style={{ background: stateDot(state, side) }} />
-              <span>{signalStateLabel(t.analysis, state, side)}</span>
+              <span className="h-[7px] w-[7px] shrink-0 rounded-full" style={{ background: watchLabel ? WATCH_LABEL_COLOR[watchLabel] : stateDot(state, side) }} />
+              <span key={watchLabel ?? state} data-testid={watchLabel ? 'recent-watch-label' : undefined}>{watchLabel ? t.pending.planLabel[watchLabel] : signalStateLabel(t.analysis, state, side)}</span>
             </span>
             <span className="hidden w-[70px] text-right text-xs text-[var(--text-ghost)] sm:block">{formatSetupRelative(a.createdAt, locale)}</span>
           </Link>

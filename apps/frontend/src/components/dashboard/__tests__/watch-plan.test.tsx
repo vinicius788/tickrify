@@ -96,11 +96,12 @@ describe('plano do WATCH (v10.1)', () => {
     expect(screen.queryByTestId('watch-plan')).toBeNull();
   });
 
-  it('rotulo principal pelo estado; WATCH com cenario bullish nunca na cor de compra', () => {
+  it('rotulo principal pelo estado; WATCH com direcao na cor de compra mais clara, nunca a da entrada agora', () => {
     renderResult('WATCH', plan);
     const badge = screen.getByTestId('signal-state');
-    expect(badge.textContent).toBe('Watch for a buy');
+    expect(badge.textContent).toBe('Buy on pullback');
     expect(badge.className).not.toContain('--signal-buy');
+    expect(screen.getByTestId('watch-headline-label').style.color).toBe('var(--on-panel-buy-soft)');
     expect(document.body.textContent).not.toContain('Scenario:');
     expect(document.body.textContent).not.toMatch(/hit rate|win rate|high probability/i);
   });
@@ -269,7 +270,7 @@ describe('modo leitura: onde esta o preco e o motivo do No trade', () => {
   it('entrada pendente (chave do /admin): o WATCH com niveis vira "BUY on pullback" com entrada, stop, alvo, condicao e nota; sem o campo, como hoje', () => {
     const watchLevels = { entry: 2345, stopLoss: 2334.5, takeProfit1: 2360.75, takeProfit2: 2380, tp1R: 1.5, riskAtr: 1.05 };
     renderResult('WATCH', plan, { dataMode: 'real_data', watchLevels, pendingEntry: true });
-    expect(screen.getByTestId('signal-state').textContent).toBe('BUY on pullback');
+    expect(screen.getByTestId('signal-state').textContent).toBe('Buy on pullback');
     expect(screen.getByTestId('watch-plan-title').textContent).toBe('BUY on pullback');
     expect(screen.getByTestId('watch-not-signal').textContent).toBe('Pending entry: it only counts if price reaches the entry before the plan expires.');
     const numbers = screen.getByTestId('watch-numbers').textContent ?? '';
@@ -277,10 +278,12 @@ describe('modo leitura: onde esta o preco e o motivo do No trade', () => {
     expect(screen.getByTestId('watch-condition').textContent).toContain('2340');
     cleanup();
     renderResult('WATCH', plan, { dataMode: 'real_data', watchLevels });
-    expect(screen.getByTestId('signal-state').textContent).toBe('Watch for a buy');
+    expect(screen.getByTestId('signal-state').textContent).toBe('Buy on pullback');
     cleanup();
+    // Motor recusou os niveis: so "Wait", sem direcao nem zona (17/12/2026).
     renderResult('WATCH', plan, { dataMode: 'real_data', watchLevels: null, pendingEntry: true });
-    expect(screen.getByTestId('signal-state').textContent).toBe('Watch for a buy');
+    expect(screen.getByTestId('signal-state').textContent).toBe('Wait');
+    expect(screen.queryByTestId('watch-plan-sub')).toBeNull();
   });
 
   it('analise antiga sem watchLevels: alvos e C6 como o modelo escreveu', () => {
@@ -416,7 +419,7 @@ describe('modo leitura: onde esta o preco e o motivo do No trade', () => {
         structureValidation: '✅ HTF 1H LH/LL | ✅ Premium $4308 | ✅ OB $4305-15 | ✅ No bullish confirmation | ✅ Bearish BOS | ✅ R:R 1:2.3 | ✅ MTF 2/3 → SELL',
       },
     });
-    expect(screen.getByTestId('signal-state').textContent).toBe('Watch for a buy');
+    expect(screen.getByTestId('signal-state').textContent).toBe('Buy on pullback');
     openTechnicalPanel();
     const body = document.body.textContent ?? '';
     expect(body).toContain('MTF 2/3');

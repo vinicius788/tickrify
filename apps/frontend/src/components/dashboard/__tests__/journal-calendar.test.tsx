@@ -204,4 +204,23 @@ describe('Diario: dia so com analise', () => {
     expect(screen.getByText('Trade plans').nextElementSibling?.textContent).toBe('0');
     expect(screen.getByText('Active days').nextElementSibling?.textContent).toBe('0');
   });
+  it('WATCH no dia: a direcao do plano e o que o rastreador gravou; sem niveis, so Wait', async () => {
+    const today = new Date().getDate();
+    const watch = (over: Record<string, unknown>) => ({ direction: 'short', level: 3650.7, invalidation: 3661.59, validForCandles: 16, expiresAt: '2026-11-30T10:38:16Z', outcome: 'reached', afterReach: 'target', alertAvailable: true, plan: { entry: 3650.7, stopLoss: 3664.14, takeProfit1: 3630.54, tp1R: 1.5 }, zone: { low: 3650.7, high: 3661.59 }, breakout: false, trackOutcome: 'WIN', ...over });
+    getJournal.mockResolvedValue({
+      truncated: false,
+      items: [
+        { ...item('w1', today, 'XAUUSD', 'WAIT', null, null, null), signalState: 'WATCH', watch: watch({}) },
+        { ...item('w2', today, 'XAUUSD', 'WAIT', null, null, null), signalState: 'WATCH', watch: watch({ direction: 'long', outcome: 'expired', afterReach: null, trackOutcome: 'MISSED' }) },
+        { ...item('w3', today, 'XAUUSD', 'WAIT', null, null, null), signalState: 'WATCH', watch: watch({ plan: null, trackOutcome: 'NO_LEVELS' }) },
+      ],
+    });
+    renderJournal();
+    await screen.findByTestId('journal-other-list', {}, LOAD);
+    expect(screen.getAllByTestId('journal-state-label').map((n) => n.textContent)).toEqual([
+      'Sell on pullback · Triggered and hit the target',
+      'Buy on pullback · Price did not reach the zone',
+      'Wait',
+    ]);
+  });
 });

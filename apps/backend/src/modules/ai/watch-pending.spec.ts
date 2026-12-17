@@ -65,13 +65,14 @@ describe('watchSummaryOf', () => {
     expect(watchSummaryOf(watchResult(), 'WAIT', created, null)).toEqual({
       direction: 'short', level: 77800, invalidation: 78400, validForCandles: 12,
       expiresAt: '2026-11-03T15:00:00.000Z', outcome: 'pending', afterReach: null, targetR: null, alertAvailable: true, setupId: null, plan: null,
+      zone: { low: 77800, high: 78000 }, breakout: false, trackOutcome: null,
     });
     const long = watchSummaryOf(watchResult({ watchPlan: { ...plan, direction: 'long', invalidation: 77500, target1: 79000 } }), 'WAIT', created, null);
     expect(long?.level).toBe(78000);
   });
   it('desfecho do rastreador e tempo grafico desconhecido', () => {
     const s = watchSummaryOf(watchResult({ analysis: { symbol: 'BTCUSDT', timeframe: '?' } }), 'WAIT', created, { track: { status: 'tracked', outcome: 'EXPIRED', touched: true }, groundingInterval: null, setupId: null });
-    expect(s).toMatchObject({ expiresAt: null, outcome: 'reached' });
+    expect(s).toMatchObject({ expiresAt: null, outcome: 'reached', trackOutcome: 'EXPIRED' });
   });
   it('ativo sem fonte de preco: sem alerta', () => {
     expect(watchSummaryOf(watchResult({ analysis: { symbol: 'Volatility 75 Index', timeframe: '1h' } }), 'WAIT', created, null)?.alertAvailable).toBe(false);

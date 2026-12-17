@@ -29,11 +29,12 @@ import {
   splitWatching,
   watchReachedLapsed,
   reachedUntil,
-  watchTone,
+  watchPlanStatus,
+  watchSummaryLabel,
   type WatchingItem,
   armCheckLabel,
 } from '@/lib/setups';
-import { NearNote, WatchVerdict } from './PendingLevels';
+import { NearNote, WatchPlanHeadline, WatchVerdict } from './PendingLevels';
 import SetupsSection from './SetupsSection';
 import AssetMark from '@/components/dashboard/AssetMark';
 import { formatCountdown, minutesFromNow, strongEventBefore, useAgendaWeek, type AgendaWeek } from '@/lib/agenda';
@@ -122,10 +123,11 @@ function WatchRow({ item, now, base, imageUrl, agenda }: { item: WatchingItem; n
   // Reached que venceu sem abrir (24h ou fim da validade) aparece como encerrado.
   const lapsed = watchReachedLapsed(item, now);
   const open = isWatchOpen(watch, now) && !lapsed;
-  const baseTone = watchTone(watch, now);
-  const tone = lapsed && baseTone === 'watching' ? 'checking' : baseTone;
-  const closed = tone !== 'watching';
   const review = watchNeedsReview(item, now);
+  const baseStatus = watchPlanStatus(watch, now, review);
+  const status = lapsed && (baseStatus === 'waiting' || baseStatus === 'active') ? 'checking' : baseStatus;
+  const closed = status !== 'waiting' && status !== 'active';
+  const label = watchSummaryLabel(watch);
   // Evento High do ativo antes do fim da validade do nivel (Agenda, so leitura).
   const strong = closed ? null : strongEventBefore(agenda, item.symbol, watch.expiresAt ? Date.parse(watch.expiresAt) : now + 24 * 3_600_000, now);
 
@@ -135,9 +137,6 @@ function WatchRow({ item, now, base, imageUrl, agenda }: { item: WatchingItem; n
     : w.distance
         .replace('{pct}', `${formatNumber(Math.abs(pct), language, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false })}%`)
         .replace('{price}', formatAssetDistance(Math.abs(watch.level - (item.lastPrice as number)), item.symbol, locale, t.analysis.result.watch));
-  const levelTemplate = closed
-    ? (watch.direction === 'long' ? p.buyLevel : p.sellLevel)
-    : (watch.direction === 'long' ? p.watchBuy : p.watchSell);
   const alertLabel = alert?.status === 'triggered' ? w.alertTriggered : alert?.status === 'active' ? w.alertWatching : alert?.status === 'cancelled' ? w.alertCancelled : null;
   const validUntil = !closed && watch.expiresAt ? formatUtcMoment(watch.expiresAt, locale) : null;
   const checked = closed
@@ -174,12 +173,12 @@ function WatchRow({ item, now, base, imageUrl, agenda }: { item: WatchingItem; n
             <span>{displayAsset(item.symbol)}</span>
             {item.timeframe ? <span key="tf" className="text-sm font-medium text-[var(--text-faint)]">{` ${item.timeframe}`}</span> : null}
           </Link>
-          {closed ? (
-            <WatchVerdict key="verdict" watch={watch} tone={tone} caption={false} alignEnd />
+          {label === 'wait' ? null : closed ? (
+            <WatchVerdict key="verdict" watch={watch} status={status} caption={false} alignEnd />
           ) : (
-            <span key="pill" className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--fill-2)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)]">
+            <span key="pill" data-testid="watch-status" data-status={status} className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--fill-2)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)]">
               <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${review ? 'bg-[var(--signal-buy)]' : 'bg-[var(--signal-hold)]'}`} />
-              <span key={review ? 'reached' : 'watching'}>{review ? w.tabReached : w.tabWaiting}</span>
+              <span key={status}>{p.planStatus[status]}</span>
             </span>
           )}
         </div>
@@ -194,9 +193,9 @@ function WatchRow({ item, now, base, imageUrl, agenda }: { item: WatchingItem; n
             <span key={strong.id}>{t.agenda.badge.replace('{title}', `${strong.currency} ${strong.title}`).replace('{time}', formatCountdown(minutesFromNow(strong, now), t.agenda))}</span>
           </Link>
         ) : null}
-        <p className="mt-0.5 text-[13px] tabular-nums text-[var(--text-secondary)]">
-          <PriceTemplate template={levelTemplate} prices={{ price: { value: watch.level, text: price(watch.level) } }} />
-        </p>
+        <div className="mt-0.5">
+          <WatchPlanHeadline label={label} zone={watch.zone ?? { low: watch.level, high: watch.level }} waiting={status === 'waiting'} price={price} className="text-[13px]" />
+        </div>
       </div>
 
       {/* Miniatura do print da analise com o nivel em destaque (sem buscar velas). */}

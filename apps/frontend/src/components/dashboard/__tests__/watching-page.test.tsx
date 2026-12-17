@@ -96,19 +96,20 @@ describe('Aba Watching', () => {
     expect(screen.getByTestId('watching-empty').textContent).toContain('Nothing being watched right now');
   });
 
-  it('vigiando: laranja, "Watch for a buy at", distancia, validade em UTC, alerta, ultimo check e Update with new chart', () => {
+  it('vigiando: laranja, "Buy on pullback" com a zona, distancia, validade em UTC, alerta, ultimo check e Update with new chart', () => {
     watchingItems = [item()];
     page();
     const group = screen.getByTestId('watching-open');
     const row = within(group).getByTestId('watching-item');
     expect(row.getAttribute('data-state')).toBe('open');
     expect(row.textContent).toContain('XAUUSD 15m');
-    expect(row.textContent).toContain('Watch for a buy at $4,180.00');
+    expect(within(row).getByTestId('watch-plan-label').textContent).toBe('Buy on pullbackEntry zone $4,180.00Wait for price to reach the zone');
+    expect(within(row).getByTestId('watch-status').dataset.status).toBe('waiting');
     expect(row.textContent).toContain('0.48% away ($20.00)');
     expect(row.textContent).toContain('Invalidation $4,150.00');
     expect(row.textContent).toContain(`Valid until ${formatUtcMoment(FUTURE, 'en-US')}`);
     expect(row.textContent).toContain('Alert: watching · Last checked 13:50 UTC · Checked every 5 minutes');
-    expect(within(row).getByText('Waiting').parentElement?.querySelector('[aria-hidden="true"]')?.className).toContain('--signal-hold');
+    expect(within(row).getByText('Waiting for price').parentElement?.querySelector('[aria-hidden="true"]')?.className).toContain('--signal-hold');
     expect(within(row).queryByTestId('watch-journey')).toBeNull();
     fireEvent.click(within(row).getByText('Update with new chart'));
     expect(navigate).toHaveBeenCalledWith('/dashboard/new?setup=s1');
@@ -129,10 +130,29 @@ describe('Aba Watching', () => {
     const row = within(screen.getByTestId('watching-reached')).getByTestId('watching-item');
     expect(row.getAttribute('data-state')).toBe('reached');
     expect(row.textContent).toContain('Alert: triggered');
+    expect(within(row).getByTestId('watch-status').textContent).toBe('Plan active');
+    expect(row.textContent).not.toContain('Wait for price');
     expect(screen.getByTestId('watching-reached').querySelector('[data-step="reached"]')).toBeTruthy();
     fireEvent.click(within(row).getByText('Update with new chart'));
     expect(seenMutate).toHaveBeenCalledWith('al1');
     expect(navigate).toHaveBeenCalledWith('/dashboard/new?setup=s1&alert=al1');
+  });
+
+  it('plano sem niveis gravados: so Wait, sem status nem zona', () => {
+    watchingItems = [item({ alert: null }, { plan: null })];
+    page();
+    const row = screen.getByTestId('watching-item');
+    expect(within(row).getByTestId('watch-plan-label').textContent).toBe('Wait');
+    expect(within(row).queryByTestId('watch-status')).toBeNull();
+    expect(within(row).queryByTestId('watch-outcome')).toBeNull();
+  });
+
+  it('venda em portugues: Venda no recuo, zona e Esperando o preco', () => {
+    watchingItems = [item({}, { direction: 'short', zone: { low: 4180, high: 4185 } })];
+    page('pt');
+    const row = screen.getByTestId('watching-item');
+    expect(within(row).getByTestId('watch-plan-label').textContent).toBe('Venda no recuoZona de entrada $4.180,00 a $4.185,00Espere o preço chegar na zona');
+    expect(within(row).getByTestId('watch-status').textContent).toBe('Esperando o preço');
   });
 
   it('sem setup ainda: Update with new chart segue o setup e abre a reanalise dele', () => {
@@ -145,20 +165,21 @@ describe('Aba Watching', () => {
   });
 
   it.each([
-    ['reached', 'target', 2.1, 'Level reached, target hit (+2.1 R)', 'target'],
-    ['reached', 'invalidation', null, 'Level reached, stopped (-1 R)', 'stopped'],
-    ['reached', 'neither', null, 'Level reached, no target or stop in 48 hours', 'neutral'],
-    ['invalidated', null, null, 'Invalidated before reaching it', 'neutral'],
-    ['expired', null, null, 'Expired without reaching it', 'neutral'],
-    ['pending', null, null, 'Checking the result', 'checking'],
-  ] as const)('encerrado %s/%s: cor e rotulo da regra unica, sem cara de operacao', (outcome, afterReach, targetR, label, tone) => {
-    watchingItems = [item({ alert: null }, { outcome, afterReach, targetR, expiresAt: PAST })];
+    ['reached', 'target', 2.1, 'WIN', 'Triggered and hit the target (+2.1 R)', 'target'],
+    ['reached', 'invalidation', null, 'LOSS', 'Triggered and hit the stop', 'stopped'],
+    ['reached', 'neither', null, 'TIMEOUT', 'Closed on time', 'neutral'],
+    ['invalidated', null, null, 'INVALIDATED', 'Plan cancelled', 'neutral'],
+    ['expired', null, null, 'MISSED', 'Price did not reach the zone', 'neutral'],
+    ['expired', null, null, 'EXPIRED', 'Expired', 'neutral'],
+    ['pending', null, null, null, 'Checking the result', 'checking'],
+  ] as const)('encerrado %s/%s (%s): cor e rotulo da regra unica', (outcome, afterReach, targetR, trackOutcome, label, tone) => {
+    watchingItems = [item({ alert: null }, { outcome, afterReach, targetR, trackOutcome, expiresAt: PAST })];
     page();
     const row = within(screen.getByTestId('watching-closed')).getByTestId('watching-item');
     expect(row.getAttribute('data-state')).toBe('closed');
     expect(screen.getByTestId('watch-outcome').getAttribute('data-tone')).toBe(tone);
     expect(row.textContent).toContain(label);
-    expect(row.textContent).toContain('Buy level $4,180.00');
+    expect(within(row).getByTestId('watch-plan-label').textContent).toBe('Buy on pullbackEntry zone $4,180.00');
     expect(row.textContent).not.toMatch(/\b(win|loss|profit|filled|hit rate|P&L)\b/i);
     expect(row.textContent).not.toContain('away');
     expect(within(row).queryByText('Update with new chart')).toBeNull();
