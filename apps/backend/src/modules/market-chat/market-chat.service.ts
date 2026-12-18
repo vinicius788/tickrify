@@ -10,6 +10,7 @@
  * (tabela `MarketChatFreeQuestion`, fora do schema.prisma).
  */
 import { randomUUID } from 'node:crypto';
+import { Prisma } from '@prisma/client';
 import { HttpException, HttpStatus, Injectable, Logger, ServiceUnavailableException, type OnModuleInit } from '@nestjs/common';
 import { captureServer } from '../../common/analytics/posthog';
 import { AiService } from '../ai/ai.service';
@@ -158,13 +159,13 @@ export class MarketChatService implements OnModuleInit {
    */
   private async freeRead(db: Pick<PrismaService, '$queryRaw'>, userId: string, now: Date, pendingSince: Date | null): Promise<FreeQuota> {
     const dayStart = utcDayStart(now);
-    const cut = pendingSince ?? new Date(8.64e15);
+    const pending = pendingSince ? Prisma.sql` OR "createdAt" > ${pendingSince}` : Prisma.empty;
     const [row] = await db.$queryRaw<Array<{ before: number; today: number }>>`
       SELECT COUNT(*) FILTER (WHERE "createdAt" < ${dayStart})::int AS "before",
              COUNT(*) FILTER (WHERE "createdAt" >= ${dayStart})::int AS "today"
         FROM "tickrify"."MarketChatFreeQuestion"
        WHERE "userId" = ${userId}
-         AND ("answeredAt" IS NOT NULL OR "createdAt" > ${cut})`;
+         AND ("answeredAt" IS NOT NULL${pending})`;
     return freeStanding(row?.before ?? 0, row?.today ?? 0, now);
   }
 

@@ -7,6 +7,7 @@ import { MarketChatDto } from './market-chat.dto';
 import { MarketChatController } from './market-chat.controller';
 import { MarketChatService, canAskFree, freeStanding, runChat, type ChatEvent } from './market-chat.service';
 import { MarketTools, guessFromText } from './market-tools';
+import { sqlOf } from '../../__tests__/raw-sql-mock';
 
 const kline = (t: number) => [t, '1', '2', '0.5', '1.5', '10', t + 1, '0', 1, '0', '0', '0'];
 const okJson = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as unknown as Response;
@@ -164,9 +165,13 @@ function fakeFreeDb() {
   const sql = (strings: TemplateStringsArray) => strings.join('?');
   const db: Record<string, any> = {
     rows,
-    $queryRaw: jest.fn(async (strings: TemplateStringsArray, ...v: any[]) => {
-      // freeRead: v = [inicio do dia, inicio do dia, userId, corte das em voo].
-      const valid = rows.filter((r) => r.userId === v[2] && (r.answeredAt || r.createdAt > v[3]));
+    $queryRaw: jest.fn(async (strings: TemplateStringsArray, ...args: any[]) => {
+      // freeRead: v = [inicio do dia, inicio do dia, userId] + corte das em voo, so com reserva.
+      const v = sqlOf([strings, ...args]).values as any[];
+      // Como o Postgres: data fora de 4713 a.C. a 294276 d.C. (ISO com ano expandido) e recusada.
+      const bad = v.find((x) => x instanceof Date && /^[+-]/.test(x.toISOString()));
+      if (bad) throw new Error(`time zone displacement out of range: "${(bad as Date).toISOString()}"`);
+      const valid = rows.filter((r) => r.userId === v[2] && (r.answeredAt || (v.length > 3 && r.createdAt > v[3])));
       return [{ before: valid.filter((r) => r.createdAt < v[0]).length, today: valid.filter((r) => r.createdAt >= v[1]).length }];
     }),
     $executeRaw: jest.fn(async (strings: TemplateStringsArray, ...v: any[]) => {
@@ -238,6 +243,18 @@ describe('Market chat: assinante x perguntas gratis', () => {
     ]);
     expect(mockCapture).toHaveBeenCalledWith('clerk_1', 'market_chat_free_limit_reached', { limit: 3 });
     await expect(s.service.freeQuota('u1')).resolves.toMatchObject({ used: 3, limit: 3, dailyUsed: 0, daily: 1 });
+  });
+
+  it('GET /market-chat/free sem reserva em voo responde com o contador (sem data fora da faixa do Postgres)', async () => {
+    const s = chatSetup(false);
+    await s.service.onModuleInit();
+    await expect(s.controller.free({ id: 'u1', clerkUserId: 'clerk_1' })).resolves.toMatchObject({ used: 0, limit: 3, dailyUsed: 0, daily: 1 });
+    s.replies.push([DONE]);
+    await s.ask();
+    await expect(s.controller.free({ id: 'u1', clerkUserId: 'clerk_1' })).resolves.toMatchObject({ used: 1, limit: 3 });
+    for (const [strings, ...args] of s.db.$queryRaw.mock.calls) {
+      for (const x of sqlOf([strings, ...args]).values) if (x instanceof Date) expect(x.getUTCFullYear()).toBeLessThan(10000);
+    }
   });
 
   it('falha do modelo ou da Binance nao gasta a cota gratis', async () => {
