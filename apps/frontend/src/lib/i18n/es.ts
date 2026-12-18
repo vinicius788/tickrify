@@ -318,7 +318,6 @@ export default {
     readingGuide: "Resumen de la lectura",
     why: "Por qué esta lectura",
     risk: "Riesgo o invalidación",
-    next: "Qué revisar después",
     reviewConditions: "Esta lectura y sus niveles corresponden al momento registrado del análisis y no confirman una oportunidad actual. Revisa las condiciones a continuación y vuelve a evaluar con un gráfico actual antes de decidir.",
     entryNow: "En el momento del análisis, esta lectura identificó una entrada. Revisa condiciones, stop y objetivos antes de decidir. Tickrify no envía órdenes.",
     pendingEntry: "Esta lectura describe una entrada condicional, no una operación ejecutada. Revisa las condiciones de entrada y cancelación de abajo. Tickrify no envía órdenes.",
@@ -566,6 +565,7 @@ export default {
     result: {
       readersAgreed: "{agree} de {total} coincidieron",
       readerN: "Lectura {n}",
+      readerVeto: { news: 'Noticia de alto impacto cerca', structure_broken: 'Estructura rota en contra de la dirección', stale_print: 'Imagen del gráfico antigua', not_a_chart: 'No es un gráfico', unclear_chart: 'Gráfico ilegible', conflicting_signals: 'Señales en conflicto' },
       readersTitle: "Lecturas independientes",
       saved: "Guardado",
       save: "Guardar setup",

@@ -165,3 +165,32 @@ describe('product clarity without changing the stored decision', () => {
     expect(t.marketResult.title).not.toEqual(t.nav.hitRate);
   });
 });
+
+describe('textos da tela de resultado (18/12/2026)', () => {
+  beforeEach(() => window.localStorage.setItem('tickrify-language', 'en'));
+  afterEach(cleanup);
+
+  it('aviso do momento da analise vira rodape cinza, sem titulo', () => {
+    show(fixture('ENTER_NOW'));
+    const note = screen.getByTestId('analysis-time-note');
+    expect(note.textContent).toContain(getTranslations('en').productClarity.reviewConditions);
+    expect(note.className).toContain('text-[var(--text-faint)]');
+    expect(screen.queryByText('What to review next')).toBeNull();
+  });
+
+  it('motivo do leitor aparece traduzido, nunca como codigo', () => {
+    const data = fixture('ENTER_NOW');
+    (data.fullResponse as Record<string, unknown>).engine = {
+      vote: { agreement: '2/3' },
+      readers: [
+        { status: 'used', state: 'ENTER_NOW', direction: 'long', veto: null },
+        { status: 'used', state: 'ENTER_NOW', direction: 'long', veto: 'made_up_code' },
+        { status: 'used', state: 'NO_TRADE', direction: 'neutral', veto: 'conflicting_signals' },
+      ],
+    };
+    show(data);
+    const card = screen.getByTestId('readers-card');
+    expect(within(card).getByText('Conflicting signals')).toBeTruthy();
+    expect(card.textContent).not.toMatch(/conflicting_signals|made_up_code/);
+  });
+});

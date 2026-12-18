@@ -23,7 +23,7 @@ import { WatchPlanActions, WatchPlanCard, isWatchLevels, isWatchPlan, watchPlanL
 import { WatchEntryLog } from './WatchEntryLog';
 import { CopyPrice } from './CopyPrice';
 import { ASK_ANALYSIS_EVENT } from './AnalysisQuestions';
-import { breakevenWinRate } from '@/lib/trading-ui';
+import { breakevenWinRate, readerVetoLabel } from '@/lib/trading-ui';
 import { WherePriceIs, type ReadModeData } from './ReadModePanel';
 import { LevelMapCard, MapAlertButton, WatchOpenStatus, WatchOpenStatusLive } from './PendingLevels';
 import { ShareComposerButton } from './ShareCard';
@@ -1171,29 +1171,31 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
   const whyRepeatsSummary = readingReason.trim() !== '' && executiveSummary.includes(readingReason.trim());
   // Risco que e so um preco repete o stop (ja na faixa do plano e nos niveis): sai.
   const riskIsBarePrice = /^[\s$€£¥0-9.,]+$/.test(String(readingRisk ?? "").trim());
+  const showRisk = !watchLayout && !riskIsBarePrice;
   const readingGuide = !invalidTradePlan ? (
-    <dl aria-label={clarity.readingGuide} className="space-y-3 text-sm">
+    <div aria-label={clarity.readingGuide} className="space-y-3 text-sm">
+      {!whyRepeatsSummary || showRisk ? (
+    <dl key="guide" className="space-y-3">
       {!whyRepeatsSummary && (
         <div key="why">
           <dt className="tabular-nums text-xs font-medium text-[var(--text-secondary)]">{clarity.why}</dt>
           <dd className="mt-1 whitespace-pre-wrap leading-relaxed text-[var(--text-primary)]">{readingReason || clarity.reasonMissing}</dd>
         </div>
       )}
-      {!watchLayout && !riskIsBarePrice && (
+      {showRisk && (
         <div key="risk">
           <dt className="tabular-nums text-xs font-medium text-[var(--text-secondary)]">{clarity.risk}</dt>
           <dd className="mt-1 whitespace-pre-wrap leading-relaxed text-[var(--text-primary)]">{readingRisk || clarity.riskMissing}</dd>
         </div>
       )}
-      <div>
-        <dt className="tabular-nums text-xs font-medium text-[var(--text-secondary)]">{clarity.next}</dt>
-        <dd className="mt-1 leading-relaxed text-[var(--text-secondary)]">
-          {/* O aviso da entrada saiu do cartao do veredito (compacto como o modelo, 09/12) e mora aqui. */}
-          {stateActive ? <span key="state" className="block">{signalState === 'ARMED' ? clarity.pendingEntry : clarity.entryNow}</span> : null}
-          <span key="review" className={stateActive ? 'mt-1 block' : 'block'}>{clarity.reviewConditions}</span>
-        </dd>
-      </div>
     </dl>
+      ) : null}
+      {/* Aviso do momento da analise (18/12): rodape cinza do card, sem titulo, para nao ler como conselho. */}
+      <p key="time-note" data-testid="analysis-time-note" className="text-xs leading-relaxed text-[var(--text-faint)]">
+        {stateActive ? <span key="state">{`${signalState === 'ARMED' ? clarity.pendingEntry : clarity.entryNow} `}</span> : null}
+        <span key="review">{clarity.reviewConditions}</span>
+      </p>
+    </div>
   ) : null;
 
   /** A leitura (executiveSummary). No WAIT sobe para logo abaixo do plano. */
@@ -1255,11 +1257,6 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
     .map((row) => asRecord(row))
     .filter((row) => row.status === 'used');
   const agreementMatch = /^(\d+)\/(\d+)$/.exec(String(asRecord(engineRecord.vote).agreement ?? ''));
-  const vetoText = (veto: unknown) => {
-    if (typeof veto === 'string') return veto.trim() || null;
-    const reason = asRecord(veto).reason;
-    return typeof reason === 'string' && reason.trim() ? reason.trim() : null;
-  };
   const stateDotColor = (state: string | null, side: 'buy' | 'sell' | null) =>
     state === 'ENTER_NOW' || state === 'ARMED'
       ? side === 'sell' ? 'var(--signal-sell)' : 'var(--signal-buy)'
@@ -1364,7 +1361,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
         {readerRows.map((row, index) => {
           const state = canonicalState(row.state);
           const side = sideOf(row.direction);
-          const veto = vetoText(row.veto);
+          const veto = readerVetoLabel(row.veto, r.readerVeto);
           return (
             <li key={index} className="flex items-start gap-3 rounded-[12px] bg-[var(--bg-base)] p-3">
               <span className="inline-flex flex-none items-center gap-1.5 rounded-full bg-[var(--bg-card)] px-[9px] py-1 text-xs font-semibold text-[var(--text-primary)]">

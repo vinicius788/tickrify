@@ -248,3 +248,14 @@ export function breakevenWinRate(r: number): number {
   return Math.round(100 / (1 + r));
 }
 
+
+/** Motivos que um leitor pode dar (VETO_REASONS do backend, conferido no teste). */
+export const READER_VETO_CODES = ['news', 'structure_broken', 'stale_print', 'not_a_chart', 'unclear_chart', 'conflicting_signals'] as const;
+export type ReaderVetoCode = (typeof READER_VETO_CODES)[number];
+
+/** Texto do motivo do leitor no idioma da tela; codigo desconhecido nunca aparece cru (null). */
+export function readerVetoLabel(veto: unknown, labels: Record<ReaderVetoCode, string>): string | null {
+  const raw = typeof veto === 'string' ? veto : (veto as { reason?: unknown } | null | undefined)?.reason;
+  const code = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  return (READER_VETO_CODES as readonly string[]).includes(code) ? labels[code as ReaderVetoCode] : null;
+}

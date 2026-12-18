@@ -318,7 +318,6 @@ export default {
     readingGuide: "Analyse auf einen Blick",
     why: "Begründung der Analyse",
     risk: "Risiko oder Ungültigkeit",
-    next: "Was als Nächstes zu prüfen ist",
     reviewConditions: "Diese Analyse und ihre Kursniveaus beziehen sich auf den gespeicherten Analysezeitpunkt und bestätigen keine aktuelle Gelegenheit. Prüfe die Bedingungen unten und bewerte sie vor einer Entscheidung mit einem aktuellen Chart neu.",
     entryNow: "Zum Analysezeitpunkt wurde ein Einstieg identifiziert. Prüfe Bedingungen, Stop und Ziele vor deiner Entscheidung. Tickrify platziert keine Orders.",
     pendingEntry: "Diese Analyse beschreibt einen bedingten Einstieg, keinen ausgeführten Trade. Prüfe die Einstiegs- und Stornobedingungen unten. Tickrify platziert keine Orders.",
@@ -566,6 +565,7 @@ export default {
     result: {
       readersAgreed: "{agree} von {total} einig",
       readerN: "Lesung {n}",
+      readerVeto: { news: 'Wichtige Nachricht in der Nähe', structure_broken: 'Struktur gegen die Richtung gebrochen', stale_print: 'Altes Chartbild', not_a_chart: 'Kein Chart', unclear_chart: 'Chart unlesbar', conflicting_signals: 'Widersprüchliche Signale' },
       readersTitle: "Unabhängige Lesungen",
       saved: "Gespeichert",
       save: "Setup speichern",

@@ -318,7 +318,6 @@ export default {
     readingGuide: "分析の要点",
     why: "この分析の理由",
     risk: "リスクと無効化条件",
-    next: "次に確認すること",
     reviewConditions: "この分析と価格水準は、記録された分析時点のものであり、現在の取引機会を確認するものではありません。以下の条件を確認し、判断する前に最新のチャートで再評価してください。",
     entryNow: "分析時点でエントリーが識別されました。判断前に条件、ストップ、目標を確認してください。Tickrifyは注文を発注しません。",
     pendingEntry: "この分析は条件付きのエントリーを示しており、約定済みの取引ではありません。以下のエントリー条件と取消条件を確認してください。Tickrifyは注文を発注しません。",
@@ -566,6 +565,7 @@ export default {
     result: {
       readersAgreed: "{total}件中{agree}件が一致",
       readerN: "読み取り{n}",
+      readerVeto: { news: '重要ニュースが近い', structure_broken: '構造が逆方向に崩れた', stale_print: '古いチャート画像', not_a_chart: 'チャートではない', unclear_chart: 'チャートが読み取れない', conflicting_signals: 'シグナルが矛盾' },
       readersTitle: "独立した読み取り",
       saved: "保存済み",
       save: "セットアップを保存",

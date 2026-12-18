@@ -103,3 +103,11 @@ describe('prompt unico (as mudancas da variante D incorporadas em 23/11/2026)', 
     expect(line('C6 Geometry:')).toBeDefined();
   });
 });
+
+describe('acentuacao no idioma da analise (18/12/2026)', () => {
+  it('a instrucao de idioma pede acentos e diacriticos', () => {
+    const text = outputLanguageInstruction('Portuguese (Brazil)');
+    expect(text).toContain('keep every accent and diacritic');
+    expect(text).toContain('in Portuguese (Brazil), with the standard spelling');
+  });
+});

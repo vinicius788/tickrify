@@ -318,7 +318,6 @@ export default {
     readingGuide: "Reading at a glance",
     why: "Why this read",
     risk: "Risk or invalidation",
-    next: "What to review next",
     reviewConditions: "This read and its levels refer to the recorded analysis time and do not confirm a current opportunity. Review the conditions below and reassess with a current chart before deciding.",
     entryNow: "At analysis time, this read identified an entry. Check its conditions, stop and targets before deciding. Tickrify does not place orders.",
     pendingEntry: "This read describes a conditional entry, not a filled trade. Review the entry and cancellation conditions below. Tickrify does not place orders.",
@@ -566,6 +565,7 @@ export default {
     result: {
       readersAgreed: "{agree} of {total} agreed",
       readerN: "Read {n}",
+      readerVeto: { news: 'High-impact news nearby', structure_broken: 'Structure broken against the direction', stale_print: 'Old chart image', not_a_chart: 'Not a chart', unclear_chart: 'Chart unreadable', conflicting_signals: 'Conflicting signals' },
       readersTitle: "Independent reads",
       saved: "Saved",
       save: "Save setup",
