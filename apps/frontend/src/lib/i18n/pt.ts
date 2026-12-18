@@ -572,7 +572,7 @@ export default {
     result: {
       readersAgreed: "{agree} de {total} concordaram",
       readerN: "Leitura {n}",
-      readerVeto: { news: 'Notícia de alto impacto perto', structure_broken: 'Estrutura quebrada contra a direção', stale_print: 'Print antigo', not_a_chart: 'Não é um gráfico', unclear_chart: 'Gráfico ilegível', conflicting_signals: 'Sinais em conflito' },
+      readerVeto: { news: 'Notícia de alto impacto perto', structure_broken: 'Estrutura quebrada contra a direção', stale_print: 'Print antigo', not_a_chart: 'Não é um gráfico', unclear_chart: 'Gráfico ilegível', conflicting_signals: 'Direções em conflito' },
       readersTitle: "Leituras independentes",
       saved: "Salvo",
       save: "Salvar setup",

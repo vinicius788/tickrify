@@ -565,7 +565,7 @@ export default {
     result: {
       readersAgreed: "{agree} sur {total} d'accord",
       readerN: "Lecture {n}",
-      readerVeto: { news: 'Actualité à fort impact proche', structure_broken: 'Structure cassée contre la direction', stale_print: 'Image du graphique ancienne', not_a_chart: 'Pas un graphique', unclear_chart: 'Graphique illisible', conflicting_signals: 'Signaux contradictoires' },
+      readerVeto: { news: 'Actualité à fort impact proche', structure_broken: 'Structure cassée contre la direction', stale_print: 'Image du graphique ancienne', not_a_chart: 'Pas un graphique', unclear_chart: 'Graphique illisible', conflicting_signals: 'Directions contradictoires' },
       readersTitle: "Lectures indépendantes",
       saved: "Enregistré",
       save: "Enregistrer le setup",

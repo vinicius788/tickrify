@@ -565,7 +565,7 @@ export default {
     result: {
       readersAgreed: "{total}件中{agree}件が一致",
       readerN: "読み取り{n}",
-      readerVeto: { news: '重要ニュースが近い', structure_broken: '構造が逆方向に崩れた', stale_print: '古いチャート画像', not_a_chart: 'チャートではない', unclear_chart: 'チャートが読み取れない', conflicting_signals: 'シグナルが矛盾' },
+      readerVeto: { news: '重要ニュースが近い', structure_broken: '構造が逆方向に崩れた', stale_print: '古いチャート画像', not_a_chart: 'チャートではない', unclear_chart: 'チャートが読み取れない', conflicting_signals: '方向が矛盾' },
       readersTitle: "独立した読み取り",
       saved: "保存済み",
       save: "セットアップを保存",

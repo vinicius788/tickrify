@@ -565,7 +565,7 @@ export default {
     result: {
       readersAgreed: "{agree} von {total} einig",
       readerN: "Lesung {n}",
-      readerVeto: { news: 'Wichtige Nachricht in der Nähe', structure_broken: 'Struktur gegen die Richtung gebrochen', stale_print: 'Altes Chartbild', not_a_chart: 'Kein Chart', unclear_chart: 'Chart unlesbar', conflicting_signals: 'Widersprüchliche Signale' },
+      readerVeto: { news: 'Wichtige Nachricht in der Nähe', structure_broken: 'Struktur gegen die Richtung gebrochen', stale_print: 'Altes Chartbild', not_a_chart: 'Kein Chart', unclear_chart: 'Chart unlesbar', conflicting_signals: 'Widersprüchliche Richtungen' },
       readersTitle: "Unabhängige Lesungen",
       saved: "Gespeichert",
       save: "Setup speichern",

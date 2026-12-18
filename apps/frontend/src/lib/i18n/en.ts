@@ -565,7 +565,7 @@ export default {
     result: {
       readersAgreed: "{agree} of {total} agreed",
       readerN: "Read {n}",
-      readerVeto: { news: 'High-impact news nearby', structure_broken: 'Structure broken against the direction', stale_print: 'Old chart image', not_a_chart: 'Not a chart', unclear_chart: 'Chart unreadable', conflicting_signals: 'Conflicting signals' },
+      readerVeto: { news: 'High-impact news nearby', structure_broken: 'Structure broken against the direction', stale_print: 'Old chart image', not_a_chart: 'Not a chart', unclear_chart: 'Chart unreadable', conflicting_signals: 'Conflicting directions' },
       readersTitle: "Independent reads",
       saved: "Saved",
       save: "Save setup",

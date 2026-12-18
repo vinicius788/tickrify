@@ -190,7 +190,7 @@ describe('textos da tela de resultado (18/12/2026)', () => {
     };
     show(data);
     const card = screen.getByTestId('readers-card');
-    expect(within(card).getByText('Conflicting signals')).toBeTruthy();
+    expect(within(card).getByText('Conflicting directions')).toBeTruthy();
     expect(card.textContent).not.toMatch(/conflicting_signals|made_up_code/);
   });
 });
