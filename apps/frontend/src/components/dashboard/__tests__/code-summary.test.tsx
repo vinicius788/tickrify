@@ -50,6 +50,12 @@ describe('resumo montado pelo codigo', () => {
     }
   });
 
+  it('motivo do Aguardar sem a palavra sinal/signal nos 6 idiomas', () => {
+    for (const lang of [en, pt, es, fr, de, ja]) {
+      for (const text of Object.values(texts(lang).reasons)) expect(text).not.toMatch(/sina(l|is)\b|signal(?!é)|signaux|señal|シグナル/i); // "signalé" (fr) e marcar, nao sinal
+    }
+  });
+
   it('compra agora, recuo e rompimento com os numeros finais', () => {
     const now = buildCodeSummaryText({ ...base, action: 'buy_now', entry: 100, stopLoss: 98, takeProfit1: 103, takeProfit2: 105 }, texts(en), fmt).text;
     expect(now).toBe('Buy now at 100. Stop 98. Target 1 103. Target 2 105.');
