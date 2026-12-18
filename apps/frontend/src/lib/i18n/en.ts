@@ -1478,6 +1478,27 @@ export default {
     journeyLabel: "Journey",
     journey: { watching: "Watching", reached: "Price reached", rechecked: "Re-checked", entered: "Entered", skipped: "Skipped", invalidated: "Invalidated", expired: "Expired" },
   },
+  /** Zonas fortes e cenarios (zone-scenarios.ts no backend): texto por cima da decisao. */
+  zones: {
+    title: 'Strong zones',
+    range: '{low} to {high}',
+    side: { above: 'above price', below: 'below price', at: 'price is inside' },
+    ifReaches: 'If price reaches {zone}',
+    reaction: 'It reacts at the zone',
+    breakout: 'It breaks through',
+    confirms: 'What would confirm it:',
+    planLabel: 'With the current plan:',
+    plan: {
+      behindReaction: 'Supports the current plan. Follow its trigger and stop as written.',
+      behindBreakout: 'Goes against the current plan: do not enter, and if you are in, respect the stop.',
+      aheadReaction: 'The move may stall here. Manage the position as the plan says.',
+      aheadBreakout: 'The path toward the plan targets stays open.',
+      noneReaction: 'No plan right now. If this happens, run a new analysis before acting.',
+      noneBreakout: 'No plan right now. If this happens, run a new analysis before acting.',
+    },
+    needsHtf: 'This print shows less than 3 days. Add an H4 or daily print to see the zones from earlier days.',
+    note: 'Zones read from your prints. They are areas to watch, not entries.',
+  },
   pending: {
     planIf: "Plan if price reaches {level}: {side} at {level}, stop {stop}, target {target} ({r}R).",
     sideBuy: "buy",
@@ -1906,6 +1927,7 @@ export default {
       },
     },
     items: {
+      strongZones: { title: "Strong zones from your charts", body: "The analysis now shows up to 3 strong zones read from your chart and your extra charts, with what happened there. For the nearest zone, you see what would confirm a reaction or a break and what that means for the current plan. If the chart shows too little time, it asks for an H4 or daily chart." },
       watchDirection: { title: "Watch with direction and outcome", body: "A Watch with a plan now shows its direction, like Buy on pullback or Sell on pullback, with the entry zone. When the window closes, you see what happened: triggered and hit the target, hit the stop, price did not reach the zone, plan cancelled, expired or closed on time." },
       watchQuality: { title: "Watch: quality by track record", body: "Each Watch now shows whether the setup has a good track record or is weak, based on volatility and the chance of price reaching the level. On a weak one, the alert only tells you price got there, with no entry plan." },
       newTickrify: { title: "The new Tickrify", body: "What changed on December 9 and 10, in short. Each block opens the screen." },

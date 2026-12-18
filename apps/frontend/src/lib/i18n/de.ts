@@ -1478,6 +1478,27 @@ export default {
     journeyLabel: "Verlauf",
     journey: { watching: "Beobachtet", reached: "Kurs erreicht", rechecked: "Neu geprüft", entered: "Eingestiegen", skipped: "Ausgelassen", invalidated: "Ungültig", expired: "Abgelaufen" },
   },
+  /** Zonas fortes e cenarios (zone-scenarios.ts no backend): texto por cima da decisao. */
+  zones: {
+    title: 'Starke Zonen',
+    range: '{low} bis {high}',
+    side: { above: 'über dem Kurs', below: 'unter dem Kurs', at: 'der Kurs liegt darin' },
+    ifReaches: 'Wenn der Kurs {zone} erreicht',
+    reaction: 'Er reagiert an der Zone',
+    breakout: 'Er bricht durch',
+    confirms: 'Was es bestätigen würde:',
+    planLabel: 'Mit dem aktuellen Plan:',
+    plan: {
+      behindReaction: 'Stützt den aktuellen Plan. Folge Auslöser und Stop wie festgelegt.',
+      behindBreakout: 'Spricht gegen den aktuellen Plan: nicht einsteigen, und wenn du drin bist, den Stop respektieren.',
+      aheadReaction: 'Die Bewegung kann hier stocken. Führe die Position, wie der Plan es sagt.',
+      aheadBreakout: 'Der Weg zu den Zielen des Plans bleibt offen.',
+      noneReaction: 'Gerade kein Plan. Wenn das passiert, starte vor dem Handeln eine neue Analyse.',
+      noneBreakout: 'Gerade kein Plan. Wenn das passiert, starte vor dem Handeln eine neue Analyse.',
+    },
+    needsHtf: 'Dieser Screenshot zeigt weniger als 3 Tage. Füge einen H4- oder Tages-Screenshot hinzu, um die Zonen der Vortage zu sehen.',
+    note: 'Zonen aus deinen Screenshots gelesen. Es sind Bereiche zum Beobachten, keine Einstiege.',
+  },
   pending: {
     planIf: "Plan, falls der Kurs {level} erreicht: {side} bei {level}, Stop {stop}, Ziel {target} ({r}R).",
     sideBuy: "Kauf",
@@ -1906,6 +1927,7 @@ export default {
       },
     },
     items: {
+      strongZones: { title: "Starke Zonen aus deinen Charts", body: "Die Analyse zeigt jetzt bis zu 3 starke Zonen aus deinem Chart und deinen zusätzlichen Charts, mit dem, was dort passiert ist. Für die nächste Zone siehst du, was eine Reaktion oder einen Ausbruch bestätigen würde und was das für den aktuellen Plan bedeutet. Zeigt der Chart zu wenig Zeit, bittet sie um einen H4- oder Tageschart." },
       watchDirection: { title: "Beobachten mit Richtung und Ergebnis", body: "Ein Beobachten mit Plan zeigt jetzt die Richtung, etwa Kauf im Rücksetzer oder Verkauf im Rücksetzer, mit der Einstiegszone. Wenn das Fenster schließt, siehst du, was passiert ist: ausgelöst und Ziel erreicht, Stop erreicht, Kurs hat die Zone nicht erreicht, Plan aufgehoben, abgelaufen oder zeitlich beendet." },
       watchQuality: { title: "Beobachten: Qualität nach Bilanz", body: "Jedes Beobachten zeigt jetzt, ob das Setup eine gute Bilanz hat oder schwach ist, nach Volatilität und der Chance, dass der Kurs das Niveau erreicht. Bei einem schwachen meldet der Alarm nur, dass der Kurs dort ist, ohne Einstiegsplan." },
       newTickrify: { title: "Das neue Tickrify", body: "Was sich am 9. und 10. Dezember geändert hat, kurz gefasst. Jeder Block öffnet die Ansicht." },

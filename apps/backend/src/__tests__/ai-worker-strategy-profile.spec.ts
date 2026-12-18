@@ -322,6 +322,7 @@ describe('worker/ai.worker.ts — propagacao de strategyProfile pela fila', () =
     } };
     const create = jest.fn().mockResolvedValue({ model: 'test-model', choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(raw) } }] });
     adapter.visionModel = new OpenAiVisionModel({ chat: { completions: { create } } });
+    adapter.readZones = jest.fn().mockResolvedValue(null);
     adapter.buildMarketEnrichment = jest.fn().mockResolvedValue({
       block: 'SYNTHETIC CONTEXT', assetClass: 'forex', marketContext: 'injected', calendar: 'no_events_returned', candles: 'injected',
       stats: { v: 1, symbol: 'EURUSD', interval: '1h', coverage: 'injected', numbers: {
@@ -387,6 +388,7 @@ describe('worker/ai.worker.ts — propagacao de strategyProfile pela fila', () =
     } };
     const create = jest.fn().mockResolvedValue({ model: 'test-model', choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(raw) } }] });
     adapter.visionModel = new OpenAiVisionModel({ chat: { completions: { create } } });
+    adapter.readZones = jest.fn().mockResolvedValue(null);
     adapter.buildMarketEnrichment = jest.fn().mockResolvedValue({
       block: 'SYNTHETIC CONTEXT', assetClass: 'crypto', marketContext: 'injected', calendar: 'no_events_returned', candles: 'injected',
       stats: { v: 1, symbol: 'BTCUSDT', interval: '1h', coverage: 'injected', numbers: {

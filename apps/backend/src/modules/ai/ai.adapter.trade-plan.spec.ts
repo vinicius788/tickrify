@@ -68,6 +68,8 @@ describe('AIAdapter trade-plan integrity', () => {
   beforeEach(() => {
     // Sem simbolo lido: sem REAL DATA e sem a chamada extra de leitura do simbolo.
     jest.spyOn(AIAdapter.prototype as any, 'extractSymbol').mockResolvedValue(null);
+    // Zonas e cenarios: chamada a parte (zone-scenarios.ts), fora das respostas em ordem destes testes.
+    jest.spyOn(AIAdapter.prototype, 'readZones').mockResolvedValue(null);
     process.env.ENABLE_NEWS_GUARD = 'false';
   });
   afterEach(() => jest.restoreAllMocks());
@@ -426,6 +428,40 @@ describe('AIAdapter trade-plan integrity', () => {
     expect(result.engineMeta?.modelMs).toBeGreaterThanOrEqual(0);
   });
 
+  it('zonas e cenarios: so texto novo, a decisao e o que o worker grava ficam iguais', async () => {
+    const run = async (zones: unknown) => {
+      const adapter = new AIAdapter();
+      (AIAdapter.prototype.readZones as jest.Mock).mockResolvedValue(zones);
+      const create = jest.fn().mockResolvedValue(responseFor(110));
+      withFakeOpenAi(adapter, create);
+      withRealCandles(adapter);
+      const result = await adapter.analyzeImage('data:image/png;base64,AA==', 'prompt', 'quick');
+      return { result, calls: create.mock.calls.length };
+    };
+    const read = {
+      charts: [{ chart: 1, top: 102, bottom: 98, spanDays: 1 }],
+      lastPrice: 100,
+      zones: [{ chart: 1, low: 99, high: 99.4, position: 'below', what: 'strong buying 3 days ago', reaction: 'long lower wick and a close back above', breakout: 'full candle closing below' }, { chart: 1, low: 90, high: 91, position: 'below', what: 'out of view', reaction: 'x', breakout: 'y' }],
+    };
+    const without = await run(null);
+    const withZones = await run({ raw: read, ms: 10, costUsd: 0.001, model: 'claude-haiku-5-5' });
+    const strip = (r: any) => {
+      const { zoneScenarios: _z, observation: _o, engineMeta, rawResponse, ...rest } = r;
+      const { zoneScenarios: _rz, ...raw } = rawResponse;
+      const { modelMs: _m, parseMs: _p, validationMs: _v, groundingMs: _g, readers, ...meta } = engineMeta;
+      return { ...rest, raw, meta, readers: readers.map(({ ms: _ms, ...x }: any) => x) };
+    };
+    expect(strip(withZones.result)).toEqual(strip(without.result));
+    expect(withZones.calls).toBe(without.calls);
+    expect(without.result.zoneScenarios).toBeUndefined();
+    expect(withZones.result.zoneScenarios).toEqual({
+      zones: [{ low: 99, high: 99.4, side: 'below', what: 'strong buying 3 days ago', chart: 1 }],
+      nearest: { reaction: 'long lower wick and a close back above', breakout: 'full candle closing below', plan: 'behind' },
+      needsHigherTimeframe: true,
+    });
+    expect((withZones.result.rawResponse as any).zoneScenarios).toEqual(withZones.result.zoneScenarios);
+  });
+
   it('keeps a BUY whose stop sits before the invalidation level and only flags it (measure-only rule)', async () => {
     const adapter = new AIAdapter();
     withFakeOpenAi(adapter, jest.fn().mockResolvedValue(responseFor(110, { invalidationLevel: 94 })));
@@ -530,6 +566,8 @@ describe('AIAdapter currentPrice no parser (caracterizacao)', () => {
   beforeEach(() => {
     // Sem simbolo lido: sem REAL DATA e sem a chamada extra de leitura do simbolo.
     jest.spyOn(AIAdapter.prototype as any, 'extractSymbol').mockResolvedValue(null);
+    // Zonas e cenarios: chamada a parte (zone-scenarios.ts), fora das respostas em ordem destes testes.
+    jest.spyOn(AIAdapter.prototype, 'readZones').mockResolvedValue(null);
     process.env.ENABLE_NEWS_GUARD = 'false';
   });
   afterEach(() => jest.restoreAllMocks());
@@ -636,6 +674,8 @@ describe('AIAdapter provider comparison (AI_COMPARE_PROVIDERS)', () => {
   beforeEach(() => {
     // Sem simbolo lido: sem REAL DATA e sem a chamada extra de leitura do simbolo.
     jest.spyOn(AIAdapter.prototype as any, 'extractSymbol').mockResolvedValue(null);
+    // Zonas e cenarios: chamada a parte (zone-scenarios.ts), fora das respostas em ordem destes testes.
+    jest.spyOn(AIAdapter.prototype, 'readZones').mockResolvedValue(null);
     process.env.ENABLE_NEWS_GUARD = 'false';
   });
   afterEach(() => {
@@ -827,10 +867,14 @@ describe('AIAdapter Deep P1 regressions', () => {
     saved = keys.map((key) => process.env[key]);
     process.env.ENABLE_RR_GUARD = 'true';
     process.env.ENABLE_NEWS_GUARD = 'false';
+    jest.spyOn(AIAdapter.prototype, 'readZones').mockResolvedValue(null);
   });
-  afterEach(() => keys.forEach((key, i) => {
-    if (saved[i] === undefined) delete process.env[key]; else process.env[key] = saved[i];
-  }));
+  afterEach(() => {
+    jest.restoreAllMocks();
+    keys.forEach((key, i) => {
+      if (saved[i] === undefined) delete process.env[key]; else process.env[key] = saved[i];
+    });
+  });
 
   it.each(['injected', 'unavailable', 'error', 'disabled'] as const)(
     'preserves scaled prices and rejects non-charts in Deep with enrichment %s', async (mode) => {

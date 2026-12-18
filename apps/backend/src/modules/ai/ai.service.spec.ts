@@ -511,6 +511,7 @@ describe('AiService access enforcement', () => {
       (adapter as any).visionModel = new OpenAiVisionModel({ chat: { completions: { create } } } as any);
       (adapter as any).buildMarketEnrichment = jest.fn().mockResolvedValue(grounding);
       (adapter as any).buildQuickGrounding = jest.fn().mockResolvedValue(grounding);
+      (adapter as any).readZones = jest.fn().mockResolvedValue(null);
       (service as any).aiAdapter = adapter;
       (service as any).getSignedImageUrl = jest.fn().mockResolvedValue(null);
       (service as any).getOutcomeById = jest.fn().mockResolvedValue(null);

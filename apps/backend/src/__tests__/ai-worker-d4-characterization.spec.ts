@@ -249,6 +249,7 @@ describe('worker + adapter real: uma decisao autoritativa (D4)', () => {
     // Esta fixture modela a analise principal, sem uma resposta auxiliar de simbolo:
     // o grounding entrega direto as velas reais do cenario.
     jest.spyOn(AIAdapter.prototype as any, 'extractSymbol').mockResolvedValue(null);
+    jest.spyOn(AIAdapter.prototype, 'readZones').mockResolvedValue(null);
     const market = () => marketFor((globalThis as any).__market ?? 'long');
     jest.spyOn(AIAdapter.prototype as any, 'buildQuickGrounding').mockImplementation(async () => market());
     jest.spyOn(AIAdapter.prototype as any, 'buildMarketEnrichment').mockImplementation(async () => ({ ...market(), calendar: 'not_attempted' }));

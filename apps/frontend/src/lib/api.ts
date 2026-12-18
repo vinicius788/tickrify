@@ -246,6 +246,8 @@ export interface AIAnalysisResponse {
     targetMoved?: boolean;
     /** NO_TRADE com REAL DATA: os dois lados do preco, pelo codigo; ausente em analise antiga. */
     levelMap?: LevelMap | null;
+    /** Zonas fortes dos prints e os dois cenarios da mais proxima (18/12/2026); ausente em analise antiga. */
+    zoneScenarios?: ZoneScenarios | null;
     /** NO_TRADE em que o validador recusou o plano do modelo: o preco que a IA marcou. */
     aiLevel?: AiLevel | null;
     /** Mudancas de estado escritas pelo codigo; analises muito antigas guardam so o texto. */
@@ -469,6 +471,21 @@ export interface LevelMapSide {
   atr: number;
   next: number | null;
   nextAtr: number | null;
+}
+
+export interface StrongZone {
+  low: number;
+  high: number;
+  side: 'above' | 'below' | 'at';
+  what: string;
+  chart: number;
+}
+
+/** Texto por cima da decisao (zone-scenarios.ts no backend); nunca muda o plano. */
+export interface ZoneScenarios {
+  zones: StrongZone[];
+  nearest: { reaction: string; breakout: string; plan: 'behind' | 'ahead' | 'none' } | null;
+  needsHigherTimeframe: boolean;
 }
 
 export interface LevelMap {

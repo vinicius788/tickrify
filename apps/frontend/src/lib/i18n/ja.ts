@@ -1478,6 +1478,27 @@ export default {
     journeyLabel: "経過",
     journey: { watching: "監視中", reached: "価格到達", rechecked: "再分析済み", entered: "エントリー", skipped: "見送り", invalidated: "無効", expired: "期限切れ" },
   },
+  /** Zonas fortes e cenarios (zone-scenarios.ts no backend): texto por cima da decisao. */
+  zones: {
+    title: '強いゾーン',
+    range: '{low}〜{high}',
+    side: { above: '価格の上', below: '価格の下', at: '価格がゾーン内' },
+    ifReaches: '価格が{zone}に到達したら',
+    reaction: 'ゾーンで反応する',
+    breakout: 'ゾーンを抜ける',
+    confirms: '確認材料:',
+    planLabel: '現在のプランでは:',
+    plan: {
+      behindReaction: '現在のプランを支えます。トリガーとストップは書かれたとおりに。',
+      behindBreakout: '現在のプランに反します。エントリーせず、保有中ならストップを守ってください。',
+      aheadReaction: '値動きがここで止まる可能性があります。プランどおりにポジションを管理してください。',
+      aheadBreakout: 'プランの目標までの道は開いたままです。',
+      noneReaction: '現在プランはありません。そうなったら、行動する前に新しい分析を実行してください。',
+      noneBreakout: '現在プランはありません。そうなったら、行動する前に新しい分析を実行してください。',
+    },
+    needsHtf: 'このチャートは3日未満しか表示していません。前の日のゾーンを見るには、4時間足か日足のチャートも追加してください。',
+    note: 'あなたのチャートから読み取ったゾーンです。エントリーではなく、注目するエリアです。',
+  },
   pending: {
     planIf: "価格が{level}に達した場合のプラン: {level}で{side}、ストップ {stop}、ターゲット {target} ({r}R)。",
     sideBuy: "買い",
@@ -1906,6 +1927,7 @@ export default {
       },
     },
     items: {
+      strongZones: { title: "チャートから強いゾーン", body: "分析は、メインのチャートと追加のチャートから読み取った強いゾーンを最大3つ、そこで何が起きたかと一緒に表示します。最も近いゾーンについては、反発やブレイクを確認する条件と、今のプランへの意味がわかります。チャートの期間が短すぎる場合は、H4または日足のチャートを求めます。" },
       watchDirection: { title: "監視に方向と結果を表示", body: "プランのある監視は、押し目で買い、戻りで売りのように方向とエントリーゾーンを表示します。期間が終わると結果がわかります：発動して目標に到達、ストップに到達、価格はゾーンに届かず、プラン取り消し、期限切れ、時間切れで終了。" },
       watchQuality: { title: "監視: 過去の実績による質", body: "各監視に、ボラティリティと価格が水準に届く確率から、実績の良いセットアップか弱いセットアップかを表示します。弱い場合、アラートは価格が届いたことだけを知らせ、エントリー計画は付きません。" },
       newTickrify: { title: "新しいTickrify", body: "12月9日と10日の変更点をまとめました。各ブロックから画面を開けます。" },

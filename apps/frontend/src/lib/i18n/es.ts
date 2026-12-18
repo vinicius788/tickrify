@@ -1478,6 +1478,27 @@ export default {
     journeyLabel: "Recorrido",
     journey: { watching: "Vigilando", reached: "El precio llegó", rechecked: "Reanalizado", entered: "Entró", skipped: "Omitido", invalidated: "Invalidado", expired: "Expiró" },
   },
+  /** Zonas fortes e cenarios (zone-scenarios.ts no backend): texto por cima da decisao. */
+  zones: {
+    title: 'Zonas fuertes',
+    range: '{low} a {high}',
+    side: { above: 'por encima del precio', below: 'por debajo del precio', at: 'el precio está dentro' },
+    ifReaches: 'Si llega a la zona {zone}',
+    reaction: 'Reacciona en la zona',
+    breakout: 'Rompe la zona',
+    confirms: 'Qué lo confirmaría:',
+    planLabel: 'Con el plan actual:',
+    plan: {
+      behindReaction: 'Refuerza el plan actual. Sigue el disparador y el stop tal como están.',
+      behindBreakout: 'Va en contra del plan actual: no entres y, si ya entraste, respeta el stop.',
+      aheadReaction: 'El movimiento puede frenarse aquí. Gestiona la posición como indica el plan.',
+      aheadBreakout: 'El camino hacia los objetivos del plan sigue abierto.',
+      noneReaction: 'Sin plan ahora. Si esto ocurre, haz un nuevo análisis antes de actuar.',
+      noneBreakout: 'Sin plan ahora. Si esto ocurre, haz un nuevo análisis antes de actuar.',
+    },
+    needsHtf: 'Este gráfico muestra menos de 3 días. Añade una captura del H4 o del diario para ver las zonas de los días anteriores.',
+    note: 'Zonas leídas en tus capturas. Son áreas para observar, no entradas.',
+  },
   pending: {
     planIf: "Plan si el precio llega a {level}: {side} en {level}, stop {stop}, objetivo {target} ({r}R).",
     sideBuy: "compra",
@@ -1906,6 +1927,7 @@ export default {
       },
     },
     items: {
+      strongZones: { title: "Zonas fuertes de tus gráficos", body: "El análisis ahora muestra hasta 3 zonas fuertes leídas en tu gráfico y en los gráficos extra, con lo que pasó allí. Para la zona más cercana, ves qué confirmaría una reacción o una ruptura y qué significa para el plan actual. Si el gráfico muestra poco tiempo, pide un gráfico de H4 o diario." },
       watchDirection: { title: "Vigilar con dirección y resultado", body: "Un Vigilar con plan ahora muestra la dirección, como Compra en retroceso o Venta en retroceso, con la zona de entrada. Cuando cierra la ventana, ves qué pasó: se activó y tocó el objetivo, tocó el stop, el precio no llegó a la zona, plan cancelado, expiró o cerró por tiempo." },
       watchQuality: { title: "Vigilar: calidad por el historial", body: "Cada Vigilar ahora muestra si el setup tiene buen historial o es débil, por la volatilidad y la probabilidad de que el precio llegue al nivel. En el débil, la alerta solo avisa que el precio llegó, sin plan de entrada." },
       newTickrify: { title: "El nuevo Tickrify", body: "Lo que cambió el 9 y 10 de diciembre, en resumen. Cada bloque abre la pantalla." },

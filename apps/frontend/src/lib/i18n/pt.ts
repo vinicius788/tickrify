@@ -1489,6 +1489,27 @@ export default {
     journeyLabel: "Jornada",
     journey: { watching: "Vigiando", reached: "Preço chegou", rechecked: "Reanalisado", entered: "Entrou", skipped: "Pulou", invalidated: "Invalidado", expired: "Expirou" },
   },
+  /** Zonas fortes e cenarios (zone-scenarios.ts no backend): texto por cima da decisao. */
+  zones: {
+    title: 'Zonas fortes',
+    range: '{low} a {high}',
+    side: { above: 'acima do preço', below: 'abaixo do preço', at: 'o preço está dentro' },
+    ifReaches: 'Se chegar na zona {zone}',
+    reaction: 'Reage na zona',
+    breakout: 'Rompe a zona',
+    confirms: 'O que confirmaria:',
+    planLabel: 'Com o plano atual:',
+    plan: {
+      behindReaction: 'Reforça o plano atual. Siga o gatilho e o stop como estão.',
+      behindBreakout: 'Vai contra o plano atual: não entre e, se já entrou, respeite o stop.',
+      aheadReaction: 'O movimento pode travar aqui. Conduza a posição como o plano diz.',
+      aheadBreakout: 'O caminho até os alvos do plano continua aberto.',
+      noneReaction: 'Sem plano agora. Se isso acontecer, faça uma nova análise antes de agir.',
+      noneBreakout: 'Sem plano agora. Se isso acontecer, faça uma nova análise antes de agir.',
+    },
+    needsHtf: 'Este print mostra menos de 3 dias. Envie também um print do H4 ou do diário para ver as zonas dos dias anteriores.',
+    note: 'Zonas lidas nos seus prints. São áreas para observar, não entradas.',
+  },
   pending: {
     planIf: "Plano se o preço chegar a {level}: {side} em {level}, stop {stop}, alvo {target} ({r}R).",
     sideBuy: "compra",
@@ -1920,6 +1941,7 @@ export default {
       },
     },
     items: {
+      strongZones: { title: "Zonas fortes dos seus prints", body: "A análise agora mostra até 3 zonas fortes lidas no seu print e nos prints extras, com o que aconteceu ali. Para a zona mais próxima, você vê o que confirmaria uma reação ou um rompimento e o que isso significa para o plano atual. Se o print mostrar pouco tempo, ela pede um print do H4 ou do diário." },
       watchDirection: { title: "Observar com direção e resultado", body: "Um Observar com plano agora mostra a direção, como Compra no recuo ou Venda no recuo, com a zona de entrada. Quando a janela fecha, você vê o que aconteceu: ativou e bateu o alvo, bateu o stop, o preço não chegou na zona, plano cancelado, expirou ou saiu no tempo." },
       watchQuality: { title: "Observar: qualidade pelo histórico", body: "Cada Observar agora mostra se o setup tem bom histórico ou é fraco, pela volatilidade e pela chance de o preço chegar no nível. No fraco, o alerta avisa só que o preço chegou, sem plano de entrada." },
       newTickrify: { title: "O novo Tickrify", body: "O que mudou em 9 e 10 de dezembro, em resumo. Cada bloco abre a tela." },

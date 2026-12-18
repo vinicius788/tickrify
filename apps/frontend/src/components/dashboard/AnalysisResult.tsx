@@ -25,7 +25,7 @@ import { CopyPrice } from './CopyPrice';
 import { ASK_ANALYSIS_EVENT } from './AnalysisQuestions';
 import { breakevenWinRate, readerVetoLabel } from '@/lib/trading-ui';
 import { WherePriceIs, type ReadModeData } from './ReadModePanel';
-import { LevelMapCard, MapAlertButton, WatchOpenStatus, WatchOpenStatusLive } from './PendingLevels';
+import { LevelMapCard, MapAlertButton, readZoneScenarios, StrongZonesCard, WatchOpenStatus, WatchOpenStatusLive } from './PendingLevels';
 import { ShareComposerButton } from './ShareCard';
 import type { ClosedTrade, ReadShareData } from '@/lib/share-card';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -1043,6 +1043,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
     noTradeReason: typeof engineContract.no_trade_reason === 'string' ? messageText(t, language, engineContract.no_trade_reason_code, engineContract.no_trade_reason_params, engineContract.no_trade_reason) : readReason || null,
   };
 
+  const zoneScenarios = readZoneScenarios(fullResponse.zoneScenarios);
   const shareData: ReadShareData = {
     symbol,
     timeframe,
@@ -1055,6 +1056,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
     trendStrength: trendStrength === 'strong' || trendStrength === 'moderate' || trendStrength === 'weak' ? trendStrength : null,
     date: timestamp,
     watchPlan: watchLabel ? { label: watchLabel, status: watchStatus } : null,
+    zone: zoneScenarios?.zones[0]?.side ?? null,
   };
 
   // Perfil de risco da conta nesta analise (so quando o motor gravou e nao e o padrao).
@@ -1912,6 +1914,8 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
             />
           ) : null}
           {quickTop && !phoneTop ? quickTopSection : null}
+          {/* Zonas fortes e cenarios: logo abaixo do topo (etiqueta e topo curto), sem empurrar o topo. */}
+          {zoneScenarios ? <StrongZonesCard key="zones" data={zoneScenarios} formatPrice={formatPrice} /> : null}
           {sideInMain ? (
             <div key="quick-side" data-testid="quick-side" className="grid gap-3.5 empty:hidden lg:grid-cols-2 lg:items-start">{asideContent}</div>
           ) : null}

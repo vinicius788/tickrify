@@ -67,6 +67,7 @@ import {
 } from './vision-model';
 import { BROKEN_PLAN_RULES, validateTradePlan, type TradePlanRule } from '../../common/utils/trade-plan-validator';
 import { PRICE_AXIS_PROMPT, PRICE_AXIS_SCHEMA, sanitizePriceAxis, type PriceAxis } from './price-axis';
+import { buildZoneScenarios, ZONES_SCHEMA, zonesPrompt, type ZoneScenarios } from './zone-scenarios';
 import {
   MANAGEMENT_SCHEMA,
   buildManagementPrompt,
@@ -874,6 +875,16 @@ const STALE_PRINT_NOTE: Record<string, string> = {
   ja: 'このスクリーンショットは古くなっています。撮影後、実際の価格が1 ATR以上動いています。',
 };
 
+/** Nome do idioma de saida que o prompt pediu; English sem a linha. */
+function outputLanguageName(prompt: string): string {
+  const name = prompt.match(/OUTPUT LANGUAGE: ([^\n]+)/)?.[1]?.trim();
+  return name && Object.values(OUTPUT_LANGUAGE_NAMES).includes(name) ? name : 'English';
+}
+
+/** Teto da chamada das zonas e quanto a analise espera por ela depois dos leitores. */
+const ZONES_TIMEOUT_MS = 25_000;
+const ZONES_GRACE_MS = 1_500;
+
 function stalePrintNote(prompt: string): string {
   const name = prompt.match(/OUTPUT LANGUAGE: ([^\n]+)/)?.[1]?.trim();
   const code = Object.keys(OUTPUT_LANGUAGE_NAMES).find((k) => OUTPUT_LANGUAGE_NAMES[k] === name) ?? 'en';
@@ -1544,6 +1555,44 @@ export class AIAdapter {
       return sanitizePriceAxis(JSON.parse(result.content || ''));
     } catch (err) {
       this.logger.warn(`[price-axis] Leitura do eixo falhou: ${err instanceof Error ? err.message : err}`);
+      return null;
+    }
+  }
+
+  /**
+   * Zonas fortes e cenarios (zone-scenarios.ts): leitura separada dos mesmos
+   * prints, no modelo mais barato (Haiku com ANTHROPIC_API_KEY, senao o quick
+   * com esforco low). Nunca derruba a analise: qualquer falha vira null.
+   */
+  async readZones(userContent: VisionContentPart[], langName: string): Promise<{ raw: unknown; ms: number; costUsd: number | null; model: string } | null> {
+    const started = Date.now();
+    try {
+      const primary = (this.visionModel as Partial<FallbackVisionModel>).primary ?? this.visionModel;
+      const cheap = [primary, this.secondaryModel].find((m): m is VisionModel => m?.provider === 'anthropic') ?? primary;
+      const images = userContent.filter((part) => part.type === 'image');
+      const content: VisionContentPart[] = [{ type: 'text', text: zonesPrompt(langName) }];
+      images.forEach((image, i) => content.push({ type: 'text', text: `Chart ${i + 1}${i === 0 ? ' (execution chart)' : ' (higher timeframe)'}:` }, image));
+      const result = await cheap.complete({
+        tier: 'quick',
+        instructions: '',
+        context: [],
+        userContent: content,
+        schemaName: 'strong_zones',
+        schema: ZONES_SCHEMA as unknown as Record<string, unknown>,
+        maxTokens: 6000,
+        reasoningEffort: 'low',
+        sampling: { temperature: 0, topP: 1, seed: 42 },
+        timeoutMs: ZONES_TIMEOUT_MS,
+      });
+      let costUsd: number | null = null;
+      try {
+        const cost = computeCost(result.model, result.usage, 0);
+        costUsd = cost.costUsd;
+        this.logger.log(formatCostLog(result.model, 'zones', cost));
+      } catch { /* medir nunca quebra */ }
+      return { raw: parseJsonFromContent(result.content || ''), ms: Date.now() - started, costUsd, model: result.model };
+    } catch (err) {
+      this.logger.warn(`[zones] Leitura das zonas falhou em ${Date.now() - started}ms: ${err instanceof Error ? err.message.slice(0, 160) : err}`);
       return null;
     }
   }
@@ -2550,7 +2599,7 @@ export class AIAdapter {
         ...(this.secondaryModel ? [{ label: `${this.secondaryModel.provider}-1`, model: this.secondaryModel }] : []),
       ];
       const tReaders = Date.now();
-      const collected = await collectReaders(
+      const readersRun = collectReaders(
         readerModels.map((r) => ({
           label: r.label,
           run: async () => {
@@ -2571,6 +2620,9 @@ export class AIAdapter {
           return { state: d.decision.state, direction: decisionDirection(d.decision) };
         },
       );
+      // Zonas e cenarios: em paralelo com os leitores, depois deles na fila do provedor; nada volta para a decisao.
+      const zonesRun = this.readZones(userContent, outputLanguageName(prompt));
+      const collected = await readersRun;
       const modelMsTotal = Date.now() - tReaders;
       // Decisao com 3 leitores (16/12/2026): todo leitor que respondeu dentro do teto vota.
       const oks = collected.done.filter((d): d is Extract<typeof d, { ok: true }> => d.ok);
@@ -2709,6 +2761,12 @@ export class AIAdapter {
         ...(decision.entryPlan !== undefined ? { entryPlan: decision.entryPlan } : {}),
         ...(decision.codeSummary ? { codeSummary: decision.codeSummary } : {}),
       };
+      // Texto novo por cima da decisao ja tomada (zone-scenarios.ts): espera no maximo ZONES_GRACE_MS a mais.
+      const zonesRead = await withTimeout(zonesRun, ZONES_GRACE_MS, 'zones grace').catch(() => null);
+      const zoneScenarios: ZoneScenarios | null = zonesRead
+        ? buildZoneScenarios(zonesRead.raw, { state: decision.state, direction: decisionDirection(decision) }, presentedAnalysis.currentPrice ?? null)
+        : null;
+      this.logger.log(`[zones] ${zonesRead ? `ms=${zonesRead.ms} model=${zonesRead.model} kept=${zoneScenarios?.zones.length ?? 0} htf=${zoneScenarios?.needsHigherTimeframe ? 1 : 0}` : 'none'}`);
       const observation = safeObserve({ ...parsed, recommendation, confidence, analysis: presentedAnalysis }, 'adapter', run.rawDiagnostic);
       logObservation(observation, m => this.logger.log(m));
       return {
@@ -2717,6 +2775,7 @@ export class AIAdapter {
         ...signal,
         bias: shown.parsed.analysis.marketStructure.bias,
         confidence,
+        ...(zoneScenarios ? { zoneScenarios } : {}),
         reasoning: presentedAnalysis.reasoning,
         analysis: presentedAnalysis,
         evidence: {
@@ -2737,6 +2796,7 @@ export class AIAdapter {
           recommendation: wireRecommendation,
           confidence,
           ...signal,
+          ...(zoneScenarios ? { zoneScenarios } : {}),
           analysis: presentedAnalysis,
         },
         rawContent: content,

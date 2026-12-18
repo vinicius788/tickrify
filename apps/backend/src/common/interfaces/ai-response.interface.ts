@@ -8,6 +8,7 @@ import type { PriceLocation, ProfileOutcome, RejectedPlan, SignalDecisionResult,
 import type { WatchPlan } from '../utils/plan-engine';
 import type { AiLevel, LevelMap } from '../utils/level-map';
 import type { ProviderComparison } from '../../modules/ai/vision-model';
+import type { ZoneScenarios } from '../../modules/ai/zone-scenarios';
 
 export interface AnalysisEvidence {
   version: 1;
@@ -42,6 +43,8 @@ export interface AIAnalysisResponse {
   watchLevels: EntryLevels | null;
   /** NO_TRADE com REAL DATA: niveis dos dois lados do preco (level-map.ts); null fora disso. */
   levelMap: LevelMap | null;
+  /** Zonas fortes e os dois cenarios da mais proxima (zone-scenarios.ts); so texto, depois da decisao. */
+  zoneScenarios?: ZoneScenarios;
   /** NO_TRADE em que o validador recusou o plano do modelo: o preco que a IA marcou, so para a tela. */
   aiLevel?: AiLevel | null;
   /** Cada mudanca de estado com o motivo, escrita pelo codigo (nunca pelo modelo). */

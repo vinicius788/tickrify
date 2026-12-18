@@ -197,6 +197,8 @@ export interface ReadShareData {
   date: Date;
   /** WATCH: a direcao do plano e o status (aberto ou o desfecho gravado). Nunca preco (regra 1). */
   watchPlan?: { label: WatchPlanLabel; status: WatchPlanStatus | null } | null;
+  /** Zona forte mais proxima: so o lado do preco, nunca o preco (regra 1). */
+  zone?: 'above' | 'below' | 'at' | null;
 }
 
 export function publicScenario(scenario: string): 'BULLISH' | 'BEARISH' | 'NEUTRAL' {
@@ -221,6 +223,12 @@ const READ_STATUS: Record<SignalStateCanonical, string> = {
   ARMED: 'Setup identified, entry pending',
   WATCH: 'Area marked to watch',
   NO_TRADE: 'No trade right now',
+};
+
+const ZONE_CHIP: Record<'above' | 'below' | 'at', string> = {
+  above: 'Strong zone above price',
+  below: 'Strong zone below price',
+  at: 'Price at a strong zone',
 };
 
 const STATE_LINE: Record<SignalStateCanonical, string> = {
@@ -273,6 +281,7 @@ export function buildReadShareText(data: ReadShareData, referralCode?: string | 
   return [
     `${data.symbol} ${data.timeframe}: the AI read ${scenario} and ${plan}.`,
     '',
+    ...(data.zone ? ['It also marked a strong zone from my charts and what would confirm a reaction or a break there.'] : []),
     'Not a signal, a second read before I commit. Its real hit rate is published:',
     withRef('https://tickrify.com/accuracy?utm_source=x&utm_medium=social&utm_campaign=share_card', referralCode),
   ].join('\n');
@@ -1253,6 +1262,7 @@ function readComposerView(model: ComposerModel, data: ReadShareData): ComposerVi
   const statusChips = plan
     ? [en.pending.planLabel[plan.label], ...(plan.label !== 'wait' && plan.status ? [en.pending.planStatus[plan.status]] : [])]
     : [READ_STATUS[data.state] ?? READ_STATUS.NO_TRADE];
+  const zoneChip = data.zone ? [ZONE_CHIP[data.zone]] : [];
   return {
     headline: model.showHeadline && headline ? headline : null,
     subline: label,
@@ -1261,7 +1271,7 @@ function readComposerView(model: ComposerModel, data: ReadShareData): ComposerVi
     big,
     count: null,
     positive: big !== 'BEARISH',
-    chips: [...statusChips.map((label) => ({ label, tone: 'plain' as const })), ...(formatCardDate(data.date) ? [{ label: formatCardDate(data.date) as string, tone: 'plain' as const }] : [])],
+    chips: [...[...statusChips, ...zoneChip].map((label) => ({ label, tone: 'plain' as const })), ...(formatCardDate(data.date) ? [{ label: formatCardDate(data.date) as string, tone: 'plain' as const }] : [])],
     code: model.showCode ? { code: validCode, url: validCode ? `tickrify.com/?ref=${validCode.toLowerCase()}` : 'tickrify.com' } : null,
     sentence: readCardSentence(data),
     footerUrl: 'tickrify.com/accuracy',

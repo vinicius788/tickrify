@@ -5,7 +5,7 @@ import { useToast } from '@/hooks/use-toast';
 import { track } from '@/lib/analytics';
 import { formatAssetPrice } from '@/lib/trading-ui';
 import { PriceTemplate } from './CopyPrice';
-import { APIError, type AiLevel, type LevelMap, type LevelMapSide, type WatchSummary } from '@/lib/api';
+import { APIError, type AiLevel, type LevelMap, type LevelMapSide, type StrongZone, type WatchSummary, type ZoneScenarios } from '@/lib/api';
 import {
   formatAlertLevel,
   formatTimeLeft,
@@ -374,6 +374,75 @@ export function LevelMapCard({
         ))}
       </ul>
       <p className="mt-3 text-xs leading-relaxed text-[var(--text-secondary)]">{p.levelMapNote}</p>
+    </section>
+  );
+}
+
+/** Valida o campo gravado: analise antiga (sem o campo) ou campo estranho nao mostra nada. */
+export function readZoneScenarios(value: unknown): ZoneScenarios | null {
+  if (!value || typeof value !== 'object') return null;
+  const v = value as Partial<ZoneScenarios>;
+  const zones = Array.isArray(v.zones)
+    ? v.zones.filter((z): z is StrongZone => !!z && Number.isFinite(z.low) && Number.isFinite(z.high) && typeof z.what === 'string' && (z.side === 'above' || z.side === 'below' || z.side === 'at'))
+    : [];
+  const n = v.nearest;
+  const nearest = zones.length && n && typeof n.reaction === 'string' && typeof n.breakout === 'string' && (n.plan === 'behind' || n.plan === 'ahead' || n.plan === 'none') ? n : null;
+  const needsHigherTimeframe = v.needsHigherTimeframe === true;
+  return zones.length || needsHigherTimeframe ? { zones, nearest, needsHigherTimeframe } : null;
+}
+
+/** Zonas fortes e "Se chegar na zona" (18/12/2026): so texto por cima da decisao, sem acao. */
+export function StrongZonesCard({ data, formatPrice }: { data: ZoneScenarios; formatPrice: (value: number) => string }) {
+  const { t } = useLanguage();
+  const z = t.zones;
+  const price = (v: number) => formatPrice(v).replace(/ /g, '\u00a0');
+  const range = (zone: StrongZone) => (zone.low === zone.high ? price(zone.low) : z.range.replace('{low}', price(zone.low)).replace('{high}', price(zone.high)));
+  const first = data.zones[0];
+  const nearest = data.nearest;
+  const scenario = (key: 'reaction' | 'breakout', text: string) => (
+    <div key={key} data-testid={`zone-${key}`} className="rounded-xl bg-[var(--fill-2)] p-3">
+      <p className="text-[13px] font-semibold text-[var(--text-primary)]">{z[key]}</p>
+      <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-secondary)]">
+        <span key="label" className="font-medium text-[var(--text-primary)]">{z.confirms}</span>
+        <span key="text">{` ${text}`}</span>
+      </p>
+      <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--text-secondary)]">
+        <span key="label" className="font-medium text-[var(--text-primary)]">{z.planLabel}</span>
+        <span key="text">{` ${z.plan[`${nearest?.plan ?? 'none'}${key === 'reaction' ? 'Reaction' : 'Breakout'}`]}`}</span>
+      </p>
+    </div>
+  );
+  return (
+    <section data-testid="strong-zones" className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-[18px]">
+      {data.zones.length ? (
+        <div key="zones">
+          <h3 className="text-[11px] font-medium text-[var(--text-secondary)]">{z.title}</h3>
+          <ul className="mt-2 flex flex-col gap-2">
+            {data.zones.map((zone) => (
+              <li key={`${zone.low}-${zone.high}`} data-testid="strong-zone" className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-3">
+                <span className="whitespace-nowrap tabular-nums text-sm font-semibold text-[var(--text-primary)]">{range(zone)}</span>
+                <span className="text-sm leading-relaxed text-[var(--text-secondary)]">
+                  <span key="what">{zone.what}</span>
+                  <span key="side" className="text-[var(--text-faint)]">{` · ${z.side[zone.side]}`}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {first && nearest ? (
+        <div key="nearest" data-testid="zone-scenarios" className="mt-3.5 border-t border-[var(--border-subtle)] pt-3.5">
+          <h3 className="tabular-nums text-[11px] font-medium text-[var(--text-secondary)]">{z.ifReaches.replace('{zone}', range(first))}</h3>
+          <div className="mt-2 grid gap-2.5 sm:grid-cols-2">
+            {scenario('reaction', nearest.reaction)}
+            {scenario('breakout', nearest.breakout)}
+          </div>
+        </div>
+      ) : null}
+      {data.needsHigherTimeframe ? (
+        <p key="htf" data-testid="zone-needs-htf" className={`${data.zones.length ? 'mt-3' : ''} text-[13px] leading-relaxed text-[var(--text-secondary)]`}>{z.needsHtf}</p>
+      ) : null}
+      {data.zones.length ? <p key="note" className="mt-3 text-xs leading-relaxed text-[var(--text-faint)]">{z.note}</p> : null}
     </section>
   );
 }

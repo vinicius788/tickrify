@@ -1378,6 +1378,10 @@ async function processAnalysis(job: Job<JobData>) {
         ...(aiSource && typeof aiSource === 'object' && 'evidence' in aiSource && aiSource.evidence
           ? { evidence: aiSource.evidence }
           : {}),
+        // Zonas e cenarios (zone-scenarios.ts): so texto por cima da decisao, como o adapter entregou.
+        ...(aiSource && typeof aiSource === 'object' && 'zoneScenarios' in aiSource && aiSource.zoneScenarios
+          ? { zoneScenarios: aiSource.zoneScenarios }
+          : {}),
         ...strategyFitFields(aiSource),
         displayMessages: sourcePayload && typeof sourcePayload === 'object' && 'displayMessages' in sourcePayload
           ? sourcePayload.displayMessages : {},
