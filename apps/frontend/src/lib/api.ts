@@ -1344,7 +1344,7 @@ class APIClient {
     if (payload.imageFile) form.append('image', payload.imageFile);
     if (payload.base64Image) form.append('base64Image', payload.base64Image);
     if (payload.hintSymbol) form.append('hintSymbol', payload.hintSymbol);
-    return this.tradesCall<{ symbol: string | null; matches: OpenTrade[]; recent?: RecentSameAsset[] }>('/match', { method: 'POST', body: form }, token, getFreshToken);
+    return this.tradesCall<{ symbol: string | null; recent?: RecentSameAsset[] }>('/match', { method: 'POST', body: form }, token, getFreshToken);
   }
 
   async getStrategy(

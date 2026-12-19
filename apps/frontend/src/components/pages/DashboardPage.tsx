@@ -80,6 +80,8 @@ import AgendaPage, { AgendaStrip } from "../dashboard/AgendaPage";
 import SetupPage from "../dashboard/SetupPage";
 import TradePanel from "../dashboard/TradePanel";
 import { displayAsset, tradeQueryKey, type OpenTrade, type RecentSameAsset, type TradeCloseReason } from "@/lib/api";
+import OpenTradeBanner from "@/components/dashboard/OpenTradeBanner";
+import { dismissOpenTradeBanner, dismissedOpenTradeBanners, openTradeToAsk } from "@/lib/open-trade";
 import { SETUP_ID_PATTERN, formatSetupDay, useExpiryClock, isWatchOpen, useAlertActions, useAlertTabTitle, useSetupActions, useSetupAlerts, useSetupVersions, useReachedAlerts, useWatchAssets, usePreviousSetupPrint } from "@/lib/setups";
 import { useChatThread } from "@/lib/support-chat";
 import MarketChatPage from "@/components/dashboard/MarketChat";
@@ -276,14 +278,6 @@ function loadViewedSamples(): Set<SampleKind> {
 const MAX_IMAGE_FILE_SIZE = 10 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp']);
 
-/** Mesmo ativo, sem o prefixo da corretora e sem separador (FX:XAUUSD = XAU/USD). */
-function sameAssetName(a: string | null | undefined, b: string | null | undefined): boolean {
-  const norm = (v: string | null | undefined) =>
-    displayAsset(v).toUpperCase().replace(/(\.P|PERP)$/, '').replace(/[^A-Z0-9]/g, '');
-  const x = norm(a);
-  return x !== 'NA' && x !== '' && x === norm(b);
-}
-
 const DashboardPage = () => {
   const navigate = useNavigate();
   const { t, language, setLanguage } = useLanguage();
@@ -455,19 +449,16 @@ const DashboardPage = () => {
   const [verdictSnoozed, setVerdictSnoozed] = useState<boolean>(isVerdictPromptSnoozed);
   // Linha do "trades still open" aberta pelo "Mark result" (as mesmas opcoes de antes).
   const [chaseOpen, setChaseOpen] = useState<string | null>(null);
-  // Grafico novo com operacao aberta do mesmo ativo: perguntar antes de analisar
-  // (estado da operacao, 13/10/2026). `step` = qual pergunta esta na tela.
-  // Grafico novo com operacao aberta e/ou analise recente do MESMO ativo (01/12/2026):
-  // a pessoa escolhe entre conferir a operacao, atualizar a analise ou comecar do zero.
+  // Grafico novo com analise recente do MESMO ativo (01/12/2026): a pessoa escolhe
+  // entre atualizar a analise ou comecar do zero. Operacao aberta nao entra aqui
+  // desde 19/12/2026: vira a faixa do resultado (OpenTradeBanner), sem bloquear.
   const [followUp, setFollowUp] = useState<{
-    trade: OpenTrade | null;
-    recent: RecentSameAsset | null;
-    step: 'ask' | 'still_open' | 'close_reason';
+    recent: RecentSameAsset;
     params: { imageUrl: string | null; imageFile: File | null; htfBase64Images: string[]; analysisType: 'quick' | 'deep' };
   } | null>(null);
+  const [bannerDismissed, setBannerDismissed] = useState<string[]>(dismissedOpenTradeBanners);
   const [checkingChart, setCheckingChart] = useState(false);
   const { follow: followSetup } = useSetupActions();
-  const [followUpReason, setFollowUpReason] = useState<TradeCloseReason>('manual');
   const [followUpBusy, setFollowUpBusy] = useState(false);
   // Id da análise que está sendo exibida no resultado. Vem do `createAnalysis`,
   // que é a única fonte exata — não dá pra deduzir "a mais recente da lista",
@@ -982,24 +973,22 @@ const DashboardPage = () => {
 
     const setupId = setupOverride ?? updatingSetup?.setup.id;
 
-    // Operacao aberta ou analise das ultimas 2h do MESMO ativo: quem decide se
-    // e acompanhamento e o trader, nunca a imagem sozinha. Sem nenhuma das duas
-    // (pelo que a tela ja sabe), nem pergunta ao servidor: o envio segue direto.
+    // Analise das ultimas 2h do MESMO ativo: quem decide se e continuacao e o
+    // trader, nunca a imagem sozinha. Sem analise recente (pelo que a tela ja
+    // sabe), nem pergunta ao servidor. Operacao aberta nunca segura o envio.
     if (!skipFollowUpCheck && !setupId) {
       const now = Date.now();
-      const recentHere = lastAnalysisId !== null || rawAnalyses.some((a) => a.status === 'completed' && a.createdAt && now - new Date(a.createdAt).getTime() < RECENT_SAME_ASSET_MS);
-      const openHere = openTradesQuery.data === undefined || openTradesQuery.data.trades.length > 0;
-      if (recentHere || openHere) {
+      const recentHere = lastAnalysisId !== null || loadingAnalyses || rawAnalyses.some((a) => a.status === 'completed' && a.createdAt && now - new Date(a.createdAt).getTime() < RECENT_SAME_ASSET_MS);
+      if (recentHere) {
         setCheckingChart(true);
         const match = await apiClient
           .matchTrade({ imageFile: imageFile ?? undefined, base64Image: imageFile ? undefined : imageUrl ?? undefined, hintSymbol: assetHintRef.current?.symbol })
           .catch(() => null)
           .finally(() => setCheckingChart(false));
-        const trade = match?.matches[0] ?? null;
         const recent = match?.recent?.[0] ?? null;
-        if (trade || recent) {
-          track('followup_prompt_shown', { trade: Boolean(trade), recent: Boolean(recent) });
-          setFollowUp({ trade, recent, step: 'ask', params: { imageUrl, imageFile, htfBase64Images, analysisType } });
+        if (recent) {
+          track('followup_prompt_shown', { recent: true });
+          setFollowUp({ recent, params: { imageUrl, imageFile, htfBase64Images, analysisType } });
           return;
         }
       }
@@ -1230,47 +1219,16 @@ const DashboardPage = () => {
     }
   };
 
-  // Pergunta de acompanhamento (estado da operacao). "Sim": confere a operacao
-  // com o grafico novo e abre a pagina dela. "Nao": pergunta se a anterior
-  // continua aberta e segue com a analise nova, independente.
-  const answerFollowUpYes = async () => {
-    if (!followUp?.trade) return;
-    const { trade, params } = followUp;
-    track('followup_choice', { choice: 'check_trade' });
-    setFollowUpBusy(true);
-    try {
-      const { view } = await apiClient.checkTrade(trade.analysisId, {
-        imageFile: params.imageFile ?? undefined,
-        base64Image: params.imageFile ? undefined : params.imageUrl ?? undefined,
-        userLanguage: language,
-      });
-      queryClient.setQueryData(tradeQueryKey(trade.analysisId), view);
-      void queryClient.invalidateQueries({ queryKey: ['trades-open'] });
-      incrementAnalysis();
-      setFollowUp(null);
-      navigate(`${base}/analysis/${encodeURIComponent(trade.analysisId)}`);
-    } catch (error) {
-      toast({ title: t.trade.error, description: errorText(t, language, error, t.trade.error), variant: 'destructive' });
-    } finally {
-      setFollowUpBusy(false);
-    }
-  };
   const continueAsNewAnalysis = () => {
     if (!followUp) return;
     const { params } = followUp;
+    track('followup_choice', { choice: 'new' });
     setFollowUp(null);
     void handleStartAnalysis(params.imageUrl, params.imageFile, params.htfBase64Images, params.analysisType, true);
   };
-  // "Nao, analise nova": com operacao aberta, antes pergunta se ela segue aberta.
-  const answerFollowUpNew = () => {
-    if (!followUp) return;
-    track('followup_choice', { choice: 'new' });
-    if (followUp.trade) setFollowUp({ ...followUp, step: 'still_open' });
-    else continueAsNewAnalysis();
-  };
   // "Atualizar essa analise": segue o setup da analise recente e envia como versao nova dele.
   const updateRecentAnalysis = async () => {
-    if (!followUp?.recent) return;
+    if (!followUp) return;
     const { recent, params } = followUp;
     track('followup_choice', { choice: 'update_recent' });
     setFollowUpBusy(true);
@@ -1285,19 +1243,39 @@ const DashboardPage = () => {
     setFollowUp(null);
     void handleStartAnalysis(params.imageUrl, params.imageFile, params.htfBase64Images, params.analysisType, true, linkedSetup);
   };
-  const closePreviousAndContinue = async () => {
-    if (!followUp?.trade) return;
-    setFollowUpBusy(true);
+
+  // Faixa da operacao aberta no resultado (19/12/2026). "Conferir" usa o print
+  // desta analise no modo gerenciamento da operacao; "Ja encerrei" grava o fim.
+  const checkOpenTrade = async (trade: OpenTrade, image: { imageUrl: string | null; imageFile: File | null }) => {
+    track('open_trade_banner_choice', { choice: 'check' });
     try {
-      await apiClient.markTrade(followUp.trade.analysisId, { status: 'closed', closeReason: followUpReason });
+      const { view } = await apiClient.checkTrade(trade.analysisId, {
+        imageFile: image.imageFile ?? undefined,
+        base64Image: image.imageFile ? undefined : image.imageUrl ?? undefined,
+        userLanguage: language,
+      });
+      queryClient.setQueryData(tradeQueryKey(trade.analysisId), view);
       void queryClient.invalidateQueries({ queryKey: ['trades-open'] });
-      void queryClient.invalidateQueries({ queryKey: ['analyses'] });
-      continueAsNewAnalysis();
+      incrementAnalysis();
+      navigate(`${base}/analysis/${encodeURIComponent(trade.analysisId)}`);
     } catch (error) {
       toast({ title: t.trade.error, description: errorText(t, language, error, t.trade.error), variant: 'destructive' });
-    } finally {
-      setFollowUpBusy(false);
     }
+  };
+  const closeOpenTrade = async (trade: OpenTrade, reason: TradeCloseReason) => {
+    track('open_trade_banner_choice', { choice: 'closed' });
+    try {
+      await apiClient.markTrade(trade.analysisId, { status: 'closed', closeReason: reason });
+      void queryClient.invalidateQueries({ queryKey: ['trades-open'] });
+      void queryClient.invalidateQueries({ queryKey: ['analyses'] });
+    } catch (error) {
+      toast({ title: t.trade.error, description: errorText(t, language, error, t.trade.error), variant: 'destructive' });
+    }
+  };
+  const dismissTradeBanner = (trade: OpenTrade) => {
+    track('open_trade_banner_choice', { choice: 'dismiss' });
+    dismissOpenTradeBanner(trade.analysisId);
+    setBannerDismissed(dismissedOpenTradeBanners());
   };
 
   const handleRetry = () => {
@@ -1790,9 +1768,11 @@ const DashboardPage = () => {
           ? analysisData?.id ?? null
           : null;
         const resultAsset = String(analysisData?.symbol || '');
-        const otherOpenTrade = (openTradesQuery.data?.trades ?? []).find(
-          (tr) => tr.analysisId !== analysisData?.id && sameAssetName(tr.symbol, resultAsset),
-        );
+        const bannerTrade = isDemo ? null : openTradeToAsk(openTradesQuery.data?.trades ?? [], resultAsset, analysisData?.id, Date.now(), bannerDismissed);
+        // So da para conferir com o print que acabou de ser enviado nesta tela.
+        const bannerImage = analysisData?.id && analysisData.id === lastAnalysisId && lastAnalysisParamsRef.current
+          ? { imageUrl: lastAnalysisParamsRef.current.imageUrl, imageFile: lastAnalysisParamsRef.current.imageFile }
+          : null;
         return (
           <div className="flex flex-col gap-4">
             {/* WAIT no plano gratis: o proximo passo vai para o TOPO. A mesma
@@ -1832,12 +1812,14 @@ const DashboardPage = () => {
                 </button>
               </div>
             )}
-            {otherOpenTrade ? (
-              <div role="status" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3 text-sm text-[var(--text-secondary)]">
-                {t.trade.openTradeNotice
-                  .replace('{asset}', displayAsset(otherOpenTrade.symbol))
-                  .replace('{date}', new Date(otherOpenTrade.since).toLocaleDateString(DATE_LOCALES[language] ?? 'en-US'))}
-              </div>
+            {bannerTrade ? (
+              <OpenTradeBanner
+                key={bannerTrade.analysisId}
+                trade={bannerTrade}
+                onCheck={bannerImage && (bannerImage.imageUrl || bannerImage.imageFile) ? () => checkOpenTrade(bannerTrade, bannerImage) : undefined}
+                onClosed={(reason) => closeOpenTrade(bannerTrade, reason)}
+                onDismiss={() => dismissTradeBanner(bannerTrade)}
+              />
             ) : null}
             <AnalysisResult
               analysisData={analysisData}
@@ -2333,74 +2315,22 @@ const DashboardPage = () => {
               {followUp ? (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--scrim)] px-4 backdrop-blur-[2px]" role="dialog" aria-modal="true">
                   <div className="w-full max-w-[420px] space-y-4 rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 shadow-2xl">
-                    {followUp.step === 'ask' ? (
-                      <div key="ask" className="space-y-4">
-                        <p className="text-[17px] font-bold leading-snug tracking-[-0.02em] text-[var(--text-primary)]">
-                          {followUp.trade
-                            ? t.trade.followUpTitle
-                                .replace('{asset}', displayAsset(followUp.trade.symbol))
-                                .replace('{date}', new Date(followUp.trade.since).toLocaleString(DATE_LOCALES[language] ?? 'en-US', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))
-                            : followUp.recent
-                              ? t.trade.recentTitle
-                                  .replace('{asset}', `${displayAsset(followUp.recent.symbol)}${followUp.recent.timeframe ? ` ${followUp.recent.timeframe}` : ''}`)
-                                  .replace('{time}', new Date(followUp.recent.createdAt).toLocaleTimeString(DATE_LOCALES[language] ?? 'en-US', { hour: '2-digit', minute: '2-digit' }))
-                              : null}
-                        </p>
-                        <div className="flex flex-col gap-3">
-                          {followUp.trade ? (
-                            <div key="check" className="flex flex-col gap-1">
-                              <button type="button" className="h-11 w-full rounded-[12px] bg-[var(--inverse-bg)] px-4 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60" disabled={followUpBusy} onClick={() => void answerFollowUpYes()}>
-                                <span key={followUpBusy ? 'busy' : 'idle'}>{followUpBusy ? t.trade.checking : t.trade.followUpYes}</span>
-                              </button>
-                              <p className="text-xs text-[var(--text-secondary)]">{t.trade.followUpYesHint}</p>
-                            </div>
-                          ) : null}
-                          {followUp.recent ? (
-                            <div key="update" className="flex flex-col gap-1">
-                              <button type="button" className={followUp.trade ? 'h-11 w-full rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-60' : 'h-11 w-full rounded-[12px] bg-[var(--inverse-bg)] px-4 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60'} disabled={followUpBusy} onClick={() => void updateRecentAnalysis()}>
-                                {t.trade.recentUpdate}
-                              </button>
-                              <p className="text-xs text-[var(--text-secondary)]">{t.trade.recentUpdateHint}</p>
-                            </div>
-                          ) : null}
-                          <button type="button" className="h-11 w-full rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-60" disabled={followUpBusy} onClick={answerFollowUpNew}>
-                            {t.trade.followUpNo}
-                          </button>
-                        </div>
-                      </div>
-                    ) : followUp.step === 'still_open' && followUp.trade ? (
-                      <div key="still_open" className="space-y-4">
-                        <p className="text-[17px] font-bold leading-snug tracking-[-0.02em] text-[var(--text-primary)]">
-                          {t.trade.stillOpenTitle.replace('{asset}', displayAsset(followUp.trade.symbol))}
-                        </p>
-                        <div className="flex flex-col gap-2">
-                          <button type="button" className="h-11 w-full rounded-[12px] bg-[var(--inverse-bg)] px-4 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60" onClick={continueAsNewAnalysis}>{t.trade.stillOpen}</button>
-                          <button type="button" className="h-11 w-full rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-60" onClick={() => setFollowUp({ ...followUp, step: 'close_reason' })}>
-                            {t.trade.closedIt}
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div key="close_reason" className="space-y-4">
-                        <label className="flex flex-col gap-1 text-sm text-[var(--text-secondary)]">
-                          {t.trade.closeReason}
-                          <select
-                            value={followUpReason}
-                            onChange={(e) => setFollowUpReason(e.target.value as TradeCloseReason)}
-                            className="h-11 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--fill-2)] px-3 text-base text-[var(--text-primary)]"
-                          >
-                            <option value="target_hit">{t.trade.reasonTarget}</option>
-                            <option value="stop_hit">{t.trade.reasonStop}</option>
-                            <option value="breakeven">{t.trade.reasonBreakeven}</option>
-                            <option value="manual">{t.trade.reasonManual}</option>
-                            <option value="invalidated">{t.trade.reasonInvalidated}</option>
-                          </select>
-                        </label>
-                        <button type="button" className="h-11 w-full rounded-[12px] bg-[var(--inverse-bg)] px-4 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60" disabled={followUpBusy} onClick={() => void closePreviousAndContinue()}>
-                          {t.trade.save}
+                    <p className="text-[17px] font-bold leading-snug tracking-[-0.02em] text-[var(--text-primary)]">
+                      {t.trade.recentTitle
+                        .replace('{asset}', `${displayAsset(followUp.recent.symbol)}${followUp.recent.timeframe ? ` ${followUp.recent.timeframe}` : ''}`)
+                        .replace('{time}', new Date(followUp.recent.createdAt).toLocaleTimeString(DATE_LOCALES[language] ?? 'en-US', { hour: '2-digit', minute: '2-digit' }))}
+                    </p>
+                    <div className="flex flex-col gap-3">
+                      <div className="flex flex-col gap-1">
+                        <button type="button" className="h-11 w-full rounded-[12px] bg-[var(--inverse-bg)] px-4 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60" disabled={followUpBusy} onClick={() => void updateRecentAnalysis()}>
+                          {t.trade.recentUpdate}
                         </button>
+                        <p className="text-xs text-[var(--text-secondary)]">{t.trade.recentUpdateHint}</p>
                       </div>
-                    )}
+                      <button type="button" className="h-11 w-full rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-60" disabled={followUpBusy} onClick={continueAsNewAnalysis}>
+                        {t.trade.followUpNo}
+                      </button>
+                    </div>
                     <button
                       type="button"
                       onClick={() => setFollowUp(null)}

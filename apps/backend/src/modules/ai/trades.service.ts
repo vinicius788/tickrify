@@ -605,14 +605,15 @@ export class TradesService implements OnModuleInit, OnModuleDestroy {
 
   /**
    * Grafico novo chegando: o ativo (a dica que a pessoa escolheu ou uma leitura
-   * barata, sem cota, com teto de 8 s) e o que existe do MESMO ativo: operacoes
-   * abertas e a analise mais nova das ultimas 2h. Sem nenhuma das duas, nem le
-   * a imagem. Quem decide e o trader (a tela pergunta).
+   * barata, sem cota, com teto de 8 s) e a analise mais nova do MESMO ativo nas
+   * ultimas 2h. Sem analise recente, nem le a imagem. Quem decide e o trader (a
+   * tela pergunta). Operacao aberta saiu daqui em 19/12/2026: vira faixa no
+   * resultado, a partir de GET /trades/open, sem segurar a analise.
    */
-  async matchOpen(userId: string, imageFile?: UploadedFile, base64Image?: string, hintSymbol?: string) {
-    const [open, recent] = await Promise.all([this.listOpen(userId), this.listRecent(userId).catch(() => [])]);
-    const empty = { symbol: null, matches: [] as OpenTradeSummary[], recent: [] as RecentAnalysisSummary[] };
-    if (open.length === 0 && recent.length === 0) return empty;
+  async matchRecent(userId: string, imageFile?: UploadedFile, base64Image?: string, hintSymbol?: string) {
+    const recent = await this.listRecent(userId).catch(() => []);
+    const empty = { symbol: null, recent: [] as RecentAnalysisSummary[] };
+    if (recent.length === 0) return empty;
     let symbol = hintSymbol ? normalizeSymbol(hintSymbol) : null;
     if (!symbol) {
       const prepared = this.prepare(imageFile, base64Image);
@@ -628,8 +629,7 @@ export class TradesService implements OnModuleInit, OnModuleDestroy {
       symbol = read ? normalizeSymbol(read) : null;
     }
     if (!symbol) return empty;
-    const same = (s: string | null) => sameAsset(s, symbol);
-    return { symbol, matches: open.filter((t) => same(t.symbol)), recent: recent.filter((r) => same(r.symbol)).slice(0, 1) };
+    return { symbol, recent: recent.filter((r) => sameAsset(r.symbol, symbol)).slice(0, 1) };
   }
 
   private prepare(imageFile?: UploadedFile, base64Image?: string) {

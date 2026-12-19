@@ -494,9 +494,12 @@ export type FunnelEvent =
   // Guia "How to use Tickrify" no topo das Novidades (10/12/2026).
   | 'guide_step_clicked'
   | 'guide_toggled'
-  // Grafico novo com operacao aberta ou analise recente do mesmo ativo (01/12/2026).
+  // Grafico novo com analise recente do mesmo ativo (01/12/2026).
   | 'followup_prompt_shown'
   | 'followup_choice'
+  // Faixa da operacao aberta no resultado (19/12/2026): { choice: check | closed | dismiss }.
+  | 'open_trade_banner_shown'
+  | 'open_trade_banner_choice'
   // Chat com o fundador (12/10/2026). Nunca leva o texto: so superficie,
   // nao lidas e tamanho. O envio confirmado e `chat_message_sent` (servidor).
   | 'chat_opened'

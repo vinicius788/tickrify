@@ -49,7 +49,7 @@ export class TradesController {
     @UploadedFile() file: UploadedFileType,
     @Body() body: MatchTradeDto,
   ) {
-    return this.trades.matchOpen(await this.userId(user), file, body.base64Image, body.hintSymbol);
+    return this.trades.matchRecent(await this.userId(user), file, body.base64Image, body.hintSymbol);
   }
 
   /** Antes de ':analysisId' (senao "mirror" vira id). Atras da trava do gratis. */

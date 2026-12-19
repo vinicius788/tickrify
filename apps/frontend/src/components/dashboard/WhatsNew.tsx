@@ -24,6 +24,7 @@ type BlockId = keyof Translations['whatsNew']['blocks'];
 type StepId = keyof Translations['whatsNew']['guide']['steps'];
 
 export const WHATS_NEW: ReadonlyArray<{ id: ItemId; date: string; to: string | null; blocks?: ReadonlyArray<{ id: BlockId; to: string }> }> = [
+  { id: 'openTradeNote', date: '2026-12-19', to: '/new' },
   { id: 'strongZones', date: '2026-12-18', to: '/new' },
   { id: 'watchDirection', date: '2026-12-17', to: '/watching' },
   { id: 'freePlan', date: '2026-12-17', to: '/plans' },

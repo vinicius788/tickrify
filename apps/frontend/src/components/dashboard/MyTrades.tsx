@@ -1,6 +1,7 @@
 import { formatNumber } from '@/lib/i18n';
 import { LOCALES, type Language } from '@/lib/i18n';
 import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useUser } from '@clerk/clerk-react';
 import { Calculator, Check, ChevronDown, ExternalLink, ImageOff, Maximize2, Plus, Search, Star, TrendingUp } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -21,6 +22,7 @@ import { useToast } from '@/hooks/use-toast';
 import { ShareComposerButton } from '@/components/dashboard/ShareCard';
 import { CopyPrice } from './CopyPrice';
 import AssetMark from '@/components/dashboard/AssetMark';
+import { openTradeStaleDays } from '@/lib/open-trade';
 import {
   VERDICT_CFG,
   outcomeFromVerdict,
@@ -286,7 +288,18 @@ const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
   // do React Query. Assim esta aba abre na hora (reaproveita o que já foi
   // carregado) em vez de disparar uma nova busca de 100 registros no servidor.
   const { analyses, loading, failed, hasMore, loadingMore, loadMore, refetch } = useAnalyses(40);
-  const { setOutcome, setFavorite } = useAPIClient();
+  const { setOutcome, setFavorite, listOpenTrades } = useAPIClient();
+  // Operacao aberta ha mais de 3 dias: a pergunta mora aqui, nao na analise nova (19/12/2026).
+  const openTradesQuery = useQuery({ queryKey: ['trades-open'], queryFn: () => listOpenTrades(), staleTime: 60_000, retry: false });
+  const staleOpenDays = useMemo(() => {
+    const now = Date.now();
+    const out = new Map<string, number>();
+    for (const trade of openTradesQuery.data?.trades ?? []) {
+      const days = openTradeStaleDays(trade.since, now);
+      if (days !== null) out.set(trade.analysisId, days);
+    }
+    return out;
+  }, [openTradesQuery.data]);
   const { t, language } = useLanguage();
   const tr = t.trades;
   const dateLocale = DATE_LOCALES[language] ?? 'en-US';
@@ -709,6 +722,11 @@ const MyTrades = ({ onStartAnalysis, initialFilter }: MyTradesProps) => {
                         <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: statusDot(verdict) }} />
                         <span key={String(verdict)}>{`${statusLabel(verdict)} · ${formatSetupDay(a.createdAt, dateLocale)}`}</span>
                       </span>
+                      {staleOpenDays.has(a.id) ? (
+                        <span key="open-for-days" data-testid="open-for-days" className="mt-1 inline-flex rounded-full bg-[var(--fill-3)] px-2 py-0.5 tabular-nums text-[11px] text-[var(--text-primary)]">
+                          {tr.openForDays.replace('{n}', String(staleOpenDays.get(a.id)))}
+                        </span>
+                      ) : null}
                     </button>
 
                     {/* No celular, valor e acoes descem para a segunda linha, alinhados ao texto (MobileTrades). */}

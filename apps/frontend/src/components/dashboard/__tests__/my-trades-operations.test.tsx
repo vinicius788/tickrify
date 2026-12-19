@@ -8,7 +8,14 @@ import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 vi.mock('@clerk/clerk-react', () => ({ useUser: () => ({ user: { id: 'u-1' } }), useAuth: () => ({ getToken: vi.fn() }) }));
 vi.mock('@/lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api')>()),
-  useAPIClient: () => ({ setOutcome: vi.fn(), setFavorite: vi.fn() }),
+  useAPIClient: () => ({
+    setOutcome: vi.fn(),
+    setFavorite: vi.fn(),
+    listOpenTrades: vi.fn().mockResolvedValue({ trades: [
+      { analysisId: 's1', status: 'in_trade', symbol: 'ETHUSDT', timeframe: '4h', direction: 'SELL', since: new Date(Date.now() - 4.5 * 864e5).toISOString(), updatedAt: new Date().toISOString() },
+      { analysisId: 'b1', status: 'in_trade', symbol: 'XAUUSD', timeframe: '1h', direction: 'BUY', since: new Date(Date.now() - 2 * 864e5).toISOString(), updatedAt: new Date().toISOString() },
+    ] }),
+  }),
 }));
 vi.mock('@/components/dashboard/WatchingPage', () => ({ WatchingLink: () => <p data-testid="watching-link">1 setup being watched</p> }));
 const rows = [
@@ -71,5 +78,14 @@ describe('My Trades: so operacoes', () => {
     const options = [...document.querySelectorAll('option')].map((o) => o.textContent);
     expect(options).not.toContain('Watch');
     expect(options).not.toContain('No trade');
+  });
+
+  it('operacao aberta ha mais de 3 dias ganha a marca; a de 2 dias nao (19/12/2026)', async () => {
+    mount();
+    // Na linha fechada, sem abrir os detalhes; tocar na linha abre o "Mark result".
+    const mark = await screen.findByTestId('open-for-days');
+    expect(mark.textContent).toBe('Open for 4 days. Still open?');
+    expect(mark.closest('button')?.textContent).toContain('ETHUSDT');
+    expect(screen.getAllByTestId('open-for-days')).toHaveLength(1);
   });
 });
