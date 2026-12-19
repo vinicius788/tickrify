@@ -1506,6 +1506,8 @@ export default {
       aheadBreakout: 'O caminho até os alvos do plano continua aberto.',
       noneReaction: 'Sem plano agora. Se isso acontecer, faça uma nova análise antes de agir.',
       noneBreakout: 'Sem plano agora. Se isso acontecer, faça uma nova análise antes de agir.',
+      stopHit: 'Se o preço chegar aqui, o stop do plano atual já foi atingido. Vale como nova leitura, não como parte deste plano.',
+      targetHit: 'Se o preço chegar aqui, o alvo 1 do plano atual já foi atingido antes. Vale como nova leitura, não como parte deste plano.',
     },
     needsHtf: 'Este print mostra menos de 3 dias. Envie também um print do H4 ou do diário para ver as zonas dos dias anteriores.',
     note: 'Zonas lidas nos seus prints. São áreas para observar, não entradas.',

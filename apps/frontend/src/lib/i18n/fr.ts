@@ -1495,6 +1495,8 @@ export default {
       aheadBreakout: 'Le chemin vers les objectifs du plan reste ouvert.',
       noneReaction: 'Pas de plan pour l\'instant. Si cela arrive, lancez une nouvelle analyse avant d\'agir.',
       noneBreakout: 'Pas de plan pour l\'instant. Si cela arrive, lancez une nouvelle analyse avant d\'agir.',
+      stopHit: 'Si le prix arrive ici, le stop du plan actuel a déjà été touché. Prenez-le comme une nouvelle lecture, pas comme une partie de ce plan.',
+      targetHit: 'Si le prix arrive ici, l\'objectif 1 du plan actuel a déjà été atteint avant. Prenez-le comme une nouvelle lecture, pas comme une partie de ce plan.',
     },
     needsHtf: 'Cette capture montre moins de 3 jours. Ajoutez une capture en H4 ou en journalier pour voir les zones des jours précédents.',
     note: 'Zones lues sur vos captures. Ce sont des zones à surveiller, pas des entrées.',

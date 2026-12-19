@@ -1064,6 +1064,12 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
   const riskProfileLabel = riskProfile === 'conservative' || riskProfile === 'aggressive'
     ? r.riskProfile.label.replace('{profile}', riskProfile === 'aggressive' ? r.riskProfile.aggressive : r.riskProfile.conservative)
     : null;
+  // Niveis do plano para o texto das zonas (alem do stop / alem do alvo 1).
+  const zonePlanLevels = signalState === 'ENTER_NOW' && entry !== null && stopLoss !== null && takeProfit1 !== null
+    ? { entry, stop: stopLoss, tp1: takeProfit1 }
+    : signalState === 'WATCH' && watchLevels
+      ? { entry: watchLevels.entry, stop: watchLevels.stopLoss, tp1: watchLevels.takeProfit1 }
+      : null;
   // No agressivo o R/R pode ser baixo: diz a taxa de acerto minima para empatar.
   const breakEvenLevels = riskProfile !== 'aggressive'
     ? null
@@ -1915,7 +1921,7 @@ const AnalysisResult = ({ analysisData, uploadedImage, previousPrint = null, sam
           ) : null}
           {quickTop && !phoneTop ? quickTopSection : null}
           {/* Zonas fortes e cenarios: logo abaixo do topo (etiqueta e topo curto), sem empurrar o topo. */}
-          {zoneScenarios ? <StrongZonesCard key="zones" data={zoneScenarios} formatPrice={formatPrice} /> : null}
+          {zoneScenarios ? <StrongZonesCard key="zones" data={zoneScenarios} formatPrice={formatPrice} levels={zonePlanLevels} /> : null}
           {sideInMain ? (
             <div key="quick-side" data-testid="quick-side" className="grid gap-3.5 empty:hidden lg:grid-cols-2 lg:items-start">{asideContent}</div>
           ) : null}

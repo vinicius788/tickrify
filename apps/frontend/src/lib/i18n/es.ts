@@ -1495,6 +1495,8 @@ export default {
       aheadBreakout: 'El camino hacia los objetivos del plan sigue abierto.',
       noneReaction: 'Sin plan ahora. Si esto ocurre, haz un nuevo análisis antes de actuar.',
       noneBreakout: 'Sin plan ahora. Si esto ocurre, haz un nuevo análisis antes de actuar.',
+      stopHit: 'Si el precio llega aquí, el stop del plan actual ya se tocó. Tómalo como una nueva lectura, no como parte de este plan.',
+      targetHit: 'Si el precio llega aquí, el objetivo 1 del plan actual ya se tocó antes. Tómalo como una nueva lectura, no como parte de este plan.',
     },
     needsHtf: 'Este gráfico muestra menos de 3 días. Añade una captura del H4 o del diario para ver las zonas de los días anteriores.',
     note: 'Zonas leídas en tus capturas. Son áreas para observar, no entradas.',

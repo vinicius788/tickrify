@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AnalysisResult from '@/components/dashboard/AnalysisResult';
-import { readZoneScenarios } from '@/components/dashboard/PendingLevels';
+import { readZoneScenarios, StrongZonesCard, zonePlanKey } from '@/components/dashboard/PendingLevels';
 import { LanguageProvider } from '@/lib/i18n/LanguageContext';
 import { buildReadShareText, composerView, type ReadShareData } from '@/lib/share-card';
 import en from '@/lib/i18n/en';
@@ -114,3 +114,53 @@ describe('zonas fortes e cenarios', () => {
     expect(composerView({ mode: 'read', trades: [], headline: '', showHeadline: false, showCode: false, hideAmount: true, referralCode: null, background: 'glow', dim: 0, read: { ...data, zone: null } }).chips.map((c) => c.label)).not.toContain('Strong zone below price');
   });
 });
+
+describe('com o plano atual: stop, entrada e alvo 1', () => {
+  // Analise real cmxujrr1w0007hu07atvq1cl4 (BTCUSD 15M, WATCH long, 19/12/2026).
+  const BTC = { entry: 47148.6, stop: 46972.62, tp1: 47371.5 };
+  const zone = (low: number, high: number, side: 'above' | 'below' = 'below') => ({ low, high, side, what: 'x', chart: 1 });
+
+  it('zona alem do stop: o stop ja foi atingido, nos dois cenarios', () => {
+    expect(zonePlanKey('reaction', 'behind', zone(46050, 46200), BTC)).toBe('stopHit');
+    expect(zonePlanKey('breakout', 'behind', zone(46050, 46200), BTC)).toBe('stopHit');
+    // Venda: zona acima do stop.
+    expect(zonePlanKey('reaction', 'behind', zone(110, 112, 'above'), { entry: 100, stop: 105, tp1: 90 })).toBe('stopHit');
+  });
+
+  it('zona entre o stop e a entrada: texto de hoje', () => {
+    expect(zonePlanKey('reaction', 'behind', zone(46990, 47030), BTC)).toBe('behindReaction');
+    expect(zonePlanKey('breakout', 'behind', zone(46990, 47030), BTC)).toBe('behindBreakout');
+    // Zona que encosta no stop sem passar dele continua no texto de hoje.
+    expect(zonePlanKey('reaction', 'behind', zone(46900, 47000), BTC)).toBe('behindReaction');
+  });
+
+  it('zona alem do alvo 1: o alvo ja foi atingido', () => {
+    expect(zonePlanKey('reaction', 'ahead', zone(47400, 47500, 'above'), BTC)).toBe('targetHit');
+    expect(zonePlanKey('breakout', 'ahead', zone(47400, 47500, 'above'), BTC)).toBe('targetHit');
+    expect(zonePlanKey('reaction', 'ahead', zone(80, 85), { entry: 100, stop: 105, tp1: 90 })).toBe('targetHit');
+    // Entre a entrada e o alvo 1: texto de hoje.
+    expect(zonePlanKey('reaction', 'ahead', zone(47250, 47300, 'above'), BTC)).toBe('aheadReaction');
+  });
+
+  it('sem plano ou sem niveis: texto de hoje', () => {
+    expect(zonePlanKey('reaction', 'none', zone(46050, 46200), BTC)).toBe('noneReaction');
+    expect(zonePlanKey('breakout', 'behind', zone(46050, 46200), null)).toBe('behindBreakout');
+  });
+
+  it('na tela, em pt, com o exemplo da analise de BTCUSD', () => {
+    window.localStorage.setItem('tickrify-language', 'pt');
+    window.localStorage.setItem('tickrify-language-at', String(Date.now()));
+    const data: ZoneScenarios = {
+      zones: [{ low: 46050, high: 46200, side: 'below', what: 'rompimento forte de faixa', chart: 1 }],
+      nearest: { reaction: 'candles de alta fechando acima do topo', breakout: 'fechamentos de 15 minutos abaixo da zona', plan: 'behind' },
+      needsHigherTimeframe: true,
+    };
+    render(<LanguageProvider><StrongZonesCard data={data} formatPrice={(v) => `$${v}`} levels={BTC} /></LanguageProvider>);
+    expect(screen.getByTestId('zone-reaction').textContent).toContain(pt.zones.plan.stopHit);
+    expect(screen.getByTestId('zone-breakout').textContent).toContain(pt.zones.plan.stopHit);
+    expect(screen.getByTestId('zone-reaction').textContent).not.toContain(pt.zones.plan.behindReaction);
+    expect(pt.zones.plan.stopHit).toBe('Se o preço chegar aqui, o stop do plano atual já foi atingido. Vale como nova leitura, não como parte deste plano.');
+    window.localStorage.clear();
+  });
+});
+

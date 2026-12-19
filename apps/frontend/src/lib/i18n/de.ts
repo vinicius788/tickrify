@@ -1495,6 +1495,8 @@ export default {
       aheadBreakout: 'Der Weg zu den Zielen des Plans bleibt offen.',
       noneReaction: 'Gerade kein Plan. Wenn das passiert, starte vor dem Handeln eine neue Analyse.',
       noneBreakout: 'Gerade kein Plan. Wenn das passiert, starte vor dem Handeln eine neue Analyse.',
+      stopHit: 'Erreicht der Kurs diese Zone, wurde der Stop des aktuellen Plans schon ausgelöst. Sieh es als neue Lesung, nicht als Teil dieses Plans.',
+      targetHit: 'Erreicht der Kurs diese Zone, wurde Ziel 1 des aktuellen Plans schon vorher erreicht. Sieh es als neue Lesung, nicht als Teil dieses Plans.',
     },
     needsHtf: 'Dieser Screenshot zeigt weniger als 3 Tage. Füge einen H4- oder Tages-Screenshot hinzu, um die Zonen der Vortage zu sehen.',
     note: 'Zonen aus deinen Screenshots gelesen. Es sind Bereiche zum Beobachten, keine Einstiege.',

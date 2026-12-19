@@ -1495,6 +1495,8 @@ export default {
       aheadBreakout: 'The path toward the plan targets stays open.',
       noneReaction: 'No plan right now. If this happens, run a new analysis before acting.',
       noneBreakout: 'No plan right now. If this happens, run a new analysis before acting.',
+      stopHit: 'If price gets here, the current plan\'s stop has already been hit. Treat it as a new read, not as part of this plan.',
+      targetHit: 'If price gets here, the current plan\'s target 1 has already been hit on the way. Treat it as a new read, not as part of this plan.',
     },
     needsHtf: 'This print shows less than 3 days. Add an H4 or daily print to see the zones from earlier days.',
     note: 'Zones read from your prints. They are areas to watch, not entries.',

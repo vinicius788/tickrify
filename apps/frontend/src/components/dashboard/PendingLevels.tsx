@@ -391,14 +391,33 @@ export function readZoneScenarios(value: unknown): ZoneScenarios | null {
   return zones.length || needsHigherTimeframe ? { zones, nearest, needsHigherTimeframe } : null;
 }
 
+export type ZonePlanLevels = { entry: number; stop: number; tp1: number };
+type ZonePlanKey = `${'behind' | 'ahead' | 'none'}${'Reaction' | 'Breakout'}` | 'stopHit' | 'targetHit';
+
+/**
+ * Texto "Com o plano atual" (19/12/2026): o lado da zona nao basta. Zona inteira
+ * alem do stop = o stop ja foi atingido antes; zona inteira alem do alvo 1 = o
+ * alvo ja foi atingido. Entre os dois, vale o texto gravado. So tela: a decisao
+ * e o que e gravado nao mudam.
+ */
+export function zonePlanKey(key: 'reaction' | 'breakout', plan: 'behind' | 'ahead' | 'none', zone: StrongZone | null | undefined, levels: ZonePlanLevels | null | undefined): ZonePlanKey {
+  if (plan !== 'none' && zone && levels && levels.entry !== levels.stop) {
+    const long = levels.stop < levels.entry;
+    if (long ? zone.high <= levels.stop : zone.low >= levels.stop) return 'stopHit';
+    if (long ? zone.low >= levels.tp1 : zone.high <= levels.tp1) return 'targetHit';
+  }
+  return `${plan}${key === 'reaction' ? 'Reaction' : 'Breakout'}`;
+}
+
 /** Zonas fortes e "Se chegar na zona" (18/12/2026): so texto por cima da decisao, sem acao. */
-export function StrongZonesCard({ data, formatPrice }: { data: ZoneScenarios; formatPrice: (value: number) => string }) {
+export function StrongZonesCard({ data, formatPrice, levels }: { data: ZoneScenarios; formatPrice: (value: number) => string; levels?: ZonePlanLevels | null }) {
   const { t } = useLanguage();
   const z = t.zones;
   const price = (v: number) => formatPrice(v).replace(/ /g, '\u00a0');
   const range = (zone: StrongZone) => (zone.low === zone.high ? price(zone.low) : z.range.replace('{low}', price(zone.low)).replace('{high}', price(zone.high)));
   const first = data.zones[0];
   const nearest = data.nearest;
+  const planKey = (key: 'reaction' | 'breakout') => zonePlanKey(key, nearest?.plan ?? 'none', first, levels);
   const scenario = (key: 'reaction' | 'breakout', text: string) => (
     <div key={key} data-testid={`zone-${key}`} className="rounded-xl bg-[var(--fill-2)] p-3">
       <p className="text-[13px] font-semibold text-[var(--text-primary)]">{z[key]}</p>
@@ -408,7 +427,7 @@ export function StrongZonesCard({ data, formatPrice }: { data: ZoneScenarios; fo
       </p>
       <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--text-secondary)]">
         <span key="label" className="font-medium text-[var(--text-primary)]">{z.planLabel}</span>
-        <span key="text">{` ${z.plan[`${nearest?.plan ?? 'none'}${key === 'reaction' ? 'Reaction' : 'Breakout'}`]}`}</span>
+        <span key={planKey(key)}>{` ${z.plan[planKey(key)]}`}</span>
       </p>
     </div>
   );
