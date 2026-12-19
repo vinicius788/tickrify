@@ -338,7 +338,13 @@ export function useSetupActions() {
       ),
     onSuccess: refresh,
   });
-  return { follow, setStatus };
+  // "Comparar com aquela" (19/12/2026): a analise nova vira versao do setup da recente.
+  const compare = useMutation({
+    mutationFn: async (input: { analysisId: string; previousAnalysisId: string; analysisType: 'quick' | 'deep' }) =>
+      send<{ setup: SetupSummary }>('/api/setups/compare', { method: 'POST', body: JSON.stringify(input) }, await token()),
+    onSuccess: refresh,
+  });
+  return { follow, setStatus, compare };
 }
 
 export function useSetupAlerts(enabled: boolean, setupId: string | null = null, options: { background?: boolean } = {}) {

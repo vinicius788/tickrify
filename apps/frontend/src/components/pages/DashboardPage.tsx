@@ -79,9 +79,9 @@ import WatchingPage from "../dashboard/WatchingPage";
 import AgendaPage, { AgendaStrip } from "../dashboard/AgendaPage";
 import SetupPage from "../dashboard/SetupPage";
 import TradePanel from "../dashboard/TradePanel";
-import { displayAsset, tradeQueryKey, type OpenTrade, type RecentSameAsset, type TradeCloseReason } from "@/lib/api";
-import OpenTradeBanner from "@/components/dashboard/OpenTradeBanner";
-import { dismissOpenTradeBanner, dismissedOpenTradeBanners, openTradeToAsk } from "@/lib/open-trade";
+import { displayAsset, tradeQueryKey, type OpenTrade, type TradeCloseReason } from "@/lib/api";
+import { OpenTradeBanner, RecentAnalysisBanner } from "@/components/dashboard/ResultBanners";
+import { dismissOpenTradeBanner, dismissRecentBanner, dismissedOpenTradeBanners, dismissedRecentBanners, openTradeToAsk, recentAnalysisToCompare } from "@/lib/result-notices";
 import { SETUP_ID_PATTERN, formatSetupDay, useExpiryClock, isWatchOpen, useAlertActions, useAlertTabTitle, useSetupActions, useSetupAlerts, useSetupVersions, useReachedAlerts, useWatchAssets, usePreviousSetupPrint } from "@/lib/setups";
 import { useChatThread } from "@/lib/support-chat";
 import MarketChatPage from "@/components/dashboard/MarketChat";
@@ -187,8 +187,6 @@ function SideItemBody({ collapsed, icon, label, badge = null }: { collapsed: boo
 
 import BrandLoader from "../ui/BrandLoader";
 
-/** Analise do mesmo ativo ha ate isto: a tela oferece atualizar (mesma janela do servidor, trades.service.ts). */
-const RECENT_SAME_ASSET_MS = 2 * 60 * 60 * 1000;
 
 const DATE_LOCALES: Record<string, string> = {
   pt: 'pt-BR', en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', ja: 'ja-JP',
@@ -449,17 +447,11 @@ const DashboardPage = () => {
   const [verdictSnoozed, setVerdictSnoozed] = useState<boolean>(isVerdictPromptSnoozed);
   // Linha do "trades still open" aberta pelo "Mark result" (as mesmas opcoes de antes).
   const [chaseOpen, setChaseOpen] = useState<string | null>(null);
-  // Grafico novo com analise recente do MESMO ativo (01/12/2026): a pessoa escolhe
-  // entre atualizar a analise ou comecar do zero. Operacao aberta nao entra aqui
-  // desde 19/12/2026: vira a faixa do resultado (OpenTradeBanner), sem bloquear.
-  const [followUp, setFollowUp] = useState<{
-    recent: RecentSameAsset;
-    params: { imageUrl: string | null; imageFile: File | null; htfBase64Images: string[]; analysisType: 'quick' | 'deep' };
-  } | null>(null);
+  // Nada e perguntado antes de analisar (19/12/2026): operacao aberta e analise
+  // recente do mesmo ativo viram faixas no resultado (ResultBanners).
   const [bannerDismissed, setBannerDismissed] = useState<string[]>(dismissedOpenTradeBanners);
-  const [checkingChart, setCheckingChart] = useState(false);
-  const { follow: followSetup } = useSetupActions();
-  const [followUpBusy, setFollowUpBusy] = useState(false);
+  const [recentDismissed, setRecentDismissed] = useState<string[]>(dismissedRecentBanners);
+  const { compare: compareSetup } = useSetupActions();
   // Id da análise que está sendo exibida no resultado. Vem do `createAnalysis`,
   // que é a única fonte exata — não dá pra deduzir "a mais recente da lista",
   // porque o refetch pode trocar quem é a mais recente no meio do caminho e a
@@ -917,10 +909,6 @@ const DashboardPage = () => {
     imageFile: File | null = null,
     htfBase64Images: string[] = [],
     analysisType: 'quick' | 'deep' = 'quick',
-    /** A pessoa ja respondeu a pergunta da operacao aberta / analise recente. */
-    skipFollowUpCheck = false,
-    /** "Atualizar essa analise": o setup da analise recente, recem-seguido. */
-    setupOverride: string | null = null,
   ) => {
     // Modo DEMO: apenas simula, não faz análise real
     if (isDemo) {
@@ -971,28 +959,7 @@ const DashboardPage = () => {
       return;
     }
 
-    const setupId = setupOverride ?? updatingSetup?.setup.id;
-
-    // Analise das ultimas 2h do MESMO ativo: quem decide se e continuacao e o
-    // trader, nunca a imagem sozinha. Sem analise recente (pelo que a tela ja
-    // sabe), nem pergunta ao servidor. Operacao aberta nunca segura o envio.
-    if (!skipFollowUpCheck && !setupId) {
-      const now = Date.now();
-      const recentHere = lastAnalysisId !== null || loadingAnalyses || rawAnalyses.some((a) => a.status === 'completed' && a.createdAt && now - new Date(a.createdAt).getTime() < RECENT_SAME_ASSET_MS);
-      if (recentHere) {
-        setCheckingChart(true);
-        const match = await apiClient
-          .matchTrade({ imageFile: imageFile ?? undefined, base64Image: imageFile ? undefined : imageUrl ?? undefined, hintSymbol: assetHintRef.current?.symbol })
-          .catch(() => null)
-          .finally(() => setCheckingChart(false));
-        const recent = match?.recent?.[0] ?? null;
-        if (recent) {
-          track('followup_prompt_shown', { recent: true });
-          setFollowUp({ recent, params: { imageUrl, imageFile, htfBase64Images, analysisType } });
-          return;
-        }
-      }
-    }
+    const setupId = updatingSetup?.setup.id;
 
     // Memoriza o envio para o retry manter o mesmo gráfico e contexto.
     lastAnalysisParamsRef.current = { imageUrl, imageFile, htfBase64Images, analysisType };
@@ -1219,29 +1186,23 @@ const DashboardPage = () => {
     }
   };
 
-  const continueAsNewAnalysis = () => {
-    if (!followUp) return;
-    const { params } = followUp;
-    track('followup_choice', { choice: 'new' });
-    setFollowUp(null);
-    void handleStartAnalysis(params.imageUrl, params.imageFile, params.htfBase64Images, params.analysisType, true);
-  };
-  // "Atualizar essa analise": segue o setup da analise recente e envia como versao nova dele.
-  const updateRecentAnalysis = async () => {
-    if (!followUp) return;
-    const { recent, params } = followUp;
-    track('followup_choice', { choice: 'update_recent' });
-    setFollowUpBusy(true);
-    let linkedSetup: string | null = null;
+  // "Comparar com aquela" (19/12/2026): a analise nova vira a versao seguinte do
+  // setup da recente; o resultado ganha as abas anterior/atual. Custa nada.
+  const compareWithRecent = async (resultId: string, previousId: string) => {
+    track('recent_analysis_banner_choice', { choice: 'compare' });
+    const analysisType = resultId === lastAnalysisId ? lastAnalysisParamsRef.current?.analysisType ?? 'quick' : 'quick';
     try {
-      linkedSetup = (await followSetup.mutateAsync(recent.analysisId)).setup.id;
-    } catch {
-      toast({ title: t.trade.recentFailed });
-    } finally {
-      setFollowUpBusy(false);
+      await compareSetup.mutateAsync({ analysisId: resultId, previousAnalysisId: previousId, analysisType });
+      dismissRecentBanner(resultId);
+      setRecentDismissed(dismissedRecentBanners());
+    } catch (error) {
+      toast({ title: t.trade.recentFailed, description: errorText(t, language, error, t.trade.recentFailed), variant: 'destructive' });
     }
-    setFollowUp(null);
-    void handleStartAnalysis(params.imageUrl, params.imageFile, params.htfBase64Images, params.analysisType, true, linkedSetup);
+  };
+  const dismissRecent = (resultId: string) => {
+    track('recent_analysis_banner_choice', { choice: 'dismiss' });
+    dismissRecentBanner(resultId);
+    setRecentDismissed(dismissedRecentBanners());
   };
 
   // Faixa da operacao aberta no resultado (19/12/2026). "Conferir" usa o print
@@ -1768,6 +1729,11 @@ const DashboardPage = () => {
           ? analysisData?.id ?? null
           : null;
         const resultAsset = String(analysisData?.symbol || '');
+        const resultAt = analysisData?.createdAt ? new Date(analysisData.createdAt).getTime() : Date.now();
+        // Ja e versao de um setup com anterior (previousPrint): nada a comparar.
+        const recentToCompare = isDemo || freeLocked || previousPrint || analysisData?.status !== 'completed'
+          ? null
+          : recentAnalysisToCompare(rawAnalyses, resultAsset, analysisData?.id, resultAt, recentDismissed);
         const bannerTrade = isDemo ? null : openTradeToAsk(openTradesQuery.data?.trades ?? [], resultAsset, analysisData?.id, Date.now(), bannerDismissed);
         // So da para conferir com o print que acabou de ser enviado nesta tela.
         const bannerImage = analysisData?.id && analysisData.id === lastAnalysisId && lastAnalysisParamsRef.current
@@ -1819,6 +1785,15 @@ const DashboardPage = () => {
                 onCheck={bannerImage && (bannerImage.imageUrl || bannerImage.imageFile) ? () => checkOpenTrade(bannerTrade, bannerImage) : undefined}
                 onClosed={(reason) => closeOpenTrade(bannerTrade, reason)}
                 onDismiss={() => dismissTradeBanner(bannerTrade)}
+              />
+            ) : null}
+            {recentToCompare && analysisData?.id ? (
+              <RecentAnalysisBanner
+                key={`${analysisData.id}:${recentToCompare.id}`}
+                symbol={recentToCompare.symbol}
+                minutesBefore={recentToCompare.minutesBefore}
+                onCompare={() => compareWithRecent(String(analysisData.id), recentToCompare.id)}
+                onDismiss={() => dismissRecent(String(analysisData.id))}
               />
             ) : null}
             <AnalysisResult
@@ -2307,40 +2282,6 @@ const DashboardPage = () => {
               >
                 {renderContent()}
               </Sentry.ErrorBoundary>
-              {checkingChart && !followUp ? (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--scrim)] px-4" role="status">
-                  <p className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] px-5 py-4 text-sm text-[var(--text-primary)]">{t.trade.checkingChart}</p>
-                </div>
-              ) : null}
-              {followUp ? (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--scrim)] px-4 backdrop-blur-[2px]" role="dialog" aria-modal="true">
-                  <div className="w-full max-w-[420px] space-y-4 rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 shadow-2xl">
-                    <p className="text-[17px] font-bold leading-snug tracking-[-0.02em] text-[var(--text-primary)]">
-                      {t.trade.recentTitle
-                        .replace('{asset}', `${displayAsset(followUp.recent.symbol)}${followUp.recent.timeframe ? ` ${followUp.recent.timeframe}` : ''}`)
-                        .replace('{time}', new Date(followUp.recent.createdAt).toLocaleTimeString(DATE_LOCALES[language] ?? 'en-US', { hour: '2-digit', minute: '2-digit' }))}
-                    </p>
-                    <div className="flex flex-col gap-3">
-                      <div className="flex flex-col gap-1">
-                        <button type="button" className="h-11 w-full rounded-[12px] bg-[var(--inverse-bg)] px-4 text-sm font-semibold text-[var(--inverse-fg)] transition-opacity hover:opacity-90 disabled:opacity-60" disabled={followUpBusy} onClick={() => void updateRecentAnalysis()}>
-                          {t.trade.recentUpdate}
-                        </button>
-                        <p className="text-xs text-[var(--text-secondary)]">{t.trade.recentUpdateHint}</p>
-                      </div>
-                      <button type="button" className="h-11 w-full rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-4 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--fill-2)] disabled:opacity-60" disabled={followUpBusy} onClick={continueAsNewAnalysis}>
-                        {t.trade.followUpNo}
-                      </button>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setFollowUp(null)}
-                      className="w-full text-center text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                    >
-                      {t.trade.cancel}
-                    </button>
-                  </div>
-                </div>
-              ) : null}
               {/* Aviso fixo do painel (13/10/2026). */}
               <p className="pb-2 text-center tabular-nums text-[11px] text-[var(--text-secondary)]">{t.trade.disclaimer}</p>
             </div>

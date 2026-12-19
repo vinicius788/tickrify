@@ -11,6 +11,7 @@ import { SETUP_ALERT_EMAIL_FLAG } from '../mail/setup-alert-email';
 import { PrismaService } from '../database/prisma.service';
 import {
   ANALYSIS_ID_PATTERN,
+  CompareSetupDto,
   DismissWatchingDto,
   CreateSetupAlertDto,
   FollowSetupDto,
@@ -57,6 +58,14 @@ export class SetupsController {
   async follow(@CurrentUser() user: AuthenticatedUser, @Body() body: FollowSetupDto) {
     const userId = await this.unlocked(user);
     return this.setups.follow({ id: userId, clerkUserId: user.clerkUserId }, body.analysisId);
+  }
+
+  @Post('compare')
+  @UseGuards(AuthGuard)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  async compare(@CurrentUser() user: AuthenticatedUser, @Body() body: CompareSetupDto) {
+    const userId = await this.unlocked(user);
+    return this.setups.compare({ id: userId, clerkUserId: user.clerkUserId }, body.analysisId, body.previousAnalysisId, body.analysisType);
   }
 
   // Antes de `:id`: a tela do resultado pergunta se a analise ja e de um setup.

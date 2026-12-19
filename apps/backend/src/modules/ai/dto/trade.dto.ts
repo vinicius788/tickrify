@@ -38,18 +38,3 @@ export class CheckTradeDto {
   @MaxLength(20)
   userLanguage?: string;
 }
-
-/** Grafico novo: so a imagem, para ler o simbolo e achar operacao aberta do mesmo ativo. */
-export class MatchTradeDto {
-  @IsOptional()
-  @IsString()
-  @MaxLength(14_000_000)
-  base64Image?: string;
-
-  /** Ativo que a pessoa escolheu na nova analise: dispensa a leitura do print. */
-  @IsOptional()
-  @IsString()
-  @MaxLength(20)
-  @Matches(/^[A-Za-z0-9./+-]+$/)
-  hintSymbol?: string;
-}

@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   Logger,
@@ -12,6 +13,7 @@ import { PrismaService } from '../database/prisma.service';
 import { captureServer } from '../../common/analytics/posthog';
 import { trackUserActivity } from '../../common/analytics/user-activity';
 import { normalizeRecommendation, normalizeSymbol } from '../../common/utils/analysis-normalizer';
+import { sameAsset } from '../../common/trade-state';
 import { storedSignalState, type SignalState } from '../../common/utils/signal-decision';
 import { TICK_COSTS, type AnalysisType } from '../ticks/tick-packages';
 import { loadWatchContexts, watchSummaryOf, type WatchSummary } from './watch-pending';
@@ -531,6 +533,47 @@ export class SetupsService implements OnModuleInit {
     if (setup.status !== 'tracking') {
       throw new ConflictException({ code: 'setup_not_tracking', message: 'This setup is no longer followed.' });
     }
+  }
+
+  /**
+   * "Comparar com aquela" (19/12/2026): a analise nova, feita sem pergunta antes,
+   * vira a versao seguinte do setup da analise recente do MESMO ativo (seguida
+   * aqui se ainda nao era). So liga as duas; nada do resultado gravado muda.
+   */
+  async compare(
+    user: { id: string; clerkUserId?: string },
+    analysisId: string,
+    previousAnalysisId: string,
+    analysisType: AnalysisType,
+  ): Promise<{ setup: SetupSummary }> {
+    this.assertReady();
+    if (analysisId === previousAnalysisId) throw new BadRequestException({ code: 'compare_not_followup' });
+    const rows = await this.prisma.$queryRaw<
+      Array<{ id: string; status: string; createdAt: Date; recommendation: string | null; result: unknown; setupId: string | null; isDemo: boolean }>
+    >`
+      SELECT "id", "status", "createdAt", "recommendation", "result", "setupId", "isDemo"
+      FROM "tickrify"."Analysis"
+      WHERE "id" IN (${analysisId}, ${previousAnalysisId}) AND "userId" = ${user.id}
+    `;
+    const current = rows.find((row) => row.id === analysisId);
+    const previous = rows.find((row) => row.id === previousAnalysisId);
+    if (!current || !previous || current.status !== 'completed' || previous.status !== 'completed') {
+      throw new NotFoundException({ code: 'analysis_not_found' });
+    }
+    const symbolOf = (row: typeof current) => readPlan(row.result, row.recommendation).symbol;
+    if (new Date(current.createdAt) <= new Date(previous.createdAt) || !sameAsset(symbolOf(current), symbolOf(previous))) {
+      throw new BadRequestException({ code: 'compare_not_followup' });
+    }
+    const { setup } = await this.follow(user, previousAnalysisId);
+    if (current.setupId === setup.id) return { setup };
+    if (current.setupId) throw new ConflictException({ code: 'compare_other_setup' });
+    await this.linkAnalysis(user.id, analysisId, setup.id);
+    await recordSetupVersion(
+      this.prisma,
+      { analysisId, userId: user.id, setupId: setup.id, analysisType, isDemo: current.isDemo },
+      (message) => this.logger.warn(message),
+    );
+    return { setup };
   }
 
   /** Marca a analise recem-criada como versao do setup. Nunca lanca: a analise segue igual. */

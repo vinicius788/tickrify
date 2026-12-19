@@ -13,7 +13,6 @@ import { normalizeSymbol } from '../../common/utils/analysis-normalizer';
 import {
   TRADE_RULES,
   isOpenStatus,
-  sameAsset,
   stateForVerdict,
   verdictFor,
   type CloseReason,
@@ -95,11 +94,6 @@ const BOOT_SQL = [
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** No boot, so operacoes abertas ha ate isto ganham alertas (as antigas costumam estar esquecidas). */
 const ALERT_BACKFILL_MS = 3 * DAY_MS;
-/** Grafico novo: analise do mesmo ativo ha ate isto vira a pergunta "atualizar essa analise?". */
-export const RECENT_ANALYSIS_MS = 2 * 60 * 60 * 1000;
-/** Leitura do ativo antes de enviar: passou disto, segue como analise nova (nunca segura o envio). */
-const MATCH_READ_TIMEOUT_MS = 8_000;
-
 export type OpenTradeSummary = {
   analysisId: string;
   status: TradeStatus;
@@ -110,8 +104,6 @@ export type OpenTradeSummary = {
   since: string;
   updatedAt: string;
 };
-
-export type RecentAnalysisSummary = { analysisId: string; symbol: string; timeframe: string | null; createdAt: string; signalState: string | null };
 
 export type TradeView = {
   analysisId: string;
@@ -581,55 +573,6 @@ export class TradesService implements OnModuleInit, OnModuleDestroy {
       });
     }
     return out;
-  }
-
-  /** Analises concluidas da pessoa nas ultimas 2h (so o que a pergunta precisa). */
-  private async listRecent(userId: string, now = Date.now()): Promise<RecentAnalysisSummary[]> {
-    const rows = await this.prisma.$queryRawUnsafe<Array<{ id: string; createdAt: Date; symbol: string | null; timeframe: string | null; signalState: string | null }>>(
-      `SELECT "id", "createdAt",
-              COALESCE("result"->'analysis'->>'symbol', "result"->>'symbol') AS "symbol",
-              COALESCE("result"->'analysis'->>'timeframe', "result"->>'timeframe') AS "timeframe",
-              "result"->>'signalState' AS "signalState"
-         FROM "tickrify"."Analysis"
-        WHERE "userId" = $1 AND "status" = 'completed' AND "isDemo" = false AND "createdAt" > $2
-        ORDER BY "createdAt" DESC LIMIT 20`,
-      userId,
-      new Date(now - RECENT_ANALYSIS_MS),
-    );
-    return rows.flatMap((r) =>
-      r.symbol
-        ? [{ analysisId: r.id, symbol: normalizeSymbol(r.symbol), timeframe: r.timeframe, createdAt: new Date(r.createdAt).toISOString(), signalState: r.signalState }]
-        : [],
-    );
-  }
-
-  /**
-   * Grafico novo chegando: o ativo (a dica que a pessoa escolheu ou uma leitura
-   * barata, sem cota, com teto de 8 s) e a analise mais nova do MESMO ativo nas
-   * ultimas 2h. Sem analise recente, nem le a imagem. Quem decide e o trader (a
-   * tela pergunta). Operacao aberta saiu daqui em 19/12/2026: vira faixa no
-   * resultado, a partir de GET /trades/open, sem segurar a analise.
-   */
-  async matchRecent(userId: string, imageFile?: UploadedFile, base64Image?: string, hintSymbol?: string) {
-    const recent = await this.listRecent(userId).catch(() => []);
-    const empty = { symbol: null, recent: [] as RecentAnalysisSummary[] };
-    if (recent.length === 0) return empty;
-    let symbol = hintSymbol ? normalizeSymbol(hintSymbol) : null;
-    if (!symbol) {
-      const prepared = this.prepare(imageFile, base64Image);
-      let timer: NodeJS.Timeout | undefined;
-      const read = await Promise.race([
-        this.adapter.readChartSymbol(prepared.dataUrl).catch(() => null),
-        new Promise<null>((resolve) => {
-          timer = setTimeout(() => resolve(null), MATCH_READ_TIMEOUT_MS);
-          timer.unref?.();
-        }),
-      ]);
-      if (timer) clearTimeout(timer);
-      symbol = read ? normalizeSymbol(read) : null;
-    }
-    if (!symbol) return empty;
-    return { symbol, recent: recent.filter((r) => sameAsset(r.symbol, symbol)).slice(0, 1) };
   }
 
   private prepare(imageFile?: UploadedFile, base64Image?: string) {

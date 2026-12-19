@@ -1,7 +1,7 @@
 import { ValidationPipe } from '@nestjs/common';
 import { makeRawSqlPrisma as makePrisma } from '../../__tests__/raw-sql-mock';
 import { MAX_TRACKING_SETUPS, SetupsService, readPlan, recordSetupVersion } from './setups.service';
-import { FollowSetupDto, ListSetupsQueryDto, SetSetupStatusDto, SetupVersionsQueryDto } from './dto/setups.dto';
+import { CompareSetupDto, FollowSetupDto, ListSetupsQueryDto, SetSetupStatusDto, SetupVersionsQueryDto } from './dto/setups.dto';
 import { captureServer as captureServerMock } from '../../common/analytics/posthog';
 
 jest.mock('../../common/analytics/posthog', () => ({
@@ -277,6 +277,58 @@ describe('SetupsService', () => {
   });
 });
 
+describe('comparar com a analise recente (19/12/2026)', () => {
+  const NEW_ROW = { ...WAIT_ROW, id: 'analysis00002', createdAt: new Date('2026-10-10T11:00:00Z'), recommendation: 'SELL',
+    result: { analysis: { symbol: 'FX:EURUSD', timeframe: '15m' } }, setupId: null as string | null, isDemo: false };
+  const PREV_ROW = { ...WAIT_ROW, isDemo: false };
+  const routes = (current: typeof NEW_ROW, previous = PREV_ROW): Array<[string, () => unknown]> => [
+    ['WHERE "id" IN', () => [current, previous]],
+    ['FROM "tickrify"."Analysis"\n      WHERE "id"', () => [{ ...previous, setupId: SETUP.id }]],
+    ['WHERE "id" = ', () => [SETUP]],
+    ['WHERE a."setupId"', () => [previous, current]],
+  ];
+
+  it('liga a analise nova como versao seguinte do setup da recente, sem tocar no resultado', async () => {
+    const { prisma, calls } = makePrisma(routes(NEW_ROW));
+    const service = await ready(prisma);
+    const { setup } = await service.compare({ id: 'u1', clerkUserId: 'clerk_1' }, 'analysis00002', 'analysis00001', 'quick');
+    expect(setup.id).toBe(SETUP.id);
+    const link = calls.find((c) => c.kind === 'execute' && c.text.includes('UPDATE "tickrify"."Analysis" SET "setupId"'));
+    expect(link?.values).toEqual(expect.arrayContaining([SETUP.id, 'analysis00002', 'u1']));
+    expect(calls.some((c) => c.kind === 'execute' && c.text.includes('"lastAnalysisAt" = GREATEST'))).toBe(true);
+    expectOnlySetupWrites(calls);
+  });
+
+  it('outro ativo, analise mais velha ou a mesma: 400 sem gravar nada', async () => {
+    for (const current of [
+      { ...NEW_ROW, result: { analysis: { symbol: 'GBPUSD', timeframe: '15m' } } },
+      { ...NEW_ROW, createdAt: new Date('2026-10-10T09:00:00Z') },
+    ]) {
+      const { prisma, calls } = makePrisma(routes(current));
+      const service = await ready(prisma);
+      await expect(service.compare({ id: 'u1' }, 'analysis00002', 'analysis00001', 'quick')).rejects.toMatchObject({ status: 400 });
+      expect(calls.some((c) => c.kind === 'execute' && /INSERT|UPDATE/.test(c.text))).toBe(false);
+    }
+    const same = makePrisma(routes(NEW_ROW));
+    await expect((await ready(same.prisma)).compare({ id: 'u1' }, 'analysis00001', 'analysis00001', 'quick')).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('analise de outra conta (ou em andamento): 404', async () => {
+    const { prisma, calls } = makePrisma([['WHERE "id" IN', () => [PREV_ROW]]]);
+    const service = await ready(prisma);
+    await expect(service.compare({ id: 'u2' }, 'analysis00002', 'analysis00001', 'quick')).rejects.toMatchObject({ status: 404 });
+    expect(calls.some((c) => c.kind === 'execute' && /INSERT|UPDATE/.test(c.text))).toBe(false);
+  });
+
+  it('ja e versao deste setup: idempotente; de outro setup: 409', async () => {
+    const again = makePrisma(routes({ ...NEW_ROW, setupId: SETUP.id }));
+    await expect((await ready(again.prisma)).compare({ id: 'u1' }, 'analysis00002', 'analysis00001', 'quick')).resolves.toMatchObject({ setup: { id: SETUP.id } });
+    expect(again.calls.some((c) => c.kind === 'execute' && c.text.includes('SET "setupId"'))).toBe(false);
+    const other = makePrisma(routes({ ...NEW_ROW, setupId: 'setup-bbbbbbbb' }));
+    await expect((await ready(other.prisma)).compare({ id: 'u1' }, 'analysis00002', 'analysis00001', 'quick')).rejects.toMatchObject({ status: 409 });
+  });
+});
+
 describe('recordSetupVersion (fila e caminho sincrono)', () => {
   beforeEach(() => captureServer.mockClear());
 
@@ -341,6 +393,14 @@ describe('DTOs de setups contra o ValidationPipe real', () => {
     await expect(pipe.transform({ analysisId: 'x' }, body(FollowSetupDto))).rejects.toBeDefined();
     await expect(pipe.transform({ analysisId: '<script>' }, body(FollowSetupDto))).rejects.toBeDefined();
     await expect(pipe.transform({ analysisId: 'cmg1abcdef0123456789', userId: 'u2' }, body(FollowSetupDto))).rejects.toBeDefined();
+  });
+
+  it('comparar: dois ids estreitos e o tipo da analise, sem campo extra', async () => {
+    const ok = { analysisId: 'cmg1abcdef0123456789', previousAnalysisId: 'cmg1abcdef0123456700', analysisType: 'quick' };
+    await expect(pipe.transform(ok, body(CompareSetupDto))).resolves.toBeDefined();
+    await expect(pipe.transform({ ...ok, analysisType: 'free' }, body(CompareSetupDto))).rejects.toBeDefined();
+    await expect(pipe.transform({ ...ok, previousAnalysisId: "x' OR 1=1" }, body(CompareSetupDto))).rejects.toBeDefined();
+    await expect(pipe.transform({ ...ok, setupId: 'setup-aaaaaaaa' }, body(CompareSetupDto))).rejects.toBeDefined();
   });
 
   it('status: so largar ou arquivar (voltar a seguir e pelo POST)', async () => {

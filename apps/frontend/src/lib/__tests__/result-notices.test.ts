@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { dismissOpenTradeBanner, dismissedOpenTradeBanners, openTradeStaleDays, openTradeToAsk } from '@/lib/open-trade';
+import { dismissOpenTradeBanner, dismissRecentBanner, dismissedOpenTradeBanners, openTradeStaleDays, openTradeToAsk, recentAnalysisToCompare } from '@/lib/result-notices';
 import type { OpenTrade } from '@/lib/api';
 import en from '@/lib/i18n/en';
 import pt from '@/lib/i18n/pt';
@@ -15,8 +15,11 @@ const trade = (hoursAgo: number, over: Partial<OpenTrade> = {}): OpenTrade => ({
   since: new Date(NOW - hoursAgo * H).toISOString(), updatedAt: new Date(NOW).toISOString(), ...over,
 });
 
-describe('aviso de operacao aberta (19/12/2026)', () => {
-  afterEach(() => window.localStorage.removeItem('tickrify_open_trade_banner_dismissed'));
+describe('avisos do resultado (19/12/2026)', () => {
+  afterEach(() => {
+    window.localStorage.removeItem('tickrify_open_trade_banner_dismissed');
+    window.localStorage.removeItem('tickrify_recent_banner_dismissed');
+  });
 
   it('mesmo ativo com menos de 8 h: pergunta', () => {
     expect(openTradeToAsk([trade(7.9)], 'XAU/USD', 'new', NOW, [])?.analysisId).toBe('trade-1');
@@ -46,6 +49,25 @@ describe('aviso de operacao aberta (19/12/2026)', () => {
     expect(openTradeStaleDays(new Date(NOW - 10.5 * 24 * H).toISOString(), NOW)).toBe(10);
   });
 
+  const analysis = (id: string, minutesBefore: number, over: Record<string, unknown> = {}) => ({
+    id, status: 'completed' as const, symbol: 'XAUUSD', createdAt: new Date(NOW - minutesBefore * 60_000).toISOString(), ...over,
+  });
+
+  it('analise do mesmo ativo nas 2 h antes do resultado: a mais nova, com os minutos', () => {
+    const list = [analysis('old', 100), analysis('new', 40), analysis('result', 0)];
+    expect(recentAnalysisToCompare(list, 'OANDA:XAUUSD', 'result', NOW, [])).toEqual({ id: 'new', symbol: 'XAUUSD', minutesBefore: 40 });
+  });
+
+  it('sem analise recente: mais de 2 h, outro ativo, falhou, depois do resultado ou faixa fechada', () => {
+    expect(recentAnalysisToCompare([analysis('a', 121)], 'XAUUSD', 'result', NOW, [])).toBeNull();
+    expect(recentAnalysisToCompare([analysis('a', 10, { symbol: 'EURUSD' })], 'XAUUSD', 'result', NOW, [])).toBeNull();
+    expect(recentAnalysisToCompare([analysis('a', 10, { status: 'failed' })], 'XAUUSD', 'result', NOW, [])).toBeNull();
+    expect(recentAnalysisToCompare([analysis('a', -5)], 'XAUUSD', 'result', NOW, [])).toBeNull();
+    dismissRecentBanner('result');
+    expect(recentAnalysisToCompare([analysis('a', 10)], 'XAUUSD', 'result', NOW)).toBeNull();
+    expect(recentAnalysisToCompare([analysis('a', 10)], 'XAUUSD', 'other-result', NOW)?.id).toBe('a');
+  });
+
   // Mesmas palavras do teste da vitrine (LandingPage.test.tsx) e do strong-zones.
   const FORBIDDEN = {
     en: [/\bsignals?\b/i, /win rate/i, /hit rate/i, /guarantee/i, /\bprofit/i],
@@ -58,10 +80,12 @@ describe('aviso de operacao aberta (19/12/2026)', () => {
   const all = { en, pt, es, fr, de, ja };
   it.each(Object.keys(FORBIDDEN) as Array<keyof typeof FORBIDDEN>)('textos novos sem sinal, acerto, garantia, lucro nem travessao (%s)', (lang) => {
     const tt = all[lang].trade;
-    const text = JSON.stringify([tt.openTradeBanner, tt.openTradeBannerCheck, tt.openTradeBannerDismiss, tt.closedIt, all[lang].trades.openForDays, all[lang].whatsNew.items.openTradeNote]);
+    const text = JSON.stringify([tt.openTradeBanner, tt.openTradeBannerCheck, tt.bannerDismiss, tt.closedIt, tt.recentBanner, tt.recentCompare, tt.recentComparing, tt.recentAgoMinutes, tt.recentAgoHours, tt.recentFailed, all[lang].trades.openForDays, all[lang].whatsNew.items.openTradeNote]);
     for (const pattern of FORBIDDEN[lang]) expect(text).not.toMatch(pattern);
     expect(text).not.toMatch(/[—–]/);
     expect(tt.openTradeBanner).toContain('{asset}');
+    expect(tt.recentBanner).toContain('{asset}');
+    expect(tt.recentBanner).toContain('{time}');
     expect(all[lang].trades.openForDays).toContain('{n}');
   });
 
@@ -70,5 +94,7 @@ describe('aviso de operacao aberta (19/12/2026)', () => {
     expect(pt.trade.openTradeBannerCheck).toBe('Conferir com este gráfico');
     expect(pt.trade.closedIt).toBe('Já encerrei');
     expect(pt.trades.openForDays).toBe('Aberta há {n} dias, ainda está aberta?');
+    expect(pt.trade.recentBanner.replace('{asset}', 'XAUUSD').replace('{time}', pt.trade.recentAgoMinutes.replace('{n}', '40'))).toBe('Você analisou XAUUSD há 40 min.');
+    expect(pt.trade.recentCompare).toBe('Comparar com aquela');
   });
 });

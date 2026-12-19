@@ -8,7 +8,7 @@ import { PrismaService } from '../database/prisma.service';
 import { AiService } from './ai.service';
 import { TradesService } from './trades.service';
 import { TrialService } from './trial.service';
-import { CheckTradeDto, MarkTradeDto, MatchTradeDto } from './dto/trade.dto';
+import { CheckTradeDto, MarkTradeDto } from './dto/trade.dto';
 
 const IMAGE_UPLOAD = FileInterceptor('image', { limits: { fileSize: 10 * 1024 * 1024, fieldSize: 20 * 1024 * 1024 } });
 
@@ -39,17 +39,6 @@ export class TradesController {
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   async open(@CurrentUser() user: { id?: string; clerkUserId: string }) {
     return { trades: await this.trades.listOpen(await this.userId(user)) };
-  }
-
-  @Post('match')
-  @UseInterceptors(IMAGE_UPLOAD)
-  @Throttle({ default: { limit: 20, ttl: 60_000 } })
-  async match(
-    @CurrentUser() user: { id?: string; clerkUserId: string },
-    @UploadedFile() file: UploadedFileType,
-    @Body() body: MatchTradeDto,
-  ) {
-    return this.trades.matchRecent(await this.userId(user), file, body.base64Image, body.hintSymbol);
   }
 
   /** Antes de ':analysisId' (senao "mirror" vira id). Atras da trava do gratis. */

@@ -155,75 +155,26 @@ describe('WATCH com entrada registrada vira operacao (01/12/2026)', () => {
   });
 });
 
-describe('grafico novo: analise recente do mesmo ativo (01/12/2026; operacao aberta saiu em 19/12/2026)', () => {
-  const PNG = `data:image/png;base64,${Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...Array(64).fill(0)]).toString('base64')}`;
+describe('operacoes abertas (GET /trades/open)', () => {
   const OPEN = { analysisId: 'open-xau', status: 'in_trade', direction: 'BUY', symbol: 'XAUUSD', timeframe: '15m', entryPrice: 4150, plannedEntry: 4150,
     stopLoss: 4120, target: 4180, pendingAt: null, closeReason: null, timeline: [], updatedAt: new Date('2026-12-01T20:00:00Z'), since: new Date('2026-12-01T19:30:00Z') };
-  const RECENT = { id: 'recent-xau', createdAt: new Date('2026-12-01T21:52:00Z'), symbol: 'FX:XAUUSD', timeframe: '15m', signalState: 'WATCH' };
 
-  function matchFixture(opts: { open?: unknown[]; recent?: unknown[]; read?: () => Promise<string | null> }) {
+  function openFixture(open: unknown[]) {
     const prisma = {
-      analysis: { findFirst: jest.fn() },
-      $queryRawUnsafe: jest.fn(async (sql: string) => {
-        if (sql.includes('FROM "tickrify"."TradeState"')) return opts.open ?? [];
-        if (sql.includes('FROM "tickrify"."Analysis"')) return opts.recent ?? [];
-        return [];
-      }),
+      $queryRawUnsafe: jest.fn(async (sql: string) => (sql.includes('FROM "tickrify"."TradeState"') ? open : [])),
       $executeRawUnsafe: jest.fn(async () => 1),
     };
-    const adapter = { readChartSymbol: jest.fn(opts.read ?? (async () => 'XAUUSD')) };
-    const service = new TradesService(prisma as any, adapter as any, {} as any);
+    const service = new TradesService(prisma as any, {} as any, {} as any);
     (service as any).ready = true;
-    return { service, prisma, adapter };
+    return { service, prisma };
   }
 
-  it('sem analise nas ultimas 2h: nem le a imagem, mesmo com operacao aberta do mesmo ativo', async () => {
-    const f = matchFixture({ open: [OPEN] });
-    await expect(f.service.matchRecent('u1', undefined, PNG)).resolves.toEqual({ symbol: null, recent: [] });
-    expect(f.adapter.readChartSymbol).not.toHaveBeenCalled();
-  });
-
-  it('analise do mesmo ativo ha poucos minutos vira a sugestao de atualizar, mesmo sem operacao aberta', async () => {
-    const f = matchFixture({ recent: [RECENT, { ...RECENT, id: 'recent-btc', symbol: 'BTCUSDT' }] });
-    const res = await f.service.matchRecent('u1', undefined, PNG);
-    expect(res.recent).toEqual([{ analysisId: 'recent-xau', symbol: 'FX:XAUUSD', timeframe: '15m', createdAt: '2026-12-01T21:52:00.000Z', signalState: 'WATCH' }]);
-    expect(res).not.toHaveProperty('matches');
-    const sql = String(f.prisma.$queryRawUnsafe.mock.calls.find(([s]: [string]) => String(s).includes('"Analysis"'))?.[0]);
-    expect(sql).toContain(`"status" = 'completed' AND "isDemo" = false`);
-  });
-
-  it('operacao aberta (GET /trades/open): a janela conta de quando abriu e a resposta traz essa data', async () => {
-    const f = matchFixture({ open: [OPEN] });
+  it('a janela conta de quando abriu e a resposta traz essa data', async () => {
+    const f = openFixture([OPEN]);
     const res = await f.service.listOpen('u1');
     expect(res).toEqual([expect.objectContaining({ analysisId: 'open-xau', since: '2026-12-01T19:30:00.000Z' })]);
     const sql = String(f.prisma.$queryRawUnsafe.mock.calls.find(([s]: [string]) => String(s).includes('"TradeState"'))?.[0]);
     expect(sql).toContain('COALESCE("openedAt", "pendingAt", "createdAt") > NOW()');
     expect(sql).not.toContain('"updatedAt" > NOW()');
-  });
-
-  it('ativo escolhido pela pessoa dispensa a leitura do print', async () => {
-    const f = matchFixture({ recent: [RECENT] });
-    const res = await f.service.matchRecent('u1', undefined, PNG, 'XAUUSD');
-    expect(f.adapter.readChartSymbol).not.toHaveBeenCalled();
-    expect(res.recent).toHaveLength(1);
-  });
-
-  it('outro ativo ou leitura que falha: nada para perguntar', async () => {
-    const other = matchFixture({ open: [OPEN], recent: [RECENT], read: async () => 'EURUSD' });
-    await expect(other.service.matchRecent('u1', undefined, PNG)).resolves.toMatchObject({ recent: [] });
-    const failed = matchFixture({ recent: [RECENT], read: async () => { throw new Error('model down'); } });
-    await expect(failed.service.matchRecent('u1', undefined, PNG)).resolves.toEqual({ symbol: null, recent: [] });
-  });
-
-  it('leitura lenta: desiste em 8 s e segue como analise nova', async () => {
-    jest.useFakeTimers();
-    try {
-      const f = matchFixture({ recent: [RECENT], read: () => new Promise(() => undefined) });
-      const pending = f.service.matchRecent('u1', undefined, PNG);
-      await jest.advanceTimersByTimeAsync(8_000);
-      await expect(pending).resolves.toEqual({ symbol: null, recent: [] });
-    } finally {
-      jest.useRealTimers();
-    }
   });
 });

@@ -151,7 +151,6 @@ function makeApiClient(overrides: Record<string, unknown> = {}) {
     waitForAnalysisCompletion: vi.fn().mockResolvedValue({ status: 'completed' }),
     // Estado da operacao: sem operacao aberta, o fluxo de sempre.
     listOpenTrades: vi.fn().mockResolvedValue({ trades: [] }),
-    matchTrade: vi.fn().mockResolvedValue({ symbol: null, recent: [] }),
     getTrade: vi.fn().mockRejectedValue(new Error('not tracked in this test')),
     // "Ask about this analysis" tem teste proprio; aqui a caixa fica escondida.
     listQuestions: vi.fn().mockRejectedValue(new Error('not tested here')),
@@ -511,11 +510,9 @@ describe('DashboardPage', () => {
     mockUseUser.mockReturnValue({ user: { id: 'user-1' } });
     mockUseAnalysisLimit.mockReturnValue({ plan: 'free', total: 3, used: 0, remaining: 3, isUnlimited: false, isLoading: false });
     const createAnalysis = vi.fn().mockResolvedValue({ id: goldResult.id, status: 'pending' });
-    const matchTrade = vi.fn().mockResolvedValue({ symbol: 'XAUUSD', recent: [] });
     const listOpenTrades = vi.fn().mockResolvedValue({ trades: [trade] });
     mockUseAPIClient.mockReturnValue(makeApiClient({
       createAnalysis,
-      matchTrade,
       listOpenTrades,
       waitForAnalysisCompletion: vi.fn().mockResolvedValue(goldResult),
       getAnalysis: vi.fn().mockResolvedValue(goldResult),
@@ -524,9 +521,8 @@ describe('DashboardPage', () => {
     renderDashboard('/dashboard/new');
     await waitFor(() => expect(listOpenTrades).toHaveBeenCalled());
     await user.click((await screen.findAllByText('start-with-image'))[0]);
-    // A analise sai na hora: nenhuma pergunta antes, nenhuma leitura do ativo.
+    // A analise sai na hora: nenhuma pergunta antes.
     await waitFor(() => expect(createAnalysis).toHaveBeenCalledTimes(1));
-    expect(matchTrade).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull();
     await screen.findByText('Analysis result');
     return { user, createAnalysis };
@@ -576,83 +572,76 @@ describe('DashboardPage', () => {
     expect(createAnalysis).toHaveBeenCalledTimes(1);
   });
 
-  const recentGold = { analysisId: 'analysis-recent', symbol: 'FX:XAUUSD', timeframe: '15m', createdAt: '2026-12-01T21:52:00.000Z', signalState: 'WATCH' };
-  const recentListed = () => ({ id: 'analysis-recent', status: 'completed', symbol: 'XAUUSD', timeframe: '15m', recommendation: 'WAIT', createdAt: new Date(Date.now() - 10 * 60 * 1000).toISOString() });
+  // Analise recente do mesmo ativo (19/12/2026): tambem nunca segura a analise;
+  // vira faixa no resultado com "Comparar com aquela".
+  const RESULT_AT = Date.parse('2026-12-19T15:00:00.000Z');
+  const listed = (minutesBefore: number, symbol = 'XAUUSD') => ({
+    id: 'analysis-recent', status: 'completed', symbol, timeframe: '15m', recommendation: 'WAIT',
+    createdAt: new Date(RESULT_AT - minutesBefore * 60_000).toISOString(),
+  });
 
-  it('analise do mesmo ativo ha pouco: oferece atualizar e envia como versao nova do setup dela', async () => {
+  async function analyzeWithHistory(history: ReturnType<typeof listed>[]) {
     const user = setupUser();
     mockUseUser.mockReturnValue({ user: { id: 'user-1' } });
     mockUseAnalysisLimit.mockReturnValue({ plan: 'free', total: 3, used: 0, remaining: 3, isUnlimited: false, isLoading: false });
-    const createAnalysis = vi.fn().mockResolvedValue({ id: 'analysis00005', status: 'pending' });
+    const result = { ...goldResult, createdAt: new Date(RESULT_AT).toISOString() };
+    const createAnalysis = vi.fn().mockResolvedValue({ id: result.id, status: 'pending' });
+    const listAnalyses = vi.fn().mockResolvedValue(history);
+    mockUseAPIClient.mockReturnValue(makeApiClient({
+      createAnalysis,
+      listAnalyses,
+      waitForAnalysisCompletion: vi.fn().mockResolvedValue(result),
+      getAnalysis: vi.fn().mockResolvedValue(result),
+    }));
+    renderDashboard('/dashboard/new');
+    await waitFor(() => expect(listAnalyses).toHaveBeenCalled());
+    await user.click((await screen.findAllByText('start-with-image'))[0]);
+    await waitFor(() => expect(createAnalysis).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await screen.findByText('Analysis result');
+    return { user, createAnalysis };
+  }
+
+  it('analise do mesmo ativo ha 40 min: analisa direto e a faixa compara as duas no setup', async () => {
+    window.localStorage.removeItem('tickrify_recent_banner_dismissed');
     const fetchMock = vi.fn(async (input: string, init?: RequestInit) =>
-      String(input).endsWith('/api/setups') && init?.method === 'POST'
+      String(input).endsWith('/api/setups/compare') && init?.method === 'POST'
         ? { ok: true, status: 200, json: async () => ({ setup: { id: 'setup-recent0001' } }) }
         : { ok: false, status: 503, json: async () => ({}) });
     vi.stubGlobal('fetch', fetchMock);
-    mockUseAPIClient.mockReturnValue(makeApiClient({
-      createAnalysis,
-      listAnalyses: vi.fn().mockResolvedValue([recentListed()]),
-      matchTrade: vi.fn().mockResolvedValue({ symbol: 'XAUUSD', recent: [recentGold] }),
-    }));
-
-    renderDashboard('/dashboard/new');
-    await user.click((await screen.findAllByText('start-with-image'))[0]);
-    expect(await screen.findByText(/^Você analisou XAUUSD 15m às .+\. Este gráfico é continuação\?$/)).toBeTruthy();
-    await user.click(mainNow().getByRole('button', { name: 'Atualizar essa análise' }));
-    await waitFor(() => expect(createAnalysis).toHaveBeenCalledWith(expect.objectContaining({ setupId: 'setup-recent0001' })));
-    const follow = fetchMock.mock.calls.find(([url, init]) => String(url).endsWith('/api/setups') && init?.method === 'POST');
-    expect(JSON.parse(String(follow?.[1]?.body))).toEqual({ analysisId: 'analysis-recent' });
-  });
-
-  it('analise recente: "Nao, analise nova" segue direto, sem setup', async () => {
-    const user = setupUser();
-    mockUseUser.mockReturnValue({ user: { id: 'user-1' } });
-    mockUseAnalysisLimit.mockReturnValue({ plan: 'free', total: 3, used: 0, remaining: 3, isUnlimited: false, isLoading: false });
-    const createAnalysis = vi.fn().mockResolvedValue({ id: 'analysis00006', status: 'pending' });
-    mockUseAPIClient.mockReturnValue(makeApiClient({
-      createAnalysis,
-      listAnalyses: vi.fn().mockResolvedValue([recentListed()]),
-      matchTrade: vi.fn().mockResolvedValue({ symbol: 'XAUUSD', recent: [recentGold] }),
-    }));
-    renderDashboard('/dashboard/new');
-    await user.click((await screen.findAllByText('start-with-image'))[0]);
-    await user.click(await findInMain('button', 'Não, análise nova'));
-    await waitFor(() => expect(createAnalysis).toHaveBeenCalledTimes(1));
+    const { user, createAnalysis } = await analyzeWithHistory([listed(40)]);
     expect(createAnalysis.mock.calls[0][0].setupId).toBeUndefined();
-    expect(screen.queryByText(/continua aberta/)).toBeNull();
+    expect(await screen.findByText('Você analisou XAUUSD há 40 min.')).toBeTruthy();
+    await user.click(await findInMain('button', 'Comparar com aquela'));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/api/setups/compare'))).toBe(true));
+    const call = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/api/setups/compare'));
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ analysisId: 'analysis-new01', previousAnalysisId: 'analysis-recent', analysisType: 'quick' });
+    await waitFor(() => expect(screen.queryByTestId('recent-analysis-banner')).toBeNull());
+    expect(mockTrack).toHaveBeenCalledWith('recent_analysis_banner_choice', { choice: 'compare' });
   });
 
-  it('seguir o setup falhou: avisa e envia como analise nova', async () => {
-    const user = setupUser();
-    mockUseUser.mockReturnValue({ user: { id: 'user-1' } });
-    mockUseAnalysisLimit.mockReturnValue({ plan: 'free', total: 3, used: 0, remaining: 3, isUnlimited: false, isLoading: false });
-    const createAnalysis = vi.fn().mockResolvedValue({ id: 'analysis00007', status: 'pending' });
-    mockUseAPIClient.mockReturnValue(makeApiClient({
-      createAnalysis,
-      listAnalyses: vi.fn().mockResolvedValue([recentListed()]),
-      matchTrade: vi.fn().mockResolvedValue({ symbol: 'XAUUSD', recent: [recentGold] }),
-    }));
-    renderDashboard('/dashboard/new');
-    await user.click((await screen.findAllByText('start-with-image'))[0]);
-    await user.click(await findInMain('button', 'Atualizar essa análise'));
-    await waitFor(() => expect(createAnalysis).toHaveBeenCalledTimes(1));
-    expect(createAnalysis.mock.calls[0][0].setupId).toBeUndefined();
+  it('sem analise recente do mesmo ativo (mais de 2 h, ou outro ativo): sem faixa', async () => {
+    await analyzeWithHistory([listed(130), listed(20, 'EURUSD')]);
+    expect(screen.queryByTestId('recent-analysis-banner')).toBeNull();
   });
 
-  it('sem operacao aberta e sem analise recente conhecida: nem pergunta ao servidor', async () => {
-    const user = setupUser();
-    mockUseUser.mockReturnValue({ user: { id: 'user-1' } });
-    mockUseAnalysisLimit.mockReturnValue({ plan: 'free', total: 3, used: 0, remaining: 3, isUnlimited: false, isLoading: false });
-    const createAnalysis = vi.fn().mockResolvedValue({ id: 'analysis00008', status: 'pending' });
-    const matchTrade = vi.fn();
-    const listOpenTrades = vi.fn().mockResolvedValue({ trades: [] });
-    mockUseAPIClient.mockReturnValue(makeApiClient({ createAnalysis, listOpenTrades, matchTrade }));
-    renderDashboard('/dashboard/new');
-    await waitFor(() => expect(listOpenTrades).toHaveBeenCalled());
-    await new Promise((r) => setTimeout(r, 0));
-    await user.click((await screen.findAllByText('start-with-image'))[0]);
-    await waitFor(() => expect(createAnalysis).toHaveBeenCalledTimes(1));
-    expect(matchTrade).not.toHaveBeenCalled();
+  it('faixa da analise recente fechada nao volta neste resultado', async () => {
+    window.localStorage.removeItem('tickrify_recent_banner_dismissed');
+    const { user } = await analyzeWithHistory([listed(90)]);
+    expect(await screen.findByText('Você analisou XAUUSD há 1 h 30 min.')).toBeTruthy();
+    await user.click(await findInMain('button', 'Fechar aviso'));
+    await waitFor(() => expect(screen.queryByTestId('recent-analysis-banner')).toBeNull());
+    expect(JSON.parse(window.localStorage.getItem('tickrify_recent_banner_dismissed') || '[]')).toEqual(['analysis-new01']);
+    window.localStorage.removeItem('tickrify_recent_banner_dismissed');
+  });
+
+  it('comparar falhou: avisa e a faixa fica', async () => {
+    window.localStorage.removeItem('tickrify_recent_banner_dismissed');
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 503, json: async () => ({}) })));
+    const { user } = await analyzeWithHistory([listed(10)]);
+    await user.click(await findInMain('button', 'Comparar com aquela'));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Não deu para ligar esta análise à anterior. Tente de novo.' })));
+    expect(screen.getByTestId('recent-analysis-banner')).toBeTruthy();
   });
 
   it.each([

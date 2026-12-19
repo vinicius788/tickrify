@@ -22,7 +22,7 @@ import { useToast } from '@/hooks/use-toast';
 import { ShareComposerButton } from '@/components/dashboard/ShareCard';
 import { CopyPrice } from './CopyPrice';
 import AssetMark from '@/components/dashboard/AssetMark';
-import { openTradeStaleDays } from '@/lib/open-trade';
+import { openTradeStaleDays } from '@/lib/result-notices';
 import {
   VERDICT_CFG,
   outcomeFromVerdict,

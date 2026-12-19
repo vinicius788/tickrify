@@ -674,15 +674,6 @@ export interface OpenTrade {
   updatedAt: string;
 }
 
-/** Analise do mesmo ativo nas ultimas 2h: a tela oferece atualizar em vez de comecar do zero. */
-export interface RecentSameAsset {
-  analysisId: string;
-  symbol: string;
-  timeframe: string | null;
-  createdAt: string;
-  signalState: string | null;
-}
-
 /** Fuso IANA do navegador (ex.: America/Sao_Paulo), ou null. */
 export function browserTimezone(): string | null {
   try {
@@ -1339,14 +1330,6 @@ class APIClient {
     return this.tradesCall<{ trades: OpenTrade[] }>('/open', { method: 'GET' }, token, getFreshToken);
   }
 
-  matchTrade(payload: { imageFile?: File; base64Image?: string; hintSymbol?: string }, token: string | null, getFreshToken?: FreshTokenGetter) {
-    const form = new FormData();
-    if (payload.imageFile) form.append('image', payload.imageFile);
-    if (payload.base64Image) form.append('base64Image', payload.base64Image);
-    if (payload.hintSymbol) form.append('hintSymbol', payload.hintSymbol);
-    return this.tradesCall<{ symbol: string | null; recent?: RecentSameAsset[] }>('/match', { method: 'POST', body: form }, token, getFreshToken);
-  }
-
   async getStrategy(
     token: string | null,
     getFreshToken?: FreshTokenGetter,
@@ -1569,11 +1552,6 @@ export function useAPIClient() {
     return apiClient.getMonthlyRecap(token, getFreshToken);
   }, [getFreshToken, getInitialToken]);
 
-  const matchTrade = useCallback(async (payload: Parameters<APIClient['matchTrade']>[0]) => {
-    const token = await getInitialToken();
-    return apiClient.matchTrade(payload, token, getFreshToken);
-  }, [getFreshToken, getInitialToken]);
-
   const saveStrategy = useCallback(async (profile: StrategySaveBody) => {
     const token = await getInitialToken();
     return apiClient.saveStrategy(profile, token, getFreshToken);
@@ -1617,6 +1595,5 @@ export function useAPIClient() {
     listOpenTrades,
     getTradeMirror,
     getMonthlyRecap,
-    matchTrade,
-  }), [createAnalysis, getAnalysis, listAnalyses, getJournal, getAnalysisUsage, syncUserProfile, setAcquisitionSource, setTechnicalAttribution, setOutcome, setWatchEntry, clearWatchEntry, setFavorite, setTradeNote, listQuestions, askQuestion, getStrategy, saveStrategy, waitForAnalysisCompletion, getTrade, markTrade, checkTrade, listOpenTrades, getTradeMirror, getMonthlyRecap, matchTrade]);
+  }), [createAnalysis, getAnalysis, listAnalyses, getJournal, getAnalysisUsage, syncUserProfile, setAcquisitionSource, setTechnicalAttribution, setOutcome, setWatchEntry, clearWatchEntry, setFavorite, setTradeNote, listQuestions, askQuestion, getStrategy, saveStrategy, waitForAnalysisCompletion, getTrade, markTrade, checkTrade, listOpenTrades, getTradeMirror, getMonthlyRecap]);
 }

@@ -16,6 +16,20 @@ export class FollowSetupDto {
   analysisId!: string;
 }
 
+/** "Comparar com aquela": a analise nova vira versao do setup da recente. */
+export class CompareSetupDto {
+  @IsString()
+  @Matches(ANALYSIS_ID_PATTERN)
+  analysisId!: string;
+
+  @IsString()
+  @Matches(ANALYSIS_ID_PATTERN)
+  previousAnalysisId!: string;
+
+  @IsIn(['quick', 'deep'])
+  analysisType!: 'quick' | 'deep';
+}
+
 /** Voltar a acompanhar e pelo `POST /setups` (idempotente); aqui so se larga. */
 export class SetSetupStatusDto {
   @IsIn(['untracked', 'archived'])
